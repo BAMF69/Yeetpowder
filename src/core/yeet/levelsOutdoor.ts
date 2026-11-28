@@ -201,7 +201,7 @@ export function junkyardLevel(): Level {
       { weapon: "reaper", pos: v(-7.5, tower, -14) }, // on the four-car tower: a recoil perch
       { weapon: "sniper", pos: v(15, east, -1) },
       { weapon: "sakura", pos: v(-23, 0, -10.5) },
-      { weapon: "axe", pos: v(-10, south, 14) }, // on a stack: the Rocket Axe flies you between them
+      { weapon: "axe", pos: v(-10, south, 14) }, // on a stack: the Kaboomerax flies you between them
       { weapon: "rocket", pos: v(13, 0, 21) },
       { weapon: "shield", pos: v(-10, 0, 7) },
       { weapon: "grenade", pos: v(-7, 0, -5) },

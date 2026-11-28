@@ -60,7 +60,7 @@ export interface HudState {
   ammo: number;
   magSize: number;
   reload: number;
-  /** A short equipment line under the weapon name (shield stance, the Rocket Axe's grenades), or "". */
+  /** A short equipment line under the weapon name (shield stance, the Kaboomerax's grenades), or "". */
   extra?: string;
   /** Health-pack uses and timers (ADR 0007), or undefined to hide the pips. */
   heal?: { uses: number; max: number; applying: number; cooldown: number };
