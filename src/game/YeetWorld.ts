@@ -617,7 +617,9 @@ export class YeetWorld implements World {
     this.grenadeGuide.update(this.sim, pl, aiming, dt);
     this.drawDummies(dt);
     this.drawOthers(dt);
-    this.body.setOperator(this.link?.profiles[this.link.slot]?.operator ?? localProfile().operator);
+    const myOperator = this.link?.profiles[this.link.slot]?.operator ?? localProfile().operator;
+    this.body.setOperator(myOperator);
+    if (!this.editingFirstPerson) this.vm.setOperator(myOperator); // the grip editor fits the code hands
     this.others.forEach((op, i) => { const profile = this.link?.profiles[i]; if (profile) op.setOperator(profile.operator); });
     if (pl.swallowed) { this.vm.root.visible = false; this.body.root.visible = false; }
     this.drawBalls();

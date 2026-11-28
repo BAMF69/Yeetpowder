@@ -18,6 +18,8 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // Updated : 2026-11-21 with Claude (Opus 5.5, claude-opus-5-5): arms, legs and per-gun recoil poses (playtest)
 //           2026-11-22 with Claude (Opus 5.5, claude-opus-5-5): art pass 2 (navy sleeves, gloves, gun models)
+//           2026-11-28 with Claude (Opus 5.5, claude-opus-5-5): setOperator: the chosen operator's own arms and legs
+//           (firstPersonSkin.ts) over the code-built ones, which still carry the poses
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
@@ -29,6 +31,9 @@ import { buildWeapon, hasWeaponArt } from "./gunModels";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { buildHealthPack } from "./healthPack";
+import { FirstPersonSkin } from "./firstPersonSkin";
+import { loadOperatorArt, operatorArtEnabled } from "./operatorArt";
+import { OPERATOR_MODELS, OPERATORS, type OperatorId } from "../../net/profile";
 
 // ---- Tunables (presentation) --------------------------------------------------
 /** Sleeve radius at the wrist and at the shoulder (a tapered six-sided tube: the GDD's faceted N64 look). */
@@ -179,6 +184,11 @@ export class Viewmodel {
   private readonly editorRotation = new THREE.Quaternion();
   private readonly editorEuler = new THREE.Euler();
   private readonly editorWrist = new THREE.Vector3();
+  /** The operator whose arms and legs show (setOperator), the one whose art was last asked for, and its skin. */
+  private operator: OperatorId | null = null;
+  private requestedOperator: OperatorId | null = null;
+  private skin: FirstPersonSkin | null = null;
+  private disposed = false;
 
   constructor() {
     const suit = this.bank.paint("navy");
@@ -332,7 +342,8 @@ export class Viewmodel {
     this.aim = Math.max(0, Math.min(1, a));
   }
 
-  setEditorGrip(grip: GripAdjustment): void {
+  /** A grip editor's fit for the current gun; null goes back to the game's own hold (the Animation Lab toggles it). */
+  setEditorGrip(grip: GripAdjustment | null): void {
     this.editorGrip = grip;
   }
 
@@ -344,6 +355,39 @@ export class Viewmodel {
     for (const glove of [this.gloveR, this.pistolGlove, this.gloveL]) {
       (glove.children[glove.children.length - 1] as THREE.Mesh).material = suit;
     }
+  }
+
+  /**
+   * Wear this operator's arms and legs (its model, loaded once and shared with the third-person body). The colour
+   * operators wear the default model tinted, as in third person. Without art (?noart) the code arms stay.
+   */
+  setOperator(id: OperatorId): void {
+    this.operator = id;
+    this.requestSkin();
+  }
+
+  private requestSkin(): void {
+    const id = this.operator;
+    if (!id || this.requestedOperator === id || !operatorArtEnabled()) return;
+    this.requestedOperator = id;
+    void loadOperatorArt(id).then((source) => {
+      if (this.disposed || this.operator !== id) return;
+      const tint = OPERATOR_MODELS[id] ? null : new THREE.Color(OPERATORS[id].color);
+      const skin = source ? new FirstPersonSkin(source, tint) : null;
+      this.useSkin(skin?.ok ? skin : null);
+      if (skin && !skin.ok) skin.dispose();
+    });
+  }
+
+  private useSkin(skin: FirstPersonSkin | null): void {
+    this.skin?.dispose();
+    this.skin = skin;
+    if (skin) this.root.add(skin.root);
+    // the code meshes hide, their groups stay: they still carry the poses the skin follows
+    const show = !skin;
+    this.sleeveR.visible = this.sleeveL.visible = show;
+    for (const glove of [this.gloveR, this.pistolGlove, this.gloveL]) for (const m of glove.children) m.visible = show;
+    for (const leg of this.legs) for (const m of leg.children) m.visible = show;
   }
 
   resetEditorMotion(): void {
@@ -527,9 +571,20 @@ export class Viewmodel {
     if (this.treating) { this.armR.visible = this.armL.visible = this.gloveL.visible = false; this.flash.visible = false; }
     this.medkit.visible = this.treating;
     this.medkit.rotation.z = this.treating ? Math.sin(this.time * 5) * 0.03 : 0;
+    this.requestSkin(); // art switched on after setOperator (the world loads it after making the view)
+    if (this.skin) {
+      const right = this.pistolGlove.visible ? this.pistolGlove : this.gloveR;
+      this.skin.update({
+        right: { visible: this.armR.visible && (this.gloveR.visible || this.pistolGlove.visible), shoulder: this.armR, glove: right },
+        left: { visible: this.armL.visible && this.gloveL.visible, shoulder: this.armL, glove: this.gloveL },
+        legs: { visible: this.hips.visible, hips: this.hips, legs: this.legs },
+      });
+    }
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.skin?.dispose();
     this.bank.dispose();
     for (const m of this.flashMats) m.dispose();
   }

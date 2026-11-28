@@ -16,8 +16,8 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 /// <reference types="node" />
-import { existsSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import { defineConfig, type Plugin } from "vite";
@@ -67,9 +67,41 @@ function dotworkManifests(): Plugin {
   };
 }
 
+/**
+ * Animation Lab (animation-lab.html, dev server only): serves the animation .glb files from a folder outside the
+ * repo, so new Mixamo exports show up in the lab without being copied in. YEET_LAB_ANIMATIONS picks the folder
+ * (default: ../animations, next to this checkout). GET /lab-animations/index.json lists them; GET
+ * /lab-animations/<file>.glb sends one (only names from that listing: no paths).
+ */
+function labAnimations(): Plugin {
+  const dir = resolve(process.env.YEET_LAB_ANIMATIONS ?? fileURLToPath(new URL("../animations/", import.meta.url)));
+  const list = () => existsSync(dir)
+    ? readdirSync(dir).filter((f) => f.toLowerCase().endsWith(".glb")).sort()
+      .map((f) => ({ file: f, size: statSync(join(dir, f)).size, modified: statSync(join(dir, f)).mtimeMs }))
+    : [];
+  return {
+    name: "lab-animations",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/lab-animations/", (req, res, next) => {
+        const name = decodeURIComponent((req.url ?? "").split("?")[0].replace(/^\/+/, ""));
+        if (name === "index.json") {
+          res.setHeader("Content-Type", "application/json");
+          res.setHeader("Cache-Control", "no-store");
+          res.end(JSON.stringify({ folder: dir, files: list() }));
+          return;
+        }
+        if (!list().some((f) => f.file === name)) return next();
+        res.setHeader("Content-Type", "model/gltf-binary");
+        createReadStream(join(dir, name)).pipe(res);
+      });
+    },
+  };
+}
+
 export default defineConfig({
   base: "./",
-  plugins: [uiAssets(), dotworkManifests(), ...(HTTPS ? [basicSsl({ name: "yeetpowder-duel" })] : [])],
+  plugins: [uiAssets(), dotworkManifests(), labAnimations(), ...(HTTPS ? [basicSsl({ name: "yeetpowder-duel" })] : [])],
   build: {
     outDir: "dist",
     assetsInlineLimit: 0, // keep game assets as files (easier to cache and to audit)

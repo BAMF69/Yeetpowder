@@ -195,6 +195,7 @@ export class ArenaWorld implements World {
       if (p.sharkT > 0 || p.swallowed) followCamera(c, this.sim.arena, new THREE.Vector3(p.pos.x, p.pos.y + 1, p.pos.z), new THREE.Vector3(8, 4, 8));
       this.guides[i].update(this.sim, p, !!this.pending[i]?.input.aiming, dt);
       const gun = this.guns[i];
+      gun.setOperator(this.profile(i).operator);
       if (this.shownWeapons[i] !== p.weapon) { gun.show(p.weapon); this.shownWeapons[i] = p.weapon; }
       gun.setAim(this.pending[i]?.input.aiming ? 1 : 0);
       gun.setTreatment(p.healing > 0);
