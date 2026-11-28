@@ -427,6 +427,8 @@ export const TUNING = {
     decideEvery: 0.1, // s between decisions (aim and steering run every step)
     sightRange: 60, // m
     eyeMemory: 3, // s it keeps hunting where it last saw you
+    gatlingRange: 35, // m: goes for the Gatling pickup only from this close (tablet playtest 2026-11-28: from anywhere,
+    //                   it pulled every bot into the Industrial warehouse)
     probe: 1.6, // m: wall check ahead when steering
     ranges: { shotgun: 8, pistol: 22 }, // m: the Boomstick inside 8, the Pea Pistol to 22, the Spin Doctor past that
     hold: { shotgun: 5, pistol: 12, sniper: 24, copter: 10 }, // m it tries to keep from its target, per gun

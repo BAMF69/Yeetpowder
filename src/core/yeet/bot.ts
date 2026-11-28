@@ -319,7 +319,8 @@ export class BotBrain {
   private decide(sim: YeetSim, pl: PlayerState, visible: boolean, dist: number, now: number): void {
     const k = this.k;
     const hp = pl.hp / this.t.player.hp;
-    const gatling = sim.pickups.find((p) => p.weapon === "copter" && !p.taken);
+    const gatling = sim.pickups.find((p) => p.weapon === "copter" && !p.taken
+      && Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z) <= this.t.bot.gatlingRange);
     if (k.retreatHp > 0 && hp < k.retreatHp && visible && dist < 12) this.state = "retreat";
     else if (k.gatling && gatling && !pl.owned.includes("copter") && (!visible || dist > 16)) this.state = "gun";
     else if (visible) this.state = "engage";
@@ -377,7 +378,9 @@ export class BotBrain {
     if (this.lastSeen && now - this.lastSeen.t < this.t.bot.eyeMemory) return this.lastSeen.pos;
     // nothing to chase: roam between the places a player would check (spawns, pickups, the middle)
     if (!this.roam || now > this.roamUntil || Math.hypot(this.roam.x - pl.pos.x, this.roam.z - pl.pos.z) < 2) {
-      const spots: Vec3[] = [v3(0, 0, 0), ...(sim.level.spawns ?? [sim.level.spawn]), ...sim.pickups.map((p) => p.pos)];
+      // level roam spots count three times: they exist to pull bots into areas the spawns and pickups leave empty
+      const roam = sim.level.roam ?? [];
+      const spots: Vec3[] = [v3(0, 0, 0), ...(sim.level.spawns ?? [sim.level.spawn]), ...sim.pickups.map((p) => p.pos), ...roam, ...roam, ...roam];
       this.roam = spots[Math.floor(this.rand() * spots.length) % spots.length];
       this.roamUntil = now + 4 + this.rand() * 3;
     }

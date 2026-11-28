@@ -86,6 +86,8 @@ export function industrialPartyLevel(): Level {
       painted(box(34, 3, -35, 46, 6, -30), "container"),
     ], dummySpawns: [v(-50, 4.4, -36), v(-40, 4.4, 36), v(-32.5, 4.4, 0), v(-14, 0, 12),
       v(20, 3, -2), v(20, 3, 20), v(48, 0, 2)] },
+    // the yard's three painted lanes: bots roam out here too, not only to the warehouse spawns and pickups
+    roam: [15, 30, 45].flatMap((x) => [-22, 0, 22].map((z) => v(x, 0, z))),
     spawn: spawns[0], spawnYaw: facing(spawns[0]), spawns, spawnYaws: spawns.map((p) => facing(p)),
     startWeapons: ["pistol", "shotgun"],
     pickups: [

@@ -141,6 +141,7 @@ export function industrialLevel(): Level {
       ],
       dummySpawns: [v(20, 0, 1.5), v(14, 0, 7), v(29, 0, -9), v(-20, 4.4, -18), v(-10, 0, 9), v(23.5, 3, 11.3), v(7, 0, 14)],
     },
+    roam: [v(8, 0, 0), v(18, 0, -10), v(18, 0, 10), v(28, 0, 0)], // the yard (bots wander out of the hall too)
     spawn: p1, spawnYaw: facing(p1, p2),
     spawns: [p1, p2], spawnYaws: [facing(p1, p2), facing(p2, p1)],
     startWeapons: ["pistol", "shotgun"],
