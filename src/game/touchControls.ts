@@ -128,6 +128,7 @@ export class TouchControls {
   private slash = false;
   /** The hold move is on in the sim (stance or hook), and the Slash finger has lifted: still held. */
   private latched = false;
+  private fireBtn: HTMLElement | null = null;
   private holdActive = false;
   /** The finger whose tap ended the latch: its lift does nothing. */
   private unlatchId = -1;
@@ -180,7 +181,7 @@ export class TouchControls {
     });
 
     // buttons (added after the zones, so they sit on top)
-    const fire = this.button("yt-fire", "FIRE", (e) => {
+    const fire = this.fireBtn = this.button("yt-fire", "FIRE", (e) => {
       this.fireIds.add(e.pointerId);
       this.firePressed = true;
       this.lookers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -264,6 +265,8 @@ export class TouchControls {
 
   /** Everything since the last call; one-shot presses reset. */
   take(): TouchFrame {
+    // FIRE looks pressed whenever any finger fires: the Gatling also fires from the right half (tablet playtest 2026-11-28)
+    this.fireBtn?.classList.toggle("down", this.fireIds.size > 0);
     const scale = TUNING.touch.lookScale * this.settings.look;
     const g = this.gyro.running ? this.gyro.take() : { yaw: 0, pitch: 0 };
     const gs = TUNING.touch.gyro * this.settings.gyroSpeed;
