@@ -101,7 +101,7 @@ export interface MoveStep {
 }
 
 export interface ShakeMove {
-  name: "cartwheel" | "flip-reap" | "backflip-reap" | "yeetreap" | "slash-lunge" | "dash-ultraslash";
+  name: "cartwheel" | "flip-reap" | "backflip-reap" | "yeetreap" | "slash-lunge" | "dash-ultraslash" | "grenade-flip";
   steps: MoveStep[];
   /** Look goal for every step that has none of its own. */
   look?: LookGoal;
