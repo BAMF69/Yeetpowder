@@ -59,8 +59,11 @@
 - Done on menu-remaster: online PLAY fallback, auto quality and adaptive resolution, grenade first-landing guide,
   Spin Doctor leaves aim, softer touch Gatling, FIRE pressed state, easier shakes, Kaboomerax grenade flip, bonk
   damage, Industrial bots outdoors, Blast Zone panels, respawn operator picker. 602 tests; smoke and pseudo pass.
-- Waiting on Elaina: destruction (works on desktop; what did the tablet show, which mode?), Junkyard glitch recheck,
-  PLAY code/QR on real internet, and whether the tablet now runs smoothly.
+- Merged main (PR #11/#12: Blast Zone HUD, scenery, machine blasts, swimming, Kaboomerax) into menu-remaster.
+  Earlier screenshots on this branch predate that merge (old HUD and props); retaken with real art afterwards.
+  Fixed after merging: scenery wrecks never swapped in room matches (stale explosive objects). 681 tests; smoke
+  menus and pseudo drives pass. Run `git lfs pull` after checkout: the new scenery models are LFS.
+- Waiting on Elaina: Junkyard glitch recheck, PLAY code/QR on real internet, whether the tablet runs smoothly.
 
 ## Next step (specific, first action)
 - Elaina plays the new menus on a phone and a laptop and dies a few times: is the respawn wait right, are any

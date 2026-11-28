@@ -44,11 +44,11 @@ Metrics (deaths per section, time to first success, quits): not recorded.
 Implementation outcomes (branch menu-remaster, 2026-11-28):
 - PLAY without a match server now hosts a browser room (Quick Play rules) with code and QR; offline only if that fails. Not verifiable here (no PeerJS broker from the container).
 - Performance: core/quality.ts. Touch and small devices start Low (1x pixels, no antialias, no shadows) and the resolution adapts to frame time. Not measured on the tablet.
-- Destruction: reproduced on desktop in an offline Industrial bots match. The truck and all nine explosives squash and char as designed (captures/progress/wreck-before/after). Mixers are decoration, not explosives. Open: ask what was seen and in which mode.
+- Destruction: confirmed and fixed after merging main (which added machine explosives and wreck/scrap models). SceneryViews held stale explosive objects once room snapshots replaced them, so in every room match (online, browser-hosted, offline bots) the models never swapped. Fixed: 16/16 wreck, 9 swap to wreck/scrap models (captures/progress/wreck-before/after, real art).
 - Junkyard: lane paint lifted 4 cm with a depth bias; no glitch reproduces in software rendering. Recheck on the tablet.
 - Grenade guide shows only the first landing (0.6 m marker). Spin Doctor's aimed shot ends aiming. Touch Gatling copterTurn 0.6 -> 0.35, wobble 0.35 -> 0.2. FIRE lights whenever any finger fires. Shake threshold 13 -> 8.7 (old 1.5x is the new normal; top setting 2x that). Kaboomerax shake = grenade flip.
 - Bonks hurt: 10 + 1.5 per m/s over the bonk speed, max 40; a bonk KO is credited to the launcher.
-- Industrial bots: yard share after the first 20 s, 14% -> 30% (Party) and 44% -> 65% (duel), via level roam spots and a Gatling range.
+- Industrial bots: on main's reworked layout, yard share after the first 20 s goes from 7% to 24% (Party) with TUNING.bot.gatlingRange alone. Roam spots were tried and removed (they lowered it to 17%); the duel layout was already ~65%.
 - Pause menu, room card and results, Tab scoreboards, couch toolbar and kill banner, and Yeet of the match now use the Blast Zone look; the respawn portrait opens the full operator picker.
 
 ## Solo Party playtest
