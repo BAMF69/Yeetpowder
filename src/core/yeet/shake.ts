@@ -175,6 +175,18 @@ export function planShakeMove(weapon: WeaponId, dir: ShakeDir, ctx: ShakeContext
       ],
     };
   }
+  if (weapon === "axe") {
+    // Kaboomerax (Rocket Axe): any shake is the grenade flip, the grenade slash (F held + Fire): a cleave, a front flip
+    // forward and a grenade fired out behind you. Tablet playtest 2026-11-28.
+    return {
+      name: "grenade-flip",
+      lockOn: s.lockOn,
+      steps: [
+        { hold: { slashHeld: true }, min: step },
+        { press: { firePressed: true }, hold: { slashHeld: true }, min: step },
+      ],
+    };
+  }
   return null;
 }
 
