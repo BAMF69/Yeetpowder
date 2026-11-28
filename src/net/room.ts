@@ -50,6 +50,8 @@ export class Room {
   readonly legacy: boolean;
   private recorder = new HighlightRecorder();
   private replaySent = false;
+  /** TV couch: the owner pressed START, so the match may begin without every seat filled (begin()). */
+  private startAsked = false;
 
   constructor(readonly code: string, options?: Partial<RoomOptions>) {
     this.legacy = options === undefined;
@@ -99,6 +101,21 @@ export class Room {
     return slot;
   }
 
+  /**
+   * TV couch (ADR 0010): seats fill one phone at a time, so a room without bots cannot wait for every seat. The
+   * owner starts the match once at least two players are in; until then everyone warms up.
+   */
+  begin(slot: number): void {
+    if (slot !== this.owner || this.match.phase !== "waiting") return;
+    if (this.present.filter(Boolean).length < 2 && !this.options.botFill) return;
+    this.startAsked = true;
+  }
+
+  /** What a seat is holding down right now (the TV draws each player's aim zoom and grenade guide from it). */
+  heldInput(slot: number): YeetInput {
+    return this.last[slot] ? heldOf(this.last[slot]) : NO_INPUT;
+  }
+
   /** A seated human renames or swaps operator; the next snapshot's roster carries it to everyone. */
   setProfile(slot: number, profile: unknown): void {
     if (slot < 0 || slot >= this.present.length || !this.present[slot] || !profile || typeof profile !== "object") return;
@@ -141,7 +158,7 @@ export class Room {
       return;
     }
     const active = this.active;
-    if (this.match.phase === "waiting" && active.filter(Boolean).length >= 2 && !this.empty && (this.options.botFill || this.full)) {
+    if (this.match.phase === "waiting" && active.filter(Boolean).length >= 2 && !this.empty && (this.options.botFill || this.full || this.startAsked)) {
       if (!this.legacy && !this.options.botFill) {
         // Waiting players can warm up; scores, pickups and health start fresh once all human seats fill.
         this.sim.importState(new YeetSim(TUNING, roomLevel(this.options), this.options.capacity).exportState());
@@ -210,7 +227,7 @@ export class Room {
     this.match.phase = "waiting"; this.match.elapsed = 0; this.match.remaining = this.options.minutes * 60;
     this.match.winners = []; this.match.lives.fill(this.options.lives); this.startedAt = null; this.events = [];
     delete this.match.nextRoundIn;
-    this.recorder = new HighlightRecorder(); this.replaySent = false;
+    this.recorder = new HighlightRecorder(); this.replaySent = false; this.startAsked = false;
     for (let s = 0; s < this.present.length; s++) {
       this.queues[s].length = 0;
       this.last[s] = { ...NO_INPUT, seq: this.acks[s], dYaw: 0, dPitch: 0 };

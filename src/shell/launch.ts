@@ -10,12 +10,15 @@
 // ---------------------------------------------------------------------------
 import type { Shell } from "./app";
 import { connectParty, prepareParty, localParty } from "../game/net/partySession";
-import { prepareCouch } from "../game/couchSetup";
+import { prepareCouch, prepareTv } from "../game/couchSetup";
+import { preparePad } from "../game/PadWorld";
+import { castTv } from "../game/net/tvCast";
+import { encodeTvOptions, tvOptions } from "../net/tvCouch";
 import { roomOptions, type RoomOptions } from "../net/roomOptions";
 import type { ClientMsg } from "../net/protocol";
 import { Log } from "../core/log";
 
-export type RoomKind = "quick" | "create" | "join" | "couch" | "spectate" | "solo";
+export type RoomKind = "quick" | "create" | "join" | "couch" | "spectate" | "solo" | "tv";
 export type LaunchResult = { ok: true } | { ok: false; reason: string };
 
 export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMsg, signal: AbortSignal,
@@ -33,6 +36,12 @@ export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMs
     shell.worldOption = "couch"; shell.startGame("main");
     return { ok: true };
   }
+  if (kind === "tv" && request.t === "create") {
+    // this screen is the TV: it hosts the room and shows the join QR (ADR 0010)
+    prepareTv({ tv: true, options: tvOptions(request.options) });
+    shell.worldOption = "tv"; shell.startGame("main");
+    return { ok: true };
+  }
   try {
     const session = await connectParty(request, signal, shell.params.has("offline"));
     if (signal.aborted) { session.close(); return { ok: false, reason: "" }; }
@@ -44,6 +53,28 @@ export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMs
   } catch (error) {
     if (signal.aborted) return { ok: false, reason: "" };
     return { ok: false, reason: error instanceof Error ? error.message : shell.i18n.t("room.failed") };
+  }
+}
+
+/** The TV page's link for these options (cast receivers open it; ?local-link carries over for tests). */
+export function tvPageLink(options: Partial<RoomOptions>, local = false): string {
+  return `${location.origin}${location.pathname}?tv&o=${encodeTvOptions(tvOptions(options))}${local ? "&local-link" : ""}`;
+}
+
+/**
+ * A phone's "Play on TV" with casting, pseudocode:
+ *   cast the TV page with these options -> the TV opens the room and reports its code -> this phone joins it as
+ *   the first controller (the captain). Any failure returns its reason; the menu then offers the link instead.
+ */
+export async function castToTv(shell: Shell, options: Partial<RoomOptions>, signal: AbortSignal): Promise<LaunchResult> {
+  try {
+    const code = await castTv(tvPageLink(options), signal);
+    if (signal.aborted) return { ok: false, reason: "" };
+    Log.info("net", `TV_CAST_JOINING ${code}`);
+    preparePad(code); shell.startGame("main");
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, reason: signal.aborted ? "" : error instanceof Error ? error.message : String(error) };
   }
 }
 

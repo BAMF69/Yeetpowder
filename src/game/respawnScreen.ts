@@ -256,7 +256,8 @@ export class CouchRespawnBadge {
   private shownOp = "";
   private readonly face: HTMLElement;
 
-  constructor(parent: HTMLElement, private readonly i18n: I18n) {
+  /** `hint`: the line under the ring (default: the pad's A / LB RB; a TV couch view says SPAWN on your phone). */
+  constructor(parent: HTMLElement, private readonly i18n: I18n, hint?: string) {
     this.root.hidden = true;
     this.killer = div("rs-yeeted", this.root);
     const ns = "http://www.w3.org/2000/svg";
@@ -273,7 +274,7 @@ export class CouchRespawnBadge {
     wrap.append(svg, this.face);
     this.opPic = div("rs-couchpic", this.root);
     this.op = div("rs-opname", this.root);
-    div("rs-hints rs-couchhint", this.root, `A · ${i18n.t("mk.spawn")}   LB RB · ${i18n.t("mk.operator")}`);
+    div("rs-hints rs-couchhint", this.root, hint ?? `A · ${i18n.t("mk.spawn")}   LB RB · ${i18n.t("mk.operator")}`);
     parent.append(this.root);
   }
 

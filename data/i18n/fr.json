@@ -281,5 +281,11 @@
  "mk.yeeted": "T'a éjecté",
  "mk.leave": "Quitter",
  "mk.first_to": "Premier à {n}",
- "mk.quick_status": "Des bots comblent les places"
+ "mk.quick_status": "Des bots comblent les places",
+ "mk.tv": "Télé",
+ "mk.tv_sub": "Les téléphones rejoignent",
+ "mk.on_phone": "sur ton téléphone",
+ "mk.tv_open": "Sur le navigateur de la télé, ou un portable branché à la télé, ouvre :",
+ "mk.tv_scan": "Puis vise le code affiché sur la télé avec l'appareil photo du téléphone. Chaque téléphone qui le scanne rejoint, et la télé se partage jusqu'à 4 joueurs.",
+ "mk.tv_here": "Cet écran"
 }

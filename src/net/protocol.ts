@@ -38,6 +38,8 @@ export type ClientMsg =
   | { t: "quick"; profile?: PlayerProfile }
   | { t: "next" }
   | { t: "rematch" }
+  /** TV couch: the owner starts a waiting match once two or more players are in (Room.begin). */
+  | { t: "start" }
   | { t: "leave" }
   /** Change your name or operator mid-match (the respawn screen, the pause menu). Sanitised by the room. */
   | { t: "profile"; profile: PlayerProfile }

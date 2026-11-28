@@ -269,6 +269,10 @@ export class Shell {
         this.push(screens.iconMenus.quickScreen(this));
       } else if (this.params.has("online") && this.params.has("room")) {
         this.push(screens.iconMenus.joinScreen(this, this.params.has("spectate")));
+      } else if (this.params.has("pad") || (this.params.has("tv") && this.params.has("o"))) {
+        this.startGame("main"); // a phone joining a TV (?pad=CODE), or a cast TV page (?tv&o=...): ADR 0010
+      } else if (this.params.has("tv")) {
+        this.push(screens.iconMenus.roomSetup(this, "tv")); // a TV or laptop browser: set up the room with the remote
       } else if (this.params.has("couch") && !this.params.has("play")) {
         this.push(screens.iconMenus.couchHub(this));
       } else if (this.params.has("make-room")) {

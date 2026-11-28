@@ -1,0 +1,56 @@
+# ADR 0010: TV couch, phones as controllers
+
+- **Status:** Accepted (Elaina, 2026-11-28: "controller only" phones, the TV page hosts the room); first build the
+  same day. Not yet played on real phones, a real TV or a cast device.
+
+## Context
+Couch mode (ADR 0006) needed one computer with a keyboard and gamepads, and its split views had plain text cards
+instead of the Blast Zone HUD (ADR 0009 named restyling it as separate work). Elaina asked for couch on mobile:
+send the game to a TV, show a QR code so others can join, and switch to 2, 3 or 4 player split screen
+automatically as players join.
+
+## Decision
+- **The TV page hosts the room.** `ArenaWorld` in TV mode owns the authoritative `Room` and steps it. `TvHost`
+  (`src/game/net/tvHost.ts`) registers a room code on the PeerJS broker (as browser-hosted invite rooms do, ADR
+  0004), accepts phones as players, passes their inputs in and broadcasts every snapshot the TV takes. Each input
+  makes one hop (phone to TV), and the TV draws the exact room state with no interpolation. Trade-off: if the TV page
+  closes, the game ends.
+- **Phones are controllers only** (`src/game/PadWorld.ts`): the existing touch controls, plus the phone's own
+  health, ammo, weapon chip, picker and strip (the Blast Zone HUD with no crosshair or scope). There is no 3D view on
+  the phone. A card shows P1-P4 in the seat colour, which TV view is yours ("TOP RIGHT"), and the buttons the
+  moment needs: START (captain), REMATCH (captain), SPAWN and operator arrows while knocked out. Hits buzz the phone.
+  Pausing or hiding the page sends an empty input first, because the room repeats a seat's last held input.
+- **Seats and views** (`src/net/tvCouch.ts`, tested): at most four phones. Views follow slot order: 1 full screen,
+  2 stacked, 3 or 4 in a 2x2 grid. A phone that leaves frees its view, the rest close up, and a bot takes the seat
+  back if bots are on. Without bots the room warms up until the **captain** (the first seat, `Room.owner`) presses
+  START with two or more phones in (`Room.begin`). With bots the match runs at once and phones replace bots.
+- **Getting the TV page up:** Couch -> TV -> room setup -> GO.
+  - On a desktop or TV browser (no touch), that screen becomes the TV.
+  - On a phone whose browser has the Presentation API, it casts `?tv&o=<options>`. The cast page reports its code
+    back over the presentation connection (`tvCast.ts`), and the phone joins as captain.
+  - On any other phone, a screen says to open `<host>/?tv` on the TV's browser (or a laptop on HDMI) and scan its
+    code, or to use "This screen" as the TV (with OS screen mirroring).
+  - `?tv` alone opens the TV room setup, which works with a TV remote's arrow keys (spatial nav); `?pad=CODE` is
+    what the QR code opens.
+- **The join card** (`arenaOverlay.ts`): a big QR, code and link before anyone joins; then a small card in the free
+  spot of the layout (top right, the middle of the divider, the empty fourth quadrant); hidden when full. The QR is
+  drawn in the page (qrcode-generator, already used, ADR 0004).
+- **Per-view Blast Zone HUD:** `YeetHud` gains a `split` mode. It is positioned in its view, uses container-query
+  units instead of vw/vh, has no hint or "Click to play", and scales by view count (`HUD_TUNING.split`), with a seat
+  name chip in the corner. Events reach only the views involved: the shooter's view gets the hit marker, the
+  target's view the damage wedge, and the killer's view the KNOCKOUT stamp. Local couch and TV share all of this.
+  The match bar, scoreboard and results use the same gunmetal and cream look.
+- **Aim zoom per view:** each view lerps to the weapon's aim fov like single player does. `splitFov` caps a very
+  wide view (two players stacked on a 16:9 TV, about 3.5:1) at 110 degrees horizontal instead of a fish-eye.
+- **Snapshots every SNAP_EVERY steps** (not every step) on couch and TV. Events reach the views at most 33 ms late,
+  and the phones get the same snapshot.
+- **Tests without the internet:** `?local-link` swaps PeerJS for a BroadcastChannel between tabs of one browser
+  (`localLink.ts`). It is a debug and test path only. `node tools/test_tv_browser.mjs` drives a TV page and five
+  phone pages through it.
+
+## Consequences
+- No new dependencies or assets.
+- Not verified: casting on a real Chromecast or cast-capable TV (whether its receiver runs a WebRTC page), smart-TV
+  browser performance with four views of the Party maps, real phone touch feel through the TV, input latency over
+  home Wi-Fi, and networks that block direct WebRTC (there is still no relay server, ADR 0004).
+- Local gamepads on the TV page and mixing pads with phones are not in this build (parking lot).

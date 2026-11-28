@@ -2,7 +2,8 @@
 // iconMenus.ts
 // Purpose : The icon-first front end (approved mockup docs/mockups/menu-redesign.html, Elaina 2026-11-26): the
 //           six-choice home screen and its submenus. Home: PLAY · Party · Solo · Couch · Settings · Operator.
-//           Party: Make · Join · Watch. Solo: Bots · Duel · Fight Back · Sandbox. Couch: 2 · 3 · 4 players.
+//           Party: Make · Join · Watch. Solo: Bots · Duel · Fight Back · Sandbox. Couch: 2 · 3 · 4 players · TV
+//           (phones join a TV by QR code, ADR 0010).
 //           Settings: Sound · Controls · Display · Access · Language · Credits. No screen offers more than six.
 // Usage   : shell.reset(iconMenus.home(shell))   (screens.menu() forwards here)
 // Notes   : Browser only (DOM). Built from menuKit.ts; every word goes through tl(). Room rules live in
@@ -16,7 +17,9 @@ import { GAME_NAME } from "./meta";
 import { icon, mapScene } from "./icons";
 import { GridMenu, sr, bar, chip, goButton, group, pick, pictureTile, stepper, tile, toggle } from "./menuKit";
 import { el, tl, val } from "./ui";
-import { launchRoom, type RoomKind } from "./launch";
+import { castToTv, launchRoom, type RoomKind } from "./launch";
+import { canCast } from "../game/net/tvCast";
+import type { RoomOptions } from "../net/roomOptions";
 import { settingsScreen } from "./settingsScreen";
 import { TABS } from "./settingsScreen";
 import { creditsScreen, title } from "./screens";
@@ -156,7 +159,7 @@ export function soloHub(shell: Shell): Screen {
 export function couchHub(shell: Shell): Screen {
   return mkScreen("couch", (root, m) => {
     const head = bar(m, shell.i18n, "mk.couch", () => shell.back());
-    const grid = el("div", "mk-grid mk-cols-3");
+    const grid = el("div", "mk-grid mk-cols-4");
     for (const n of [2, 3, 4]) {
       const t = tile(m, shell.i18n, { id: `couch-${n}`, label: `mk.n${n}`, sub: "mk.split", accept: () => shell.push(roomSetup(shell, "couch", n)) });
       const pads = el("span", "mk-pads");
@@ -165,8 +168,36 @@ export function couchHub(shell: Shell): Screen {
       t.el.querySelector(".mk-word")!.classList.add("mk-bignum");
       grid.append(t.el);
     }
+    // TV (ADR 0010): this screen, a cast TV or a TV browser hosts; phones scan in and the screen splits as they join
+    grid.append(tile(m, shell.i18n, { id: "couch-tv", icon: "screen", label: "mk.tv", sub: "mk.tv_sub", accept: () => shell.push(roomSetup(shell, "tv")) }).el);
     root.append(head.el, grid);
   }, { cancel: () => shell.back() });
+}
+
+/** A finger is the main pointer: this device is a phone or tablet, so it should be a controller, not the TV. */
+const isPhone = (): boolean => !!window.matchMedia?.("(pointer: coarse)").matches;
+
+/**
+ * A phone that cannot cast (or whose cast failed): how to get the game on the TV, pseudocode:
+ *   open the short link on the TV's browser (or a laptop on HDMI) -> scan the TV's code with this phone
+ *   or: "This screen is the TV" (mirror this phone's screen with the system's Cast / AirPlay)
+ */
+export function tvConnect(shell: Shell, options: Partial<RoomOptions>, reason = ""): Screen {
+  const i = shell.i18n;
+  const controller = new AbortController();
+  return mkScreen("tv-connect", (root, m) => {
+    const head = bar(m, i, "mk.tv", () => shell.back());
+    const body = el("div", "mk-group");
+    body.style.cssText = "flex:1;justify-content:center;align-items:center;gap:1em;text-align:center";
+    const link = el("div", "mk-bignum");
+    link.textContent = `${location.host}${location.pathname.replace(/\/$/, "")}/?tv`;
+    link.style.cssText = "font-size:clamp(22px,6vw,52px);word-break:break-all";
+    body.append(tl(i, "mk.tv_open", "mk-status", {}, "div"), link, tl(i, "mk.tv_scan", "mk-status", {}, "div"));
+    const here = goButton(m, i, "mk.tv_here", "screen", () => void launchRoom(shell, "tv", { t: "create", options }, controller.signal));
+    body.append(here.el);
+    if (reason) body.append(val(reason, "mk-status", "room.status"));
+    root.append(head.el, body);
+  }, { cancel: () => shell.back(), leave: () => controller.abort() });
 }
 
 export function settingsHub(shell: Shell): Screen {
@@ -190,22 +221,30 @@ export function duelSetup(shell: Shell): Screen {
 }
 
 // ---- room setup (Make a room, Bots, Couch) ------------------------------------------------------------------
-type SetupKind = "create" | "solo" | "couch";
+type SetupKind = "create" | "solo" | "couch" | "tv";
 
 export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2): Screen {
   const i = shell.i18n;
   let draft: Draft = kind === "solo" ? { ...DEFAULT_DRAFT, family: "coliseum", capacity: 6, botSkill: "mixed" }
-    : kind === "couch" ? { ...DEFAULT_DRAFT, family: "coliseum" } : { ...DEFAULT_DRAFT };
+    : kind === "couch" || kind === "tv" ? { ...DEFAULT_DRAFT, family: "coliseum", botFill: kind === "couch" ? DEFAULT_DRAFT.botFill : false } : { ...DEFAULT_DRAFT };
   let keyboard = true;
   let status = "";
   const controller = new AbortController();
   let busy = false, handedOff = false;
-  const titleKey = kind === "create" ? "mk.make_room" : kind === "solo" ? "mk.bots" : "mk.couch";
+  const titleKey = kind === "create" ? "mk.make_room" : kind === "solo" ? "mk.bots" : kind === "tv" ? "mk.tv" : "mk.couch";
 
   const go = async () => {
     if (busy) return;
     busy = true; status = i.t("room.connecting"); s.render?.();
     const options = draftOptions(draft);
+    if (kind === "tv" && isPhone()) {
+      // a phone is a controller: cast the TV page where the browser can, else explain how to open it on the TV
+      const cast = canCast() ? await castToTv(shell, options, controller.signal) : { ok: false as const, reason: "" };
+      if (cast.ok) { handedOff = true; return; }
+      busy = false; status = ""; s.render?.();
+      if (!controller.signal.aborted) shell.push(tvConnect(shell, options, cast.reason));
+      return;
+    }
     const result = await launchRoom(shell, kind as RoomKind, { t: "create", options }, controller.signal,
       kind === "couch" ? { players: couchPlayers, keyboard } : undefined);
     if (result.ok) { handedOff = true; return; }
@@ -274,6 +313,7 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2): Scre
       // couch capacity: just the players, or a full eight with bots
       draft.capacity = draft.botFill ? 8 : couchPlayers;
     }
+    if (kind === "tv") draft.capacity = draft.botFill ? 8 : 4; // four phones; bots fill to eight and give way
     opts.append(switches);
     if (status) opts.append(val(status, "mk-status", "room.status"));
     layout.append(maps, opts);

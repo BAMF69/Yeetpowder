@@ -22,12 +22,12 @@ import { makeCode, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } f
 import { Room } from "../../net/room";
 import type { NetStatus, Transport } from "./transport";
 
-const PREFIX = "yeetpowder-v1-";
-const CONNECT = { reliable: true, serialization: "raw" } as const;
+export const PREFIX = "yeetpowder-v1-";
+export const CONNECT = { reliable: true, serialization: "raw" } as const;
 const STEP_MS = TUNING.step * 1000;
 const MAX_STEPS_PER_TICK = 30; // after a long stall, catch up this much and drop the rest (as the server does)
 
-const parse = (raw: unknown): ClientMsg | ServerMsg | null => {
+export const parse = (raw: unknown): ClientMsg | ServerMsg | null => {
   try {
     return JSON.parse(String(raw)) as ClientMsg | ServerMsg;
   } catch {
@@ -36,7 +36,7 @@ const parse = (raw: unknown): ClientMsg | ServerMsg | null => {
 };
 
 /** Words for a PeerJS error a player might see. */
-function reasonFor(type: string): string {
+export function reasonFor(type: string): string {
   if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed") {
     return "Could not reach the matchmaking service (check the internet connection).";
   }

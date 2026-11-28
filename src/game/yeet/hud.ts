@@ -299,6 +299,23 @@ export const HUD_CSS = `
 .yhT .yh-ts.on { color: var(--cream); box-shadow: inset 0 -2px 0 var(--pink); }
 .yhT .yh-ts.locked { display: none; }
 .yhT.scoped .yh-tstrip { opacity: .5; }
+
+/* ---- split: one HUD per couch view on a shared screen (ArenaWorld, ADR 0010). Sized to its view, not the window:
+   container units replace vw/vh, safe areas are the TV's edge (none), and --split-k scales it for TV distance. ---- */
+.yh.split { position: absolute; overflow: hidden; container-type: size; --sl: 0px; --sr: 0px; --st: 0px; --sb: 0px;
+  --k: calc(var(--ui-scale, 1) * var(--split-k, .85)); --tk: calc(var(--ui-scale, 1) * var(--text-scale, 1) * var(--split-k, .85)); }
+.yh.split .yh-scope { --r: min(44cqh, 40cqw); }
+.yh.split .yh-notice, .yh.split .yh-tip { max-width: 80cqw; }
+.yh.split .yh-extra { max-width: 46cqw; }
+.yh.split .yh-hint, .yh.split .yh-click { display: none !important; }
+.yh.split .yh-feed { top: calc(12px * var(--k)); }
+.yh.split .yh-heal .k { display: none; } /* "V · HEAL" is a keyboard hint; split views are pads and phones */
+/* below the shell's "Esc Pause" prompt (top left of the screen) and the match bar (top centre), which sit over the top views */
+.yh.split .yh-tag { position: absolute; left: calc(14px * var(--k)); top: calc(66px * var(--k)); padding: 3px 10px 1px;
+  font: 400 calc(18px * var(--tk))/1 var(--stencil); letter-spacing: .06em; text-transform: uppercase; color: var(--ink);
+  background: var(--seat, var(--cream)); clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+.yh.pad .yh-cross, .yh.pad .yh-scope, .yh.pad .yh-rush, .yh.pad .yh-stars, .yh.pad .yh-hint, .yh.pad .yh-click { display: none !important; }
+.yh.split .yh-tag em { font-style: normal; font-family: var(--num); font-weight: 600; margin-left: .5em; }
 `;
 
 /** Rubber-stamp erosion: noise pits the ink and roughens the edges (approved values, mockup v2). */
@@ -327,6 +344,8 @@ export class YeetHud {
   /** The tap layer above the touch buttons (touch only). */
   private top: HTMLDivElement | null = null;
   private tag: HTMLDivElement | null = null;
+  /** Split HUD: the player's name chip (seatTag). */
+  private seat: HTMLDivElement | null = null;
   private readonly style: HTMLStyleElement;
   private readonly weapons: WeaponId[];
   private readonly hit: HTMLDivElement;
@@ -387,12 +406,17 @@ export class YeetHud {
   /** DEBUG ?hud-demo: stamps stay up so a slow headless capture can see the cascade. */
   private holdStamps = false;
 
-  constructor(host: HTMLElement, weapons: readonly WeaponId[]) {
+  /**
+   * `split`: a couch view's HUD (ArenaWorld). It fills `host` (a positioned box) instead of the window, and drops
+   * the controls hint and "Click to play"; seatTag() names the player in its top left corner.
+   */
+  /** `pad`: a phone used as a TV controller (PadWorld): no 3D view here, so no crosshair, scope or speed lines. */
+  constructor(host: HTMLElement, weapons: readonly WeaponId[], opts: { split?: boolean; pad?: boolean } = {}) {
     this.weapons = [...weapons];
     this.style = document.createElement("style");
     this.style.textContent = HUD_CSS;
     document.head.append(this.style);
-    this.root = el("yh", host);
+    this.root = el(`yh${opts.split ? " split" : ""}${opts.pad ? " pad" : ""}`, host);
     this.root.insertAdjacentHTML("beforeend", GRIT_SVG);
     // effects first (drawn underneath)
     this.rush = el("yh-rush", this.root);
@@ -582,7 +606,8 @@ export class YeetHud {
 
   private placeStamps(): void {
     // the sideways step follows the screen width, so wide stamps on a laptop clear each other and fit on a phone
-    const t = { ...HUD_TUNING.stamp, stepX: Math.min(window.innerWidth * HUD_TUNING.stamp.stepVw, HUD_TUNING.stamp.stepMax) };
+    const width = this.root.classList.contains("split") ? this.root.clientWidth || window.innerWidth : window.innerWidth;
+    const t = { ...HUD_TUNING.stamp, stepX: Math.min(width * HUD_TUNING.stamp.stepVw, HUD_TUNING.stamp.stepMax) };
     this.stamps.forEach((s, age) => {
       const p = stampSlot(age, s.side, t);
       const move = this.reduceMotion ? stampSlot(0, s.side, t) : p;
@@ -776,6 +801,19 @@ export class YeetHud {
     this.notice("LAUNCH CAMERA ON");
     this.hitMarker();
     this.hurtFlash(-Math.PI / 2);
+  }
+
+  /** Split HUD: its scale for this many views (HUD_TUNING.split: bigger when one view fills a TV across the room). */
+  setSplitScale(k: number): void {
+    this.root.style.setProperty("--split-k", String(k));
+  }
+
+  /** Split HUD: the player's name chip in its view's corner, in their colour, with their score. */
+  seatTag(name: string, color: string, score: string): void {
+    if (!this.seat) { this.seat = el("yh-tag", this.root); this.seat.append(document.createElement("span"), document.createElement("em")); }
+    this.seat.style.setProperty("--seat", color);
+    setText(this.seat.firstElementChild as HTMLElement, name);
+    setText(this.seat.lastElementChild as HTMLElement, score);
   }
 
   /** Hide the HUD (level overview, replays, the respawn screen). */
