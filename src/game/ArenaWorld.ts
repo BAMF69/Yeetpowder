@@ -118,9 +118,11 @@ export class ArenaWorld implements World {
     });
     this.hud.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:8;color:white;font:14px system-ui";
     document.body.append(this.hud);
-    this.scoreboard.style.cssText = "display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:55;background:#101827ee;border:2px solid #ffd84a;padding:24px;color:white;white-space:pre;font:bold 18px system-ui;border-radius:12px";
+    this.scoreboard.className = "bz-plate bz-scoreboard"; // looks: shell.css "Blast Zone panels"
+    this.scoreboard.style.cssText = "display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:55;padding:24px;white-space:pre";
     document.body.append(this.scoreboard); window.addEventListener("keyup", this.scoreUp);
-    this.killBanner.style.cssText = "display:none;position:fixed;top:25%;left:50%;transform:translateX(-50%);z-index:20;background:#101827dd;color:#ffd84a;font:900 26px system-ui;padding:12px;border:2px solid #ff65c1;pointer-events:none;text-align:center"; document.body.append(this.killBanner);
+    this.killBanner.className = "bz-plate bz-banner";
+    this.killBanner.style.cssText = "display:none;position:fixed;top:25%;left:50%;transform:translateX(-50%);z-index:20;padding:12px 20px;pointer-events:none;text-align:center"; document.body.append(this.killBanner);
     if (this.room) couchViews(this.count).forEach((v, i) => {
       const region = document.createElement("div"); region.style.cssText = `position:absolute;box-sizing:border-box;border:1px solid #ffffff55;left:${v.x * 100}%;top:${v.y * 100}%;width:${v.w * 100}%;height:${v.h * 100}%`;
       const cross = document.createElement("span"); cross.textContent = "+"; cross.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:24px monospace";
@@ -128,7 +130,8 @@ export class ArenaWorld implements World {
       region.append(cross, card); this.cards.push(card); this.hud.append(region);
       this.badges.push(new CouchRespawnBadge(region, shell.i18n));
     });
-    this.toolbar.style.cssText = "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:50;padding:10px;background:#141822e8;border:2px solid #ffd84a;border-radius:12px;color:white;font:16px system-ui;text-align:center;max-height:85vh;overflow:auto";
+    this.toolbar.className = "bz-plate bz-toolbar";
+    this.toolbar.style.cssText = "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:50;padding:10px 16px;text-align:center;max-height:85vh;overflow:auto";
     document.body.append(this.toolbar);
     this.showToolbar();
     this.canvas.addEventListener("click", this.resumeSound); window.addEventListener("keydown", this.key);

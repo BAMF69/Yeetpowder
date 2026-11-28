@@ -67,6 +67,7 @@ export class RespawnScreen {
   private readonly killer: HTMLElement;
   private readonly killerPic: HTMLElement;
   private shownKiller: string | undefined = "";
+  private picker: HTMLElement | null = null;
   private readonly ring: SVGCircleElement;
   private readonly spawnBtn: HTMLButtonElement;
   private readonly spawnLabel: HTMLElement;
@@ -120,6 +121,10 @@ export class RespawnScreen {
     const car = div("rs-car", right);
     const prev = this.iconButton("back", t("mk.prev"), "op-prev", () => this.stepOperator(-1));
     this.pic = div("rs-portrait");
+    // tap the portrait: every operator at once (tablet playtest 2026-11-28)
+    this.pic.setAttribute("role", "button"); this.pic.tabIndex = 0; this.pic.dataset.item = "op-all";
+    this.pic.setAttribute("aria-label", t("mk.operator"));
+    this.pic.addEventListener("click", (e) => { e.stopPropagation(); this.openPicker(); });
     const next = this.iconButton("next", t("mk.next"), "op-next", () => this.stepOperator(1));
     car.append(prev, this.pic, next);
     this.opName = div("rs-opname", right);
@@ -160,6 +165,27 @@ export class RespawnScreen {
     this.auto = on; writeAuto(on);
     this.autoBtn.setAttribute("aria-pressed", String(on));
   }
+
+  /** The full operator picker over the respawn screen: tap one to wear it, tap outside to close. */
+  private openPicker(): void {
+    this.closePicker();
+    const veil = div("rs-picker");
+    veil.dataset.screen = "respawn-operators";
+    const grid = div("rs-pickgrid", veil);
+    for (const id of OPERATOR_IDS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = id === this.profile.operator ? "rs-pick on" : "rs-pick"; b.dataset.op = id;
+      b.append(operatorIcon(id), Object.assign(div("rs-pickname"), { textContent: OPERATORS[id].name }));
+      b.addEventListener("click", (e) => { e.stopPropagation(); this.setProfile({ ...this.profile, operator: id }, true); this.closePicker(); });
+      grid.append(b);
+    }
+    veil.addEventListener("click", () => this.closePicker());
+    this.root.append(veil);
+    this.picker = veil;
+    Log.debug("ui", "RESPAWN_PICKER_OPEN");
+  }
+
+  private closePicker(): void { this.picker?.remove(); this.picker = null; }
 
   private stepOperator(d: number): void {
     const k = (OPERATOR_IDS.indexOf(this.profile.operator) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;
@@ -225,6 +251,7 @@ export class RespawnScreen {
   }
 
   private close(): void {
+    this.closePicker();
     this.open = false;
     this.root.hidden = true;
     this.name.blur();

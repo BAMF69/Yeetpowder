@@ -41,10 +41,12 @@ export class MatchReplay {
     this.overlay.replaceChildren();
     const title = document.createElement("div");
     this.title = title;
-    title.style.cssText = "margin:20px auto;padding:12px;background:#141822dd;border:2px solid #ffd84a;border-radius:12px;max-width:650px";
+    title.className = "bz-plate bz-title"; // looks: shell.css "Blast Zone panels"
+    title.style.cssText = "margin:20px auto;padding:12px 20px;max-width:650px";
     title.textContent = `${clip.winner?.name ?? clip.name ?? "Player " + (clip.slot + 1)} · ${clip.winner?.score ?? 0} KOs`;
     const skip = document.createElement("button"); skip.textContent = "Skip replay";
-    skip.style.cssText = "pointer-events:auto;font:inherit;padding:10px;position:absolute;bottom:25px;left:50%;transform:translateX(-50%)";
+    skip.className = "bz-btn";
+    skip.style.cssText = "pointer-events:auto;position:absolute;bottom:25px;left:50%;transform:translateX(-50%)";
     skip.onclick = () => this.stop(); this.overlay.append(title, skip);
   }
   update(dt: number): void {

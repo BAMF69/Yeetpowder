@@ -55,6 +55,20 @@
 - Not verified: a real phone (touch feel, the strip swipe vs look drag), real GPU frame time, ArenaWorld (couch and
   spectators keep their old overlay). Commit and push now happen without asking (CLAUDE.md, Elaina's call).
 
+## 2026-11-28: tablet playtest follow-up (PLAYTEST_LOG "Tablet playtest", outcomes listed there)
+- Done on menu-remaster: online PLAY fallback, auto quality and adaptive resolution, grenade first-landing guide,
+  Spin Doctor leaves aim, softer touch Gatling, FIRE pressed state, easier shakes, Kaboomerax grenade flip, bonk
+  damage, Industrial bots outdoors, Blast Zone panels, respawn operator picker. 602 tests; smoke and pseudo pass.
+- Merged main (PR #11/#12: Blast Zone HUD, scenery, machine blasts, swimming, Kaboomerax) into menu-remaster.
+  Earlier screenshots on this branch predate that merge (old HUD and props); retaken with real art afterwards.
+  Fixed after merging: scenery wrecks never swapped in room matches (stale explosive objects). 681 tests; smoke
+  menus and pseudo drives pass. Run `git lfs pull` after checkout: the new scenery models are LFS.
+- Waiting on Elaina: Junkyard glitch recheck, PLAY code/QR on real internet, whether the tablet runs smoothly.
+
+## Next step (specific, first action)
+- Elaina plays the new menus on a phone and a laptop and dies a few times: is the respawn wait right, are any
+  icons unclear? Then `/playtest-report` and tune `TUNING.player.respawnUnlock` / the icons one change at a time.
+
 ## Next step (specific, first action)
 - Elaina plays on her phone and laptop: does the HUD read at a glance, do the strip and picker switch guns reliably,
   are the stamps too many or too few? Also the earlier menu question: is the respawn wait right, are any icons unclear? Then `/playtest-report` and tune `TUNING.player.respawnUnlock` / the icons one change at a time.
