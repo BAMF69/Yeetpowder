@@ -360,7 +360,7 @@ export const TUNING = {
    */
   touch: {
     stickRadius: 64, deadzone: 0.15, sprintAt: 0.92, lookScale: 2.6,
-    recoil: { wobble: 0.35, copterTurn: 0.6 },
+    recoil: { wobble: 0.2, copterTurn: 0.35 }, // tablet playtest 2026-11-28: 0.35 / 0.6 -> 0.2 / 0.35 (less Gatling twist and wobble on touch)
     assist: { cone: 0.16, range: 45, friction: 0.45, pull: 0.9 },
     gyro: 1,
     /**
