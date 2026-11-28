@@ -47,11 +47,6 @@ export interface Level {
   /** Multiplayer: one spawn (and facing) per player slot; player 1 falls back to spawn/spawnYaw. */
   spawns?: Vec3[];
   spawnYaws?: number[];
-  /**
-   * Extra places bots wander to when nobody is in sight (bot.ts roam), weighted above spawns and pickups. Used where
-   * those cluster in one part of the map (tablet playtest 2026-11-28: Industrial bots stayed in the warehouse).
-   */
-  roam?: Vec3[];
   startWeapons: WeaponId[];
   pickups: Pickup[];
   dummiesFight: boolean;

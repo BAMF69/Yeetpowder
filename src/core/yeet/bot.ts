@@ -402,9 +402,7 @@ export class BotBrain {
     if (this.lastSeen && now - this.lastSeen.t < this.t.bot.eyeMemory) return this.lastSeen.pos;
     // nothing to chase: roam between the places a player would check (spawns, pickups, the middle)
     if (!this.roam || now > this.roamUntil || Math.hypot(this.roam.x - pl.pos.x, this.roam.z - pl.pos.z) < 2) {
-      // level roam spots count three times: they exist to pull bots into areas the spawns and pickups leave empty
-      const roam = sim.level.roam ?? [];
-      const spots: Vec3[] = [v3(0, 0, 0), ...(sim.level.spawns ?? [sim.level.spawn]), ...sim.pickups.map((p) => p.pos), ...roam, ...roam, ...roam];
+      const spots: Vec3[] = [v3(0, 0, 0), ...(sim.level.spawns ?? [sim.level.spawn]), ...sim.pickups.map((p) => p.pos)];
       this.roam = spots[Math.floor(this.rand() * spots.length) % spots.length];
       this.roamUntil = now + 4 + this.rand() * 3;
     }
