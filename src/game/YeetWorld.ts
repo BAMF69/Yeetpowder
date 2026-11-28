@@ -36,8 +36,9 @@ import { AUTOPLAY_SECONDS, autoplayStep } from "../core/yeet/autoplay";
 import { levelById } from "../core/yeet/levels";
 import { parseMatch } from "../core/yeet/matchSetup";
 import { buildProps } from "./yeet/props";
-import { NO_INPUT, PLAYER_CODE, YeetSim, type PlayerState, type TaggedEvent, type YeetEvent, type YeetInput } from "../core/yeet/sim";
+import { NO_INPUT, PLAYER_CODE, YeetSim, downFor, type PlayerState, type TaggedEvent, type YeetEvent, type YeetInput } from "../core/yeet/sim";
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
+import { buildSurroundings, hazeFor } from "./yeet/surroundings";
 import { len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { aimAssist, anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
 import { planShakeMove, ShakeRunner, type LookGoal, type ShakeDir } from "../core/yeet/shake";
@@ -65,11 +66,13 @@ import { Viewmodel } from "./yeet/viewmodel";
 import { fovForAspect } from "../core/yeet/view";
 import { ART_WEAPONS, isArtPreview, loadGripOperators, loadMeshyArt, operativeArt } from "./yeet/meshyArt";
 import { firearmId } from "../core/yeet/tuning";
-import { equipmentStatus } from "../core/yeet/equipment";
+import { shieldStatus } from "../core/yeet/equipment";
+import { hitBearing } from "./yeet/hudLayout";
 import { SceneryViews } from "./yeet/scenery";
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
-import { OPERATORS } from "../net/profile";
+import { OPERATORS, type PlayerProfile } from "../net/profile";
+import { RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { ScoreOverlay } from "./yeet/scoreOverlay";
 
@@ -182,7 +185,8 @@ export class YeetWorld implements World {
   private readonly room = buildRoom(this.sim.arena, { cutaway: shell.params.has("mapview") });
   /** The new levels' cars, trucks, tanks, drums, scenery, water and shark (props.ts). */
   private readonly props = buildProps(this.sim.level, this.sim.explosives, this.sim.projectiles);
-  private readonly scenery = new SceneryViews(this.sim.level.scenery ?? []);
+  private readonly surroundings = buildSurroundings(this.sim.level);
+  private readonly scenery = new SceneryViews(this.sim.level, this.sim.explosives, this.props);
   private readonly views: DummyView[] = [];
   private readonly body: Operative; // you, seen from outside (tumbles, the launch camera, hero landings)
   private readonly pickups: PickupViews;
@@ -193,6 +197,9 @@ export class YeetWorld implements World {
   private readonly fx: Effects;
   private readonly sound = new YeetSound();
   private readonly hud: YeetHud;
+  /** DEBUG ?hud-demo: sample HUD feedback every 2 s (stamps, feed, notice, hit), for checking the look in play. */
+  private readonly hudDemo = shell.params.has("hud-demo");
+  private hudDemoT = 0.5;
   private readonly scoreOverlay: ScoreOverlay | null;
   private readonly fps: FpsInput;
   /** Phones and tablets (or ?touch): the on-screen stick and buttons, else null. */
@@ -244,6 +251,10 @@ export class YeetWorld implements World {
   private chaseYaw = 0;
   private bodyRoll = 0;
   private kos = 0;
+  /** The respawn screen (respawnScreen.ts): up while you are knocked out. */
+  private respawn: RespawnScreen | null = null;
+  /** Who knocked you out last, for the respawn screen's icon (a player's operator; none for dummies). */
+  private killerOp: PlayerProfile["operator"] | undefined;
   private flipT = 99;
   /** Launch kick-out: seconds since it started (99 = idle), when it may next play, and whether it is on. */
   private kickT = 99;
@@ -274,7 +285,7 @@ export class YeetWorld implements World {
   };
   private readonly onLockChange = () => {
     // Esc frees the mouse: open the pause menu so the game never runs on without you
-    if (!this.editingGrips && !this.fps.locked && !this.autoplay && !this.cinema.playing && shell.top?.gameplay) shell.pauseGame();
+    if (!this.editingGrips && !this.fps.locked && !this.autoplay && !this.cinema.playing && !this.respawn?.visible && shell.top?.gameplay) shell.pauseGame();
   };
 
   constructor(aspect: number) {
@@ -306,6 +317,7 @@ export class YeetWorld implements World {
     this.scene.add(sun);
     this.scene.add(this.room.group);
     this.scene.add(this.props.group);
+    this.scene.add(this.surroundings.group);
     if (this.sim.level.outdoor) {
       // open sky (Shark Island, the Industrial yard, the Junkyard): blue above, light haze, a stronger sun that
       // covers the whole level with its shadows
@@ -349,7 +361,12 @@ export class YeetWorld implements World {
     this.fx = new Effects(this.scene);
     const host = document.getElementById("game")!;
     this.canvas = host.querySelector("canvas") ?? host;
-    this.hud = new YeetHud(host, TUNING.weaponOrder.map((w) => TUNING.weapons[w].name));
+    this.hud = new YeetHud(host, TUNING.weaponOrder);
+    this.respawn = shell.params.has("mapview") ? null : new RespawnScreen(host, {
+      i18n: shell.i18n, noart: shell.params.has("noart"),
+      onProfile: (p) => this.profileChanged(p),
+      onLeave: () => shell.quitToTitle(),
+    });
     this.scoreOverlay = this.link ? null : new ScoreOverlay(() => this.sim.players.map((_, i) => `${i === 0 ? localProfile().name : this.playerName(i)} · ${this.sim.kos[i] + (i === 0 ? this.kos : 0)} KOs`));
     this.hud.setVisible(!shell.params.has("mapview"));
     this.fps = new FpsInput(this.canvas);
@@ -415,6 +432,7 @@ export class YeetWorld implements World {
   }
 
   dispose(): void {
+    this.respawn?.dispose();
     this.scoreOverlay?.dispose();
     this.grenadeGuide.dispose();
     this.cinema.dispose();
@@ -432,6 +450,7 @@ export class YeetWorld implements World {
     this.vm.dispose();
     this.room.dispose();
     this.props.dispose();
+    this.surroundings.dispose();
     this.scenery.dispose();
     this.pickups.dispose();
     this.body.dispose();
@@ -500,7 +519,7 @@ export class YeetWorld implements World {
     const endLock = f.firePressed && !this.shakeRun.active && this.shakeRun.locking > 0;
     if (this.forceAim) f.aimHeld = true;
     this.aimKnock = Math.max(0, this.aimKnock - dt);
-    // the Rocket Axe with F held is raised for the grenade slash: no scope zoom then (playtest 2026-11-24)
+    // the Kaboomerax with F held is raised for the grenade slash: no scope zoom then (playtest 2026-11-24)
     const axeHeld = pl.weapon === "axe" && f.slashHeld;
     const aiming = this.gripEditor?.aiming() ?? (f.aimHeld && (this.forceAim || this.aimKnock === 0) && !this.sim.helpless && !axeHeld);
     if (pl.weapon === "axe") this.vm.setHold(axeHeld ? "raise" : "none");
@@ -512,7 +531,9 @@ export class YeetWorld implements World {
     }
     if (f.cameraToggle) this.toggleKick();
     if (f.hintToggle) this.hud.toggleHint();
+    const spawnPress = this.respawnFrame();
     let first = this.frameInput(f, aiming);
+    if (spawnPress) first = { ...first, spawn: true };
     if (this.carry) {
       const c = this.carry;
       first = { ...first, firePressed: first.firePressed || c.firePressed, jump: first.jump || c.jump,
@@ -574,7 +595,7 @@ export class YeetWorld implements World {
         for (const e of this.sim.step(input)) this.onEvent(e);
       }
       stepped = true;
-      first = { ...input, jump: false, firePressed: false, select: -1, reset: false, reload: false, slash: false, heal: false };
+      first = { ...input, jump: false, firePressed: false, select: -1, reset: false, reload: false, slash: false, heal: false, spawn: false };
       this.stats.top = Math.max(this.stats.top, pl.pos.y);
     }
     if (!stepped) this.carry = first; // nothing simulated this frame: keep its clicks for the next one
@@ -626,6 +647,11 @@ export class YeetWorld implements World {
     this.pickups.update(dt, this.sim.pickups);
     this.props.update(dt);
     this.scenery.update(dt);
+    if (this.sim.level.outdoor && this.scene.fog instanceof THREE.Fog) {
+      const haze = hazeFor(this.camera.position.y);
+      this.scene.fog.near = haze.near; this.scene.fog.far = haze.far;
+      if (Math.abs(this.camera.far - Math.max(300, haze.far + 40)) > 1) { this.camera.far = Math.max(300, haze.far + 40); this.camera.updateProjectionMatrix(); }
+    }
     // the barrels and the chop only while it really fires (not on an empty or reloading gun)
     const copterFiring = pl.weapon === "copter" && f.fireHeld && !pl.overheated && !this.sim.helpless &&
       pl.mag.copter > 0 && pl.reloading === 0;
@@ -633,7 +659,8 @@ export class YeetWorld implements World {
     this.sound.update(shell.settings.audio);
     this.vm.setReload(pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0);
     this.vm.setTreatment(pl.healing > 0);
-    this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, pl.hp >= TUNING.player.hp);
+    const hpShown = !this.sim.level.infiniteHp && !!(this.sim.level.dummiesFight || this.link || this.botSkill);
+    this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, pl.hp >= TUNING.player.hp, hpShown);
     if (this.vm.weapon !== pl.weapon) this.vm.show(pl.weapon);
     if (this.gripEditor && this.editingFirstPerson) this.updateFirstPersonGrip(pl.weapon, dt);
     this.vm.update(dt, copterFiring);
@@ -643,6 +670,7 @@ export class YeetWorld implements World {
     const duel = this.link;
     const other = duel ? (duel.slot === 0 ? 1 : 0) : 0;
     const vsBot = this.botSkill;
+    if (this.hudDemo) { this.hudDemoT -= dt; if (this.hudDemoT <= 0) { this.hudDemoT = 2; this.hud.demo(); } }
     this.hud.update(dt, {
       weapon: TUNING.weaponOrder.indexOf(pl.weapon),
       heat: pl.heat / TUNING.copter.heatMax,
@@ -656,20 +684,28 @@ export class YeetWorld implements World {
       reduceMotion: shell.settings.access.reduce_motion,
       scoped: !this.editingGrips && this.vm.scoped,
       owned: TUNING.weaponOrder.map((w) => pl.owned.includes(w)),
-      hp: this.sim.level.infiniteHp ? null : fight || duel || vsBot ? pl.hp / TUNING.player.hp : null,
-      banner: pl.sharkT > 0 ? "SHARK INCOMING!" : pl.dead > 0 ? `KNOCKED OUT by ${this.killer}` : "",
+      hp: hpShown ? pl.hp / TUNING.player.hp : null,
+      banner: pl.swimT > 0 && pl.dead === 0 ? `SHARK INCOMING! GET OUT: ${Math.max(0, TUNING.shark.approach - pl.swimT).toFixed(1)} s` : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
       kos: fight ? this.kos : null,
-      level: duel?.party ? `${this.sim.level.name} · ${duel.party.options.mode === "ringout" ? "HP ∞ · " : ""}You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
+      level: duel?.party ? `${this.sim.level.name} · ${duel.party.options.mode === "ringout" ? `DAMAGE ${Math.round(pl.damage)}% · ` : ""}You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
         ? `Duel · room ${duel.code} · You ${this.sim.kos[duel.slot]} – ${this.sim.kos[other]} Player ${other + 1}`
         : vsBot ? `Duel vs ${this.playerName(1)} · You ${this.sim.kos[0]} – ${this.sim.kos[1]}` : this.sim.level.name,
       stamina: pl.stamina / TUNING.sprint.stamina,
       winded: pl.winded,
       tumbling: pl.tumbling > 0 && pl.dead === 0,
       ammo: pl.mag[firearmId(pl.weapon)],
-      extra: equipmentStatus(pl) + (pl.weapon === "axe" ? ` · GRENADES ${pl.axeGrenades}/${TUNING.axe.grenadeMag}` : ""),
+      extra: shieldStatus(pl) + (pl.weapon === "axe" ? `GRENADES ${pl.axeGrenades}/${TUNING.axe.grenadeMag}` : ""),
+      heal: { uses: pl.healthUses, max: TUNING.supplies.healthUses, applying: pl.healing, cooldown: pl.healCooldown },
+      mags: TUNING.weaponOrder.map((w) => pl.mag[firearmId(w)]),
       magSize: TUNING.weapons[firearmId(pl.weapon)].mag,
       reload: pl.reloading > 0 ? pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
     });
+  }
+
+  /** Which way a hit came from, for the HUD's damage wedge (0 = ahead when the source is unknown). */
+  private bearingFrom(src: { x: number; z: number } | undefined): number {
+    const pl = this.sim.player;
+    return src ? hitBearing(pl.yaw, pl.pos, src) : 0;
   }
 
   // ---- aiming ----------------------------------------------------------------
@@ -718,6 +754,37 @@ export class YeetWorld implements World {
       this.touch.letGo();
       shell.pauseGame();
     }
+  }
+
+  /**
+   * The respawn screen for this frame: shown while you are knocked out (not while a shark holds you, not in
+   * autoplay), the mouse freed so its buttons work. Returns true when SPAWN should be pressed this step.
+   */
+  private respawnFrame(): boolean {
+    if (!this.respawn) return false;
+    const pl = this.sim.player;
+    const down = !this.autoplay && pl.dead > 0 && pl.dead <= TUNING.player.respawnAuto && pl.sharkT === 0;
+    const wasOpen = this.respawn.visible;
+    const me = this.link?.slot ?? 0;
+    const party = this.link?.party?.options;
+    const press = this.respawn.update(down ? {
+      downFor: downFor(pl, TUNING),
+      killer: this.killer,
+      killerOperator: this.killerOp,
+      scores: this.sim.players.map((_, i) => ({ name: i === me ? localProfile().name : this.playerName(i),
+        score: this.sim.kos[i] + (!this.link && i === 0 ? this.kos : 0), me: i === me }))
+        .sort((a, b) => b.score - a.score).slice(0, 6),
+      goal: party && (party.mode === "kills" || party.mode === "ringout") ? shell.i18n.t("mk.first_to", { n: party.scoreLimit }) : "",
+    } : null);
+    if (this.respawn.visible !== wasOpen) { this.hud.setVisible(!this.respawn.visible); this.link?.cover(this.respawn.visible); } // one screen at a time
+    if (this.respawn.visible && !wasOpen) this.fps.unlock(); // the pause handler skips this (respawn.visible)
+    return press;
+  }
+
+  /** Your name or operator changed on the respawn screen: your own body now, everyone else via the room. */
+  private profileChanged(p: PlayerProfile): void {
+    this.body.setOperator(p.operator);
+    this.link?.sendProfile(p);
   }
 
   private frameInput(f: FpsFrame, aiming: boolean): YeetInput {
@@ -844,14 +911,24 @@ export class YeetWorld implements World {
   // ---- events -> effects -------------------------------------------------------
   /** The level's own events (whoever caused them): explosions and the shark. True if it was one. */
   private onWorldEvent(e: TaggedEvent | YeetEvent): boolean {
-    if (e.type === "sharkApproach") { this.props.shark(e.at); return true; }
+    if (e.type === "sharkApproach") {
+      const who = (e as TaggedEvent).p ?? 0;
+      this.props.shark(e.at, () => { const v = this.sim.players[who]; return v && (v.swimT > 0 || v.swallowed) ? v.pos : null; });
+      return true;
+    }
     if (e.type === "explode") {
       const spec = TUNING.explosive[e.kind];
       this.fx.explosion(this.tmpA.set(e.at.x, e.at.y + 0.4, e.at.z), spec.radius);
+      if (e.kind === "truck") {
+        // a truck is the big one: a second, taller fireball rolling up out of the first, and a second report
+        this.fx.explosion(this.tmpA.set(e.at.x, e.at.y + spec.radius * 0.35, e.at.z), spec.radius * 1.25);
+        this.props.explode(this.tmpA.set(e.at.x, e.at.y + 1, e.at.z), spec.radius * 1.4);
+        this.sound.play("grenade_blast");
+      }
       this.sound.play("kaboom");
       const pl = this.sim.player;
       const near = Math.hypot(pl.pos.x - e.at.x, pl.pos.z - e.at.z);
-      this.shake.addTrauma(near < spec.radius * 2 ? 0.8 : 0.35);
+      this.shake.addTrauma(near < spec.radius * 2 ? (e.kind === "truck" ? 1 : 0.8) : e.kind === "truck" ? 0.55 : 0.35);
       if (e.kind !== "drum") this.hud.pop("KABOOM!", true);
       return true;
     }
@@ -957,7 +1034,7 @@ export class YeetWorld implements World {
         this.stats.bonks++;
         this.sound.play("bonk");
         if (e.who === "player") {
-          this.hud.pop("BONK!");
+          this.hud.pop("BONK!", false, true); // bonks hurt: the pink impact stamp
           this.sound.play("crowd_aww"); // the crowd feels it with you
           this.announce("bonked");
           this.shake.addTrauma(TUNING.bonk.trauma);
@@ -994,7 +1071,7 @@ export class YeetWorld implements World {
         break;
       case "pickup":
         this.vm.show(pl.weapon);
-        this.hud.pop(`GOT THE ${TUNING.weapons[e.weapon].name.toUpperCase()}!`);
+        this.hud.feedNote(`PICKED UP · ${TUNING.weapons[e.weapon].name}`);
         this.sound.play("pickup");
         if (e.weapon === "copter") this.announce("copter_yeat");
         break;
@@ -1010,11 +1087,12 @@ export class YeetWorld implements World {
         break;
       case "playerHit":
         this.sound.play("ouch");
-        this.hud.hurtFlash();
+        this.hud.hurtFlash(this.bearingFrom(this.sim.dummies[e.dummy]?.pos));
         this.shake.addTrauma(0.35);
         break;
       case "playerDown":
         this.killer = this.views[e.dummy]?.name ?? "a dummy";
+        this.killerOp = undefined;
         this.hud.feedLine("WAS KNOCKED OUT BY", this.killer);
         this.sound.play("ko");
         this.sound.play("crowd_aww");
@@ -1024,9 +1102,9 @@ export class YeetWorld implements World {
         this.vm.setHold("none"); // respawning ends any hold move
         this.vm.show(pl.weapon);
         break;
-      case "heal": this.hud.pop(`+${Math.round(e.amount)} HEALTH`); this.sound.play("loaded"); break;
-      case "healthPack": this.hud.pop("HEALTH PACK · 3 USES · V / HEAL"); this.sound.play("popin"); break;
-      case "healing": this.hud.pop("APPLYING HEALTH · 3 SECONDS"); break;
+      case "heal": this.hud.notice(`+${Math.round(e.amount)} HEALTH`); this.sound.play("loaded"); break;
+      case "healthPack": this.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); this.hud.notice(this.touch ? "TAP + TO HEAL" : "V TO HEAL"); this.sound.play("popin"); break;
+      case "healing": this.hud.notice("HEALING"); break;
       case "reload":
         this.sound.play("reload");
         break;
@@ -1053,7 +1131,7 @@ export class YeetWorld implements World {
         this.sound.play("swish");
         break;
       case "grenadeSlash":
-        // Rocket Axe, F + Fire: the leap and flip are watched from outside (playtest 2026-11-24)
+        // Kaboomerax, F + Fire: the leap and flip are watched from outside (playtest 2026-11-24)
         this.hud.pop("GRENADE SLASH!", true);
         this.sound.play("swish");
         this.startKick(0, TUNING.axe.camera);
@@ -1177,7 +1255,7 @@ export class YeetWorld implements World {
     }
 
     // tumbling or knocked out: swing out behind you (from the direction you faced as it began) and watch
-    const wantThird = pl.sharkT > 0 || (pl.tumbling > 0 || pl.dead > 0) && !shell.settings.access.reduce_motion;
+    const wantThird = (pl.tumbling > 0 || pl.dead > 0) && !shell.settings.access.reduce_motion;
     if (wantThird && this.third === 0) {
       this.chaseYaw = pl.yaw;
       this.bodyRoll = 0;
@@ -1403,7 +1481,7 @@ export class YeetWorld implements World {
     } catch {
       // storage blocked: the toggle still works for this session
     }
-    this.hud.pop(this.kickOn ? "LAUNCH CAMERA ON" : "LAUNCH CAMERA OFF");
+    this.hud.notice(this.kickOn ? "LAUNCH CAMERA ON" : "LAUNCH CAMERA OFF");
   }
 
   /** Only big launches (speed in m/s at the YEET) pop the camera out (playtest: every pistol hop was too often). */
@@ -1536,7 +1614,7 @@ export class YeetWorld implements World {
         return;
       }
       if (e.target === me) {
-        this.hud.hurtFlash();
+        this.hud.hurtFlash(this.bearingFrom(this.sim.players[e.by]?.pos));
         this.sound.play("ouch");
         this.shake.addTrauma(0.35);
       } else if (e.by === me) {
@@ -1548,12 +1626,13 @@ export class YeetWorld implements World {
     if (e.type === "pvpDown") {
       if (e.target === me) {
         this.killer = this.playerName(e.by);
+        this.killerOp = this.link?.profiles[e.by]?.operator;
         this.hud.feedLine("WAS KNOCKED OUT BY", this.killer);
         this.sound.play("ko");
         this.sound.play("crowd_aww");
       } else if (e.by === me) {
         this.hud.feedLine("KNOCKED OUT", this.playerName(e.target));
-        this.hud.pop(`KNOCKOUT! ${this.playerName(e.target)}`, true);
+        this.hud.pop("KNOCKOUT!", true);
         this.sound.play("ko");
         this.sound.play("crowd_cheer");
       }
