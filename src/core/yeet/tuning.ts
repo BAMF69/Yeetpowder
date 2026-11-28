@@ -376,7 +376,7 @@ export const TUNING = {
      *   slashToFire s from a Sakura shake slash to its lunge shot; ultraHold s of dash before letting go (ULTRASLASH)
      */
     shake: {
-      threshold: 13, reverse: 0.5, window: 0.3, dominance: 1.5, cooldown: 0.6, quiet: 0.35,
+      threshold: 8.7, reverse: 0.5, window: 0.3, dominance: 1.5, cooldown: 0.6, quiet: 0.35, // tablet playtest 2026-11-28: threshold 13 -> 8.7 (the old 1.5x is the new normal; Shake strength 2 = 2x that)
       strafe: 0.22, dipPitch: -0.62, dipTime: 0.06, flipToSlash: 0.06,
       lockOn: 1.2, lockRate: 9,
       homeTime: 0.1, homeRate: 16, homeCone: 2.4, homeRange: 25,
