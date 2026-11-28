@@ -43,6 +43,13 @@
   and engraved gunmetal lettering are kept behind ?menu-type= (src/shell/menuType.ts). Fonts OFL, bundled (A-0024).
   Stills: captures/progress/mk-01-home, mk-03-make, rs-02-ready, mk-11-loading-0, mk-type-riveted, mk-type-engraved.
 
+## 2026-11-28: tablet playtest follow-up (PLAYTEST_LOG "Tablet playtest", outcomes listed there)
+- Done on menu-remaster: online PLAY fallback, auto quality and adaptive resolution, grenade first-landing guide,
+  Spin Doctor leaves aim, softer touch Gatling, FIRE pressed state, easier shakes, Kaboomerax grenade flip, bonk
+  damage, Industrial bots outdoors, Blast Zone panels, respawn operator picker. 602 tests; smoke and pseudo pass.
+- Waiting on Elaina: destruction (works on desktop; what did the tablet show, which mode?), Junkyard glitch recheck,
+  PLAY code/QR on real internet, and whether the tablet now runs smoothly.
+
 ## Next step (specific, first action)
 - Elaina plays the new menus on a phone and a laptop and dies a few times: is the respawn wait right, are any
   icons unclear? Then `/playtest-report` and tune `TUNING.player.respawnUnlock` / the icons one change at a time.
