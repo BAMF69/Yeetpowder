@@ -3,6 +3,54 @@
 > One entry per session. Newest on top. Use `/playtest-report` to add entries and turn them into tasks.
 > Playtest = anyone who is not you playing, or you playing with a specific question.
 
+## Tablet playtest
+### 2026-11-28  Build addbe63 (main after PR #10)  Tester: self (Elaina), old tablet  Duration: not provided
+Question being tested: Is it fun yet, and does the new menu remaster hold up on a tablet?
+What happened (observations, not opinions):
+- PLAY from the menu put her in an offline match, with no join code or QR.
+- Overall performance on the old tablet was slow and choppy.
+- Industrial Yard: a blown-up truck did not show as burned out; barrels did not change colour after exploding; exploded mixers and air compressors were not replaced by scrap.
+- Junkyard: flying high, the asphalt glitched and the texture extending under the play area showed through.
+- The grenade landing circle is far larger than the landing spot.
+- Firing the Gatling Copter without touching Fire did not show the Fire button pressed.
+- Industrial bots mostly stayed inside.
+Requests (tester preferences):
+- Respawn screen: tapping the operator icon opens the full operator menu.
+- Spin Doctor: firing while aimed drops you out of aim.
+- Less Gatling twist and random recoil for mobile players.
+- Grenade guide: show only the first landing point, not the bounce or blast area.
+- Shaking the device with the Kaboomerax (Rocket Axe) does grenade flips.
+- Shake sensitivity: the new default should be today's 1.5x, and the top setting twice that.
+- Bonks (wall hits) do damage.
+- Pause menu, Yeet of the match / end-of-match screen and the players scoreboard match the new menu and HUD look.
+Quotes (exact words):
+- "Pushing play from the menu is putting me in an offline match - it should be online and have a join code and qr."
+- "Overall performance on my old tablet is slow and choppy."
+- "The circle showing where grenades will land is way too big - it doesn't need to account for bounce, just the initial landing point."
+- "The ais on industrial mostly stay inside and should come outside more."
+Pain points (ranked, one tester):
+1. PLAY gives an offline match (online play is the point of Quick Play). Hypothesis: the tablet ran a static build with no match server, and connectParty() falls back to localParty() for "quick". Experiment: fall back to a browser-hosted room (PeerHost, as private rooms already do) with its code and QR.
+2. Slow and choppy on an old tablet. Hypothesis: GPU fill rate (full-resolution pixel ratio, shadows, the 8-player Party maps, VFX atlases). Tunables: renderer pixel ratio cap, shadow map size, frame cap. Experiment: /perf-pass; measure on a throttled browser, then add a "Low" quality preset and pick it automatically on weak devices.
+3. Destruction does not show (truck, barrels, mixers, compressors). Hypothesis: the reviewed scenery models (A-0019) are drawn over the procedural props, and only the procedural props switch to a wreck. Experiment: hide or swap the scenery model when hazards.ts reports wreckT > 0.
+4. Junkyard ground glitch from high up. Hypothesis: z-fighting between the asphalt and the large ground plane under it (coplanar, depth precision falls off with distance). Experiment: offset the outer ground a few cm down, or polygonOffset.
+5. Grenade guide too big. Hypothesis: the guide draws the 8 m blast radius at the final resting point. Experiment: draw a small marker at the first bounce point only.
+6. Touch feel: Spin Doctor stays aimed after a shot; Gatling twist and wobble too strong on touch (TUNING.touch.recoil.wobble 0.35, copterTurn 0.6); the Fire button does not light up for auto-fire; shake too weak (TUNING.touch.shake threshold); Kaboomerax has no shake move.
+7. Bonks do no damage. Tunable: add TUNING.bonk.damage (hp per hit, maybe scaled by impact speed).
+8. Industrial bots stay inside. Hypothesis: bot goals favour the nearest pickups and cover, which are indoors. Experiment: weight outdoor pickups and lanes in bot goal choice.
+9. Look consistency: pause menu, end-of-match and Yeet of the match screens, players scoreboard, and tapping the respawn screen's operator icon to open the full picker.
+Delight moments:
+- None reported this session.
+Metrics (deaths per section, time to first success, quits): not recorded.
+Implementation outcomes (branch menu-remaster, 2026-11-28):
+- PLAY without a match server now hosts a browser room (Quick Play rules) with code and QR; offline only if that fails. Not verifiable here (no PeerJS broker from the container).
+- Performance: core/quality.ts. Touch and small devices start Low (1x pixels, no antialias, no shadows) and the resolution adapts to frame time. Not measured on the tablet.
+- Destruction: confirmed and fixed after merging main (which added machine explosives and wreck/scrap models). SceneryViews held stale explosive objects once room snapshots replaced them, so in every room match (online, browser-hosted, offline bots) the models never swapped. Fixed: 16/16 wreck, 9 swap to wreck/scrap models (captures/progress/wreck-before/after, real art).
+- Junkyard: lane paint lifted 4 cm with a depth bias; no glitch reproduces in software rendering. Recheck on the tablet.
+- Grenade guide shows only the first landing (0.6 m marker). Spin Doctor's aimed shot ends aiming. Touch Gatling copterTurn 0.6 -> 0.35, wobble 0.35 -> 0.2. FIRE lights whenever any finger fires. Shake threshold 13 -> 8.7 (old 1.5x is the new normal; top setting 2x that). Kaboomerax shake = grenade flip.
+- Bonks hurt: 10 + 1.5 per m/s over the bonk speed, max 40; a bonk KO is credited to the launcher.
+- Industrial bots: on main's reworked layout, yard share after the first 20 s goes from 7% to 24% (Party) with TUNING.bot.gatlingRange alone. Roam spots were tried and removed (they lowered it to 17%); the duel layout was already ~65%.
+- Pause menu, room card and results, Tab scoreboards, couch toolbar and kill banner, and Yeet of the match now use the Blast Zone look; the respawn portrait opens the full operator picker.
+
 ## Solo Party playtest
 ### 2026-11-24  Build 19a8f7f  Tester: self (user)  Duration: not provided
 Question being tested: Is it fun yet? Solo Party playtest.

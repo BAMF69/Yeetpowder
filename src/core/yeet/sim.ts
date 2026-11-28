@@ -617,6 +617,18 @@ export class YeetSim {
       this.dummies.some((d) => d.down === 0 && near(d.pos));
   }
 
+  /** A wall bonk hurts, more the harder you hit; a bonk knockout goes to whoever launched you lately (TUNING.bonk). */
+  private bonkDamage(pl: PlayerState, impact: number, ev: YeetEvent[]): void {
+    const b = this.t.bonk;
+    if (this.level.infiniteHp || pl.dead > 0 || pl.sharkT > 0) return;
+    pl.hp -= Math.min(b.damageMax, b.damage + b.damagePerSpeed * Math.max(0, impact - b.speed));
+    if (pl.hp > 0) return;
+    const recent = this.time - pl.lastHitAt <= this.t.water.credit;
+    const by = pl.lastHitBy >= 0 && pl.lastHitBy !== this.cur && recent ? pl.lastHitBy : -1;
+    this.knockOut(pl);
+    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur }); }
+  }
+
   /** Feet below the surface while alive: paddling (swim) instead of running and jumping. */
   private swimming(pl: PlayerState): boolean {
     const w = this.level.water;
@@ -861,6 +873,7 @@ export class YeetSim {
       pl.stun = Math.max(pl.stun, t.bonk.stun);
       addScaled(pl.vel, res.wallNormal, res.wallImpact * t.bonk.bounce);
       ev.push({ type: "bonk", who: "player", at: copy(pl.pos), speed: res.wallImpact });
+      this.bonkDamage(pl, res.wallImpact, ev);
     }
 
     if (pl.crashing && pl.onGround) this.crashLand(ev);

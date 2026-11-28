@@ -369,6 +369,7 @@ describe("magazines and reloading (playtest 5)", () => {
     expect(sim.player.reloading).toBe(0);
     expect(sim.player.mag.pistol).toBe(8); // the cancelled reload did not fill it
     select(sim, 0);
+    sim.player.hp = 1e9; // 30 s of hops into walls: bonks hurt now, and this test is about ammo
     let shots = 0;
     for (let i = 0; i < 120 * 30; i++) if (has(sim.step({ ...NO_INPUT, firePressed: true }), "fire")) shots++;
     expect(shots).toBeGreaterThan(50); // many magazines, never out
@@ -1001,6 +1002,32 @@ describe("Fight Back: the dummies shoot back", () => {
     run(sim, TUNING.player.respawnAuto + 0.1);
     expect(sim.player.pos).toEqual(fightLevel().spawn);
     expect(sim.player.dead).toBe(0);
+  });
+});
+
+describe("bonks hurt (tablet playtest 2026-11-28)", () => {
+  // the "wall bonk" tests' setup: in the default room, flying sideways into the wall at x = 20
+  const slam = (sim: YeetSim, speed: number) => {
+    sim.player.pos = vec(17, 0.5, 10); sim.player.onGround = false;
+    sim.player.vel = vec(speed, 0, 0);
+    return run(sim, 0.3);
+  };
+  it("a bonk takes hp, more for a harder hit, never more than damageMax", () => {
+    const soft = newSim(); parkDummies(soft);
+    const hard = newSim(); parkDummies(hard);
+    const softEv = slam(soft, TUNING.bonk.speed + 2);
+    const hardEv = slam(hard, TUNING.bonk.speed + 40);
+    expect(has(softEv, "bonk") && has(hardEv, "bonk")).toBe(true);
+    const lostSoft = TUNING.player.hp - soft.player.hp, lostHard = TUNING.player.hp - hard.player.hp;
+    expect(lostSoft).toBeGreaterThanOrEqual(TUNING.bonk.damage);
+    expect(lostHard).toBeGreaterThan(lostSoft);
+    expect(lostHard).toBeLessThanOrEqual(TUNING.bonk.damageMax);
+  });
+  it("a bonk can knock you out", () => {
+    const sim = newSim(); parkDummies(sim);
+    sim.player.hp = 5;
+    slam(sim, TUNING.bonk.speed + 10);
+    expect(sim.player.dead).toBeGreaterThan(0);
   });
 });
 

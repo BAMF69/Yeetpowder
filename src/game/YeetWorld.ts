@@ -217,6 +217,8 @@ export class YeetWorld implements World {
   private readonly shakeRun = new ShakeRunner();
   /** > 0: a shot knocked you out of zoom for this many more seconds. */
   private aimKnock = 0;
+  /** An aimed Spin Doctor shot ends aiming until aim is let go and pressed again (tablet playtest 2026-11-28). */
+  private aimDropped = false;
   /** One-shot presses from a frame that ran no sim step (fast monitors): used by the next step. */
   private carry: YeetInput | null = null;
   private readonly forceAim = shell.params.has("aim");
@@ -511,7 +513,8 @@ export class YeetWorld implements World {
     this.aimKnock = Math.max(0, this.aimKnock - dt);
     // the Kaboomerax with F held is raised for the grenade slash: no scope zoom then (playtest 2026-11-24)
     const axeHeld = pl.weapon === "axe" && f.slashHeld;
-    const aiming = this.gripEditor?.aiming() ?? (f.aimHeld && (this.forceAim || this.aimKnock === 0) && !this.sim.helpless && !axeHeld);
+    if (!f.aimHeld) this.aimDropped = false; // let go: the next press aims again
+    const aiming = this.gripEditor?.aiming() ?? (f.aimHeld && !this.aimDropped && (this.forceAim || this.aimKnock === 0) && !this.sim.helpless && !axeHeld);
     if (pl.weapon === "axe") this.vm.setHold(axeHeld ? "raise" : "none");
     this.vm.setEmpty(pl.weapon === "grenade" && (pl.mag.grenade === 0 || pl.reloading > 0));
     this.updateAim(aiming, dt);
@@ -974,6 +977,8 @@ export class YeetWorld implements World {
         this.shake.addTrauma(w.trauma * (e.aimed ? 0.6 : 1));
         // every gun but the Gatling Copter knocks you out of zoom (playtest 3)
         if (e.aimed && e.weapon !== "copter") this.aimKnock = AIM_KNOCK;
+        // the Spin Doctor's aimed shot ends aiming outright: press aim again to scope back in
+        if (e.aimed && e.weapon === "sniper" && !this.forceAim) { this.aimDropped = true; this.touch?.clearAim(); }
         const pop = FIRE_POP[e.weapon];
         if (pop) this.hud.pop(pop);
         this.camera.updateMatrixWorld(true);

@@ -8,6 +8,8 @@ import { quickOptions, type RoomOptions } from "../../net/roomOptions";
 import { TUNING } from "../../core/yeet/tuning";
 import { shell } from "../../shell/app";
 import { localProfile } from "../playerProfile";
+import { Log } from "../../core/log";
+import type { PlayerProfile } from "../../net/profile";
 
 export class PartySession {
   round = 1;
@@ -122,6 +124,11 @@ function connect(factory: (receive: (message: ServerMsg) => void) => Transport,
   });
 }
 
+/** The room this browser hosts for PLAY when no match server answers: Quick Play's own rules, joined by code or QR. */
+export function quickHostRequest(profile?: PlayerProfile): ClientMsg {
+  return { t: "create", options: quickOptions(), ...(profile ? { profile } : {}) };
+}
+
 export async function connectParty(request: ClientMsg, signal: AbortSignal, offline = false): Promise<PartySession> {
   if (request.t === "create" || request.t === "quick" || request.t === "join") request = { ...request, profile: localProfile() };
   if (offline && request.t === "quick") return localParty();
@@ -130,7 +137,18 @@ export async function connectParty(request: ClientMsg, signal: AbortSignal, offl
       request.t === "quick" ? 5000 : 15000);
   } catch (error) {
     if (signal.aborted) throw error;
-    if (request.t === "quick") return localParty();
+    // No match server (a static build, e.g. GitHub Pages): PLAY still goes online. This browser hosts a Quick Play
+    // room (eight seats, bots fill, maps rotate) that friends join by its code or QR; offline only if that fails too.
+    // Tablet playtest 2026-11-28: "it should be online and have a join code and qr".
+    if (request.t === "quick") {
+      try {
+        return await connect((receive) => new PeerHost(receive), quickHostRequest(request.profile), signal, 12000);
+      } catch (hostError) {
+        if (signal.aborted) throw hostError;
+        Log.warn("net", `QUICK_HOST_FAILED ${hostError instanceof Error ? hostError.message : String(hostError)}: offline room`);
+        return localParty();
+      }
+    }
     if (error instanceof RoomResponseError && !(request.t === "join" && error.message.startsWith("No room"))) throw error;
     // Invite-only rooms also retain the existing browser-hosted connection when no room server is available.
     if (request.t === "create" && request.options?.visibility !== "public")
