@@ -73,7 +73,7 @@ describe("bots on Shark Island's shore", () => {
   }
   it("still shoots back on the island (footing checks must not make it a pacifist)", () => {
     const sim = island();
-    sim.players[1].pos = v(12.5, 0, 0); sim.players[1].onGround = true; sim.players[0].pos = v(4, 0, 6);
+    sim.players[1].pos = v(12.5, 0, 0); sim.players[1].onGround = true; sim.players[0].pos = v(-2, 0, -8); // in the open: the 2026-11-26 boulders sit between (12.5, 0) and (4, 6)
     const brain = new BotBrain(TUNING, 1, "hard", 10);
     let shots = 0;
     for (let i = 0; i < 900; i++) { const out = brain.think(sim); if (out.input.firePressed || out.input.fireHeld) shots++; sim.look(out.dYaw, out.dPitch, 1); sim.step([NO_INPUT, out.input]); }
