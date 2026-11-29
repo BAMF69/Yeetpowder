@@ -296,6 +296,7 @@ export class ArenaWorld implements World {
     const status = tv.status === "closed" ? tv.failReason || "The room could not open."
       : !tv.code ? "Opening the room..."
       : warning ? warning
+      : tv.linkNote() ? tv.linkNote()
       : waiting && slots.length >= 2 ? `${this.profile(room.owner).name}: press START on your phone`
       : waiting ? "Warm-up · waiting for a second player" : "";
     this.overlay.join({ code: tv.code, link: tv.code ? padLink(base, tv.code, shell.params.has("local-link")) : "", views: slots.length,

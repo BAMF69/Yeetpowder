@@ -27,6 +27,7 @@ import { OPERATORS, type PlayerProfile } from "../net/profile";
 import { PeerGuest } from "./net/peerLink";
 import { LocalGuest } from "./net/localLink";
 import type { Transport } from "./net/transport";
+import { joinStage } from "../net/joinStatus";
 import { TouchControls, type TouchFrame } from "./touchControls";
 import { YeetHud } from "./yeet/hud";
 import { localProfile, saveProfile } from "./playerProfile";
@@ -70,6 +71,9 @@ export class PadWorld implements World {
   private options: RoomOptions | null = null;
   private slot = -1;
   private joinSent = false;
+  private readonly started = performance.now();
+  /** While joining: where the connection is ("Connecting to the host..."), from joinStatus.ts. */
+  private stage = "";
   private error = "";
   private seq = 0;
   private acc = 0;
@@ -105,6 +109,7 @@ export class PadWorld implements World {
       this.transport.send({ t: "join", code: this.code, profile: localProfile() });
     }
     if (this.transport.status === "closed" && !this.error) this.error = this.transport.failReason || "Lost the TV.";
+    if (this.slot < 0 && !this.error) this.joinFrame();
     this.readTouch();
     const me = this.me();
     if (me && this.slot >= 0) {
@@ -114,6 +119,20 @@ export class PadWorld implements World {
       this.drawHud(dt, me);
     } else this.hud.setVisible(false);
     this.drawCard();
+  }
+
+  /**
+   * Still joining: the stage in words, and give up after JOIN_TIMEOUT_MS with advice instead of hanging (the
+   * 2026-11-29 Fire TV test sat on "Joining TV" forever: the direct link to the TV never opened).
+   */
+  private joinFrame(): void {
+    const progress = this.transport.joinProgress?.() ?? { brokerOpen: this.transport.status === "open" };
+    const s = joinStage({ ...progress, elapsedMs: performance.now() - this.started });
+    this.stage = progress.ice ? `${s.text} (link: ${progress.ice})` : s.text;
+    if (s.failed) {
+      this.error = s.text.replace("host's game", "TV");
+      Log.warn("net", `PAD_JOIN_FAILED ${this.code}: ${JSON.stringify(progress)}`);
+    }
   }
 
   /** The thumbs this frame: look turns into look deltas now; presses wait in carry for the next step. */
@@ -214,7 +233,7 @@ export class PadWorld implements World {
     const phase = snap?.match?.phase ?? "waiting";
     const down = !!p && p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
     const rv = down && p ? respawnView(downFor(p, TUNING), TUNING.player, false) : null;
-    const state = this.error ? `e|${this.error}` : this.slot < 0 ? "joining"
+    const state = this.error ? `e|${this.error}` : this.slot < 0 ? `joining|${this.stage}`
       : down ? `down|${rv!.locked}|${rv!.seconds}|${profile.operator}`
       : phase === "waiting" && !this.options?.botFill ? `wait|${captain}|${humans >= 2}` : phase === "finished" ? `fin|${captain}` : "play";
     const key = `${state}|${this.slot}|${views.indexOf(this.slot)}|${views.length}|${profile.name}`;
@@ -227,8 +246,14 @@ export class PadWorld implements World {
       b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); action(); });
       parent.append(b); return b;
     };
-    if (this.error) { add("msg", this.error); button("Back", () => shell.quitToTitle()); return; }
-    if (this.slot < 0) { add("where", `Joining TV ${this.code}...`); return; }
+    if (this.error) {
+      add("msg", this.error);
+      const row = document.createElement("div"); row.className = "row"; this.card.append(row);
+      button("Try again", () => location.reload(), "go", row);
+      button("Back", () => shell.quitToTitle(), "", row);
+      return;
+    }
+    if (this.slot < 0) { add("where", `Joining TV ${this.code}...`); add("msg", this.stage); return; }
     this.card.style.setProperty("--seat", SEAT_COLORS[this.slot % SEAT_COLORS.length]);
     add("seat", `P${this.slot + 1}`);
     add("who", profile.name);
