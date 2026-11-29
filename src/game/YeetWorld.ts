@@ -103,6 +103,13 @@ const FIRE_SOUND: Record<WeaponId, string> = {
   pistol: "pea", shotgun: "boom", sniper: "krak", copter: "brrt", reaper: "krak", sakura: "revolver",
   rocket: "lob", grenade: "lob", axe: "lob",
 };
+/** Reload sounds per gun (SnakeF8 handling takes, A-0027); a gun not listed uses the pistol's "reload" / "loaded". */
+const RELOAD_SOUND: Partial<Record<WeaponId, string>> = {
+  shotgun: "reload_shotgun", sniper: "reload_sniper", reaper: "reload_sniper", copter: "reload_copter", sakura: "reload_revolver",
+};
+const LOADED_SOUND: Partial<Record<WeaponId, string>> = {
+  shotgun: "loaded_shotgun", sniper: "loaded_sniper", reaper: "loaded_sniper", copter: "loaded_copter", sakura: "loaded_revolver",
+};
 /** Reaper's Kick flips, seen from inside: a full turn of the camera over flipTime (none with reduce motion). */
 const FLIP_AXIS = { backflip: [1, 0], frontflip: [-1, 0], cartwheel: [0, 1] } as const;
 const SHAKE_TO_RAD = 0.0025; // shake offset pixels -> camera wobble radians
@@ -1176,14 +1183,14 @@ export class YeetWorld implements World {
         this.vm.setHold("none"); // respawning ends any hold move
         this.vm.show(pl.weapon);
         break;
-      case "heal": this.hud.notice(`+${Math.round(e.amount)} HEALTH`); this.sound.play("loaded"); break;
+      case "heal": this.hud.notice(`+${Math.round(e.amount)} HEALTH`); this.sound.play("heal_done"); break;
       case "healthPack": this.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); this.hud.notice(this.touch ? "TAP + TO HEAL" : "V TO HEAL"); this.sound.play("popin"); break;
       case "healing": this.hud.notice("HEALING"); break;
       case "reload":
-        this.sound.play("reload");
+        this.sound.play(RELOAD_SOUND[e.weapon] ?? "reload");
         break;
       case "reloaded":
-        this.sound.play("loaded");
+        this.sound.play(LOADED_SOUND[e.weapon] ?? "loaded");
         break;
       case "dry":
         this.sound.play("dry");

@@ -1,0 +1,10 @@
+{
+ "_note": "Events that play together: playing the key also plays each listed event (src/game/yeet/sound.ts). The real gunshots (SnakeF8, A-0027) sit under the code-made cartoon shots. Layers have no captions of their own: the key's caption covers them.",
+ "layers": {
+  "pea": ["gun_pistol"],
+  "boom": ["gun_shotgun"],
+  "krak": ["gun_sniper"],
+  "brrt": ["gun_copter"],
+  "revolver": ["gun_revolver"]
+ }
+}
