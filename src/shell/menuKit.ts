@@ -162,10 +162,10 @@ export function bar(m: Menu, i18n: I18n, title: string, back: () => void): { el:
 }
 
 /** The big GO button (an Item). */
-export function goButton(m: Menu, i18n: I18n, label: string, iconName: string, accept: () => void): Item {
+export function goButton(m: Menu, i18n: I18n, label: string, iconName: string, accept: () => void, id = "go"): Item {
   const e = button("mk-go");
   e.append(icon(iconName), tl(i18n, label, "mk-goword"));
-  return m.add({ id: "go", el: e, accept });
+  return m.add({ id, el: e, accept });
 }
 
 /** A labelled column inside a setup screen. */

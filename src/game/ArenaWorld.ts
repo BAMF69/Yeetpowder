@@ -33,7 +33,7 @@ import type { ReplayClip } from "../net/highlight";
 import { PartySession } from "./net/partySession";
 import { TvHost } from "./net/tvHost";
 import { reportTvCode } from "./net/tvCast";
-import type { CouchSetup } from "./couchSetup";
+import { prepareTv, type CouchSetup } from "./couchSetup";
 import { CouchControls } from "./couchControls";
 import type { World } from "./threeHost";
 import { buildRoom } from "./yeet/room";
@@ -59,7 +59,12 @@ import { ArenaOverlay } from "./arenaOverlay";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
 
 /** A TV couch game (ADR 0010): this screen hosts the room; phones join it as controllers. */
-export interface TvSetup { tv: true; options: RoomOptions }
+export interface TvSetup {
+  tv: true;
+  options: RoomOptions;
+  /** After the captain changed map or rules: the same room and phone connections carry into the rebuilt world. */
+  keep?: { room: Room; host: TvHost };
+}
 
 /** Seat colours: the view's name chip and the body colour of that slot's operative. */
 const SEAT_COLORS = ["#1e88e5", "#fb8c00", "#e53935", "#43a047", "#8e24aa", "#fdd835", "#00acc1", "#d81b60"];
@@ -125,7 +130,8 @@ export class ArenaWorld implements World {
     this.session = source instanceof PartySession ? source : null;
     this.mode = this.session ? "spectator" : "tv" in source ? "tv" : "couch";
     const options = source.options;
-    this.room = this.session ? null : new Room(this.mode === "tv" ? "TV" : "COUCH", options);
+    const kept = !this.session && "tv" in source ? source.keep : undefined;
+    this.room = this.session ? null : kept?.room ?? new Room(this.mode === "tv" ? "TV" : "COUCH", options);
     this.count = source instanceof PartySession ? 0 : "tv" in source ? 0 : source.players;
     this.sim = this.room?.sim ?? new YeetSim(TUNING, roomLevel(options), options.capacity);
     this.match = this.room?.match ?? { phase: "waiting", elapsed: 0, remaining: 0, lives: [], winners: [] };
@@ -133,7 +139,8 @@ export class ArenaWorld implements World {
     this.seq = Array(this.count).fill(0);
     if (this.room && this.mode === "couch") for (let i = 0; i < this.count; i++) this.room.join(i === 0 ? localProfile() : { name: `Player ${i + 1}`, operator: Object.keys(OPERATORS)[i % 4] as PlayerProfile["operator"] });
     if (this.room && this.mode === "tv") this.room.maxLag = TV_MAX_LAG; // phones never queue more than 0.1 s of input
-    this.tv = this.room && this.mode === "tv" ? new TvHost(this.room, shell.params.has("local-link")) : null;
+    this.tv = this.room && this.mode === "tv" ? kept?.host ?? new TvHost(this.room, shell.params.has("local-link")) : null;
+    if (this.tv) this.tv.onSetup = (slot, o) => this.captainSetup(slot, o);
     if (this.tv) { const tv = this.tv; this.stopCastReport = reportTvCode(() => tv.code); }
     this.canvas = document.querySelector("#game canvas") as HTMLElement;
     this.controls = this.mode === "couch" ? new CouchControls(this.canvas, (source as CouchSetup).keyboard) : null;
@@ -534,8 +541,23 @@ export class ArenaWorld implements World {
     } else this.overlay.bar(this.barLine());
   }
 
+  /**
+   * The captain's phone picked another map, mode or bot count: reconfigure the room (owner only), tell the phones,
+   * and rebuild this world on the new level with the same room and connections (handedOff keeps them open).
+   */
+  private captainSetup(slot: number, options: Partial<RoomOptions>): void {
+    const room = this.room!, tv = this.tv!;
+    if (!room.reconfigure(slot, options)) return;
+    tv.announce();
+    Log.info("yeet", `TV_SETUP ${room.options.level} ${room.options.mode} bots=${room.options.botCount ?? 0}`);
+    this.handedOff = true;
+    prepareTv({ tv: true, options: room.options, keep: { room, host: tv } });
+    shell.worldOption = room.options.level; shell.startGame("main");
+  }
+  private handedOff = false;
+
   dispose(): void {
-    this.stopCastReport(); this.tv?.close(); this.joinScreen?.dispose();
+    this.stopCastReport(); if (!this.handedOff) this.tv?.close(); this.joinScreen?.dispose();
     this.overlay.dispose(); window.removeEventListener("keyup", this.keyUp);
     for (const view of this.views) { view.guide.dispose(); view.hud.dispose(); view.gun.dispose(); }
     this.session?.close(); this.controls?.dispose(); this.cinema.dispose(); this.hudLayer.remove();

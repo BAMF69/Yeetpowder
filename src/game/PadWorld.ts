@@ -32,6 +32,11 @@ import { TouchControls, type TouchFrame } from "./touchControls";
 import { YeetHud } from "./yeet/hud";
 import { localProfile, saveProfile } from "./playerProfile";
 import type { World } from "./threeHost";
+import { planShakeMove, ShakeRunner, type ShakeDir } from "../core/yeet/shake";
+import { anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
+import { rayArena } from "../core/yeet/arena";
+import { len, normalize, vec, type Vec3 } from "../core/yeet/vec";
+import { PIVOT } from "./yeet/figures";
 
 const SEAT_COLORS = ["#1e88e5", "#fb8c00", "#e53935", "#43a047", "#8e24aa", "#fdd835", "#00acc1", "#d81b60"];
 
@@ -48,6 +53,9 @@ function seatToken(code: string): string {
     return ""; // private mode with storage blocked: no reclaim, a rejoin takes a fresh seat
   }
 }
+
+/** Stunned, tumbling or down: no shake move (sim.helpless is about player 1; this is about this phone's player). */
+const helpless = (p: { stun: number; tumbling: number; dead: number }): boolean => p.stun > 0 || p.tumbling > 0 || p.dead > 0;
 
 let prepared = "";
 /** A menu hands over the TV's code (after casting) before starting the "main" world. */
@@ -70,6 +78,8 @@ const CSS = `
 .pw button.go { background: #ff2e88; color: #fff; font-size: calc(30px * var(--tk)); padding: 16px 34px 12px; }
 .pw button:disabled { opacity: .45; }
 .pw button.arrow { padding: 10px 16px 7px; }
+.pw button.menu { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  font-size: calc(16px * var(--tk)); padding: 8px 18px 6px; }
 `;
 
 export class PadWorld implements World {
@@ -92,9 +102,12 @@ export class PadWorld implements World {
   private seq = 0;
   private acc = 0;
   private tf: TouchFrame | null = null;
+  private frameDt = 0;
   /** One-shot presses gathered between steps, so a tap shorter than a step still counts. */
   private carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
   private slotTap = -1;
+  /** Shake moves (shake.ts), run here on the phone's copy of the match, as YeetWorld runs them in single player. */
+  private readonly shakeRun = new ShakeRunner();
   private cardKey = "";
   /**
    * Hidden: stop any held trigger. Back again after the link dropped (a locked phone loses it: 2026-11-29 test):
@@ -131,6 +144,7 @@ export class PadWorld implements World {
     }
     if (this.transport.status === "closed" && !this.error) this.error = this.transport.failReason || "Lost the TV.";
     if (this.slot < 0 && !this.error) this.joinFrame();
+    this.frameDt = dt;
     this.readTouch();
     const me = this.me();
     if (me && this.slot >= 0) {
@@ -168,6 +182,13 @@ export class PadWorld implements World {
     c.dPitch += (-t.dy * TUNING.mouseSensitivity * (shell.settings.input.invert_y ? -1 : 1) + t.gyroPitch) * zoom;
     c.jump ||= t.jump; c.firePressed ||= t.firePressed; c.reload ||= t.reload; c.heal ||= !!t.heal; c.slash ||= t.slash;
     if (this.slotTap >= 0) { c.select = this.slotTap; this.slotTap = -1; }
+    if (me && t.shake) this.startShake(t.shake, me);
+    if (me && helpless(me)) this.shakeRun.stop();
+    this.shakeRun.update(this.frameDt);
+    const endLock = t.firePressed && !this.shakeRun.active && this.shakeRun.locking > 0; // your shot ends the lock-on
+    const goal = me ? this.shakeRun.look() : null;
+    if (me && goal) { const turn = this.shakeTurn(goal, me); if (turn) { c.dYaw += turn[0]; c.dPitch += turn[1]; } }
+    if (endLock) this.shakeRun.cancelLock();
     if (me) this.touch.holdMove(me.stance || me.hook >= 0);
     if (me) this.touch.setZoneFires(me.weapon === "copter");
     if (t.pause && shell.top?.gameplay) { this.touch.letGo(); this.sendQuiet(); shell.pauseGame(); }
@@ -176,13 +197,55 @@ export class PadWorld implements World {
   private aiming(): boolean { return !!this.tf?.aimHeld; }
 
   private stepInput(): NetInput {
-    const t = this.tf, c = this.carry;
+    const t = this.tf, c = this.carry, me = this.me();
+    const shaken = me ? this.shakeRun.step(TUNING.step, me) : null; // a shake move's controls over yours
     const input: NetInput = { ...NO_INPUT, round: this.latest?.round ?? 1, seq: ++this.seq, dYaw: c.dYaw, dPitch: c.dPitch,
       moveX: t?.moveX ?? 0, moveZ: t?.moveZ ?? 0, sprint: !!t?.sprint, fireHeld: !!t?.fireHeld, aiming: this.aiming(),
       slashHeld: !!t?.slashHeld, touch: true, jump: c.jump, firePressed: c.firePressed, reload: c.reload, heal: c.heal,
-      slash: c.slash, spawn: c.spawn, select: c.select };
+      slash: c.slash, spawn: c.spawn, select: c.select, ...(shaken ?? {}) };
     this.carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
     return input;
+  }
+
+  /** The other living players as the TV draws them (chest height), and a clear-line check from my eye. */
+  private targets(me: NonNullable<ReturnType<PadWorld["me"]>>): { eye: Vec3; targets: Vec3[]; visible: (i: number) => boolean } {
+    const sim = this.sim!, active = this.latest?.active ?? this.latest?.present ?? [];
+    const eye = { x: me.pos.x, y: me.pos.y + TUNING.player.eyeHeight, z: me.pos.z };
+    const targets = sim.players.flatMap((p, j) => j !== this.slot && active[j] && p.dead === 0 && !p.swallowed ? [{ x: p.pos.x, y: p.pos.y + PIVOT, z: p.pos.z }] : []);
+    const visible = (i: number) => {
+      const p = targets[i], d = vec(p.x - eye.x, p.y - eye.y, p.z - eye.z), dist = len(d);
+      return rayArena(sim.arena, eye, normalize(d), dist) >= dist - 0.4;
+    };
+    return { eye, targets, visible };
+  }
+
+  /** A shake: the move it makes with the gun in hand. Reaper's Kick checks for someone in hook range first. */
+  private startShake(dir: ShakeDir, me: NonNullable<ReturnType<PadWorld["me"]>>): void {
+    if (this.shakeRun.active || helpless(me)) return;
+    let reapInRange = false, reapDash = 0;
+    if (me.weapon === "reaper") {
+      const h = TUNING.reaper.hook, reach = h.range + TUNING.player.halfWidth;
+      const { targets, visible } = this.targets(me);
+      let best = Infinity;
+      targets.forEach((p, i) => { const flat = Math.hypot(p.x - me.pos.x, p.z - me.pos.z); if (Math.abs(p.y - (me.pos.y + PIVOT)) < 1.9 && visible(i)) best = Math.min(best, flat); });
+      reapInRange = best <= reach + TUNING.touch.shake.reapReach;
+      if (reapInRange && best > reach - 0.5) reapDash = (best - reach + 0.5) / TUNING.sprint.speed;
+    }
+    const move = planShakeMove(me.weapon, dir, { reapInRange, reapDash }, TUNING);
+    if (!move) return;
+    this.shakeRun.start(move);
+    Log.debug("touch", `pad shake ${dir}: ${move.name}`);
+  }
+
+  /** This frame's turn toward a shake move's look goal (homing in, the lock-on, the down shake's dip). */
+  private shakeTurn(goal: NonNullable<ReturnType<ShakeRunner["look"]>>, me: NonNullable<ReturnType<PadWorld["me"]>>): [number, number] | null {
+    const s = TUNING.touch.shake, dt = this.frameDt;
+    if (goal.kind === "pitch") { const t = turnToward(me.yaw, me.pitch, { yaw: me.yaw, pitch: goal.pitch }, s.homeRate * dt); return [t.dYaw, t.dPitch]; }
+    const { eye, targets, visible } = this.targets(me);
+    const i = pickTarget(eye, me.yaw, me.pitch, targets, visible, s.homeCone, s.homeRange);
+    if (i < 0) return null;
+    const t = turnToward(me.yaw, me.pitch, anglesTo(eye, targets[i]), (this.shakeRun.active ? s.homeRate : s.lockRate) * dt);
+    return [t.dYaw, t.dPitch];
   }
 
   /** One empty input, sent now: the room repeats the last one it has, and a held trigger must not keep firing. */
@@ -198,6 +261,13 @@ export class PadWorld implements World {
       this.slot = m.slot; this.options = roomOptions(m.options ?? {});
       this.sim = new YeetSim(TUNING, roomLevel(this.options), this.options.capacity);
       Log.info("net", `PAD_JOINED ${m.code} slot=${m.slot}`);
+      return;
+    }
+    if (m.t === "round") {
+      // the captain changed map or rules: a fresh copy of the new level (snapshots of the old one no longer fit)
+      this.options = roomOptions(m.options); this.latest = null;
+      this.sim = new YeetSim(TUNING, roomLevel(this.options), this.options.capacity);
+      Log.info("net", `PAD_ROUND ${m.round} ${this.options.level}`);
       return;
     }
     if (m.t !== "snap" || !this.sim) return;
@@ -257,7 +327,7 @@ export class PadWorld implements World {
     const state = this.error ? `e|${this.error}` : this.slot < 0 ? `joining|${this.stage}`
       : down ? `down|${rv!.locked}|${rv!.seconds}|${profile.operator}`
       : phase === "waiting" && !this.options?.botFill ? `wait|${captain}|${humans >= 2}` : phase === "finished" ? `fin|${captain}` : "play";
-    const key = `${state}|${this.slot}|${views.indexOf(this.slot)}|${views.length}|${profile.name}`;
+    const key = `${state}|${this.slot}|${views.indexOf(this.slot)}|${views.length}|${profile.name}|${captain}`;
     if (key === this.cardKey) return;
     this.cardKey = key;
     this.card.replaceChildren();
@@ -276,6 +346,7 @@ export class PadWorld implements World {
     }
     if (this.slot < 0) { add("where", `Joining TV ${this.code}...`); add("msg", this.stage); return; }
     this.card.style.setProperty("--seat", SEAT_COLORS[this.slot % SEAT_COLORS.length]);
+    if (captain) button("MENU", () => void this.openMenu(), "menu");
     add("seat", `P${this.slot + 1}`);
     add("who", profile.name);
     add("where", `Your view on the TV: ${seatName(views.indexOf(this.slot), views.length)}`);
@@ -292,6 +363,20 @@ export class PadWorld implements World {
       if (captain) button("REMATCH", () => this.transport.send({ t: "rematch" }), "go");
       else add("msg", "Match over · the captain starts the rematch");
     } else add("msg", "Look at the TV");
+  }
+
+  /**
+   * The captain's menu: the TV room setup (map, mode, goal, bots), opened over the controls. GO sends the choices
+   * to the TV (Room.reconfigure there); everyone stays connected and the TV rebuilds on the new map.
+   * Loaded when tapped: the menus import this file, so a static import would be a cycle.
+   */
+  private async openMenu(): Promise<void> {
+    this.sendQuiet(); this.touch.letGo();
+    const { roomSetup } = await import("../shell/iconMenus");
+    shell.push(roomSetup(shell, "tv", 2, (options) => {
+      this.transport.send({ t: "setup", options });
+      shell.back();
+    }, this.options ?? undefined));
   }
 
   /** Knocked out: the arrows step your operator; the TV shows it on your next spawn (and it is saved here). */

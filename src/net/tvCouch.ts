@@ -33,10 +33,14 @@ export function tvHasSeat(present: readonly boolean[]): boolean {
   return present.filter(Boolean).length < TV_SEATS;
 }
 
-/** Room options for a TV game: private, four human seats; with bots, eight combatants that phones replace. */
+/**
+ * Room options for a TV game: private, always eight seats (up to TV_SEATS phones plus `botCount` bots, 0 to 7), so
+ * the captain can change the bot count or map later without rebuilding the room. Older links that only say
+ * botFill: true mean "bots fill every free seat" (botCount 7).
+ */
 export function tvOptions(raw: Partial<RoomOptions> = {}): RoomOptions {
-  const botFill = raw.botFill ?? false;
-  return roomOptions({ level: "coliseum", ...raw, visibility: "private", botFill, capacity: botFill ? Math.max(TV_SEATS, raw.capacity ?? 8) : TV_SEATS });
+  const botCount = raw.botCount ?? (raw.botFill ? 7 : 0);
+  return roomOptions({ level: "coliseum", ...raw, visibility: "private", capacity: 8, botCount });
 }
 
 /** The join link for a phone (the TV's QR code). `local` keeps the test link (?local-link) on the same channel. */

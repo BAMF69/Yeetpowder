@@ -64,7 +64,8 @@ export function mountFullscreenButton(inPlay: () => boolean, forced = false): vo
   b.addEventListener("click", (e) => { e.stopPropagation(); toggleFullscreen(); });
   for (const ev of ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown"]) b.addEventListener(ev, (e) => e.stopPropagation()); // a tap here is not "press any key" on the title
   document.body.append(b);
-  const sync = () => { b.style.display = inPlay() || isFullscreen() ? "none" : "flex"; };
+  // while it shows, the menu header keeps its corner free (it covered the setup screens' GO button: 2026-11-29)
+  const sync = () => { const on = !(inPlay() || isFullscreen()); b.style.display = on ? "flex" : "none"; document.body.classList.toggle("yp-has-fs", on); };
   sync(); setInterval(sync, 400);
   Log.debug("ui", "FULLSCREEN_BUTTON mounted");
 }

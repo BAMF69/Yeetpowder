@@ -305,5 +305,9 @@
  "loading.tip9": "Tirez sur les barils et les camions pour faire sauter ceux qui sont autour.",
  "loading.tip10": "Sur Shark Island, l'eau, c'est le requin. Sortez vite !",
  "loading.tip11": "Le Yeet Shield bloque les tirs de face. Attaquez ses porteurs par le côté.",
- "loading.tip12": "Le vol de K.O. le plus rapide du match devient le Yeet of the match."
+ "loading.tip12": "Le vol de K.O. le plus rapide du match devient le Yeet of the match.",
+ "mk.small": "Petite",
+ "mk.large": "Grande",
+ "mk.scan": "Scanner",
+ "mk.join_tv_sub": "Code ou scan"
 }

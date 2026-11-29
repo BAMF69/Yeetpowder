@@ -305,5 +305,9 @@
  "loading.tip9": "Shoot barrels and trucks to blow up anyone standing near them.",
  "loading.tip10": "On Shark Island, the water means the shark. Get out fast!",
  "loading.tip11": "The Yeet Shield blocks shots from the front. Hit shield users from the side.",
- "loading.tip12": "The match's fastest knockout flight becomes the Yeet of the match."
+ "loading.tip12": "The match's fastest knockout flight becomes the Yeet of the match.",
+ "mk.small": "Small",
+ "mk.large": "Large",
+ "mk.scan": "Scan",
+ "mk.join_tv_sub": "Code or scan"
 }
