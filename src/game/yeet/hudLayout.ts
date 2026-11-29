@@ -23,6 +23,11 @@ export const HUD_TUNING = {
     fadeStep: 0.45,
     /** Degrees of tilt, alternating sides. */
     tilt: 6,
+    /** Each stamp lands this far off centre at random, as a fraction of the screen (playtest 2026-11-29: not always
+     *  the same place), plus up to `jitterTilt` degrees of extra tilt. */
+    jitterVw: 0.16,
+    jitterVh: 0.09,
+    jitterTilt: 8,
   },
   /** The speed readout appears above this many m/s and stays up for `speedHold` s after dropping below. */
   speedShow: 12,

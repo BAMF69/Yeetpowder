@@ -222,6 +222,8 @@ export class YeetWorld implements World {
   private aimKnock = 0;
   /** An aimed Spin Doctor shot ends aiming until aim is let go and pressed again (tablet playtest 2026-11-28). */
   private aimDropped = false;
+  /** The gun in hand last frame: a switch drops aim (playtest 2026-11-29: a new gun always starts unaimed). */
+  private aimWeapon = "";
   /** One-shot presses from a frame that ran no sim step (fast monitors): used by the next step. */
   private carry: YeetInput | null = null;
   private readonly forceAim = shell.params.has("aim");
@@ -524,6 +526,10 @@ export class YeetWorld implements World {
     // the Kaboomerax with F held is raised for the grenade slash: no scope zoom then (playtest 2026-11-24)
     const axeHeld = pl.weapon === "axe" && f.slashHeld;
     if (!f.aimHeld) this.aimDropped = false; // let go: the next press aims again
+    if (pl.weapon !== this.aimWeapon) {
+      if (this.aimWeapon && !this.forceAim) { this.aimDropped = f.aimHeld; this.touch?.clearAim(); }
+      this.aimWeapon = pl.weapon;
+    }
     const aiming = this.gripEditor?.aiming() ?? (f.aimHeld && !this.aimDropped && (this.forceAim || this.aimKnock === 0) && !this.sim.helpless && !axeHeld);
     if (pl.weapon === "axe") this.vm.setHold(axeHeld ? "raise" : "none");
     this.vm.setEmpty(pl.weapon === "grenade" && (pl.mag.grenade === 0 || pl.reloading > 0));

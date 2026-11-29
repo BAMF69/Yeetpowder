@@ -320,7 +320,7 @@ const el = (cls: string, parent: HTMLElement, text = ""): HTMLDivElement => {
 
 const setText = (e: HTMLElement, t: string): void => { if (e.textContent !== t) e.textContent = t; };
 
-interface Stamp { el: HTMLDivElement; side: -1 | 1; t: number }
+interface Stamp { el: HTMLDivElement; side: -1 | 1; t: number; jitter: { x: number; y: number; rot: number } }
 
 export class YeetHud {
   private readonly root: HTMLDivElement;
@@ -340,7 +340,6 @@ export class YeetHud {
   private readonly feed: HTMLDivElement;
   private readonly stampBox: HTMLDivElement;
   private readonly stamps: Stamp[] = [];
-  private stampN = 0;
   private readonly notices: HTMLDivElement;
   private noticeT = 0;
   private lastLevel = "";
@@ -570,12 +569,14 @@ export class YeetHud {
    * `impact`: the hit hurt (BONK): the stamp lands on a pink starburst.
    */
   pop(text: string, red = false, impact = false): void {
-    const side: -1 | 1 = this.stampN++ % 2 ? 1 : -1;
+    const side: -1 | 1 = Math.random() < 0.5 ? 1 : -1;
+    const j = HUD_TUNING.stamp, r = () => Math.random() * 2 - 1;
+    const jitter = { x: r() * j.jitterVw * window.innerWidth, y: r() * j.jitterVh * window.innerHeight, rot: r() * j.jitterTilt };
     const d = el(`yh-stamp land${red ? " red" : ""}${impact ? " impact" : ""}`, this.stampBox);
     const b = document.createElement("b");
     b.textContent = text;
     d.append(b);
-    this.stamps.unshift({ el: d, side, t: 0 });
+    this.stamps.unshift({ el: d, side, t: 0, jitter });
     while (this.stamps.length > HUD_TUNING.stamp.max) this.stamps.pop()?.el.remove();
     this.placeStamps();
   }
@@ -586,7 +587,8 @@ export class YeetHud {
     this.stamps.forEach((s, age) => {
       const p = stampSlot(age, s.side, t);
       const move = this.reduceMotion ? stampSlot(0, s.side, t) : p;
-      s.el.style.transform = `translate(-50%, -50%) translate(${move.x}px, ${move.y}px) scale(${p.scale}) rotate(${p.rot}deg)`;
+      const jx = s.jitter.x, jy = s.jitter.y; // a place, not motion: kept with reduce_motion
+      s.el.style.transform = `translate(-50%, -50%) translate(${move.x + jx}px, ${move.y + jy}px) scale(${p.scale}) rotate(${p.rot + s.jitter.rot}deg)`;
       s.el.style.opacity = String(p.opacity);
       // reduce_motion: older stamps do not slide; they simply step back and fade where they are
       if (this.reduceMotion && age > 0) s.el.style.opacity = String(p.opacity * 0.6);

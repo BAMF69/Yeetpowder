@@ -120,9 +120,9 @@ export const TUNING = {
      * A bonk hurts (tablet playtest 2026-11-28): `damage` hp, plus `damagePerSpeed` per m/s of impact above `speed`,
      * at most `damageMax`. A knockout from a bonk goes to whoever launched you lately (the water's credit window).
      */
-    damage: 10,
-    damagePerSpeed: 1.5,
-    damageMax: 40,
+    damage: 7, // playtest 2026-11-29: all three -30 % (10, 1.5, 40)
+    damagePerSpeed: 1.05,
+    damageMax: 28,
     trauma: 0.6,
   },
 
