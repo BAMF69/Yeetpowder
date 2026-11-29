@@ -30,7 +30,31 @@ function heldOf(i: NetInput): YeetInput {
   return rest;
 }
 
+/**
+ * Folds a seat's input backlog down to `keep` entries, pseudocode:
+ *   the oldest (length - keep + 1) inputs become one: their look deltas summed, any tap in them kept (jump, fire,
+ *   reload, slash, heal, spawn, a weapon pick), what was held taken from the newest of them, its seq the newest
+ * Why (TV couch field test, 2026-11-29): a phone that got ahead of the TV left up to a second of inputs queued, and
+ * the room plays one per step, so every action landed late for as long as the phone kept sending.
+ */
+export function collapseQueue(q: readonly NetInput[], keep: number): NetInput[] {
+  if (keep < 1 || q.length <= keep) return [...q];
+  const n = q.length - keep + 1, old = q.slice(0, n), last = old[n - 1];
+  const merged: NetInput = { ...last, dYaw: 0, dPitch: 0 };
+  for (const i of old) {
+    merged.dYaw += i.dYaw; merged.dPitch += i.dPitch;
+    for (const key of ["jump", "firePressed", "reload", "slash", "heal", "spawn"] as const) merged[key] = !!(merged[key] || i[key]);
+    if (i.select >= 0) merged.select = i.select;
+  }
+  return [merged, ...q.slice(n)];
+}
+
 export class Room {
+  /**
+   * Most inputs a seat may have waiting before the oldest are folded together (collapseQueue); 0 = never.
+   * TV couch sets it (ADR 0010); online rooms keep 0, so their prediction replays stay exact.
+   */
+  maxLag = 0;
   readonly options: RoomOptions;
   sim: YeetSim;
   readonly profiles: PlayerProfile[];
@@ -179,6 +203,7 @@ export class Room {
         this.last[s] = { ...out.input, seq: 0, dYaw: out.dYaw, dPitch: out.dPitch };
         inputs.push(out.input); continue;
       }
+      if (this.maxLag > 0 && this.queues[s].length > this.maxLag) this.queues[s] = collapseQueue(this.queues[s], this.maxLag);
       const next = this.queues[s].shift();
       const inp = next ?? quiet(this.last[s]);
       if (next) { this.last[s] = next; this.acks[s] = next.seq; }

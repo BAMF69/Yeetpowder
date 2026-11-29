@@ -35,6 +35,20 @@ import type { World } from "./threeHost";
 
 const SEAT_COLORS = ["#1e88e5", "#fb8c00", "#e53935", "#43a047", "#8e24aa", "#fdd835", "#00acc1", "#d81b60"];
 
+/** This tab's seat token for a TV room (kept across reloads of the tab, not shared with other tabs). */
+function seatToken(code: string): string {
+  const key = `yeet-tv-seat:${code}`;
+  try {
+    const old = sessionStorage.getItem(key);
+    if (old) return old;
+    const token = Math.random().toString(36).slice(2, 12);
+    sessionStorage.setItem(key, token);
+    return token;
+  } catch {
+    return ""; // private mode with storage blocked: no reclaim, a rejoin takes a fresh seat
+  }
+}
+
 let prepared = "";
 /** A menu hands over the TV's code (after casting) before starting the "main" world. */
 export function preparePad(code: string): void { prepared = cleanCode(code); }
@@ -82,7 +96,14 @@ export class PadWorld implements World {
   private carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
   private slotTap = -1;
   private cardKey = "";
-  private readonly hidden = () => { if (document.hidden) this.sendQuiet(); };
+  /**
+   * Hidden: stop any held trigger. Back again after the link dropped (a locked phone loses it: 2026-11-29 test):
+   * reconnect by reloading the page; the seat token takes the same seat back if the TV still holds it.
+   */
+  private readonly hidden = () => {
+    if (document.hidden) { this.sendQuiet(); return; }
+    if (this.error || this.transport.status === "closed") { Log.info("net", "PAD_RECONNECT (back on the page, link was down)"); location.reload(); }
+  };
   /** The page is going away (tab closed, browser left): say goodbye so the TV frees the seat now, not on a timeout. */
   private readonly leaving = () => { this.sendQuiet(); this.transport.close(); };
 
@@ -106,7 +127,7 @@ export class PadWorld implements World {
   update(dt: number): void {
     if (!this.joinSent && this.transport.status === "open") {
       this.joinSent = true;
-      this.transport.send({ t: "join", code: this.code, profile: localProfile() });
+      this.transport.send({ t: "join", code: this.code, profile: localProfile(), seat: seatToken(this.code) });
     }
     if (this.transport.status === "closed" && !this.error) this.error = this.transport.failReason || "Lost the TV.";
     if (this.slot < 0 && !this.error) this.joinFrame();

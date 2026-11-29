@@ -13,6 +13,11 @@
 // ---------------------------------------------------------------------------
 import { roomOptions, type RoomOptions } from "./roomOptions";
 
+/** TV seats keep at most this many inputs waiting (12 steps = 0.1 s): older ones fold together (Room.maxLag). */
+export const TV_MAX_LAG = 12;
+/** A phone silent this long (s) has gone (locked, tab killed, out of range): its seat frees up. */
+export const TV_SILENT_S = 6;
+
 /** Phones a TV takes: the split screen tops out at a 2x2 grid. */
 export const TV_SEATS = 4;
 

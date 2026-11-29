@@ -12,8 +12,11 @@
   the TV most likely never opened (same symptom as the 2026-11-24 iPhone-on-Wi-Fi report that worked on mobile data).
 - Added evidence: the phone shows each join stage and gives up after 20 s with advice and Try again
   (joinStatus.ts); the TV's join card says "A phone is connecting (link: ...)" or why it failed (TvHost.linkNote).
-- Next: retest, one phone on mobile data, and read both screens. If mobile data works, the fix is a TURN relay
-  (a hosted service: Elaina's decision, ADR first).
+- Retest result: Wi-Fi "could not reach the TV", mobile data joined. Then: ~2 s lag that cleared after a lock
+  (input backlog), a ghost P1 after closing the tab, rejoin as P2. Fixed (ADR 0010 addendum): TV seats fold inputs
+  past 0.1 s, silent phones are dropped after 6 s, seat tokens reclaim a seat, phones reconnect on return.
+- Open: Wi-Fi needs a TURN relay (Elaina's decision on a service) unless a router setting (guest network, client
+  isolation) is the cause. Fire TV frame rate not yet known.
 
 ## 2026-11-28: TV couch, phones as controllers (ADR 0010), branch claude/friendly-davinci-0fe9nl
 - Elaina asked for couch on mobile: put the game on a TV, join by QR code, and split 2/3/4 views automatically as

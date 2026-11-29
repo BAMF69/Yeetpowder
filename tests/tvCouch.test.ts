@@ -2,8 +2,10 @@
 import { describe, expect, it } from "vitest";
 import { couchViews, splitFov } from "../src/core/yeet/couch";
 import { TUNING } from "../src/core/yeet/tuning";
-import { Room } from "../src/net/room";
-import { joinBase, decodeTvOptions, encodeTvOptions, padLink, seatName, tvHasSeat, tvOptions, tvViewSlots, TV_SEATS } from "../src/net/tvCouch";
+import { Room, collapseQueue } from "../src/net/room";
+import { NO_INPUT } from "../src/core/yeet/sim";
+import type { NetInput } from "../src/net/protocol";
+import { joinBase, decodeTvOptions, encodeTvOptions, padLink, seatName, tvHasSeat, tvOptions, tvViewSlots, TV_MAX_LAG, TV_SEATS } from "../src/net/tvCouch";
 
 const steps = (room: Room, n: number) => { for (let i = 0; i < n; i++) room.step(); };
 
@@ -107,5 +109,34 @@ describe("TV couch start", () => {
     steps(room, 1);
     expect(room.heldInput(s).aiming).toBe(true);
     expect(room.heldInput(s).jump).toBe(false); // one-shot presses are not "held"
+  });
+});
+
+describe("TV couch input backlog", () => {
+  const input = (seq: number, extra: Partial<NetInput> = {}): NetInput => ({ ...NO_INPUT, seq, dYaw: 0.01, dPitch: -0.02, ...extra });
+  it("folds the oldest inputs into one, keeping look, taps and the newest held state", () => {
+    const q = Array.from({ length: 20 }, (_, i) => input(i + 1, i === 2 ? { jump: true } : i === 5 ? { select: 3 } : i === 7 ? { fireHeld: true, aiming: true } : {}));
+    const out = collapseQueue(q, 12);
+    expect(out).toHaveLength(12);
+    expect(out[0].seq).toBe(9);
+    expect(out[0].dYaw).toBeCloseTo(0.09);
+    expect(out[0].dPitch).toBeCloseTo(-0.18);
+    expect(out[0].jump).toBe(true);
+    expect(out[0].select).toBe(3);
+    expect(out[0].fireHeld).toBe(false); // held state is the newest folded input's (seq 9), not an older one's
+    expect(out.slice(1).map((i) => i.seq)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(collapseQueue(q.slice(0, 5), 12)).toHaveLength(5);
+  });
+  it("keeps a TV seat at most 0.1 s behind, while an online room stays exact", () => {
+    const tv = new Room("TV", tvOptions()); tv.maxLag = TV_MAX_LAG;
+    const s = tv.join(); tv.join();
+    tv.push(s, Array.from({ length: 100 }, (_, i) => input(i + 1)));
+    tv.step();
+    expect(tv.acks[s]).toBe(100 - TV_MAX_LAG + 1); // the backlog folded: one step reached input 89
+    const online = new Room("ON", tvOptions());
+    const o = online.join(); online.join();
+    online.push(o, Array.from({ length: 100 }, (_, i) => input(i + 1)));
+    online.step();
+    expect(online.acks[o]).toBe(1);
   });
 });
