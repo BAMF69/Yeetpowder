@@ -182,13 +182,16 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
 
   // Worn lane paint distinguishes routes at ground level without adding collision edges.
   if (level.id.startsWith("industrial") || level.id.startsWith("junkyard")) {
-    const paint = new THREE.MeshBasicMaterial({ color: "#cbb76f", transparent: true, opacity: 0.65, depthWrite: false });
+    // polygonOffset + a 4 cm lift: weak (16/24-bit) tablet depth buffers made the paint and asphalt fight from high up
+    // (tablet playtest 2026-11-28)
+    const paint = new THREE.MeshBasicMaterial({ color: "#cbb76f", transparent: true, opacity: 0.65, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     mats.set("lane-paint", paint);
     const markings: THREE.Mesh[] = [];
     const dash = (x: number, z: number, alongX: boolean) => {
       const mesh = new THREE.Mesh(geo(new THREE.PlaneGeometry(alongX ? 3 : 0.12, alongX ? 0.12 : 3)), paint);
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(x, 0.015, z);
+      mesh.position.set(x, 0.04, z);
       group.add(mesh); markings.push(mesh);
     };
     const party = level.id.endsWith("-party");

@@ -27,6 +27,9 @@ import { PadWorld, hasPad, takePad } from "./game/PadWorld";
 import { decodeTvOptions } from "./net/tvCouch";
 import { peekParty, takeParty } from "./game/net/partySession";
 import { roomOptions } from "./net/roomOptions";
+import { AdaptiveScale, pickQuality } from "./core/quality";
+import { Log } from "./core/log";
+import { cancelWarm, canDropIn, dropIn, startWarm } from "./game/warmStart";
 
 // ?shadercheck=1 (python tools/dev.py smoke --shaders): render every kit shader recipe for the golden-image check
 if (new URLSearchParams(location.search).has("shadercheck")) {
@@ -34,16 +37,22 @@ if (new URLSearchParams(location.search).has("shadercheck")) {
 }
 
 const host = document.getElementById("game")!;
+// How hard to work the GPU (core/quality.ts): tablets and small machines start Low; ?quality=high|low overrides
+// (tablet playtest 2026-11-28: "slow and choppy" on an old tablet).
+const nav = navigator as Navigator & { deviceMemory?: number };
+const quality = pickQuality({ dpr: window.devicePixelRatio || 1, cores: nav.hardwareConcurrency || 4, memoryGb: nav.deviceMemory,
+  touch: matchMedia("(pointer: coarse)").matches }, new URLSearchParams(location.search).get("quality"));
+Log.info("render", `QUALITY ${quality.tier} ratio=${quality.pixelRatio} antialias=${quality.antialias} shadows=${quality.shadows}`);
 let renderer: THREE.WebGLRenderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer = new THREE.WebGLRenderer({ antialias: quality.antialias });
 } catch (err) {
   host.textContent = "This game needs WebGL, which this browser or machine does not provide.";
   throw new Error(`WebGL renderer could not start: ${String(err)}`);
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(host.clientWidth, host.clientHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = quality.shadows;
 host.appendChild(renderer.domElement);
 
 const aspect = host.clientWidth / Math.max(host.clientHeight, 1);
@@ -64,7 +73,11 @@ export const game = new ThreeHost(
   }, juice: (a) => new JuiceWorld(a) },
   (err) => shell.crash(err),
 );
+// adaptive resolution while playing; never under Playwright (smoke screenshots compare at fixed sizes)
+if (!navigator.webdriver) game.scaler = new AdaptiveScale(quality.pixelRatio);
 window.addEventListener("resize", () => game.resize(host.clientWidth, host.clientHeight));
 // smoke (an automated browser) loads every Dotwork manifest first: a missing image or broken asset fails the boot
+// the landing page's warm start: load and watch a Quick Play match behind the title (src/game/warmStart.ts)
+shell.warm = { start: () => startWarm(shell), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
 game.onFirstFrame = () => void dotworkCheck().finally(() => shell.start(game));
 game.run();

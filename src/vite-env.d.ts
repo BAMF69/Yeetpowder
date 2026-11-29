@@ -7,6 +7,12 @@
 // ---------------------------------------------------------------------------
 /// <reference types="vite/client" />
 
+declare module "virtual:lan-hosts" {
+  /** The dev server's private IPv4 addresses (vite.config.ts lanHosts); empty in a production build. */
+  const hosts: string[];
+  export default hosts;
+}
+
 declare module "virtual:ui-assets" {
   /** Paths relative to public/assets/ui/, e.g. "glyphs/key_space.png", "theme_default.css". */
   const files: string[];

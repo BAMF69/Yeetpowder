@@ -101,7 +101,7 @@ export interface MoveStep {
 }
 
 export interface ShakeMove {
-  name: "cartwheel" | "flip-reap" | "backflip-reap" | "yeetreap" | "slash-lunge" | "dash-ultraslash";
+  name: "cartwheel" | "flip-reap" | "backflip-reap" | "yeetreap" | "slash-lunge" | "dash-ultraslash" | "grenade-flip";
   steps: MoveStep[];
   /** Look goal for every step that has none of its own. */
   look?: LookGoal;
@@ -172,6 +172,18 @@ export function planShakeMove(weapon: WeaponId, dir: ShakeDir, ctx: ShakeContext
         { press: { slash: true }, hold: { slashHeld: true }, min: step, until: "stance", max: t.sakura.dash.holdTime + 0.3 },
         { press: { firePressed: true }, hold: { slashHeld: true }, min: s.ultraHold },
         // then the script ends: slash is let go, and the stance leaves with the ULTRASLASH
+      ],
+    };
+  }
+  if (weapon === "axe") {
+    // Kaboomerax (Rocket Axe): any shake is the grenade flip, the grenade slash (F held + Fire): a cleave, a front flip
+    // forward and a grenade fired out behind you. Tablet playtest 2026-11-28.
+    return {
+      name: "grenade-flip",
+      lockOn: s.lockOn,
+      steps: [
+        { hold: { slashHeld: true }, min: step },
+        { press: { firePressed: true }, hold: { slashHeld: true }, min: step },
       ],
     };
   }

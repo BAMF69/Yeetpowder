@@ -54,6 +54,14 @@ body.yt-touch .yd.corner { padding-top: 120px; }
 .yd.corner .yd-link { font-size: 12px; }
 .yd.corner .yd-wait { font-size: 13px; margin-top: 6px; opacity: 0.85; }
 .yd.corner .yd-err { min-height: 0; }
+.yd-invite { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(11, 9, 8, 0.78); pointer-events: auto; }
+.yd .yd-invitebox { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 92vw; max-height: 94vh; overflow: auto; text-align: center; padding: 14px 22px; }
+body .yd-qr.yd-qrbig, body.yt-touch .yd-qr.yd-qrbig { width: min(48vmin, 240px); height: auto; aspect-ratio: 1; flex: none; }
+body .yd-qr.yd-qrbig svg { width: 100%; height: 100%; display: block; }
+body.yt-touch .yd.corner .yd-panel { max-width: min(340px, 46vw); padding: 6px 10px; }
+body.yt-touch .yd.corner h2 { font-size: 13px; }
+body.yt-touch .yd.corner .yd-note { display: none; }
+body.yt-touch .yd.corner .yd-panel button { font-size: 13px !important; padding: 2px 10px !important; margin: 3px; }
 .yd-qr { width: 132px; height: 132px; margin: 6px 0 2px; border-radius: 4px; overflow: hidden; }
 .yd-qr svg { display: block; width: 100%; height: 100%; }
 body.yt-touch .yd-qr { width: 104px; height: 104px; }
@@ -95,6 +103,7 @@ export class DuelLink {
   private rosterStamp = "";
   private detailsOpen = false;
   private inviteOpen = false;
+  private inviteEl: HTMLElement | null = null; // on <body>: the card's clip-path would clip a fixed child
   private countdownLine: HTMLParagraphElement | null = null;
   private modeLine: HTMLDivElement | null = null;
   private readonly scoreDown = (e: KeyboardEvent) => { if (e.code === "Tab" && shell.top?.gameplay) { e.preventDefault(); this.detailsOpen = true; this.showParty(true); } };
@@ -206,7 +215,7 @@ export class DuelLink {
   dispose(): void {
     window.removeEventListener("keydown", this.scoreDown); window.removeEventListener("keyup", this.scoreUp);
     if (this.party) this.party.close(); else this.net?.close();
-    this.root.remove();
+    this.root.remove(); this.inviteEl?.remove();
     this.netLine?.remove();
     this.style.remove();
   }
@@ -385,7 +394,7 @@ export class DuelLink {
     this.root.classList.toggle("corner", !finished);
     // Room controls stay usable after focus loss opens the shell's pause overlay (z-index 10).
     this.root.style.zIndex = finished ? "50" : "12";
-    this.panel.replaceChildren();
+    this.panel.replaceChildren(); this.inviteEl?.remove(); this.inviteEl = null;
     this.countdownLine = null;
     const title = document.createElement("h2");
     title.textContent = finished ? "Match complete" : `${party.offline ? "Offline" : "Room " + this.code} · ${humans} player${humans === 1 ? "" : "s"} + ${bots} bots`;
@@ -420,10 +429,19 @@ export class DuelLink {
         this.inviteOpen = !this.inviteOpen; this.showParty(true);
         void navigator.clipboard?.writeText(url.href).catch(() => {});
       });
+      // Invite opens its own centred panel: inside the corner card the QR fell off the bottom of a phone screen
+      // (iPhone playtest 2026-11-29)
       if (this.inviteOpen) {
+        const veil = document.createElement("div"); veil.className = "yd-invite";
+        const box = document.createElement("div"); box.className = "yd-panel yd-invitebox";
+        const head = document.createElement("h2"); head.textContent = "Scan to join";
+        const code = document.createElement("div"); code.className = "yd-code"; code.textContent = this.code;
+        const qr = document.createElement("div"); qr.className = "yd-qr yd-qrbig"; qr.innerHTML = roomQrSvg(url.href); // our own link text
         const link = document.createElement("div"); link.className = "yd-link"; link.textContent = url.href;
-        const qr = document.createElement("div"); qr.className = "yd-qr"; qr.innerHTML = roomQrSvg(url.href);
-        this.panel.append(link, qr);
+        const done = document.createElement("button"); done.textContent = "Done";
+        done.onclick = () => { this.inviteOpen = false; this.showParty(true); };
+        veil.onclick = (e) => { if (e.target === veil) done.click(); };
+        box.append(head, qr, code, link, done); veil.append(box); veil.classList.add("yd"); document.body.append(veil); this.inviteEl = veil;
       }
     }
     if (finished && this.slot === this.owner) button("Rematch", () => { this.net?.send({ t: "rematch" }); shell.resumeGame(); });

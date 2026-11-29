@@ -37,8 +37,20 @@ const FALLBACK_TINT: Partial<Record<SceneryId, string>> = {
   wreckedCar: "#7a4b3a", charredCar: "#3b3330", van: "#9c9a90", carPile: "#7a4b3a", stylizedPalm: "#8a6a46",
 };
 
+/** The model files a level's scenery loads (the landing page's warm start fetches them early into the HTTP cache). */
+export function sceneryFiles(level: Pick<Level, "scenery">): string[] {
+  const wanted = new Set<SceneryId>();
+  for (const p of level.scenery ?? []) { wanted.add(p.art); const w = WRECK_OF[p.art]; if (w && p.prop) wanted.add(w.art); }
+  return [...wanted].map((art) => `assets/models/scenery/${SCENERY_ART[art].file}.glb`);
+}
+
 type Materials = Map<THREE.Mesh, THREE.Material | THREE.Material[]>;
-interface ExplosiveView { ex: ExplosiveState; box: Box; whole: THREE.Object3D; wreck: THREE.Object3D | null; materials: Materials; live: Materials }
+/**
+ * `slot` is the explosive's index in the sim's list, read fresh every frame: online and in local rooms the sim's
+ * explosives are replaced by each snapshot (importState), so a kept object goes stale and never wrecks (tablet
+ * playtest 2026-11-28: blown-up trucks, mixers and compressors kept their whole models).
+ */
+interface ExplosiveView { slot: number; box: Box; whole: THREE.Object3D; wreck: THREE.Object3D | null; materials: Materials; live: Materials }
 
 export class SceneryViews {
   readonly group = new THREE.Group();
@@ -80,12 +92,14 @@ export class SceneryViews {
   update(dt: number): void {
     this.mixers.forEach((m) => m.update(dt));
     for (const v of this.explosiveViews) {
-      const wrecked = v.ex.wreckT > 0;
+      const ex = this.explosives[v.slot];
+      if (!ex) continue;
+      const wrecked = ex.wreckT > 0;
       if ((v.whole.userData.wrecked ?? false) === wrecked) continue;
       v.whole.userData.wrecked = wrecked;
       if (v.wreck) { v.whole.visible = !wrecked; v.wreck.visible = wrecked; continue; }
       // no wreck model (a fuel drum): crush it to its wreck box; it loses its red "live" tint for its own colour
-      v.whole.scale.y = wrecked ? Math.max(0.05, (v.box.max.y - v.box.min.y) / (v.ex.top - v.box.min.y)) : 1;
+      v.whole.scale.y = wrecked ? Math.max(0.05, (v.box.max.y - v.box.min.y) / (ex.top - v.box.min.y)) : 1;
       v.whole.traverse((o) => { if (o instanceof THREE.Mesh) o.material = (wrecked ? v.materials : v.live).get(o) ?? o.material; });
     }
   }
@@ -194,7 +208,7 @@ export class SceneryViews {
       o.material = Array.isArray(o.material) ? red : red[0];
       live.set(o, o.material);
     });
-    this.explosiveViews.push({ ex, box: this.level.arena.boxes[index], whole, wreck, materials, live });
+    this.explosiveViews.push({ slot: this.explosives.indexOf(ex), box: this.level.arena.boxes[index], whole, wreck, materials, live });
     this.procedural?.hide([index]);
     return wreck ? 2 : 1;
   }

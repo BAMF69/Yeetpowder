@@ -10,6 +10,9 @@
 //           the sim enforces the rule, so this only presses. Controls while it is up: Jump / Enter / a click on the
 //           ring spawn, move left/right switch operator, Interact (E, pad Y) edits the name. Auto-spawn is
 //           remembered per browser (try/catch: storage may be blocked). Debug: ?debug logs RESPAWN_* lines.
+//           Join mode (options.join, the landing page's drop-in, warmStart.ts): the same screen over a match you
+//           are WATCHING: "Watching live" with the map in the top chip, the ring full and ready (no countdown, no
+//           Auto-spawn), JOIN on the ring, Menu instead of Leave. updateJoin() each frame; true = take a seat.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-26
 // ---------------------------------------------------------------------------
 import type { I18n } from "../core/i18n";
@@ -45,6 +48,8 @@ export interface RespawnOptions {
   /** Your name or operator changed: tell the room (online) or the local world. */
   onProfile: (p: PlayerProfile) => void;
   onLeave: () => void;
+  /** Join mode: over a watched match, SPAWN takes a seat (the landing page's drop-in). */
+  join?: boolean;
 }
 
 function readAuto(): boolean { try { return localStorage.getItem(AUTO_KEY) === "1"; } catch { return false; } }
@@ -67,6 +72,7 @@ export class RespawnScreen {
   private readonly killer: HTMLElement;
   private readonly killerPic: HTMLElement;
   private shownKiller: string | undefined = "";
+  private picker: HTMLElement | null = null;
   private readonly ring: SVGCircleElement;
   private readonly spawnBtn: HTMLButtonElement;
   private readonly spawnLabel: HTMLElement;
@@ -87,9 +93,9 @@ export class RespawnScreen {
 
     const top = div("rs-killer", this.root);
     this.killerPic = div("rs-killerpic", top);
-    top.append(icon("gun", "rs-gun"));
+    top.append(icon(o.join ? "eye" : "gun", "rs-gun"));
     this.killer = div("rs-killername", top);
-    div("rs-yeeted", top, t("mk.yeeted"));
+    div("rs-yeeted", top, t(o.join ? "mk.watching" : "mk.yeeted"));
 
     const main = div("rs-main", this.root);
     // left: scores
@@ -110,7 +116,7 @@ export class RespawnScreen {
     svg.append(track, this.ring);
     const face = div("rs-face");
     face.append(icon("respawn", "rs-icon"));
-    div("rs-word", face, t("mk.spawn"));
+    div("rs-word", face, t(o.join ? "mk.join" : "mk.spawn"));
     this.spawnLabel = div("rs-count", face);
     this.spawnBtn.append(svg, face);
     this.spawnBtn.addEventListener("click", () => { this.pressed = true; });
@@ -120,6 +126,10 @@ export class RespawnScreen {
     const car = div("rs-car", right);
     const prev = this.iconButton("back", t("mk.prev"), "op-prev", () => this.stepOperator(-1));
     this.pic = div("rs-portrait");
+    // tap the portrait: every operator at once (tablet playtest 2026-11-28)
+    this.pic.setAttribute("role", "button"); this.pic.tabIndex = 0; this.pic.dataset.item = "op-all";
+    this.pic.setAttribute("aria-label", t("mk.operator"));
+    this.pic.addEventListener("click", (e) => { e.stopPropagation(); this.openPicker(); });
     const next = this.iconButton("next", t("mk.next"), "op-next", () => this.stepOperator(1));
     car.append(prev, this.pic, next);
     this.opName = div("rs-opname", right);
@@ -137,12 +147,17 @@ export class RespawnScreen {
     this.autoBtn = this.iconButton("auto", t("mk.autospawn"), "auto", () => this.setAuto(!this.auto), true);
     this.autoBtn.classList.add("rs-toggle");
     const hints = div("rs-hints", bottom);
-    for (const [keys, word] of [["Space · A", "mk.spawn"], ["A D · ◀ ▶", "mk.operator"], ["E · Y", "mk.name"]] as const) {
+    for (const [keys, word] of [["Space · A", o.join ? "mk.join" : "mk.spawn"], ["A D · ◀ ▶", "mk.operator"], ["E · Y", "mk.name"]] as const) {
       const h = div("rs-hint", hints); div("rs-keys", h, keys); div("", h, t(word));
     }
-    const leave = this.iconButton("door", t("mk.leave"), "leave", () => o.onLeave(), true);
+    const leave = this.iconButton(o.join ? "back" : "door", t(o.join ? "mk.menu" : "mk.leave"), "leave", () => o.onLeave(), true);
     bottom.prepend(this.autoBtn); bottom.append(leave);
     this.setAuto(this.auto);
+    if (o.join) {
+      this.autoBtn.style.display = "none"; // nothing counts down while watching
+      this.root.classList.add("rs-join");
+      this.spawnBtn.setAttribute("aria-label", t("mk.join"));
+    }
     host.append(this.root);
   }
 
@@ -160,6 +175,27 @@ export class RespawnScreen {
     this.auto = on; writeAuto(on);
     this.autoBtn.setAttribute("aria-pressed", String(on));
   }
+
+  /** The full operator picker over the respawn screen: tap one to wear it, tap outside to close. */
+  private openPicker(): void {
+    this.closePicker();
+    const veil = div("rs-picker");
+    veil.dataset.screen = "respawn-operators";
+    const grid = div("rs-pickgrid", veil);
+    for (const id of OPERATOR_IDS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = id === this.profile.operator ? "rs-pick on" : "rs-pick"; b.dataset.op = id;
+      b.append(operatorIcon(id), Object.assign(div("rs-pickname"), { textContent: OPERATORS[id].name }));
+      b.addEventListener("click", (e) => { e.stopPropagation(); this.setProfile({ ...this.profile, operator: id }, true); this.closePicker(); });
+      grid.append(b);
+    }
+    veil.addEventListener("click", () => this.closePicker());
+    this.root.append(veil);
+    this.picker = veil;
+    Log.debug("ui", "RESPAWN_PICKER_OPEN");
+  }
+
+  private closePicker(): void { this.picker?.remove(); this.picker = null; }
 
   private stepOperator(d: number): void {
     const k = (OPERATOR_IDS.indexOf(this.profile.operator) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;
@@ -200,8 +236,10 @@ export class RespawnScreen {
     // controls (the name field has the keyboard while it is focused)
     if (document.activeElement !== this.name) {
       const input = shell.input;
-      if (input.takePress("move_left")) this.stepOperator(-1);
-      if (input.takePress("move_right")) this.stepOperator(1);
+      // A/D still held or tapped from the fight must not switch operator (playtest 2026-11-29: Robot became
+      // Black Ops on death): the keys only count once the screen has been up a moment
+      const left = input.takePress("move_left"), right = input.takePress("move_right");
+      if (state.downFor >= TUNING.player.respawnOpGrace) { if (left) this.stepOperator(-1); if (right) this.stepOperator(1); }
       if (input.takePress("interact")) { this.name.focus(); this.name.select(); }
       if (input.takePress("jump") || input.takePress("ui_accept")) this.pressed = true;
     }
@@ -210,6 +248,41 @@ export class RespawnScreen {
     if (press) { this.pressed = false; Log.debug("ui", `RESPAWN_PRESS at ${state.downFor.toFixed(1)}s${v.spawnNow ? " (auto)" : ""}`); }
     return press;
   }
+
+  /**
+   * Join mode, every frame while watching: the map in the top chip, the scores, the ring full and ready. Returns
+   * true once when the player presses JOIN (the ring, Space / Enter / pad A). `busy` greys it while a seat is asked.
+   */
+  updateJoin(state: { where: string; scores: ScoreRow[]; goal: string; busy: boolean; note: string }): boolean {
+    if (!this.open) this.show();
+    this.killer.textContent = state.where;
+    this.killer.hidden = !state.where;
+    if (this.shownKiller !== undefined) { this.shownKiller = undefined; this.killerPic.replaceChildren(); }
+    this.spawnBtn.classList.toggle("ready", !state.busy);
+    this.spawnBtn.disabled = state.busy;
+    this.ring.setAttribute("stroke-dasharray", "100 100");
+    this.spawnLabel.textContent = state.note;
+    const rows = JSON.stringify(state.scores);
+    if (rows !== this.lastScores) {
+      this.lastScores = rows;
+      this.scores.replaceChildren(...state.scores.map((r) => { const row = div(r.me ? "rs-row me" : "rs-row"); div("", row, r.name); div("rs-score", row, String(r.score)); return row; }));
+    }
+    this.goal.textContent = state.goal;
+    if (document.activeElement !== this.name) {
+      const input = shell.input;
+      if (input.takePress("move_left")) this.stepOperator(-1);
+      if (input.takePress("move_right")) this.stepOperator(1);
+      if (input.takePress("interact")) { this.name.focus(); this.name.select(); }
+      if (input.takePress("jump") || input.takePress("ui_accept")) this.pressed = true;
+    }
+    const press = this.pressed && !state.busy;
+    this.pressed = false;
+    if (press) Log.info("ui", "JOIN_PRESS");
+    return press;
+  }
+
+  /** The profile the screen shows (what a JOIN press takes into the match). */
+  get chosen(): PlayerProfile { return this.profile; }
 
   get visible(): boolean { return this.open; }
 
@@ -225,6 +298,7 @@ export class RespawnScreen {
   }
 
   private close(): void {
+    this.closePicker();
     this.open = false;
     this.root.hidden = true;
     this.name.blur();

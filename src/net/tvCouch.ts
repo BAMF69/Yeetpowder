@@ -39,6 +39,23 @@ export function padLink(base: string, code: string, local = false): string {
   return `${base}?pad=${encodeURIComponent(code)}${local ? "&local-link" : ""}`;
 }
 
+/** Hostnames only this computer can reach: a phone that opens them gets its own phone, not the TV. */
+const LOCAL_ONLY = /^(localhost|127(?:\.\d+){3}|\[::1\]|::1|0\.0\.0\.0)$/i;
+
+/**
+ * Where the TV's join QR should point, pseudocode:
+ *   page on a real address (a LAN IP, a domain, GitHub Pages) -> that address, as is
+ *   page on localhost and the dev server knows a network address -> the same page on that address
+ *   page on localhost and none is known -> localhost, with a warning for the join card
+ */
+export function joinBase(href: string, lanHosts: readonly string[]): { base: string; warning: string } {
+  const url = new URL(href);
+  url.search = ""; url.hash = "";
+  if (!LOCAL_ONLY.test(url.hostname)) return { base: url.href, warning: "" };
+  if (lanHosts.length) { url.hostname = lanHosts[0]; return { base: url.href, warning: "" }; }
+  return { base: url.href, warning: "Phones cannot reach \"localhost\": open this page at the computer's network address." };
+}
+
 /** The cast link's options, short and URL safe (base64url of the JSON). */
 export function encodeTvOptions(options: RoomOptions): string {
   const json = JSON.stringify(options);

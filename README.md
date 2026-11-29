@@ -1,17 +1,60 @@
 # Yeetpowder
 
-Yeetpowder is a game made with Web 3D (Three.js + TypeScript + Vite). One-line pitch lives in `docs/GDD.md`.
+**A silly first-person party shooter where every gun's recoil throws you across the map.**
+Play in a browser, no download and no account.
 
-## Quick start
-```
-python tools/dev.py -h        # see every command and what it does
-python tools/dev.py check     # fast sanity pass
-python tools/dev.py test      # run tests
-python tools/dev.py run       # launch the game
-```
-Engine-specific setup (install, versions, env vars): **`docs/ENGINE.md`**.
+**[Play it now](https://bamf69.github.io/Yeetpowder/)**: press any key on the title and you drop straight into a live
+Quick Play match as a spectator. Press **JOIN** when you are ready to fight.
 
-## Quick Play and rooms
+![Pressing a key on the title drops you into a live match; JOIN takes a seat](docs/media/drop-in.gif)
+
+| | |
+|---|---|
+| ![The join screen over a live match](docs/media/02-join-screen.png) | ![First person in the Junkyard](docs/media/03-playing.png) |
+| ![Four-player couch split screen in the Yeet Coliseum](docs/media/04-couch.png) | ![The Junkyard Party map from above](docs/media/05-junkyard-overview.png) |
+
+![Recoil is movement: the Boomstick launches you, the Gatling Copter lifts you](docs/media/gameplay-tour.gif)
+
+## What it is
+
+- **Every shot is a move.** Pistols nudge, the Boomstick launches you, the Spin Doctor spins you, the Gatling Copter
+  flies you. Two gunblades (the Reaper's Kick scythe and the Six-Shot Sakura), the Rocket Axe, grenades and the Yeet
+  Shield round out the arsenal.
+- **Funny first.** Getting blasted into a wall by your own shotgun is a highlight. Wall bonks, tumbles, shark
+  attacks and a slow-motion "Yeet of the match" replay.
+- **Instant play.** The landing page loads the game and watches a match while you read the title, so the first key
+  press puts you in the action. Eight-player Quick Play with bots filling empty seats, private rooms by code or QR,
+  2 to 4 player couch split screen, and spectating.
+- **Fifteen operators.** Pick one on the join screen or in the menu; your first-person hands and legs match it.
+
+## Play
+
+- **Online:** [bamf69.github.io/Yeetpowder](https://bamf69.github.io/Yeetpowder/). Without a match server the
+  browser hosts the Quick Play room itself, and friends join it by its code or QR.
+- **Controls:** WASD to move, mouse to aim, left click to fire, right click to aim down sights, Space to jump,
+  1 to 0 for weapons, R to reload, F to slash, V to heal, Tab for scores. Gamepads and touch work too.
+
+## Run it locally
+
+Needs Node.js 22.12 or newer and Python 3.
+
+```
+python tools/dev.py setup     # install dependencies
+python tools/dev.py run       # start the game
+python tools/dev.py check     # type check and shader compile
+python tools/dev.py test      # unit tests
+npm run duel                  # the match server plus the game, for online rooms on your network
+```
+
+Engine notes and setup details: [`docs/ENGINE.md`](docs/ENGINE.md). Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+### Dev tools (dev server only)
+
+- **Animation Lab** at `/animation-lab.html`: every animation on every operator and weapon, first and third person,
+  with animated previews and weapon-in-hand fitting.
+- **Grip editors:** `?play&art-preview=approved&grip-editor=first-person` (or `third-person`).
+
+## Game details
 
 - **Quick Play** always uses eight combatants. Vacant seats are easy/medium bots; humans replace bots when they
   join and bots return when humans leave. If online matchmaking is unavailable, it starts an explicitly labelled
@@ -71,7 +114,13 @@ This repo is set up for Claude Code. Open it in the repo root and run `claude`.
 ## Layout
 See `docs/ARCHITECTURE.md` and `docs/ENGINE.md`.
 
-## Credits and licenses
-Third-party assets and licenses: `docs/ASSET_LOG.md`.
+## License
+
+The game's **source code** is licensed under the **GNU General Public License v3.0 or later**: see [`LICENSE`](LICENSE).
+
+**Art, models, sounds and fonts are not covered by the GPL.** Each keeps its own license, listed in
+[`docs/ASSET_LOG.md`](docs/ASSET_LOG.md) with full texts in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)
+and credits in [`CREDITS.md`](CREDITS.md) (for example CC0 and CC BY 4.0 models and textures, and OFL fonts).
+Code libraries keep their own licenses too (Three.js and PeerJS are MIT).
 
 <sub>Set up with the Claude Code Game Kit.</sub>

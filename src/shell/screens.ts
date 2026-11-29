@@ -67,6 +67,8 @@ export function boot(shell: Shell): Screen {
 }
 
 export function title(shell: Shell): Screen {
+  let go = () => {};
+  let joining = false;
   const s = built("title", "", (root) => {
     // Yeetpowder: the logo art is the title screen, full bleed (the logo sits in the middle, so a crop at the edges
     // only loses riveted metal); the game's name is the screen's aria-label for screen readers.
@@ -79,12 +81,23 @@ export function title(shell: Shell): Screen {
     col.style.marginBottom = "12vh";
     root.setAttribute("role", "img"); // the logo picture carries the name for screen readers
     root.setAttribute("aria-label", shell.i18n.t("game.title", { name: GAME_NAME }));
-    col.append(tl(shell.i18n, "title.press", "press blink", {}, "div"));
+    const press = tl(shell.i18n, "title.press", "press blink", {}, "div");
+    col.append(press);
     root.append(col, tl(shell.i18n, "version", "corner", { v: GAME_VERSION }, "div"));
-    root.addEventListener("click", () => shell.topId === "title" && shell.replace(menu(shell)));
+    // the first press or tap drops into the Quick Play match the warm start is watching (warmStart.ts); after that,
+    // or with no warm start, the title opens the menu
+    go = () => {
+      if (shell.topId !== "title" || joining) return;
+      const warm = shell.warm;
+      if (!warm?.canDropIn()) { warm?.cancel(); shell.replace(menu(shell)); return; }
+      joining = true;
+      warm.dropIn(() => { press.textContent = shell.i18n.t("title.joining"); press.classList.remove("blink"); },
+        () => { joining = false; shell.replace(menu(shell)); });
+    };
+    root.addEventListener("click", () => go());
   }, {
     onAnyPress: () => {
-      shell.replace(menu(shell));
+      go();
       return true;
     },
     enter: () => {

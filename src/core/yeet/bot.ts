@@ -336,7 +336,8 @@ export class BotBrain {
   private decide(sim: YeetSim, pl: PlayerState, visible: boolean, dist: number, now: number): void {
     const k = this.k;
     const hp = pl.hp / this.t.player.hp;
-    const gatling = sim.pickups.find((p) => p.weapon === "copter" && !p.taken);
+    const gatling = sim.pickups.find((p) => p.weapon === "copter" && !p.taken
+      && Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z) <= this.t.bot.gatlingRange);
     if (k.retreatHp > 0 && hp < k.retreatHp && visible && dist < 12) this.state = "retreat";
     else if (k.gatling && gatling && !pl.owned.includes("copter") && (!visible || dist > 16) && now >= this.gunBlockedUntil) this.state = "gun";
     else if (visible) this.state = "engage";

@@ -104,6 +104,8 @@ export const TUNING = {
     respawnDelay: 2.2,
     /** Seconds after a knockout before the respawn screen's SPAWN works (Elaina, 2026-11-26). Bots spawn then. */
     respawnUnlock: 10,
+    /** Seconds after a knockout before move left/right switches operator on the respawn screen. */
+    respawnOpGrace: 1.5,
     /** Seconds after a knockout when you respawn anyway, if you never pressed SPAWN. */
     respawnAuto: 30,
   },
@@ -114,6 +116,13 @@ export const TUNING = {
     stun: 0.5,
     /** Fraction of the into-wall speed kept as a bounce. */
     bounce: 0.25,
+    /**
+     * A bonk hurts (tablet playtest 2026-11-28): `damage` hp, plus `damagePerSpeed` per m/s of impact above `speed`,
+     * at most `damageMax`. A knockout from a bonk goes to whoever launched you lately (the water's credit window).
+     */
+    damage: 10,
+    damagePerSpeed: 1.5,
+    damageMax: 40,
     trauma: 0.6,
   },
 
@@ -365,7 +374,7 @@ export const TUNING = {
    */
   touch: {
     stickRadius: 64, deadzone: 0.15, sprintAt: 0.92, lookScale: 2.6,
-    recoil: { wobble: 0.35, copterTurn: 0.6 },
+    recoil: { wobble: 0.2, copterTurn: 0.35 }, // tablet playtest 2026-11-28: 0.35 / 0.6 -> 0.2 / 0.35 (less Gatling twist and wobble on touch)
     assist: { cone: 0.16, range: 45, friction: 0.45, pull: 0.9 },
     gyro: 1,
     /**
@@ -381,7 +390,7 @@ export const TUNING = {
      *   slashToFire s from a Sakura shake slash to its lunge shot; ultraHold s of dash before letting go (ULTRASLASH)
      */
     shake: {
-      threshold: 13, reverse: 0.5, window: 0.3, dominance: 1.5, cooldown: 0.6, quiet: 0.35,
+      threshold: 8.7, reverse: 0.5, window: 0.3, dominance: 1.5, cooldown: 0.6, quiet: 0.35, // tablet playtest 2026-11-28: threshold 13 -> 8.7 (the old 1.5x is the new normal; Shake strength 2 = 2x that)
       strafe: 0.22, dipPitch: -0.62, dipTime: 0.06, flipToSlash: 0.06,
       lockOn: 1.2, lockRate: 9,
       homeTime: 0.1, homeRate: 16, homeCone: 2.4, homeRange: 25,
@@ -434,6 +443,8 @@ export const TUNING = {
     decideEvery: 0.1, // s between decisions (aim and steering run every step)
     sightRange: 60, // m
     eyeMemory: 3, // s it keeps hunting where it last saw you
+    gatlingRange: 35, // m: goes for the Gatling pickup only from this close (tablet playtest 2026-11-28: from anywhere,
+    //                   it pulled every bot into the Industrial warehouse)
     probe: 1.6, // m: wall check ahead when steering
     ranges: { shotgun: 8, pistol: 22 }, // m: the Boomstick inside 8, the Pea Pistol to 22, the Spin Doctor past that
     hold: { shotgun: 5, pistol: 12, sniper: 24, copter: 10 }, // m it tries to keep from its target, per gun

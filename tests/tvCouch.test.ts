@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { couchViews, splitFov } from "../src/core/yeet/couch";
 import { TUNING } from "../src/core/yeet/tuning";
 import { Room } from "../src/net/room";
-import { decodeTvOptions, encodeTvOptions, padLink, seatName, tvHasSeat, tvOptions, tvViewSlots, TV_SEATS } from "../src/net/tvCouch";
+import { joinBase, decodeTvOptions, encodeTvOptions, padLink, seatName, tvHasSeat, tvOptions, tvViewSlots, TV_SEATS } from "../src/net/tvCouch";
 
 const steps = (room: Room, n: number) => { for (let i = 0; i < n; i++) room.step(); };
 
@@ -58,6 +58,22 @@ describe("TV couch links", () => {
   it("builds the phone join link (and keeps the same-browser test channel)", () => {
     expect(padLink("https://x.test/", "ABCD")).toBe("https://x.test/?pad=ABCD");
     expect(padLink("https://x.test/", "ABCD", true)).toBe("https://x.test/?pad=ABCD&local-link");
+  });
+});
+
+describe("TV couch join address", () => {
+  it("keeps a real address as it is (GitHub Pages, a LAN IP), without the query", () => {
+    expect(joinBase("https://bamf69.github.io/yeetpowder/?tv&o=abc", ["192.168.1.20"])).toEqual({ base: "https://bamf69.github.io/yeetpowder/", warning: "" });
+    expect(joinBase("https://192.168.1.20:5180/?tv", [])).toEqual({ base: "https://192.168.1.20:5180/", warning: "" });
+  });
+  it("swaps localhost for the computer's network address, keeping port and path", () => {
+    expect(joinBase("https://localhost:5180/?tv", ["192.168.1.20", "10.0.0.5"]).base).toBe("https://192.168.1.20:5180/");
+    expect(joinBase("http://127.0.0.1:4173/game/?tv", ["10.0.0.5"]).base).toBe("http://10.0.0.5:4173/game/");
+  });
+  it("warns when localhost is all it has", () => {
+    const r = joinBase("http://localhost:4173/?tv", []);
+    expect(r.base).toBe("http://localhost:4173/");
+    expect(r.warning).toMatch(/localhost/);
   });
 });
 
