@@ -395,6 +395,8 @@ export const TUNING = {
       lockOn: 1.2, lockRate: 9,
       homeTime: 0.1, homeRate: 16, homeCone: 2.4, homeRange: 25,
       slashToFire: 0.1, ultraHold: 0.12,
+      /** m past the hook's range where a Reaper shake still dashes in for the YEETREAP (playtest 2026-11-29). */
+      reapReach: 3,
     },
     /** Touch Gatling: bullets bend onto an enemy within `cone` rad of the crosshair and `range` m (the aim, and so
      *  the flight, is left alone: Elaina, "if it autoaims at players its harder to control the movement"). */

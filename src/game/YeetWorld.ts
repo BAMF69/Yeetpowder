@@ -885,16 +885,21 @@ export class YeetWorld implements World {
   private startShake(dir: ShakeDir): void {
     if (this.shakeRun.active || this.sim.helpless || this.third >= 0.5) return;
     const pl = this.sim.player;
-    let reapInRange = false;
+    let reapInRange = false, reapDash = 0;
     if (pl.weapon === "reaper") {
-      const h = TUNING.reaper.hook;
+      // the nearest enemy in sight within the hook's range plus the touch reach: past the hook's range the move
+      // sprints in first, for the time it takes to close the gap
+      const h = TUNING.reaper.hook, reach = h.range + TUNING.player.halfWidth;
       const { targets, visible } = this.enemiesInView();
-      reapInRange = targets.some((p, i) => {
+      let best = Infinity;
+      targets.forEach((p, i) => {
         const flat = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z);
-        return flat <= h.range + TUNING.player.halfWidth && Math.abs(p.y - (pl.pos.y + PIVOT)) < 1.9 && visible(i);
+        if (Math.abs(p.y - (pl.pos.y + PIVOT)) < 1.9 && visible(i)) best = Math.min(best, flat);
       });
+      reapInRange = best <= reach + TUNING.touch.shake.reapReach;
+      if (reapInRange && best > reach - 0.5) reapDash = (best - reach + 0.5) / TUNING.sprint.speed;
     }
-    const move = planShakeMove(pl.weapon, dir, { reapInRange }, TUNING);
+    const move = planShakeMove(pl.weapon, dir, { reapInRange, reapDash }, TUNING);
     if (!move) return;
     this.shakeRun.start(move);
     Log.debug("touch", `shake ${dir}: ${move.name}`);
