@@ -1,4 +1,5 @@
 // CC BY 4.0 Vinish flipbooks. Shared originals; independent frame uniforms and runtime pink recolouring.
+import { loadImageSoft } from "./assetFetch";
 import * as THREE from "three";
 import muzzle from "../../../public/assets/vfx/vinish/muzzle_flash_front_loop.json";
 import impact from "../../../public/assets/vfx/vinish/hit_star_flash.json";
@@ -27,10 +28,10 @@ function texture(kind: VfxKind): THREE.Texture {
 export function loadVinishVfx(): Promise<void> {
   return loading ??= Promise.all((Object.keys(VFX_PRESETS) as VfxKind[]).map(async (kind) => {
     const target = texture(kind);
-    const loaded = await new THREE.TextureLoader().loadAsync(`assets/vfx/vinish/${VFX_PRESETS[kind].sheets["1024"]}`);
-    target.image = loaded.image;
+    const image = await loadImageSoft(`assets/vfx/vinish/${VFX_PRESETS[kind].sheets["1024"]}`, "vfx");
+    if (!image) return; // that effect stays blank rather than stopping the game
+    target.image = image;
     target.needsUpdate = true;
-    loaded.dispose();
   })).then(() => {});
 }
 

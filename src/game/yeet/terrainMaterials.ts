@@ -1,5 +1,6 @@
 // CC0 Poly Haven terrain maps. World-space UVs in room.ts keep the physical tile size consistent.
 // Placeholder Texture objects are filled during world.load(), before the first gameplay frame.
+import { loadImageSoft } from "./assetFetch";
 import * as THREE from "three";
 
 export const TERRAIN = {
@@ -38,10 +39,10 @@ export function loadTerrainTextures(): Promise<void> {
   return loading ??= Promise.all((Object.keys(TERRAIN) as TerrainKind[]).flatMap((kind) =>
     (["color", "normal", "roughness"] as Slot[]).map(async (slot) => {
       const texture = map(kind, slot);
-      const loaded = await new THREE.TextureLoader().loadAsync(`assets/textures/terrain/${kind}_${slot}.jpg`);
-      texture.image = loaded.image;
+      const image = await loadImageSoft(`assets/textures/terrain/${kind}_${slot}.jpg`, "terrain");
+      if (!image) return; // the plain colour stays
+      texture.image = image;
       texture.needsUpdate = true;
-      loaded.dispose();
     }),
   )).then(() => {});
 }

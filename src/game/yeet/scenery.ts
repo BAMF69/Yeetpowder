@@ -12,6 +12,7 @@
 //           relative paths (GitHub Pages subfolders). Log channel "scenery": SCENERY_READY reports counts.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5); rewritten for the 2026-11-26 level pass.
 // ---------------------------------------------------------------------------
+import { inBatches, withRetry } from "./assetFetch";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -124,9 +125,10 @@ export class SceneryViews {
     const wanted = new Set<SceneryId>();
     for (const p of this.placements) { wanted.add(p.art); const w = WRECK_OF[p.art]; if (w && p.prop) wanted.add(w.art); }
     const sources = new Map<SceneryId, THREE.Object3D>();
-    await Promise.all([...wanted].map(async (art) => {
+    // six at a time, each tried up to three times (playtest 2026-11-29: "Failed to fetch" on a phone over Pages)
+    await inBatches([...wanted], 6, async (art) => {
       try {
-        const gltf = await loader.loadAsync(`assets/models/scenery/${SCENERY_ART[art].file}.glb`);
+        const gltf = await withRetry(() => loader.loadAsync(`assets/models/scenery/${SCENERY_ART[art].file}.glb`));
         gltf.scene.animations = gltf.animations;
         gltf.scene.updateMatrixWorld(true);
         this.originals.push(gltf.scene);
@@ -134,7 +136,7 @@ export class SceneryViews {
       } catch (error) {
         Log.warn("scenery", `${art}: keeping the visible collision fallback (${String(error)})`);
       }
-    }));
+    });
     return sources;
   }
 

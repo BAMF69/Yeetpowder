@@ -407,11 +407,14 @@ export class YeetWorld implements World {
     // Streamed, the art starts after the rest, so it does not share the connection with what the start needs.
     const loadArt = () => loadMeshyArt(() => {}, shell.params.has("noart"), shell.params.get("art-preview"));
     const stream = !this.editingGrips && (shell.params.has("art-stream") || !navigator.webdriver);
-    await Promise.all([
-      this.scenery.load(shell.params.has("noart")),
-      this.sound.load((v) => progress(v * 0.8)), loadVinishVfx(), loadTerrainTextures(),
-      ...(stream ? [] : [loadArt()]),
-    ]);
+    // In stages again, as before 2026-11-29: everything at once fired dozens of downloads together and on a phone
+    // over GitHub Pages some failed ("Failed to fetch"). The bar moves with each stage.
+    progress(0.02);
+    await this.scenery.load(shell.params.has("noart"));
+    progress(0.15);
+    await Promise.all([this.sound.load((v) => progress(0.15 + v * 0.55)), loadVinishVfx(), loadTerrainTextures()]);
+    progress(0.75);
+    if (!stream) await loadArt();
     if (stream) void loadArt().then(() => { if (!this.disposed) this.applyArt(); }).catch((err) => Log.warn("art", `weapon art failed, code-built guns stay (${String(err)})`));
     else this.applyArt();
     const skin = operativeArt();
