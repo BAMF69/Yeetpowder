@@ -18,7 +18,7 @@ describe("warmWanted", () => {
     expect(warmWanted({ params: p("noart"), effectiveType: "4g" })).toBe(true);
   });
   it("stays out of deep links, drives and ?nowarm", () => {
-    for (const q of ["play", "quick", "online=1&room=ABCD", "couch", "make-room", "drive=menus", "nowarm"]) expect(warmWanted({ params: p(q) })).toBe(false);
+    for (const q of ["play", "quick", "online=1&room=ABCD", "couch", "make-room", "drive=menus", "nowarm", "tv", "tv&o=abc", "pad=ABCD"]) expect(warmWanted({ params: p(q) })).toBe(false);
   });
   it("skips Save-Data and 2G, and automation unless it asks with ?warm", () => {
     expect(warmWanted({ params: p(""), saveData: true })).toBe(false);

@@ -287,5 +287,11 @@
  "mk.joining": "…",
  "mk.seats_full": "Seats full: watching",
  "mk.first_to": "First to {n}",
- "mk.quick_status": "Bots fill empty seats"
+ "mk.quick_status": "Bots fill empty seats",
+ "mk.tv": "TV",
+ "mk.tv_sub": "Phones join",
+ "mk.on_phone": "on your phone",
+ "mk.tv_open": "On the TV's browser, or a laptop plugged into the TV, open:",
+ "mk.tv_scan": "Then point this phone's camera at the code on the TV. Every phone that scans it joins, and the TV splits for up to 4 players.",
+ "mk.tv_here": "This screen"
 }

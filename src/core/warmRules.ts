@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 
 /** URL flags that go somewhere specific: the warm start stays out of their way. */
-const DEEP_LINKS = ["play", "quick", "online", "room", "couch", "make-room", "drive", "nowarm", "mapview", "autoplay", "shadercheck"];
+const DEEP_LINKS = ["play", "quick", "online", "room", "couch", "make-room", "drive", "nowarm", "mapview", "autoplay", "shadercheck", "tv", "pad"];
 
 export interface WarmEnv {
   params: URLSearchParams;

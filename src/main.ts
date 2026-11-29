@@ -22,7 +22,9 @@ import { YeetWorld } from "./game/YeetWorld";
 import { JuiceWorld } from "./game/JuiceWorld";
 import { ThreeHost } from "./game/threeHost";
 import { ArenaWorld } from "./game/ArenaWorld";
-import { takeCouch } from "./game/couchSetup";
+import { takeCouch, takeTv } from "./game/couchSetup";
+import { PadWorld, hasPad, takePad } from "./game/PadWorld";
+import { decodeTvOptions } from "./net/tvCouch";
 import { peekParty, takeParty } from "./game/net/partySession";
 import { roomOptions } from "./net/roomOptions";
 import { AdaptiveScale, pickQuality } from "./core/quality";
@@ -60,6 +62,10 @@ export const game = new ThreeHost(
   { main: (a) => {
     const couch = takeCouch();
     if (couch) return new ArenaWorld(a, couch);
+    const tv = takeTv();
+    if (tv) return new ArenaWorld(a, tv);
+    if (hasPad()) return new PadWorld(takePad()); // a phone as a TV controller (?pad=CODE, ADR 0010)
+    if (shell.params.has("tv") && shell.params.has("o")) return new ArenaWorld(a, { tv: true, options: decodeTvOptions(shell.params.get("o")) });
     if (peekParty()?.slot === -1) return new ArenaWorld(a, takeParty()!);
     if (shell.params.has("couch")) return new ArenaWorld(a, { options: roomOptions({ level: "coliseum" }),
       players: Math.max(2, Math.min(4, Number(shell.params.get("couch")) || 2)), keyboard: true });

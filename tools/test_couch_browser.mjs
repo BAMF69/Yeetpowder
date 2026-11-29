@@ -40,7 +40,7 @@ try {
   await page.locator('[data-player="2"]').waitFor();
   await ready();
   assert.equal(await page.locator('[data-player]').count(), 2);
-  assert.match(await page.locator('[data-player="1"]').innerText(), /yeters per second/);
+  assert.equal(await page.locator('[data-player="1"] .yh.split').count(), 1, 'each view carries its own Blast Zone HUD');
   console.log('Couch room ready: two local humans, no bot interference');
   await world('world.room.sim.players.forEach(p => { p.hp = 10000; }); return true;');
   const before = await world('return world.room.sim.players.map(p => ({...p.pos}));');

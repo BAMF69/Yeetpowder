@@ -13,10 +13,13 @@
 //           (@vitejs/plugin-basic-ssl; browsers only give the gyro to secure pages), and /duel-ws passes the duel's
 //           WebSocket through to the duel server on DUEL_PORT (a secure page may not open a plain ws:// socket).
 //           Every other run (dev.py run, smoke, build) stays plain http, as before.
+//           The "lan-hosts" plugin gives the dev server's private network addresses as `virtual:lan-hosts`
+//           (empty in a build), so a TV page opened at localhost puts a reachable address in its join QR (ADR 0010).
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 /// <reference types="node" />
 import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
+import { networkInterfaces } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import basicSsl from "@vitejs/plugin-basic-ssl";
@@ -99,9 +102,24 @@ function labAnimations(): Plugin {
   };
 }
 
+/** This computer's private IPv4 addresses (home network), for the TV page's join QR; none in a production build. */
+function lanHosts(): Plugin {
+  const ID = "virtual:lan-hosts", resolved = "\0" + ID;
+  let serving = false;
+  const list = () => Object.values(networkInterfaces()).flat()
+    .filter((a) => !!a && a.family === "IPv4" && !a.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address))
+    .map((a) => a!.address);
+  return {
+    name: "lan-hosts",
+    configResolved: (c) => { serving = c.command === "serve"; },
+    resolveId: (id) => (id === ID ? resolved : null),
+    load: (id) => (id === resolved ? `export default ${JSON.stringify(serving ? list() : [])};` : null),
+  };
+}
+
 export default defineConfig({
   base: "./",
-  plugins: [uiAssets(), dotworkManifests(), labAnimations(), ...(HTTPS ? [basicSsl({ name: "yeetpowder-duel" })] : [])],
+  plugins: [uiAssets(), dotworkManifests(), labAnimations(), lanHosts(), ...(HTTPS ? [basicSsl({ name: "yeetpowder-duel" })] : [])],
   build: {
     outDir: "dist",
     assetsInlineLimit: 0, // keep game assets as files (easier to cache and to audit)

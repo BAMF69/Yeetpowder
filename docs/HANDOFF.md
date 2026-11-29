@@ -3,9 +3,24 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-11-28 (Blast Zone HUD)
-**Branch / commit:** claude/compassionate-bardeen-aapgjz (cloud session), pushed; built on main addbe63
+**Last updated:** 2026-11-28 (TV couch)
+**Branch / commit:** claude/friendly-davinci-0fe9nl (cloud session); built on main 34e65a1
 **Engine version:** see `docs/ENGINE.md`
+
+## 2026-11-28: TV couch, phones as controllers (ADR 0010), branch claude/friendly-davinci-0fe9nl
+- Elaina asked for couch on mobile: put the game on a TV, join by QR code, and split 2/3/4 views automatically as
+  players join. She chose controller-only phones, with the TV page hosting the room.
+- Built: Couch -> TV tile -> room setup. A desktop or TV browser becomes the TV (big join QR, orbiting arena). A phone
+  casts `?tv&o=` where the browser has the Presentation API, otherwise it shows "open <host>/?tv on the TV". Phones
+  (`?pad=CODE`) are touch controllers with their own HUD, a seat card and START/REMATCH/SPAWN buttons. The captain is
+  the first seat (`Room.begin`). At most 4 phones; views re-split as phones join or leave. Split views (local couch
+  too) now carry the Blast Zone HUD with per-view stamps, hit marker, damage wedge, aim zoom and name chips.
+- Verified: check; 679 tests (tests/tvCouch.test.ts new); smoke boot and the TV page; `node tools/test_tv_browser.mjs`
+  passes (TV plus 5 phone pages over ?local-link: lobby, 1/2/3/4 views, START, input isolation, hits per view,
+  full TV, leave and re-split, SPAWN). `tools/test_couch_browser.mjs` local couch sections pass (its spectator part
+  needs `npm run duel`). Stills: captures/progress/tv-01..06, pad-01..03.
+- Not verified: real phones, a real TV or Chromecast (casting is feature-detected only), PeerJS from the container
+  (the broker is blocked here, so tests use ?local-link), Wi-Fi latency, TV-browser frame rate with 4 views.
 
 ## This session: icon menus and the respawn screen (ADR 0008)
 - Elaina approved the clickable mockup `docs/mockups/menu-redesign.html`, then set the rules: SPAWN unlocks 10 s
@@ -70,6 +85,8 @@
   icons unclear? Then `/playtest-report` and tune `TUNING.player.respawnUnlock` / the icons one change at a time.
 
 ## Next step (specific, first action)
+- TV couch: Elaina opens `?tv` on a laptop plugged into the TV (or casts from Chrome on Android), scans with 2+ phones
+  and plays a match. Notes: does joining work first time, which view is whose, input lag, is the phone HUD enough.
 - Elaina plays on her phone and laptop: does the HUD read at a glance, do the strip and picker switch guns reliably,
   are the stamps too many or too few? Also the earlier menu question: is the respawn wait right, are any icons unclear? Then `/playtest-report` and tune `TUNING.player.respawnUnlock` / the icons one change at a time.
 

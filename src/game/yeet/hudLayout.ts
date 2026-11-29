@@ -36,6 +36,8 @@ export const HUD_TUNING = {
   /** Feed lines kept (desktop, touch). */
   feedMax: 4,
   feedMaxTouch: 3,
+  /** Split-screen HUD scale (ArenaWorld) by view count: one view fills a TV seen from the couch, four share it. */
+  split: { one: 1.15, two: 0.8, four: 0.85 },
   /** A finger that moves more than this many px on the weapon strip is scrolling, not tapping. */
   stripTapSlop: 8,
 };
