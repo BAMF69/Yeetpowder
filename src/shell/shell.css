@@ -582,3 +582,9 @@
 [data-screen="pause"] .list { display:grid; gap:.5em; }
 [data-screen="pause"].screen.dim { background:radial-gradient(ellipse at center, rgba(20,6,12,.55), rgba(11,9,8,.88) 80%); }
 .yd .yd-qr { background:#f2e4c8; padding:6px; clip-path:var(--bz-chip-s); }
+
+/* The room card, its invite panel and the respawn screen belong to the match: never over a loading screen
+   (playtest 2026-11-29: joining from spectating showed the room chips over the loading art). */
+body:has([data-screen="loading"]:not(.hidden)) .yd,
+body:has([data-screen="loading"]:not(.hidden)) .yd-invite,
+body:has([data-screen="loading"]:not(.hidden)) .yd-net { display: none !important; }

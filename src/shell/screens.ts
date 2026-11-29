@@ -62,6 +62,8 @@ function built(id: string, cls: string, build: (root: HTMLElement, menu: Menu) =
 
 export function boot(shell: Shell): Screen {
   return built("boot", "dim", (root) => {
+    // the title art behind "Loading" too: the first screens never show the 3D backdrop's blue (playtest 2026-11-29)
+    root.style.background = "#0e0c0a url(assets/ui/title_metal.webp) center / cover no-repeat";
     root.append(tl(shell.i18n, "boot.loading", "press muted", {}, "div"));
   });
 }

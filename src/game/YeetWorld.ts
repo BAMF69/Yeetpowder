@@ -98,7 +98,10 @@ const FIRE_SOUND: Record<WeaponId, string> = {
 const FLIP_AXIS = { backflip: [1, 0], frontflip: [-1, 0], cartwheel: [0, 1] } as const;
 const SHAKE_TO_RAD = 0.0025; // shake offset pixels -> camera wobble radians
 const HARD_LANDING = 14; // m/s
-const CHASE = { back: 5, up: 2.2, blend: 0.18 }; // third-person camera: metres behind and above, seconds to swing out
+const CHASE = { back: 5, up: 2.2, blend: 0.18 };
+/** Gatling Copter flight (playtest 2026-11-29): `rise` m above where you last stood, the camera pulls out `back` m
+ *  behind your aim and `up` m above, over `blend` s; you keep steering and aiming with it. */
+const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45 }; // third-person camera: metres behind and above, seconds to swing out
 /**
  * Launch camera kick-out (GDD art direction): a "YEET!" launch swings the camera out to your right side, low and a
  * little behind, for `out + hold + back` s, then snaps back. Only launches of `minSpeed` m/s or more, at most once per `cooldown` s, never while zoomed.
@@ -252,6 +255,9 @@ export class YeetWorld implements World {
   private tumbled = false;
   /** 0 = first person .. 1 = the chase camera (tumbling or knocked out). */
   private third = 0;
+  /** The copter flight camera's blend (0 first person .. 1 pulled out) and the height you last stood at. */
+  private flight = 0;
+  private groundY = 0;
   private chaseYaw = 0;
   private bodyRoll = 0;
   private kos = 0;
@@ -1013,7 +1019,7 @@ export class YeetWorld implements World {
 
   /** The trail follows the attacking figure in third person, or sits ahead of the first-person blade. */
   private slashTrail(reverse: boolean, figure?: THREE.Object3D): void {
-    const root = figure ?? (this.third > 0.5 ? this.body.root : null);
+    const root = figure ?? (Math.max(this.third, this.flight) > 0.5 ? this.body.root : null);
     if (root) root.localToWorld(this.tmpA.set(0, 0.7, 1));
     else this.tmpA.set(0, 0, -1).applyQuaternion(this.camera.quaternion).multiplyScalar(1.5).add(this.camera.position);
     this.fx.slash(this.tmpA, reverse);
@@ -1039,7 +1045,7 @@ export class YeetWorld implements World {
         if (pop) this.hud.pop(pop);
         this.camera.updateMatrixWorld(true);
         if (!e.tracers.length) break; // a rocket or grenade: no tracers (the projectile is drawn in flight)
-        const from = this.third > 0.5 ? this.tmpA.set(e.tracers[0].from.x, e.tracers[0].from.y, e.tracers[0].from.z) : this.vm.muzzleWorld(this.tmpA);
+        const from = Math.max(this.third, this.flight) > 0.5 ? this.tmpA.set(e.tracers[0].from.x, e.tracers[0].from.y, e.tracers[0].from.z) : this.vm.muzzleWorld(this.tmpA);
         for (const t of e.tracers) {
           const to = this.tmpB.set(t.to.x, t.to.y, t.to.z);
           this.fx.tracer(from, to, t.hit);
@@ -1310,12 +1316,19 @@ export class YeetWorld implements World {
     }
     const step = dt / CHASE.blend;
     this.third = wantThird ? Math.min(1, this.third + step) : Math.max(0, this.third - step * 2);
+    // flying the Gatling Copter up: the camera pulls out behind you and you keep flying and aiming
+    if (pl.onGround) this.groundY = pl.pos.y;
+    const flying = pl.weapon === "copter" && pl.dead === 0 && !pl.onGround && pl.pos.y - this.groundY > FLIGHT.rise
+      && !this.vm.scoped && !shell.settings.access.reduce_motion;
+    this.flight = flying ? Math.min(1, this.flight + dt / FLIGHT.blend) : Math.max(0, this.flight - dt / FLIGHT.blend);
+    const flightCam = this.third === 0 && this.flight > 0;
     // the launch kick-out (when not already tumbling): out, hold, snap back
     this.kickT += dt;
-    const kick = this.third > 0 ? 0 : this.showcase ? 1 : this.kickBlend();
-    this.vm.root.visible = Math.max(this.third, kick) < 0.5;
-    this.body.root.visible = Math.max(this.third, kick) > 0.05;
-    if (this.third === 0 && kick === 0) return;
+    const kick = this.third > 0 || flightCam ? 0 : this.showcase ? 1 : this.kickBlend();
+    const out = Math.max(this.third, kick, flightCam ? this.flight : 0);
+    this.vm.root.visible = out < 0.5;
+    this.body.root.visible = out > 0.05;
+    if (out === 0) return;
     const kicking = this.third === 0;
 
     // your body: facing where you face, flipping head over heels at the sim's tumble rate
@@ -1346,6 +1359,16 @@ export class YeetWorld implements World {
 
     // the chase point, pulled in if a wall is in the way
     const mid = vec(pl.pos.x, pl.pos.y + 1, pl.pos.z);
+    if (flightCam) {
+      // behind your aim: the camera keeps your look direction, so the crosshair still steers and aims
+      const a = aimDir(pl.yaw, pl.pitch);
+      const dv = vec(-a.x * FLIGHT.back, -a.y * FLIGHT.back + FLIGHT.up, -a.z * FLIGHT.back);
+      const full = len(dv);
+      const dist = Math.max(0.5, Math.min(full, rayArena(this.sim.arena, mid, normalize(dv), full) - 0.3));
+      const t = this.flight * this.flight * (3 - 2 * this.flight);
+      this.camera.position.lerp(this.tmpA.set(mid.x + dv.x * dist / full, mid.y + dv.y * dist / full, mid.z + dv.z * dist / full), t);
+      return;
+    }
     // tumbling: behind you, high; kick-out: off your right side, low, for a dramatic angle on the launch
     const show = kicking && this.showcase;
     const cy = kicking ? pl.yaw + (show ? (this.gripEditor?.angle() ?? this.showcaseSide) : KICK.side) : this.chaseYaw;
