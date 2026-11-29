@@ -31,7 +31,7 @@ import * as THREE from "three";
 import { Log } from "../core/log";
 import { effectiveShake } from "../core/settings";
 import { Shake } from "../core/shake";
-import { rayArena } from "../core/yeet/arena";
+import { rayArena, type Arena } from "../core/yeet/arena";
 import { AUTOPLAY_SECONDS, autoplayStep } from "../core/yeet/autoplay";
 import { levelById } from "../core/yeet/levels";
 import { parseMatch } from "../core/yeet/matchSetup";
@@ -110,7 +110,7 @@ const HARD_LANDING = 14; // m/s
 const CHASE = { back: 5, up: 2.2, blend: 0.18 };
 /** Gatling Copter flight (playtest 2026-11-29): `rise` m above where you last stood, the camera pulls out `back` m
  *  behind your aim and `up` m above, over `blend` s; you keep steering and aiming with it. */
-const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45 }; // third-person camera: metres behind and above, seconds to swing out
+const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45, hideBody: 2 }; // third-person camera: metres behind and above, seconds to swing out
 /**
  * Launch camera kick-out (GDD art direction): a "YEET!" launch swings the camera out to your right side, low and a
  * little behind, for `out + hold + back` s, then snaps back. Only launches of `minSpeed` m/s or more, at most once per `cooldown` s, never while zoomed.
@@ -946,6 +946,17 @@ export class YeetWorld implements World {
     Log.debug("touch", `shake ${dir}: ${move.name}`);
   }
 
+  /** The arena as drawn: walls cut at their drawn height (the camera's view of what is in the way). */
+  private drawnArena(): Arena {
+    if (this.drawn?.src !== this.sim.arena) {
+      const arena = this.sim.arena;
+      this.drawn = { src: arena, arena: { dummySpawns: arena.dummySpawns, boxes: arena.boxes.map((b) => b.kind === "wall" && b.drawTop !== undefined
+        ? { ...b, max: { ...b.max, y: Math.min(b.max.y, b.drawTop) } } : b) } }; // drawTop is a height, as room.ts draws it
+    }
+    return this.drawn.arena;
+  }
+  private drawn: { src: Arena; arena: Arena } | null = null;
+
   /** Metres from the eye to the first wall along the aim (the digital sight's readout; 300 when open sky). */
   private sightRange(): number {
     const pl = this.sim.player;
@@ -1374,7 +1385,10 @@ export class YeetWorld implements World {
       const a = aimDir(pl.yaw, pl.pitch);
       const dv = vec(-a.x * FLIGHT.back, -a.y * FLIGHT.back + FLIGHT.up, -a.z * FLIGHT.back);
       const full = len(dv);
-      const dist = Math.max(0.5, Math.min(full, rayArena(this.sim.arena, mid, normalize(dv), full) - 0.3));
+      // only what is drawn stops it: the walls' invisible tops (solid far up, to keep the copter in) pulled the
+      // camera into your back high over Industrial Yard (playtest 2026-11-29)
+      const dist = Math.max(0.5, Math.min(full, rayArena(this.drawnArena(), mid, normalize(dv), full) - 0.3));
+      if (dist < FLIGHT.hideBody) this.body.root.visible = false; // still squeezed in: never your back filling the view
       const t = this.flight * this.flight * (3 - 2 * this.flight);
       this.camera.position.lerp(this.tmpA.set(mid.x + dv.x * dist / full, mid.y + dv.y * dist / full, mid.z + dv.z * dist / full), t);
       return;
