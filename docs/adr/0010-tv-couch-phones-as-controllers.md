@@ -79,7 +79,7 @@ automatically as players join.
 - **Shake moves on phones:** PadWorld runs the ShakeRunner on its copy of the match, as YeetWorld does in single
   player, and sends the move's controls and homing turn in its inputs.
 - **Join inside the app:** Couch -> Join takes the TV's code or **Scan** (camera). New dependency **jsQR 1.4.0**
-  (Apache-2.0, no dependencies, MIT-compatible with the bundle; pinned exact): iPhone Safari has no BarcodeDetector,
+  (Apache-2.0, no dependencies, compatible with the GPL-3.0-or-later code; pinned exact): iPhone Safari has no BarcodeDetector,
   and the home-screen app cannot be opened by the camera app's link. Decoding stays in the page.
 - Fixed while there: the touch fullscreen button (on main since 2026-11-29) covered GO on setup screens.
 - Not verified on devices: camera scanning in the iPhone home-screen app, shake feel through the TV.
