@@ -247,6 +247,8 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
   const rocketGeo = geo(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8).rotateX(Math.PI / 2));
   const noseGeo = geo(new THREE.ConeGeometry(0.07, 0.18, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.34));
   const flameGeo = geo(new THREE.ConeGeometry(0.09, 0.45, 8).rotateX(Math.PI / 2).translate(0, 0, 0.45));
+  // behind the AT-2X model's tail (0.55 m from its middle), slimmer so the rocket reads first (playtest 2026-11-29)
+  const artFlameGeo = geo(new THREE.ConeGeometry(0.06, 0.35, 8).rotateX(Math.PI / 2).translate(0, 0, 0.72));
   const grenadeGeo = geo(new THREE.IcosahedronGeometry(0.12, 1));
   const pink = new THREE.MeshBasicMaterial({ color: "#ff3fa4" });
   mats.set("pink", pink);
@@ -261,7 +263,7 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
         part(rocket, rocketGeo, mat("#6d7178", 0.5, 0.5));
         part(rocket, noseGeo, mat("#ff3fa4", 0.5, 0.2));
       }
-      rocket.add(new THREE.Mesh(flameGeo, pink)); // yeetpowder exhaust
+      rocket.add(new THREE.Mesh(art ? artFlameGeo : flameGeo, pink)); // yeetpowder exhaust
       const grenade = grenadePreviewArt() ?? new THREE.Mesh(grenadeGeo, mat("#ff3fa4", 0.6, 0.1));
       grenade.castShadow = true;
       rocket.visible = grenade.visible = false;

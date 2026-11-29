@@ -39,7 +39,7 @@ import { buildProps } from "./yeet/props";
 import { NO_INPUT, PLAYER_CODE, YeetSim, downFor, type PlayerState, type TaggedEvent, type YeetEvent, type YeetInput } from "../core/yeet/sim";
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import { buildSurroundings, hazeFor } from "./yeet/surroundings";
-import { len, normalize, vec, type Vec3 } from "../core/yeet/vec";
+import { aimDir, len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { aimAssist, anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
 import { planShakeMove, ShakeRunner, type LookGoal, type ShakeDir } from "../core/yeet/shake";
 import { shell } from "../shell/app";
@@ -692,6 +692,8 @@ export class YeetWorld implements World {
       rush: this.third > 0.5 ? 0 : Math.max(0, (speed - 10) / 14),
       reduceMotion: shell.settings.access.reduce_motion,
       scoped: !this.editingGrips && this.vm.scoped,
+      scopeKind: pl.weapon === "rocket" ? "digital" : "round",
+      scopeRange: this.vm.scoped && pl.weapon === "rocket" ? this.sightRange() : undefined,
       owned: TUNING.weaponOrder.map((w) => pl.owned.includes(w)),
       hp: hpShown ? pl.hp / TUNING.player.hp : null,
       banner: pl.swimT > 0 && pl.dead === 0 ? `SHARK INCOMING! GET OUT: ${Math.max(0, TUNING.shark.approach - pl.swimT).toFixed(1)} s` : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
@@ -903,6 +905,12 @@ export class YeetWorld implements World {
     if (!move) return;
     this.shakeRun.start(move);
     Log.debug("touch", `shake ${dir}: ${move.name}`);
+  }
+
+  /** Metres from the eye to the first wall along the aim (the digital sight's readout; 300 when open sky). */
+  private sightRange(): number {
+    const pl = this.sim.player;
+    return rayArena(this.sim.arena, this.sim.eye(), aimDir(pl.yaw, pl.pitch), 300);
   }
 
   /** The turn this frame toward a shake move's look goal, or null when there is nothing to turn to. */

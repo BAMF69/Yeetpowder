@@ -486,7 +486,7 @@ export class Viewmodel {
       this.armR.rotation.y += this.swingDir * sweep * this.swingAmp * 0.6;
       this.mount.rotation.z += this.swingDir * SWING.tilt * Math.sin(Math.PI * Math.min(1, this.swingT / (SWING.time + SWING.back)));
     }
-    this.scoped = this.editorGrip === null && this.current === "sniper" && this.aim > SCOPE_AT;
+    this.scoped = this.editorGrip === null && (this.current === "sniper" || this.current === "rocket") && this.aim > SCOPE_AT;
     this.armR.visible = !this.scoped;
 
     // left hand: on the foregrip, flung loose by the Boomstick; hidden for the one-handed pistol
