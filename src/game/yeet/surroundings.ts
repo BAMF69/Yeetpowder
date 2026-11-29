@@ -14,7 +14,9 @@ import type { Level } from "../../core/yeet/levels";
 import { TERRAIN, terrainMaterial, type TerrainKind } from "./terrainMaterials";
 
 /** Plane size (m; wide enough that the haze, pushed out with height by hazeFor, hides its edge) and how far under the floor top it lies. */
-export const SURROUNDINGS = { size: 4000, sink: 0.04 } as const;
+// sink 0.04 -> 0.15 and a depth offset (playtest 2026-11-29: seen from the copter's height the ground under the
+// arena still flickered through its floor: depth precision at 100+ m is coarser than 4 cm)
+export const SURROUNDINGS = { size: 4000, sink: 0.15, depthOffset: 4 } as const;
 /** Which surface surrounds each level family, and its tint (dusty yard asphalt; junkyard dirt from the sand maps). */
 const LOOK: { prefix: string; kind: TerrainKind; tint: string }[] = [
   { prefix: "industrial", kind: "asphalt", tint: "#d6d6d2" },
@@ -46,6 +48,9 @@ export function buildSurroundings(level: Pick<Level, "id" | "outdoor" | "water">
   const repeats = SURROUNDINGS.size / TERRAIN[look.kind].tile;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * repeats, uv.getY(i) * repeats);
   const material = terrainMaterial(look.kind, look.tint);
+  material.polygonOffset = true; // drawn as if a little further away: the arena floor always wins the depth test
+  material.polygonOffsetFactor = SURROUNDINGS.depthOffset;
+  material.polygonOffsetUnits = SURROUNDINGS.depthOffset;
   const ground = new THREE.Mesh(geometry, material);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -SURROUNDINGS.sink;
