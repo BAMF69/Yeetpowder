@@ -205,7 +205,7 @@ async function loadArtOnce(progress: (v: number) => void, skip: boolean, preview
     try {
       rocketPreview = (await loader.loadAsync(RUNTIME_WEAPON_ROOT + "at-2x-rocket.glb")).scene;
       rocketPreview.rotation.y = -Math.PI / 2;
-      rocketPreview.scale.setScalar(0.5);
+      rocketPreview.scale.setScalar(0.8); // playtest 2026-11-29: at 0.5 the exhaust hid it (1.1 m long now)
     } catch (err) {
       Log.warn("art", `AT-2X rocket did not load, the code-built one stays (${String(err)})`);
     }

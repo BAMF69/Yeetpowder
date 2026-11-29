@@ -41,6 +41,10 @@ export interface HudState {
   reduceMotion: boolean;
   /** The Spin Doctor's scope covers the view. */
   scoped: boolean;
+  /** Which sight: the Spin Doctor's round glass, or the rocket launcher's rectangular digital screen. */
+  scopeKind?: "round" | "digital";
+  /** Metres to what the crosshair is on (the digital sight's readout), if known. */
+  scopeRange?: number;
   /** Which guns you own (slots of the others are hidden from the strip, dimmed in the picker). */
   owned: boolean[];
   /** 0..1 health, or null when nothing can hurt you (Sandbox). */
@@ -108,6 +112,22 @@ export const HUD_CSS = `
 .yh-scope::before, .yh-scope::after { content: ""; position: absolute; background: rgba(0, 0, 0, 0.85); }
 .yh-scope::before { left: 50%; top: calc(50% - var(--r)); width: 1px; height: calc(var(--r) * 2); }
 .yh-scope::after { top: 50%; left: calc(50% - var(--r)); height: 1px; width: calc(var(--r) * 2); }
+/* the rocket launcher's digital sight (playtest 2026-11-29): a rectangular screen, black around it, green tint,
+   scanlines, corner brackets, a chevron and a range readout */
+.yh-dscope { position: absolute; inset: 0; display: none; --w: min(78vw, 120vh); --h: min(62vh, 52vw);
+  box-shadow: 0 0 0 200vmax #000; left: calc(50% - var(--w) / 2); top: calc(50% - var(--h) / 2); width: var(--w); height: var(--h);
+  border: 3px solid #1b2a1d; background: repeating-linear-gradient(0deg, rgba(120,255,160,.07) 0 1px, transparent 1px 3px), rgba(40,120,60,.18);
+  font-family: "Saira Stencil One", monospace; color: #8dffb0; text-shadow: 0 0 4px rgba(120,255,160,.7); }
+.yh-dscope i { position: absolute; width: 9%; height: 12%; border: 3px solid #8dffb0; }
+.yh-dscope i:nth-child(1) { left: 3%; top: 4%; border-right: 0; border-bottom: 0; }
+.yh-dscope i:nth-child(2) { right: 3%; top: 4%; border-left: 0; border-bottom: 0; }
+.yh-dscope i:nth-child(3) { left: 3%; bottom: 4%; border-right: 0; border-top: 0; }
+.yh-dscope i:nth-child(4) { right: 3%; bottom: 4%; border-left: 0; border-top: 0; }
+.yh-dscope .yh-chev { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%);
+  background: linear-gradient(#8dffb0,#8dffb0) center / 2px 100% no-repeat, linear-gradient(#8dffb0,#8dffb0) center / 100% 2px no-repeat;
+  border-radius: 50%; outline: 2px solid rgba(141,255,176,.6); outline-offset: 10px; }
+.yh-dscope .yh-rng { position: absolute; right: 6%; top: 7%; font-size: clamp(14px, 2.6vh, 22px); letter-spacing: .1em; }
+.yh-dscope .yh-zm { position: absolute; left: 6%; top: 7%; font-size: clamp(14px, 2.6vh, 22px); letter-spacing: .1em; }
 .yh-wedge { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s;
   background: radial-gradient(ellipse 34% 60% at var(--wx, 0%) var(--wy, 50%), rgba(255,46,136,.45), transparent 70%); }
 .yh-wedge.on { opacity: 1; transition: none; }
@@ -337,7 +357,7 @@ const el = (cls: string, parent: HTMLElement, text = ""): HTMLDivElement => {
 
 const setText = (e: HTMLElement, t: string): void => { if (e.textContent !== t) e.textContent = t; };
 
-interface Stamp { el: HTMLDivElement; side: -1 | 1; t: number }
+interface Stamp { el: HTMLDivElement; side: -1 | 1; t: number; jitter: { x: number; y: number; rot: number } }
 
 export class YeetHud {
   private readonly root: HTMLDivElement;
@@ -359,7 +379,6 @@ export class YeetHud {
   private readonly feed: HTMLDivElement;
   private readonly stampBox: HTMLDivElement;
   private readonly stamps: Stamp[] = [];
-  private stampN = 0;
   private readonly notices: HTMLDivElement;
   private noticeT = 0;
   private lastLevel = "";
@@ -367,6 +386,8 @@ export class YeetHud {
   private readonly click: HTMLDivElement;
   private readonly hint: HTMLDivElement;
   private readonly scope: HTMLDivElement;
+  private readonly dscope: HTMLDivElement;
+  private readonly drange: HTMLDivElement;
   private readonly cross: HTMLDivElement;
   private readonly hp: HTMLDivElement;
   private readonly hpVal: HTMLDivElement;
@@ -421,6 +442,11 @@ export class YeetHud {
     // effects first (drawn underneath)
     this.rush = el("yh-rush", this.root);
     this.scope = el("yh-scope", this.root);
+    this.dscope = el("yh-dscope", this.root);
+    for (let k = 0; k < 4; k++) this.dscope.append(document.createElement("i"));
+    el("yh-chev", this.dscope);
+    el("yh-zm", this.dscope).textContent = "AT-2X · 3.1×";
+    this.drange = el("yh-rng", this.dscope);
     this.wedge = el("yh-wedge", this.root);
     this.low = el("yh-low", this.root);
     this.cross = el("yh-cross", this.root);
@@ -594,12 +620,14 @@ export class YeetHud {
    * `impact`: the hit hurt (BONK): the stamp lands on a pink starburst.
    */
   pop(text: string, red = false, impact = false): void {
-    const side: -1 | 1 = this.stampN++ % 2 ? 1 : -1;
+    const side: -1 | 1 = Math.random() < 0.5 ? 1 : -1;
+    const j = HUD_TUNING.stamp, r = () => Math.random() * 2 - 1;
+    const jitter = { x: r() * j.jitterVw * window.innerWidth, y: r() * j.jitterVh * window.innerHeight, rot: r() * j.jitterTilt };
     const d = el(`yh-stamp land${red ? " red" : ""}${impact ? " impact" : ""}`, this.stampBox);
     const b = document.createElement("b");
     b.textContent = text;
     d.append(b);
-    this.stamps.unshift({ el: d, side, t: 0 });
+    this.stamps.unshift({ el: d, side, t: 0, jitter });
     while (this.stamps.length > HUD_TUNING.stamp.max) this.stamps.pop()?.el.remove();
     this.placeStamps();
   }
@@ -611,7 +639,8 @@ export class YeetHud {
     this.stamps.forEach((s, age) => {
       const p = stampSlot(age, s.side, t);
       const move = this.reduceMotion ? stampSlot(0, s.side, t) : p;
-      s.el.style.transform = `translate(-50%, -50%) translate(${move.x}px, ${move.y}px) scale(${p.scale}) rotate(${p.rot}deg)`;
+      const jx = s.jitter.x, jy = s.jitter.y; // a place, not motion: kept with reduce_motion
+      s.el.style.transform = `translate(-50%, -50%) translate(${move.x + jx}px, ${move.y + jy}px) scale(${p.scale}) rotate(${p.rot + s.jitter.rot}deg)`;
       s.el.style.opacity = String(p.opacity);
       // reduce_motion: older stamps do not slide; they simply step back and fade where they are
       if (this.reduceMotion && age > 0) s.el.style.opacity = String(p.opacity * 0.6);
@@ -769,7 +798,10 @@ export class YeetHud {
     this.rush.style.opacity = s.reduceMotion ? "0" : String(Math.min(0.85, s.rush));
     this.click.style.display = s.locked || s.autoplay ? "none" : "block";
     this.scoped = s.scoped;
-    this.scope.style.display = s.scoped ? "block" : "none";
+    const digital = s.scoped && s.scopeKind === "digital";
+    this.scope.style.display = s.scoped && !digital ? "block" : "none";
+    this.dscope.style.display = digital ? "block" : "none";
+    if (digital) setText(this.drange, s.scopeRange !== undefined ? `RNG ${String(Math.round(s.scopeRange)).padStart(3, "0")} m` : "RNG --- m");
     this.cross.style.display = s.scoped ? "none" : "block";
     this.stars.style.display = s.stunned ? "block" : "none";
     if (s.stunned) {

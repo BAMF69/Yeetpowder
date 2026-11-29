@@ -120,9 +120,9 @@ export const TUNING = {
      * A bonk hurts (tablet playtest 2026-11-28): `damage` hp, plus `damagePerSpeed` per m/s of impact above `speed`,
      * at most `damageMax`. A knockout from a bonk goes to whoever launched you lately (the water's credit window).
      */
-    damage: 10,
-    damagePerSpeed: 1.5,
-    damageMax: 40,
+    damage: 7, // playtest 2026-11-29: all three -30 % (10, 1.5, 40)
+    damagePerSpeed: 1.05,
+    damageMax: 28,
     trauma: 0.6,
   },
 
@@ -348,7 +348,8 @@ export const TUNING = {
     /** Screens narrower than this (width / height) widen the view so the sides stay in sight (view.ts). 4:3 keeps
      *  every landscape phone and tablet as it was; a phone held upright sees what a 4:3 screen sees. */
     minAspect: 4 / 3,
-    fov: { pistol: 55, shotgun: 60, sniper: 18, copter: 62, reaper: 30, sakura: 60, rocket: 55, grenade: 62, axe: 60, shield: 65 } satisfies Record<WeaponId, number>,
+    fov: { pistol: 55, shotgun: 60, sniper: 18, copter: 62, reaper: 30, sakura: 60, rocket: 24, grenade: 62, axe: 60, shield: 65 } satisfies Record<WeaponId, number>,
+    // rocket 55 -> 24 (playtest 2026-11-29): aimed, the launcher looks through a zoomed digital sight
     time: 0.12,
     /**
      * Aimed fire (playtest 3: physics, not a weaker gun): the gun is centred, so the kick goes straight back
@@ -395,6 +396,8 @@ export const TUNING = {
       lockOn: 1.2, lockRate: 9,
       homeTime: 0.1, homeRate: 16, homeCone: 2.4, homeRange: 25,
       slashToFire: 0.1, ultraHold: 0.12,
+      /** m past the hook's range where a Reaper shake still dashes in for the YEETREAP (playtest 2026-11-29). */
+      reapReach: 3,
     },
     /** Touch Gatling: bullets bend onto an enemy within `cone` rad of the crosshair and `range` m (the aim, and so
      *  the flight, is left alone: Elaina, "if it autoaims at players its harder to control the movement"). */

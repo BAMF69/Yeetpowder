@@ -39,7 +39,7 @@ import { buildProps } from "./yeet/props";
 import { NO_INPUT, PLAYER_CODE, YeetSim, downFor, type PlayerState, type TaggedEvent, type YeetEvent, type YeetInput } from "../core/yeet/sim";
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import { buildSurroundings, hazeFor } from "./yeet/surroundings";
-import { len, normalize, vec, type Vec3 } from "../core/yeet/vec";
+import { aimDir, len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { aimAssist, anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
 import { planShakeMove, ShakeRunner, type LookGoal, type ShakeDir } from "../core/yeet/shake";
 import { shell } from "../shell/app";
@@ -222,6 +222,8 @@ export class YeetWorld implements World {
   private aimKnock = 0;
   /** An aimed Spin Doctor shot ends aiming until aim is let go and pressed again (tablet playtest 2026-11-28). */
   private aimDropped = false;
+  /** The gun in hand last frame: a switch drops aim (playtest 2026-11-29: a new gun always starts unaimed). */
+  private aimWeapon = "";
   /** One-shot presses from a frame that ran no sim step (fast monitors): used by the next step. */
   private carry: YeetInput | null = null;
   private readonly forceAim = shell.params.has("aim");
@@ -397,15 +399,22 @@ export class YeetWorld implements World {
   /** Loads the sounds while the loading screen shows. */
   async load(progress: (v: number) => void): Promise<void> {
     this.scene.add(this.scenery.group);
-    await this.scenery.load(shell.params.has("noart"));
-    await Promise.all([this.sound.load((v) => progress(v * 0.6)), loadVinishVfx(), loadTerrainTextures()]);
-    // Elaina's Meshy models (the scythe); ?noart keeps the code-built ones
-    await loadMeshyArt((v) => progress(0.6 + v * 0.2), shell.params.has("noart"), shell.params.get("art-preview"));
-    for (const id of ART_WEAPONS) this.vm.rebuildGun(id); // the first-person guns were built before the art loaded
-    this.vm.rebuildHealthPack();
+    // everything at once (playtest 2026-11-29: the stages one after another made the tablet's loading long);
+    // the bar shows the sounds and the Meshy weapon art, the biggest parts
+    // The weapon and operative art (~8 MB) no longer holds up the start (playtest 2026-11-29: long loads on the
+    // tablet): the match opens with the code-built guns and swaps the art in when it arrives. Test runs
+    // (navigator.webdriver) and the grip editor wait for it, so captures show the art; ?art-stream forces streaming.
+    // Streamed, the art starts after the rest, so it does not share the connection with what the start needs.
+    const loadArt = () => loadMeshyArt(() => {}, shell.params.has("noart"), shell.params.get("art-preview"));
+    const stream = !this.editingGrips && (shell.params.has("art-stream") || !navigator.webdriver);
+    await Promise.all([
+      this.scenery.load(shell.params.has("noart")),
+      this.sound.load((v) => progress(v * 0.8)), loadVinishVfx(), loadTerrainTextures(),
+      ...(stream ? [] : [loadArt()]),
+    ]);
+    if (stream) void loadArt().then(() => { if (!this.disposed) this.applyArt(); }).catch((err) => Log.warn("art", `weapon art failed, code-built guns stay (${String(err)})`));
+    else this.applyArt();
     const skin = operativeArt();
-    if (skin) for (const op of [this.body, ...this.others]) op.useSkin(skin);
-    this.pickups.rebuildModels();
     if (this.editingGrips && !this.gripEditor) {
       const operators = this.editingFirstPerson
         ? [{ id: "operative", name: "Current operative", scene: null },
@@ -433,7 +442,21 @@ export class YeetWorld implements World {
     Log.info("yeet", `YEET_LEVEL_READY ${this.sim.level.id}`);
   }
 
+  /** Swaps the loaded weapon and operative art in for the code-built stand-ins (at load, or later when streamed). */
+  private applyArt(): void {
+    for (const id of ART_WEAPONS) this.vm.rebuildGun(id); // the first-person guns were built before the art loaded
+    this.vm.rebuildHealthPack();
+    const skin = operativeArt();
+    if (skin) for (const op of [this.body, ...this.others]) op.useSkin(skin);
+    this.pickups.rebuildModels();
+    this.props.refreshArt();
+    Log.info("art", "YEET_ART_READY");
+  }
+
+  private disposed = false;
+
   dispose(): void {
+    this.disposed = true;
     this.respawn?.dispose();
     this.scoreOverlay?.dispose();
     this.grenadeGuide.dispose();
@@ -524,6 +547,10 @@ export class YeetWorld implements World {
     // the Kaboomerax with F held is raised for the grenade slash: no scope zoom then (playtest 2026-11-24)
     const axeHeld = pl.weapon === "axe" && f.slashHeld;
     if (!f.aimHeld) this.aimDropped = false; // let go: the next press aims again
+    if (pl.weapon !== this.aimWeapon) {
+      if (this.aimWeapon && !this.forceAim) { this.aimDropped = f.aimHeld; this.touch?.clearAim(); }
+      this.aimWeapon = pl.weapon;
+    }
     const aiming = this.gripEditor?.aiming() ?? (f.aimHeld && !this.aimDropped && (this.forceAim || this.aimKnock === 0) && !this.sim.helpless && !axeHeld);
     if (pl.weapon === "axe") this.vm.setHold(axeHeld ? "raise" : "none");
     this.vm.setEmpty(pl.weapon === "grenade" && (pl.mag.grenade === 0 || pl.reloading > 0));
@@ -686,6 +713,8 @@ export class YeetWorld implements World {
       rush: this.third > 0.5 ? 0 : Math.max(0, (speed - 10) / 14),
       reduceMotion: shell.settings.access.reduce_motion,
       scoped: !this.editingGrips && this.vm.scoped,
+      scopeKind: pl.weapon === "rocket" ? "digital" : "round",
+      scopeRange: this.vm.scoped && pl.weapon === "rocket" ? this.sightRange() : undefined,
       owned: TUNING.weaponOrder.map((w) => pl.owned.includes(w)),
       hp: hpShown ? pl.hp / TUNING.player.hp : null,
       banner: pl.swimT > 0 && pl.dead === 0 ? `SHARK INCOMING! GET OUT: ${Math.max(0, TUNING.shark.approach - pl.swimT).toFixed(1)} s` : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
@@ -879,19 +908,30 @@ export class YeetWorld implements World {
   private startShake(dir: ShakeDir): void {
     if (this.shakeRun.active || this.sim.helpless || this.third >= 0.5) return;
     const pl = this.sim.player;
-    let reapInRange = false;
+    let reapInRange = false, reapDash = 0;
     if (pl.weapon === "reaper") {
-      const h = TUNING.reaper.hook;
+      // the nearest enemy in sight within the hook's range plus the touch reach: past the hook's range the move
+      // sprints in first, for the time it takes to close the gap
+      const h = TUNING.reaper.hook, reach = h.range + TUNING.player.halfWidth;
       const { targets, visible } = this.enemiesInView();
-      reapInRange = targets.some((p, i) => {
+      let best = Infinity;
+      targets.forEach((p, i) => {
         const flat = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z);
-        return flat <= h.range + TUNING.player.halfWidth && Math.abs(p.y - (pl.pos.y + PIVOT)) < 1.9 && visible(i);
+        if (Math.abs(p.y - (pl.pos.y + PIVOT)) < 1.9 && visible(i)) best = Math.min(best, flat);
       });
+      reapInRange = best <= reach + TUNING.touch.shake.reapReach;
+      if (reapInRange && best > reach - 0.5) reapDash = (best - reach + 0.5) / TUNING.sprint.speed;
     }
-    const move = planShakeMove(pl.weapon, dir, { reapInRange }, TUNING);
+    const move = planShakeMove(pl.weapon, dir, { reapInRange, reapDash }, TUNING);
     if (!move) return;
     this.shakeRun.start(move);
     Log.debug("touch", `shake ${dir}: ${move.name}`);
+  }
+
+  /** Metres from the eye to the first wall along the aim (the digital sight's readout; 300 when open sky). */
+  private sightRange(): number {
+    const pl = this.sim.player;
+    return rayArena(this.sim.arena, this.sim.eye(), aimDir(pl.yaw, pl.pitch), 300);
   }
 
   /** The turn this frame toward a shake move's look goal, or null when there is nothing to turn to. */

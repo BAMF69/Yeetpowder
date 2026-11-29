@@ -102,15 +102,65 @@ function overlaps(px: number, py: number, pz: number, hw: number, ht: number, b:
  * Moves a body (feet at pos, half width hw, height ht) by vel*dt through the arena, axis by axis.
  * Mutates pos and vel (blocked axes lose their velocity). Pure otherwise.
  */
+// ---- a coarse x/z grid over the boxes (playtest 2026-11-29: Coliseum has 848 boxes and was choppy; every move and
+// ray tested all of them). Built once per box list; only x/z decide the cells, and nothing moves boxes sideways
+// (a wreck only lowers max.y), so it stays valid. Queries return boxes in their original order, so results are
+// exactly those of the plain loop.
+const GRID = { cell: 4, bigCells: 64, rayCells: 600, on: true };
+/** Tests and debugging: false makes every query return all boxes (the plain loop). */
+export function useBoxGrid(on: boolean): void { GRID.on = on; }
+interface BoxGrid { count: number; cells: Map<number, number[]>; big: number[]; stamp: Int32Array; tick: number }
+const grids = new WeakMap<Box[], BoxGrid>();
+const cellKey = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
+
+function gridOf(boxes: Box[]): BoxGrid {
+  let g = grids.get(boxes);
+  if (g && g.count === boxes.length) return g;
+  g = { count: boxes.length, cells: new Map(), big: [], stamp: new Int32Array(boxes.length), tick: 0 };
+  boxes.forEach((b, i) => {
+    const x0 = Math.floor(b.min.x / GRID.cell), x1 = Math.floor(b.max.x / GRID.cell);
+    const z0 = Math.floor(b.min.z / GRID.cell), z1 = Math.floor(b.max.z / GRID.cell);
+    if ((x1 - x0 + 1) * (z1 - z0 + 1) > GRID.bigCells) { g!.big.push(i); return; }
+    for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
+      const k = cellKey(ix, iz);
+      const list = g!.cells.get(k);
+      if (list) list.push(i); else g!.cells.set(k, [i]);
+    }
+  });
+  grids.set(boxes, g);
+  return g;
+}
+
+/** The boxes whose cells touch the x/z rectangle (a superset of those overlapping it), in arena order. */
+export function boxesNear(arena: Arena, x0: number, z0: number, x1: number, z1: number, maxCells = Infinity): Box[] {
+  const boxes = arena.boxes;
+  const cx0 = Math.floor(x0 / GRID.cell), cx1 = Math.floor(x1 / GRID.cell);
+  const cz0 = Math.floor(z0 / GRID.cell), cz1 = Math.floor(z1 / GRID.cell);
+  const cells = (cx1 - cx0 + 1) * (cz1 - cz0 + 1);
+  if (!GRID.on || !(cells <= maxCells) || boxes.length < 32) return boxes; // NaN or infinite reach: every box
+  const g = gridOf(boxes);
+  const tick = ++g.tick;
+  if (tick > 2e9) { g.stamp.fill(0); g.tick = 1; }
+  const ids: number[] = [];
+  const add = (i: number) => { if (g.stamp[i] !== g.tick) { g.stamp[i] = g.tick; ids.push(i); } };
+  g.big.forEach(add);
+  for (let ix = cx0; ix <= cx1; ix++) for (let iz = cz0; iz <= cz1; iz++) g.cells.get(cellKey(ix, iz))?.forEach(add);
+  ids.sort((a, b) => a - b);
+  return ids.map((i) => boxes[i]);
+}
+
 export function moveBody(arena: Arena, pos: Vec3, vel: Vec3, dt: number, hw: number, ht: number): MoveResult {
   const out: MoveResult = { onGround: false, wallImpact: 0, wallNormal: null, landSpeed: 0 };
   // sub-steps keep every move shorter than the body is wide, so a big launch cannot tunnel through a wall
   const maxMove = Math.max(Math.abs(vel.x), Math.abs(vel.y), Math.abs(vel.z)) * dt;
   const n = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil(maxMove / (hw * 0.75))));
-  for (let i = 0; i < n; i++) moveOnce(arena, pos, vel, dt / n, hw, ht, out);
+  // only the boxes near the whole move (start to end, plus the body) can be touched
+  const reach = Math.max(Math.abs(vel.x), Math.abs(vel.z)) * dt + hw + 0.1;
+  const near = { boxes: boxesNear(arena, pos.x - reach, pos.z - reach, pos.x + reach, pos.z + reach), dummySpawns: arena.dummySpawns };
+  for (let i = 0; i < n; i++) moveOnce(near, pos, vel, dt / n, hw, ht, out);
   // standing still on something still counts as grounded (no y movement means no y collision above)
   if (!out.onGround && vel.y <= 0) {
-    for (const b of arena.boxes) {
+    for (const b of near.boxes) {
       if (overlaps(pos.x, pos.y - 0.02, pos.z, hw, ht, b)) {
         out.onGround = true;
         break;
@@ -178,6 +228,8 @@ export function rayBox(o: Vec3, d: Vec3, min: Vec3, max: Vec3): number {
 /** The nearest solid along a ray, as a distance (Infinity past maxDist). */
 export function rayArena(arena: Arena, o: Vec3, d: Vec3, maxDist: number): number {
   let best = maxDist;
-  for (const b of arena.boxes) best = Math.min(best, rayBox(o, d, b.min, b.max));
+  const ex = o.x + d.x * maxDist, ez = o.z + d.z * maxDist;
+  const near = boxesNear(arena, Math.min(o.x, ex), Math.min(o.z, ez), Math.max(o.x, ex), Math.max(o.z, ez), GRID.rayCells);
+  for (const b of near) best = Math.min(best, rayBox(o, d, b.min, b.max));
   return best;
 }

@@ -111,6 +111,6 @@ describe("profiles, next matches and kill-qualified highlights", () => {
   it("rejects a faster no-kill moment and selects a lower-speed moment containing a credited kill", () => {
     const sim = new YeetSim(TUNING, levelById("duel"), 2), recorder = new HighlightRecorder();
     for (let i = 0; i < 60; i++) { sim.players[0].vel.x = i < 10 ? 100 : 5; sim.players[1].vel.x = 7; recorder.record(i / 10, sim.players, [true, true], i === 50 ? [{ type: "pvpDown", by: 1, target: 0 }] : []); }
-    const clip = recorder.clip()!; expect(clip.slot).toBe(1); expect(clip.speed).toBe(7); expect(clip.killAt).toBe(5); expect(clip.frames.at(-1)!.time).toBeGreaterThanOrEqual(5);
+    const clip = recorder.clip()!; expect(clip.slot).toBe(0); expect(clip.shooter).toBe(1); expect(clip.speed).toBe(5); expect(clip.killAt).toBe(5); expect(clip.frames.at(-1)!.time).toBeGreaterThanOrEqual(5);
   });
 });

@@ -3,6 +3,52 @@
 > One entry per session. Newest on top. Use `/playtest-report` to add entries and turn them into tasks.
 > Playtest = anyone who is not you playing, or you playing with a specific question.
 
+## Phone and tablet playtest 2
+### 2026-11-29  Build ce27fc2 (main after PR #16)  Tester: self (Elaina), iPhone and old tablet  Duration: not provided
+Question being tested: Is it fun yet, and do the phone fixes from PR #16 hold up?
+What happened (observations, not opinions):
+- The room card is still too big on the phone.
+- Switching weapons can start a gun already aimed.
+- Stamps (stickers) always pop up in the same place.
+- Shake-to-grenade-slash on mobile does not aim at anyone; Reaper's shake near an enemy does not seem to start the yeetreap.
+- Yeet of the match picks the shooter's speed, and the camera follows the shooter.
+- Old tablet: smoother than before, but loading takes much longer. Coliseum is choppy. Junkyard is smooth, but the floor glitches from high up.
+- Fullscreen is only offered in play, not on the landing page, menus or loading screen.
+- The rocket launcher does not fire its rocket model, and aiming does not show a scope.
+Requests (tester preferences):
+- Room card collapses to the room code, Invite and Players; each one opens its own details.
+- Switching weapons always starts unaimed.
+- Stamps land in varied places.
+- Mobile grenade slash auto-aims at an opponent; a bigger yeetreap grab range on mobile.
+- Yeet of the match: the KO'd player's speed, with a spectator camera following them and keeping the shooter in frame.
+- A fullscreen button everywhere on tablets.
+- The rocket launcher fires its projectile model; aiming gives a zoomed rectangular digital scope like the sniper.
+- Bonks do 30 % less damage.
+Quotes (exact words):
+- "it should collapse down to just a room code, invite button, and players button, each expanding to show their details"
+- "the game seems to run much smoother on my old tablet but load times seem a lot longer"
+- "bonks do too much damage lets reduce it by 30%"
+Pain points (ranked, one tester):
+1. Room card covers play on the phone. Experiment: a collapsed card of three chips.
+2. Feel bugs: aim carried over on switch; yeetreap and grenade slash miss on touch. Hypothesis: the aim flag is not reset on switch; the touch grab range uses the mouse-aim cone. Tunables: TUNING.reaper.hook range, touch assist.
+3. Coliseum choppy, slow loads on the tablet. Hypothesis: Coliseum draws many separate ring pieces (draw calls); loading waits on all the scenery and textures. Experiment: /perf-pass, count draw calls per map.
+4. Junkyard floor glitch from high up (seen again after 2026-11-28). Hypothesis: z-fighting with too small a camera near-plane-to-far-plane ratio. Experiment: raise camera.near or a logarithmic depth buffer.
+5. Yeet of the match picks the wrong player and camera.
+6. Rocket launcher projectile and scope; stamp placement; fullscreen everywhere; bonk damage -30 %.
+Outcomes (2026-11-29, branch menu-remaster):
+- Room card: collapsed to three chips (room code, Players, Invite), each opens its details. Done.
+- New gun starts unaimed; stamps land at random spots (HUD_TUNING.stamp.jitter*); bonk damage 7 / 1.05 / 28. Done.
+- Reaper shake: dashes in from up to 3 m past hook range (TUNING.touch.shake.reapReach); Kaboomerax flip homes. Done, not felt on a phone.
+- Yeet of the match: the KO'd player's speed (their flight up to 2 s after the KO), spectator camera on the victim with the shooter in frame. Done.
+- Rocket: AT-2X model 1.1 m with a slimmer flame; aimed: digital sight, fov 24, range readout. Done.
+- Fullscreen button on title, menus and loading (touch devices that allow it). Done.
+- Coliseum choppy: cause found, 848 collision boxes tested by every move and ray. Grid added: sim step 1.34 -> 0.19 ms. Done.
+- Junkyard floor: outer ground sinks 15 cm and is depth-offset. Not verified (software rendering hides z-fighting).
+- Load times: a first match downloads ~14 MB (weapon art 8.3, audio 3.2, VFX 1.4); bandwidth-bound, parallel loading
+  did not change a throttled 20 Mbps test (13.7 s). Then the weapon and operative art was moved after the start (code-built
+  guns until it arrives, `applyArt` in YeetWorld; test runs wait for it, ?art-stream forces streaming): 9.4 s to play,
+  art in 3 s later. Done; music and VFX still load before play.
+
 ## Tablet playtest
 ### 2026-11-28  Build addbe63 (main after PR #10)  Tester: self (Elaina), old tablet  Duration: not provided
 Question being tested: Is it fun yet, and does the new menu remaster hold up on a tablet?

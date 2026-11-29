@@ -191,3 +191,16 @@ describe("touch Gatling bullet bend", () => {
     expect(hits(false)).toBe(0);
   });
 });
+
+describe("touch assists (playtest 2026-11-29)", () => {
+  it("a Reaper shake just past hook range sprints in before the hook", () => {
+    const m = planShakeMove("reaper", "up", { reapInRange: true, reapDash: 0.2 }, TUNING)!;
+    expect(m.name).toBe("yeetreap");
+    expect(m.steps[0].hold).toMatchObject({ moveZ: 1, sprint: true });
+    expect(m.steps[0].min).toBe(0.2);
+    expect(planShakeMove("reaper", "up", { reapInRange: true }, TUNING)!.steps[0].until).toBe("hooked");
+  });
+  it("the Kaboomerax grenade flip homes onto an opponent", () => {
+    expect(planShakeMove("axe", "left", { reapInRange: false }, TUNING)!.look).toEqual({ kind: "home" });
+  });
+});
