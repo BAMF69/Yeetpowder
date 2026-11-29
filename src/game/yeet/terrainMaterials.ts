@@ -2,6 +2,7 @@
 // Placeholder Texture objects are filled during world.load(), before the first gameplay frame.
 import { loadImageSoft } from "./assetFetch";
 import * as THREE from "three";
+import { renderBudget } from "../../core/quality";
 
 export const TERRAIN = {
   sand: { tile: 8, normal: 0.2, metal: 0, tint: "#ffe7b5" },
@@ -28,8 +29,10 @@ function map(kind: TerrainKind, slot: Slot): THREE.Texture {
   return texture;
 }
 
-export function terrainMaterial(kind: TerrainKind, tint = "#ffffff"): THREE.MeshStandardMaterial {
+/** Low detail (renderBudget.lowDetail, weak GPUs): the colour map on a Lambert material, no normal or roughness maps. */
+export function terrainMaterial(kind: TerrainKind, tint = "#ffffff"): THREE.MeshStandardMaterial | THREE.MeshLambertMaterial {
   const spec = TERRAIN[kind];
+  if (renderBudget.lowDetail) return new THREE.MeshLambertMaterial({ map: map(kind, "color"), color: new THREE.Color(spec.tint).multiply(new THREE.Color(tint)) });
   return new THREE.MeshStandardMaterial({ map: map(kind, "color"), normalMap: map(kind, "normal"),
     roughnessMap: map(kind, "roughness"), normalScale: new THREE.Vector2(spec.normal, spec.normal),
     color: new THREE.Color(spec.tint).multiply(new THREE.Color(tint)), roughness: 1, metalness: spec.metal });
@@ -37,7 +40,7 @@ export function terrainMaterial(kind: TerrainKind, tint = "#ffffff"): THREE.Mesh
 
 export function loadTerrainTextures(): Promise<void> {
   return loading ??= Promise.all((Object.keys(TERRAIN) as TerrainKind[]).flatMap((kind) =>
-    (["color", "normal", "roughness"] as Slot[]).map(async (slot) => {
+    (renderBudget.lowDetail ? ["color"] as Slot[] : ["color", "normal", "roughness"] as Slot[]).map(async (slot) => {
       const texture = map(kind, slot);
       const image = await loadImageSoft(`assets/textures/terrain/${kind}_${slot}.jpg`, "terrain");
       if (!image) return; // the plain colour stays

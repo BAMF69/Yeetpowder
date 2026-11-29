@@ -41,6 +41,25 @@ export function pickQuality(d: DeviceInfo, override?: string | null): Quality {
 }
 
 /**
+ * Split screen draws the scene once per view, so a 2-4 view TV game asks the GPU for 2-4 times the work (TV couch
+ * test 2026-11-29: a Fire TV struggled on every map but Shark Island with four views). Each view is also smaller on
+ * screen, so it can render at a lower resolution than the screen without looking worse from the couch.
+ * The factor the pixel ratio is multiplied by for this many views on this tier.
+ */
+export const SPLIT_SCALE = { high: [1, 1, 0.9, 0.8, 0.8], low: [1, 1, 0.85, 0.7, 0.7] } as const;
+export function splitScale(views: number, tier: QualityTier): number {
+  const t = SPLIT_SCALE[tier];
+  return t[Math.max(0, Math.min(t.length - 1, Math.round(views)))];
+}
+
+/**
+ * Shared render settings (no DOM): main.ts sets `tier` and `lowDetail` from pickQuality; a split-screen world sets
+ * `split` (splitScale); the frame loop multiplies the adaptive ratio by `split`. lowDetail: terrain draws with its
+ * colour map only (no normal or roughness maps, a cheaper lit material): weak GPUs pay per pixel for those.
+ */
+export const renderBudget: { tier: QualityTier; split: number; lowDetail: boolean } = { tier: "high", split: 1, lowDetail: false };
+
+/**
  * Adaptive resolution: averages frame times over QUALITY.window seconds, then steps the pixel ratio down when frames
  * are slow (never below QUALITY.floor) or back up toward the starting ratio when there is headroom.
  */

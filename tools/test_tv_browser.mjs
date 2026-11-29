@@ -168,10 +168,16 @@ try {
   console.log('Captain MENU switched the TV to Shark Island with 2 bots; both phones stayed seated');
 
   // a knocked-out phone gets SPAWN once it unlocks, and the TV view shows the respawn badge
-  await world(tv, 'const p = world.room.sim.players[0]; p.dead = 1; p.hp = 0; return true;');
+  await world(tv, 'const p = world.room.sim.players[0]; p.dead = 25; p.hp = 0; return true;');
   await p1.getByRole('button', { name: /SPAWN/ }).waitFor();
   await tv.locator('[data-player="1"] .rs-couch:not([hidden])').waitFor();
   await p1.screenshot({ path: 'captures/progress/pad-03-down.png' });
+  // auto-spawn on the phone: once SPAWN unlocks, the player comes back by itself
+  await p1.getByRole('button', { name: /Auto-spawn · Off/ }).dispatchEvent('pointerdown');
+  await p1.getByRole('button', { name: /Auto-spawn · On/ }).waitFor();
+  await world(tv, 'const p = world.room.sim.players[0]; p.dead = 30 - 10.2; return true;'); // just past the 10 s unlock
+  await poll(() => world(tv, 'return world.room.sim.players[0].dead === 0;'), 'auto-spawned', 15000);
+  console.log('Auto-spawn on the phone brought player 1 back by itself');
   console.log('Knocked-out phone shows SPAWN; its TV view shows the respawn badge');
 
   assert.deepEqual(errors, [], 'no page errors');

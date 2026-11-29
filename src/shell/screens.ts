@@ -202,9 +202,8 @@ export function loading(shell: Shell, key: GameKey): Screen {
     tipBox.append(tl(shell.i18n, "loading.tip_label", "yp-tiplabel", {}, "span"));
     tip = el("span", "yp-tiptext");
     tipBox.append(tip);
-    p.append(tipBox);
     nextTip();
-    root.append(p);
+    root.append(p, tipBox); // the tip sits at the top of the screen, clear of the loading art (Elaina, 2026-11-29)
   }, {
     enter: () => {
       const host = shell.host;

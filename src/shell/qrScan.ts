@@ -5,7 +5,9 @@
 //           has a Scan button that reads the code with the camera right here.
 // Usage   : const stop = scanQr(host, (code) => join(code), (why) => show(why));   stop() closes the camera
 //           tvCodeFrom(text) -> "ABCD" from a join link (?pad=ABCD) or a bare code, else ""
-// Notes   : Decoded in the page with jsQR 1.4.0 (Apache-2.0, no dependencies; nothing is sent anywhere). The back
+// Notes   : Pinch (or + / -) zooms the camera, never the page (2026-11-29: pinching zoomed the whole app): the
+//           camera's own zoom where getCapabilities offers it, else a digital zoom that decodes the picture's centre.
+//           Decoded in the page with jsQR 1.4.0 (Apache-2.0, no dependencies; nothing is sent anywhere). The back
 //           camera is asked for (facingMode "environment"); the browser asks permission the first time. A frame
 //           is decoded about 8 times a second on a downscaled copy (phones stay cool). getUserMedia needs a secure
 //           page (https or localhost). Not verified on a real iPhone home-screen app (iOS 13.4+ allows the camera
@@ -19,6 +21,8 @@ import { Log } from "../core/log";
 /** Decodes per second and the longest side of the copy decoded (px): plenty for a QR on a TV across a room. */
 const SCAN_HZ = 8;
 const SCAN_SIZE = 640;
+/** Zoom range and the + / - step (pinch zooms smoothly in between). */
+const ZOOM_MAX = 5, ZOOM_STEP = 0.5;
 
 /** The TV code a scanned text holds: a join link's ?pad=, or a bare 4-letter code; "" if neither. */
 export function tvCodeFrom(text: string): string {
@@ -33,7 +37,11 @@ export function tvCodeFrom(text: string): string {
 const CSS = `
 .qs { position: fixed; inset: 0; z-index: 40; background: #0b0b0c; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 14px; color: #e8dcc4; font: 500 18px/1.2 Teko, sans-serif; letter-spacing: .05em; text-transform: uppercase; }
-.qs video { width: min(92vw, 70vh); height: min(92vw, 70vh); object-fit: cover; outline: 3px solid #ff2e88; background: #000; }
+.qs { touch-action: none; }
+.qs .qv { width: min(92vw, 62vh); height: min(92vw, 62vh); overflow: hidden; outline: 3px solid #ff2e88; background: #000; }
+.qs video { width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+.qs .row { display: flex; gap: 10px; align-items: center; }
+.qs .z { min-width: 3.2em; text-align: center; font-size: 22px; }
 .qs button { font: 400 20px/1 "Saira Stencil One", Impact, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #141416;
   background: #e8dcc4; border: 0; padding: 12px 24px 9px; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
 `;
@@ -47,15 +55,58 @@ const CSS = `
 export function scanQr(found: (code: string) => void, failed: (why: string) => void): () => void {
   const style = document.createElement("style"); style.textContent = CSS;
   const root = document.createElement("div"); root.className = "qs"; root.dataset.screen = "qr-scan";
+  const frame = document.createElement("div"); frame.className = "qv";
   const video = document.createElement("video"); video.muted = true; video.playsInline = true; video.setAttribute("playsinline", "");
-  const hint = document.createElement("div"); hint.textContent = "Point the camera at the code on the TV";
+  frame.append(video);
+  const hint = document.createElement("div"); hint.textContent = "Point the camera at the code on the TV · pinch to zoom";
+  const row = document.createElement("div"); row.className = "row";
+  const out = document.createElement("button"); out.textContent = "−";
+  const zoomText = document.createElement("div"); zoomText.className = "z";
+  const into = document.createElement("button"); into.textContent = "+";
   const cancel = document.createElement("button"); cancel.textContent = "Cancel";
-  root.append(video, hint, cancel); document.head.append(style); document.body.append(root);
+  row.append(out, zoomText, into, cancel);
+  root.append(frame, hint, row); document.head.append(style); document.body.append(root);
   const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
-  let stream: MediaStream | null = null, timer = 0, closed = false;
+  let stream: MediaStream | null = null, timer = 0, closed = false, zoom = 1;
+  let hardware: { min: number; max: number } | null = null; // the camera's own zoom, where the browser offers it
+
+  /**
+   * Zoom, pseudocode: the camera's own zoom when it has one (sharper); else a digital zoom: the picture scaled up
+   * on screen and only its centre decoded, at full resolution (a small code across the room fills the decoder).
+   */
+  const setZoom = (z: number) => {
+    zoom = Math.max(1, Math.min(ZOOM_MAX, z));
+    zoomText.textContent = `${zoom.toFixed(1)}x`;
+    const track = stream?.getVideoTracks()[0];
+    if (hardware && track) {
+      const v = Math.max(hardware.min, Math.min(hardware.max, zoom));
+      void track.applyConstraints({ advanced: [{ zoom: v } as MediaTrackConstraintSet] }).catch(() => { hardware = null; setZoom(zoom); });
+      video.style.transform = "";
+    } else video.style.transform = `scale(${zoom})`;
+  };
+  setZoom(1);
+  out.onclick = () => setZoom(zoom - ZOOM_STEP);
+  into.onclick = () => setZoom(zoom + ZOOM_STEP);
+
+  // pinch on the camera zooms the camera, never the page (iOS sends gesture events; others two-finger touches)
+  let pinch0 = 0, zoom0 = 1;
+  const spread = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const onTouch = (e: TouchEvent) => {
+    if (e.touches.length !== 2) { pinch0 = 0; return; }
+    e.preventDefault();
+    if (!pinch0) { pinch0 = spread(e.touches); zoom0 = zoom; return; }
+    setZoom(zoom0 * spread(e.touches) / pinch0);
+  };
+  const noGesture = (e: Event) => e.preventDefault();
+  root.addEventListener("touchstart", onTouch, { passive: false });
+  root.addEventListener("touchmove", onTouch, { passive: false });
+  root.addEventListener("touchend", onTouch);
+  for (const g of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(g, noGesture, { passive: false });
+
   const close = () => {
     if (closed) return; closed = true;
     window.clearInterval(timer); stream?.getTracks().forEach((t) => t.stop());
+    for (const g of ["gesturestart", "gesturechange", "gestureend"]) document.removeEventListener(g, noGesture);
     root.remove(); style.remove();
   };
   cancel.onclick = close;
@@ -63,11 +114,17 @@ export function scanQr(found: (code: string) => void, failed: (why: string) => v
   navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }).then((s) => {
     if (closed) { s.getTracks().forEach((t) => t.stop()); return; }
     stream = s; video.srcObject = s; void video.play();
+    const caps = s.getVideoTracks()[0]?.getCapabilities?.() as { zoom?: { min: number; max: number } } | undefined;
+    if (caps?.zoom && caps.zoom.max > 1) hardware = { min: caps.zoom.min, max: caps.zoom.max };
+    Log.info("net", `QR_CAMERA zoom=${hardware ? `camera ${hardware.min}-${hardware.max}` : "digital"}`);
     timer = window.setInterval(() => {
       if (!ctx || video.readyState < 2 || !video.videoWidth) return;
-      const k = Math.min(1, SCAN_SIZE / Math.max(video.videoWidth, video.videoHeight));
-      canvas.width = Math.round(video.videoWidth * k); canvas.height = Math.round(video.videoHeight * k);
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      // digital zoom decodes the centre 1/zoom of the picture; camera zoom (or 1x) decodes all of it
+      const crop = hardware ? 1 : zoom;
+      const sw = video.videoWidth / crop, sh = video.videoHeight / crop;
+      const k = Math.min(1, SCAN_SIZE / Math.max(sw, sh));
+      canvas.width = Math.round(sw * k); canvas.height = Math.round(sh * k);
+      ctx.drawImage(video, (video.videoWidth - sw) / 2, (video.videoHeight - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
       const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const qr = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
       const code = qr ? tvCodeFrom(qr.data) : "";

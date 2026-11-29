@@ -590,7 +590,10 @@ body:has([data-screen="loading"]:not(.hidden)) .yd-invite,
 body:has([data-screen="loading"]:not(.hidden)) .yd-net { display: none !important; }
 
 /* loading-screen tips (2026-11-29) */
-.yp-loading .yp-tip { margin-top: 12px; max-width: min(520px, 86vw); font-size: 15px; line-height: 1.35; text-align: left; color: #f2e4c8; }
+/* at the top of the screen (Elaina, 2026-11-29), on a dark strip so it reads over any loading art */
+.yp-loading .yp-tip { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: min(720px, calc(100vw - 132px)); box-sizing: border-box; padding: 8px 14px 6px; background: rgba(14, 12, 12, .78);
+  font-size: calc(15px * var(--text-scale, 1)); line-height: 1.35; text-align: left; color: #f2e4c8; z-index: 1; }
 .yp-loading .yp-tiplabel { font-family: "Saira Stencil One", system-ui, sans-serif; color: #ff5fae; letter-spacing: .1em; margin-right: .6em; }
 
 /* the touch fullscreen button (game/fullscreen.ts) sits in the top right corner: the header's GO moves left of it */
