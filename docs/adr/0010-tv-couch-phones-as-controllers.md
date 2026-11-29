@@ -54,3 +54,14 @@ automatically as players join.
   browser performance with four views of the Party maps, real phone touch feel through the TV, input latency over
   home Wi-Fi, and networks that block direct WebRTC (there is still no relay server, ADR 0004).
 - Local gamepads on the TV page and mixing pads with phones are not in this build (parking lot).
+
+## Addendum 2026-11-29: first field test (Fire TV, iPhones, tablet)
+- On home Wi-Fi phones could not reach the TV ("could not reach the TV" after the join timeout); on mobile data they
+  joined. Same pattern as the 2026-11-24 iPhone report: the network keeps devices from linking directly. The fix
+  for every network is a TURN relay (a hosted service: decision pending, its own ADR).
+- About 2 s of input lag until the phone was locked and unlocked: each seat's input queue (up to MAX_QUEUE, 1 s)
+  never drained once a phone got ahead of the TV. TV rooms now set `Room.maxLag = TV_MAX_LAG` (12 steps, 0.1 s);
+  `collapseQueue` folds older inputs into one (look summed, taps kept). Online rooms are unchanged (maxLag 0).
+- A locked or closed phone left a ghost player in warm-up and came back as P2: the TV only noticed a clean close.
+  Now the TV frees a seat silent for TV_SILENT_S (6 s, phones ping every second), a join carries a per-tab seat
+  token that reclaims a still-held seat, and a phone returning to the page with a dropped link reconnects itself.

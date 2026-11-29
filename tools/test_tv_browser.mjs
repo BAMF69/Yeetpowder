@@ -129,6 +129,20 @@ try {
   await tv.screenshot({ path: 'captures/progress/tv-06-phone-left.png' });
   console.log('Phone 2 left: views closed up to 3 and the join card came back in the free quadrant');
 
+  // a phone that vanishes without closing (locked, killed) goes silent: the TV frees its seat after TV_SILENT_S
+  await p3.evaluate(() => { BroadcastChannel.prototype.postMessage = () => {}; });
+  await poll(async () => (await views(tv)) === 2, 'silent phone dropped', 30000);
+  assert.deepEqual(await world(tv, 'return world.slots;'), [0, 3]);
+  console.log('Silent phone 3 was dropped after a few seconds: no ghost player');
+
+  // a phone that reloads (Try again, or back from a lock) comes back as the same player
+  await p1.reload({ waitUntil: 'domcontentloaded' });
+  await ready(p1);
+  await p1.locator('.pw .seat').waitFor();
+  assert.equal((await p1.locator('.pw .seat').innerText()).trim(), 'P1');
+  await poll(async () => (await world(tv, 'return world.slots.join();')) === '0,3', 'phone 1 back in seat 1');
+  console.log('Reloaded phone 1 came back as P1');
+
   // a knocked-out phone gets SPAWN once it unlocks, and the TV view shows the respawn badge
   await world(tv, `const p = world.room.sim.players[0]; p.hp = 0; p.dead = ${0.01}; return true;`);
   await world(tv, 'const p = world.room.sim.players[0]; p.dead = 1; p.hp = 0; return true;');

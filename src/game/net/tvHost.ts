@@ -15,7 +15,7 @@ import { Peer, type DataConnection } from "peerjs";
 import { Log } from "../../core/log";
 import { makeCode, type ClientMsg, type ServerMsg, type Snapshot } from "../../net/protocol";
 import type { Room } from "../../net/room";
-import { tvHasSeat } from "../../net/tvCouch";
+import { tvHasSeat, TV_SILENT_S } from "../../net/tvCouch";
 import { parse, PREFIX, reasonFor } from "./peerLink";
 import { LocalListener } from "./localLink";
 import type { NetStatus } from "./transport";
@@ -64,7 +64,8 @@ class PeerListener implements LinkListener {
 
 export class TvHost {
   private readonly listener: LinkListener;
-  private readonly conns = new Map<number, LinkConn>();
+  /** Seated phones: their connection, the seat token they joined with (to reclaim it), when last heard from. */
+  private readonly conns = new Map<number, { conn: LinkConn; token: string; seen: number }>();
   /** Phones that reached the TV through the matchmaker but have not taken a seat yet (their link is opening). */
   private readonly pending = new Set<LinkConn>();
   private failedAt = 0;
@@ -83,7 +84,7 @@ export class TvHost {
   broadcast(snap: Snapshot): void {
     if (!this.conns.size) return;
     const json = JSON.stringify(snap);
-    for (const c of this.conns.values()) if (c.open) c.send(json);
+    for (const { conn } of this.conns.values()) if (conn.open) conn.send(json);
   }
 
   /**
@@ -107,7 +108,7 @@ export class TvHost {
   close(): void {
     for (const c of this.pending) c.close();
     this.pending.clear();
-    for (const c of this.conns.values()) c.close();
+    for (const { conn } of this.conns.values()) conn.close();
     this.conns.clear();
     this.listener.close();
   }
@@ -119,39 +120,77 @@ export class TvHost {
    *   closed -> its seat goes back to a bot (or empty), and the TV's views close up
    */
   private accept(conn: LinkConn): void {
-    let slot = -1;
+    const seat = { slot: -1 };
     this.pending.add(conn);
     Log.info("net", `TV_PHONE_KNOCKING ice=${conn.peerConnection?.iceConnectionState ?? "n/a"}`);
     const send = (m: ServerMsg) => conn.send(JSON.stringify(m));
     conn.on("data", (raw) => {
       const msg = parse(raw) as ClientMsg | null;
       if (!msg) return;
-      const room = this.room;
+      const room = this.room, slot = seat.slot, held = slot >= 0 ? this.conns.get(slot) : undefined;
+      if (held && held.conn === conn) held.seen = performance.now();
       if (msg.t === "ping") send({ t: "pong", at: msg.at });
-      else if (msg.t === "in" && slot >= 0 && Array.isArray(msg.inputs)) room.push(slot, msg.inputs);
-      else if (msg.t === "profile" && slot >= 0) room.setProfile(slot, msg.profile);
-      else if (msg.t === "start" && slot >= 0) room.begin(slot);
-      else if (msg.t === "rematch" && slot >= 0) room.restart(slot);
-      else if (msg.t === "join" && slot < 0) {
-        if (!tvHasSeat(room.present)) { send({ t: "error", reason: "The TV is full (4 players)." }); return; }
-        slot = room.join(msg.profile);
-        if (slot < 0) { send({ t: "error", reason: room.match.phase === "finished" ? "This match just ended: join when the rematch starts." : "No free seat in this match." }); return; }
-        this.conns.set(slot, conn); this.pending.delete(conn);
-        send({ t: "joined", code: this.listener.code, slot, level: room.options.level, options: room.options });
-        send({ ...room.snapshot(false), events: [] });
-        Log.info("net", `TV_PHONE_JOINED slot=${slot} phones=${this.conns.size}`);
-      }
+      else if (!held || held.conn !== conn) { if (msg.t === "join" && slot < 0) this.seat(conn, seat, msg, send); }
+      else if (msg.t === "in" && Array.isArray(msg.inputs)) room.push(slot, msg.inputs);
+      else if (msg.t === "profile") room.setProfile(slot, msg.profile);
+      else if (msg.t === "start") room.begin(slot);
+      else if (msg.t === "rematch") room.restart(slot);
     });
     const gone = () => {
       this.pending.delete(conn);
-      if (slot < 0) return;
-      this.room.leave(slot);
-      this.conns.delete(slot);
-      Log.info("net", `TV_PHONE_LEFT slot=${slot} phones=${this.conns.size}`);
-      slot = -1;
+      const held = seat.slot >= 0 ? this.conns.get(seat.slot) : undefined;
+      if (held?.conn === conn) this.free(seat.slot, "left");
+      seat.slot = -1;
     };
     conn.on("close", gone);
     conn.on("error", gone);
+  }
+
+  /**
+   * A join, pseudocode:
+   *   its seat token matches a held seat -> the same phone came back (reload, lock, Try again): hand it that seat,
+   *                                         drop the old connection without freeing the seat
+   *   else a free seat and fewer than 4 phones -> take one; else an error in words
+   */
+  private seat(conn: LinkConn, seat: { slot: number }, msg: Extract<ClientMsg, { t: "join" }>, send: (m: ServerMsg) => void): void {
+    const room = this.room, token = typeof msg.seat === "string" ? msg.seat.slice(0, 40) : "";
+    let slot = -1;
+    for (const [s, held] of this.conns) if (token && held.token === token) slot = s;
+    if (slot >= 0) {
+      const old = this.conns.get(slot)!.conn;
+      this.conns.set(slot, { conn, token, seen: performance.now() });
+      old.close();
+      room.setProfile(slot, msg.profile);
+      Log.info("net", `TV_PHONE_BACK slot=${slot}`);
+    } else {
+      if (!tvHasSeat(room.present)) { send({ t: "error", reason: "The TV is full (4 players)." }); return; }
+      slot = room.join(msg.profile);
+      if (slot < 0) { send({ t: "error", reason: room.match.phase === "finished" ? "This match just ended: join when the rematch starts." : "No free seat in this match." }); return; }
+      this.conns.set(slot, { conn, token, seen: performance.now() });
+      Log.info("net", `TV_PHONE_JOINED slot=${slot} phones=${this.conns.size}`);
+    }
+    seat.slot = slot; this.pending.delete(conn);
+    send({ t: "joined", code: this.listener.code, slot, level: room.options.level, options: room.options });
+    send({ ...room.snapshot(false), events: [] });
+  }
+
+  /** A seat's phone left or went silent: the seat goes back to a bot (or empty) and the views close up. */
+  private free(slot: number, why: string): void {
+    const held = this.conns.get(slot);
+    if (!held) return;
+    this.conns.delete(slot);
+    this.room.leave(slot);
+    if (held.conn.open) held.conn.close();
+    Log.info("net", `TV_PHONE_${why === "silent" ? "SILENT" : "LEFT"} slot=${slot} phones=${this.conns.size}`);
+  }
+
+  /**
+   * Each TV frame: a phone that has said nothing for TV_SILENT_S (locked, tab killed, out of range: a vanished
+   * phone does not always close its connection) frees its seat, so no ghost player waits in warm-up.
+   */
+  tick(): void {
+    const now = performance.now();
+    for (const [slot, held] of [...this.conns]) if (now - held.seen > TV_SILENT_S * 1000) this.free(slot, "silent");
   }
 }
 

@@ -27,7 +27,7 @@ import { SceneryViews } from "./yeet/scenery";
 import { Room } from "../net/room";
 import { SNAP_EVERY } from "../net/protocol";
 import { roomLevel, type MatchStatus, type RoomOptions } from "../net/roomOptions";
-import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_SEATS } from "../net/tvCouch";
+import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_MAX_LAG, TV_SEATS } from "../net/tvCouch";
 import LAN_HOSTS from "virtual:lan-hosts";
 import type { ReplayClip } from "../net/highlight";
 import { PartySession } from "./net/partySession";
@@ -132,6 +132,7 @@ export class ArenaWorld implements World {
     this.active = Array(options.capacity).fill(true);
     this.seq = Array(this.count).fill(0);
     if (this.room && this.mode === "couch") for (let i = 0; i < this.count; i++) this.room.join(i === 0 ? localProfile() : { name: `Player ${i + 1}`, operator: Object.keys(OPERATORS)[i % 4] as PlayerProfile["operator"] });
+    if (this.room && this.mode === "tv") this.room.maxLag = TV_MAX_LAG; // phones never queue more than 0.1 s of input
     this.tv = this.room && this.mode === "tv" ? new TvHost(this.room, shell.params.has("local-link")) : null;
     if (this.tv) { const tv = this.tv; this.stopCastReport = reportTvCode(() => tv.code); }
     this.canvas = document.querySelector("#game canvas") as HTMLElement;
@@ -288,6 +289,7 @@ export class ArenaWorld implements World {
   /** TV: re-lay the views when a phone joins or leaves, and keep the join card current. */
   private tvFrame(): void {
     const room = this.room!, tv = this.tv!;
+    tv.tick(); // a phone gone silent frees its seat
     const slots = tvViewSlots(room.present);
     if (slots.join() !== this.slots.join()) { this.layout(slots); this.resize(window.innerWidth / Math.max(1, window.innerHeight)); this.showBar(); }
     // never put "localhost" in a phone's QR; the same-browser test link must stay on this origin (one channel)
