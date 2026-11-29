@@ -35,6 +35,17 @@ Pain points (ranked, one tester):
 4. Junkyard floor glitch from high up (seen again after 2026-11-28). Hypothesis: z-fighting with too small a camera near-plane-to-far-plane ratio. Experiment: raise camera.near or a logarithmic depth buffer.
 5. Yeet of the match picks the wrong player and camera.
 6. Rocket launcher projectile and scope; stamp placement; fullscreen everywhere; bonk damage -30 %.
+Outcomes (2026-11-29, branch menu-remaster):
+- Room card: collapsed to three chips (room code, Players, Invite), each opens its details. Done.
+- New gun starts unaimed; stamps land at random spots (HUD_TUNING.stamp.jitter*); bonk damage 7 / 1.05 / 28. Done.
+- Reaper shake: dashes in from up to 3 m past hook range (TUNING.touch.shake.reapReach); Kaboomerax flip homes. Done, not felt on a phone.
+- Yeet of the match: the KO'd player's speed (their flight up to 2 s after the KO), spectator camera on the victim with the shooter in frame. Done.
+- Rocket: AT-2X model 1.1 m with a slimmer flame; aimed: digital sight, fov 24, range readout. Done.
+- Fullscreen button on title, menus and loading (touch devices that allow it). Done.
+- Coliseum choppy: cause found, 848 collision boxes tested by every move and ray. Grid added: sim step 1.34 -> 0.19 ms. Done.
+- Junkyard floor: outer ground sinks 15 cm and is depth-offset. Not verified (software rendering hides z-fighting).
+- Load times: a first match downloads ~14 MB (weapon art 8.3, audio 3.2, VFX 1.4); bandwidth-bound, parallel loading
+  did not change a throttled 20 Mbps test (13.7 s). Next: start with code-built guns and stream the art in. Open.
 
 ## Tablet playtest
 ### 2026-11-28  Build addbe63 (main after PR #10)  Tester: self (Elaina), old tablet  Duration: not provided

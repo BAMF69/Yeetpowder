@@ -399,10 +399,16 @@ export class YeetWorld implements World {
   /** Loads the sounds while the loading screen shows. */
   async load(progress: (v: number) => void): Promise<void> {
     this.scene.add(this.scenery.group);
-    await this.scenery.load(shell.params.has("noart"));
-    await Promise.all([this.sound.load((v) => progress(v * 0.6)), loadVinishVfx(), loadTerrainTextures()]);
-    // Elaina's Meshy models (the scythe); ?noart keeps the code-built ones
-    await loadMeshyArt((v) => progress(0.6 + v * 0.2), shell.params.has("noart"), shell.params.get("art-preview"));
+    // everything at once (playtest 2026-11-29: the stages one after another made the tablet's loading long);
+    // the bar shows the sounds and the Meshy weapon art, the biggest parts
+    let soundP = 0, artP = 0;
+    const show = () => progress(soundP * 0.4 + artP * 0.4);
+    await Promise.all([
+      this.scenery.load(shell.params.has("noart")),
+      this.sound.load((v) => { soundP = v; show(); }), loadVinishVfx(), loadTerrainTextures(),
+      // Elaina's Meshy models (the scythe); ?noart keeps the code-built ones
+      loadMeshyArt((v) => { artP = v; show(); }, shell.params.has("noart"), shell.params.get("art-preview")),
+    ]);
     for (const id of ART_WEAPONS) this.vm.rebuildGun(id); // the first-person guns were built before the art loaded
     this.vm.rebuildHealthPack();
     const skin = operativeArt();
