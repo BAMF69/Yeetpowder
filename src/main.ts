@@ -27,6 +27,7 @@ import { peekParty, takeParty } from "./game/net/partySession";
 import { roomOptions } from "./net/roomOptions";
 import { AdaptiveScale, pickQuality } from "./core/quality";
 import { Log } from "./core/log";
+import { mountFullscreenButton } from "./game/fullscreen";
 import { cancelWarm, canDropIn, dropIn, startWarm } from "./game/warmStart";
 
 // ?shadercheck=1 (python tools/dev.py smoke --shaders): render every kit shader recipe for the golden-image check
@@ -72,6 +73,7 @@ if (!navigator.webdriver) game.scaler = new AdaptiveScale(quality.pixelRatio);
 window.addEventListener("resize", () => game.resize(host.clientWidth, host.clientHeight));
 // smoke (an automated browser) loads every Dotwork manifest first: a missing image or broken asset fails the boot
 // the landing page's warm start: load and watch a Quick Play match behind the title (src/game/warmStart.ts)
+mountFullscreenButton(() => !!shell.top?.gameplay, shell.params.has("touch"));
 shell.warm = { start: () => startWarm(shell), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
 game.onFirstFrame = () => void dotworkCheck().finally(() => shell.start(game));
 game.run();
