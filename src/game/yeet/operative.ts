@@ -29,6 +29,7 @@ import { buildWeapon, hasWeaponArt } from "./gunModels";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { POSE, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
+import { ClipLayer } from "./clipLayer";
 import { attachSkin, type Skin } from "./operativeSkin";
 
 // ---- Proportions (metres before BODY_SCALE) ------------------------------------
@@ -270,6 +271,8 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   let pulse = 0;
   let first = true;
   let worn: Skin | null = null;
+  /** Real clips over the code pose on the skin: the legs' walk and run, the get-ups (clipLayer.ts). */
+  let clips: ClipLayer | null = null;
   const tmpA = new THREE.Vector3();
   const tmpB = new THREE.Vector3();
   const wristWorld = new THREE.Quaternion();
@@ -406,6 +409,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     useSkin(source) {
       if (sourceSkin === source) return;
       worn?.dispose(); worn = null; sourceSkin = source;
+      clips?.dispose(); clips = null;
       for (const p of parts) p.visible = !source;
       hips.position.set(0, HIP_Y, 0);
       if (!source) { first = true; return; }
@@ -415,6 +419,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       }
       const posed = !first;
       worn = attachSkin(body, { hips, torso, head, arms: [armL, armR], legs }, source, SKIN_HEIGHT);
+      clips = new ClipLayer(worn.root); // reads the skin's bind pose: before anything poses it
       tintSkin();
       if (posed) first = true; // snap back into the current pose on the next update
     },
@@ -484,6 +489,9 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt));
       first = false;
       worn?.update();
+      clips?.update(input, frozen ? 0 : dt);
+      // getting up: the clip has the whole body, so the code figure's grip is not where the hand is: no gun
+      if (clips && clips.bodyWeight > 0.3) for (const g of guns.values()) g.holder.visible = false;
       worn?.positionHand("right", rightAdjusted ? armR.wrist.getWorldPosition(tmpA) : null);
       worn?.positionHand("left", leftAdjusted ? armL.wrist.getWorldPosition(tmpA) : null);
       if (input.weapon === "pistol" && worn?.rightHand) {
@@ -509,6 +517,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     dispose() {
       disposed = true;
       worn?.dispose();
+      clips?.dispose();
       bank.dispose();
       for (const m of extraMats) m.dispose();
     },

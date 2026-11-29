@@ -1,0 +1,60 @@
+// ---------------------------------------------------------------------------
+// operatorMoves.test.ts
+// Purpose : The operator clip rules: get-up picks follow the weights (0 = never) and repeat for a seed, trims and
+//           times, the data file names real clips in the baked file, and the move-direction angle the leg clips use.
+// Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-29
+// ---------------------------------------------------------------------------
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { GET_UPS, getUpClipTime, getUpSeconds, LOCOMOTION, pickGetUp, type GetUp } from "../src/core/yeet/operatorMoves";
+import { moveAngle } from "../src/game/yeet/operativePose";
+
+const g = (id: string, weight: number, start = 1, end = 3, speed = 2): GetUp => ({ id, clip: id, from: "back", start, end, speed, weight });
+
+describe("operator moves", () => {
+  it("never picks a get-up with weight 0, and picks the rest about as often as their weights say", () => {
+    const list = [g("a", 1), g("off", 0), g("b", 3)];
+    const counts = [0, 0, 0];
+    for (let s = 0; s < 4000; s++) counts[pickGetUp(s * 7919 + 13, list)]++;
+    expect(counts[1]).toBe(0);
+    expect(counts[2] / counts[0]).toBeGreaterThan(2.4);
+    expect(counts[2] / counts[0]).toBeLessThan(3.8);
+  });
+
+  it("a seed always picks the same get-up; no weights = no pick", () => {
+    expect(pickGetUp(12345)).toBe(pickGetUp(12345));
+    expect(pickGetUp(1, [g("x", 0)])).toBe(-1);
+  });
+
+  it("times: length = trim / speed, clip time runs from start and stops at end", () => {
+    const list = [g("a", 1, 1, 3, 2)];
+    expect(getUpSeconds(0, list)).toBeCloseTo(1);
+    expect(getUpClipTime(0, 0, list)).toBe(1);
+    expect(getUpClipTime(0, 0.5, list)).toBeCloseTo(2);
+    expect(getUpClipTime(0, 9, list)).toBe(3);
+  });
+
+  it("every get-up and leg clip in data/operator_moves.json is in the baked file, trimmed sensibly", () => {
+    const b = readFileSync("public/assets/models/meshy/operator-moves.glb");
+    const json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString("utf8")) as { animations: { name: string }[] };
+    const names = new Set(json.animations.map((a) => a.name));
+    for (const x of GET_UPS) {
+      expect(names.has(x.clip), x.clip).toBe(true);
+      expect(x.end).toBeGreaterThan(x.start);
+      expect(x.speed).toBeGreaterThan(0);
+    }
+    expect(names.has(LOCOMOTION.walk.clip) && names.has(LOCOMOTION.run.clip)).toBe(true);
+    expect(GET_UPS.some((x) => x.weight > 0)).toBe(true);
+  });
+
+  it("move angle: 0 ahead, + to the left, ±pi behind, for any facing", () => {
+    for (const yaw of [0, 1, -2.5]) {
+      const f = [-Math.sin(yaw), -Math.cos(yaw)], l = [-Math.cos(yaw), Math.sin(yaw)];
+      expect(moveAngle(f[0], f[1], yaw)).toBeCloseTo(0);
+      expect(moveAngle(l[0], l[1], yaw)).toBeCloseTo(Math.PI / 2);
+      expect(moveAngle(-l[0], -l[1], yaw)).toBeCloseTo(-Math.PI / 2);
+      expect(Math.abs(moveAngle(-f[0], -f[1], yaw))).toBeCloseTo(Math.PI);
+    }
+    expect(moveAngle(0, 0, 0)).toBe(0);
+  });
+});

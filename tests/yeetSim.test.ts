@@ -17,6 +17,7 @@ import { duelLevel, fightLevel, levelById, sandboxLevel, TOWER_TOP, type Level }
 const islandLevel = () => levelById("island"), industrialLevel = () => levelById("industrial"), junkyardLevel = () => levelById("junkyard");
 import { NO_INPUT, PLAYER_CODE, canSpawn, YeetSim, type TaggedEvent, type YeetEvent, type YeetInput } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
+import { GET_UPS, getUpSeconds } from "../src/core/yeet/operatorMoves";
 import { aimDir, vec } from "../src/core/yeet/vec";
 
 const newSim = (level: Level = sandboxLevel()) => new YeetSim(structuredClone(TUNING), level);
@@ -305,6 +306,57 @@ describe("run-and-gun tumbles", () => {
 
   it("the same inputs give the same tumbles (seeded, replayable)", () => {
     expect(runAndGun(1, 30)).toEqual(runAndGun(1, 30));
+  });
+});
+
+describe("get-ups (a landed tumble lies you down, then you get up)", () => {
+  const landTumble = (sim: YeetSim) => {
+    parkDummies(sim);
+    sim.startTumble([]);
+    const ev: YeetEvent[] = [];
+    for (let i = 0; i < 600 && !ev.some((e) => e.type === "getUp" || e.type === "recover"); i++) ev.push(...run(sim, TUNING.step));
+    return ev;
+  };
+
+  it("picks a get-up when the tumble lands and keeps you down for its length, then recovers", () => {
+    const sim = newSim();
+    const ev = landTumble(sim);
+    const e = ev.find((x) => x.type === "getUp");
+    expect(e?.type).toBe("getUp");
+    const id = e?.type === "getUp" ? e.id : -1;
+    expect(GET_UPS[id].weight).toBeGreaterThan(0);
+    expect(sim.player.getUpId).toBe(id);
+    expect(sim.player.getUp).toBeCloseTo(getUpSeconds(id), 1);
+    expect(sim.helpless).toBe(true);
+    const later = run(sim, getUpSeconds(id) - 0.1);
+    expect(has(later, "recover")).toBe(false);
+    expect(sim.helpless).toBe(true);
+    expect(has(run(sim, 0.2), "recover")).toBe(true);
+    expect(sim.helpless).toBe(false);
+    expect(sim.player.getUpId).toBe(-1);
+  });
+
+  it("with get-ups off, a landed tumble recovers at once (the old rule)", () => {
+    const sim = newSim();
+    sim.t.tumble.getUp = false;
+    const ev = landTumble(sim);
+    expect(has(ev, "getUp")).toBe(false);
+    expect(has(ev, "recover")).toBe(true);
+    expect(sim.helpless).toBe(false);
+  });
+
+  it("the same tumble lands in the same get-up (replays agree)", () => {
+    const pick = () => { const ev = landTumble(newSim()); const e = ev.find((x) => x.type === "getUp"); return e?.type === "getUp" ? e.id : -1; };
+    expect(pick()).toBe(pick());
+  });
+
+  it("respawning clears a get-up", () => {
+    const sim = newSim();
+    landTumble(sim);
+    expect(sim.player.getUp).toBeGreaterThan(0);
+    sim.respawnPlayer(false);
+    expect(sim.player.getUp).toBe(0);
+    expect(sim.player.getUpId).toBe(-1);
   });
 });
 

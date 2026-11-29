@@ -144,6 +144,7 @@ export const TUNING = {
     pop: 4, // m/s upward when it starts
     spin: 9, // rad/s yaw (to the right) when it starts
     roll: 11, // rad/s of head-over-heels tumble for the third-person body
+    getUp: true, // a landed tumble lies you down and plays a get-up (data/operator_moves.json) before control returns
   },
 
   /** Hold Shift to sprint for a few seconds (playtest 4). Firing while sprinting doubles the tumble chance. */

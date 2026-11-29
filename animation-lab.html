@@ -167,6 +167,17 @@
         </div>
       </section>
 
+      <section id="getUpPanel" hidden>
+        <h2>Get-up tuning</h2>
+        <div class="info" id="getUpInfo"></div>
+        <div id="getUpSliders" class="stack"></div>
+        <div class="row" style="margin-top:8px;flex-wrap:wrap">
+          <button id="getUpCopy">Copy operator_moves.json</button>
+          <button id="getUpReset">Reset to the game's</button>
+        </div>
+        <div class="info" id="getUpNote">Changes play here at once and stay in this browser. To use them in the game, paste the copied file over <code>data/operator_moves.json</code>, then run <code>node tools/bake_operator_moves.mjs</code>.</div>
+      </section>
+
       <h2>Selected</h2>
       <div class="info" id="info">-</div>
 
