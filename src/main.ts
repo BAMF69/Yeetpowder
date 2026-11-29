@@ -81,5 +81,5 @@ window.addEventListener("resize", () => game.resize(host.clientWidth, host.clien
 // the landing page's warm start: load and watch a Quick Play match behind the title (src/game/warmStart.ts)
 mountFullscreenButton(() => !!shell.top?.gameplay, shell.params.has("touch"));
 shell.warm = { start: () => startWarm(shell), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
-game.onFirstFrame = () => void dotworkCheck().finally(() => shell.start(game));
+game.onFirstFrame = () => void dotworkCheck().finally(() => { shell.start(game); document.body.classList.add("yp-started"); });
 game.run();
