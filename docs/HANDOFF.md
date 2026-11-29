@@ -19,7 +19,11 @@
   and difficulty for TV and couch, Small/Large for 2-player couch, the captain's MENU (switch map/rules without
   dropping phones), shake moves on phones, Couch -> Join with code or camera Scan (jsQR 1.4.0). 717 tests; TV browser
   test covers shake, captain switch, silent drop and reload; smoke and pseudo menu drive pass.
-- Next: Elaina plays a few rounds on 5 GHz: captain switching maps, bots, shakes, Scan from the home-screen app.
+- Third test fixes (ADR 0010 addendum 3): scanner pinch zooms the camera (not the page), Join loads a fresh page (no
+  iOS "Undo Typing" on shake), split views render at lower resolution and low-tier terrain is cheaper (Fire TV
+  frame rate: drawing, 1.5 M tris on Industrial/Junkyard with 4 views), loading tips at the top, auto-spawn toggle
+  on phones and couch seats (X / R). `?fps` on the TV shows FPS, triangles and scale.
+- Next: Elaina retests the Fire TV with `?tv&fps` on Industrial and Coliseum and reports the FPS numbers.
 
 ## 2026-11-28: TV couch, phones as controllers (ADR 0010), branch claude/friendly-davinci-0fe9nl
 - Elaina asked for couch on mobile: put the game on a TV, join by QR code, and split 2/3/4 views automatically as

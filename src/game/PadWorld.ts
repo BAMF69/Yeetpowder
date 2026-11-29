@@ -31,6 +31,7 @@ import { joinStage } from "../net/joinStatus";
 import { TouchControls, type TouchFrame } from "./touchControls";
 import { YeetHud } from "./yeet/hud";
 import { localProfile, saveProfile } from "./playerProfile";
+import { readAuto, writeAuto } from "./respawnScreen";
 import type { World } from "./threeHost";
 import { planShakeMove, ShakeRunner, type ShakeDir } from "../core/yeet/shake";
 import { anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
@@ -108,6 +109,8 @@ export class PadWorld implements World {
   private slotTap = -1;
   /** Shake moves (shake.ts), run here on the phone's copy of the match, as YeetWorld runs them in single player. */
   private readonly shakeRun = new ShakeRunner();
+  /** Auto-spawn (this device's setting, shared with single player): SPAWN presses itself once it unlocks. */
+  private auto = readAuto();
   private cardKey = "";
   /**
    * Hidden: stop any held trigger. Back again after the link dropped (a locked phone loses it: 2026-11-29 test):
@@ -324,6 +327,7 @@ export class PadWorld implements World {
     const phase = snap?.match?.phase ?? "waiting";
     const down = !!p && p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
     const rv = down && p ? respawnView(downFor(p, TUNING), TUNING.player, false) : null;
+    if (down && rv && !rv.locked && this.auto) this.carry.spawn = true;
     const state = this.error ? `e|${this.error}` : this.slot < 0 ? `joining|${this.stage}`
       : down ? `down|${rv!.locked}|${rv!.seconds}|${profile.operator}`
       : phase === "waiting" && !this.options?.botFill ? `wait|${captain}|${humans >= 2}` : phase === "finished" ? `fin|${captain}` : "play";
@@ -352,6 +356,7 @@ export class PadWorld implements World {
     add("where", `Your view on the TV: ${seatName(views.indexOf(this.slot), views.length)}`);
     if (down && rv) {
       button(rv.locked ? `SPAWN ${rv.seconds}` : "SPAWN", () => { this.carry.spawn = true; }, "go").disabled = rv.locked;
+      button(`${shell.i18n.t("mk.autospawn")} · ${shell.i18n.t(this.auto ? "opt.on" : "opt.off")}`, () => { this.auto = !this.auto; writeAuto(this.auto); this.cardKey = ""; }, "auto");
       const row = document.createElement("div"); row.className = "row"; this.card.append(row);
       button("◀", () => this.stepOperator(profile, -1), "arrow", row);
       const name = document.createElement("div"); name.className = "who"; name.textContent = OPERATORS[profile.operator].name; row.append(name);

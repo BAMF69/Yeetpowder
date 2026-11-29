@@ -52,9 +52,10 @@ import { MatchReplay, followCamera } from "./yeet/matchReplay";
 import { RemoteBuffer, INTERP_MS } from "./net/remote";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { YeetHud, type HudState } from "./yeet/hud";
+import { renderBudget, splitScale } from "../core/quality";
 import { HUD_TUNING, hitBearing } from "./yeet/hudLayout";
 import { localProfile, saveProfile } from "./playerProfile";
-import { CouchRespawnBadge, RespawnScreen, type ScoreRow } from "./respawnScreen";
+import { CouchRespawnBadge, RespawnScreen, readAuto, writeAuto, type ScoreRow } from "./respawnScreen";
 import { ArenaOverlay } from "./arenaOverlay";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
 
@@ -98,6 +99,8 @@ export class ArenaWorld implements World {
   private readonly roomView: ReturnType<typeof buildRoom>;
   private readonly remote = new RemoteBuffer();
   private readonly lastKiller: string[] = [];
+  /** Local couch: auto-spawn per seat (X / keyboard R toggles it while knocked out; starts from this device's setting). */
+  private readonly autoSpawn: boolean[] = Array(8).fill(readAuto());
   private match: MatchStatus;
   private active: boolean[];
   private replay: ReplayClip | null = null;
@@ -205,6 +208,7 @@ export class ArenaWorld implements World {
    */
   private layout(slots: number[]): void {
     this.slots = slots;
+    renderBudget.split = splitScale(slots.length, renderBudget.tier); // fewer pixels per view when the screen splits
     const rects = couchViews(slots.length);
     const k = slots.length <= 1 ? HUD_TUNING.split.one : slots.length === 2 ? HUD_TUNING.split.two : HUD_TUNING.split.four;
     this.views.forEach((view, v) => {
@@ -233,7 +237,12 @@ export class ArenaWorld implements World {
     this.views.forEach((view, v) => { const r = rects[v] ?? { w: 1, h: 1 }; view.camera.aspect = aspect * r.w / r.h; view.camera.updateProjectionMatrix(); });
   }
 
+  /** ?fps: frames per second (smoothed), triangles drawn last frame and the render scale, in the match bar. */
+  private readonly fpsOn = shell.params.has("fps");
+  private readonly perf = { fps: 0, tris: 0, ratio: 1 };
+
   update(dt: number): void {
+    if (this.fpsOn && dt > 0) this.perf.fps += (1 / dt - this.perf.fps) * 0.05;
     if (this.cinema.playing) { this.cinema.update(dt); return; }
     if (this.session) this.matchChanged();
     if (this.scoresHeld) this.overlay.board(this.sim.kos.flatMap((score, i) => this.active[i] || this.room?.present[i]
@@ -281,6 +290,9 @@ export class ArenaWorld implements World {
       // knocked out: A spawns (once it unlocks; the sim decides), LB / RB switch operator instead of weapon
       if (p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0) {
         if (f.input.jump) f.input.spawn = true;
+        // X (keyboard R) toggles auto-spawn for this seat; with it on, SPAWN presses itself once it unlocks
+        if (f.input.reload) { this.autoSpawn[i] = !this.autoSpawn[i]; if (i === 0) writeAuto(this.autoSpawn[i]); f.input.reload = false; }
+        if (this.autoSpawn[i] && downFor(p, TUNING) >= TUNING.player.respawnUnlock) f.input.spawn = true;
         if (f.cycle) this.couchOperator(i, f.cycle);
         f.cycle = 0;
       }
@@ -327,7 +339,8 @@ export class ArenaWorld implements World {
     view.gun.setReload(p.reloading > 0 ? 1 - p.reloading / TUNING.weapons[firearmId(p.weapon)].reload : 0);
     view.gun.update(dt, p.weapon === "copter" && held.fireHeld);
     const down = p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
-    view.badge.update(down ? { downFor: downFor(p, TUNING), killer: this.lastKiller[slot] ?? "", operator: this.profile(slot).operator } : null);
+    view.badge.update(down ? { downFor: downFor(p, TUNING), killer: this.lastKiller[slot] ?? "", operator: this.profile(slot).operator,
+      auto: this.mode === "couch" ? this.autoSpawn[slot] : undefined } : null);
     view.hud.setVisible(!down);
     view.hud.seatTag(this.profile(slot).name, SEAT_COLORS[slot % SEAT_COLORS.length], `${this.sim.kos[slot]} KO${this.room?.options.mode === "lives" ? ` · ${this.match.lives[slot]} ♥` : ""}`);
     view.hud.update(dt, this.hudState(slot, view));
@@ -360,6 +373,7 @@ export class ArenaWorld implements World {
   }
 
   render(renderer: THREE.WebGLRenderer): void {
+    if (this.fpsOn) { renderer.info.autoReset = false; this.perf.tris = renderer.info.render.triangles; this.perf.ratio = renderer.getPixelRatio(); renderer.info.reset(); }
     const size = renderer.getSize(new THREE.Vector2());
     if (this.cinema.playing || !this.room || !this.slots.length) {
       renderer.setScissorTest(false); renderer.setViewport(0, 0, size.x, size.y);
@@ -521,7 +535,8 @@ export class ArenaWorld implements World {
     const o = this.room!.options;
     const rule = o.mode === "timed" ? `${Math.ceil(this.match.remaining)} s left` : o.mode === "lives" ? `${o.lives} lives` : `First to ${o.scoreLimit}`;
     const who = this.mode === "tv" ? `TV · room ${this.tv!.code || "..."} · ${this.slots.length} of ${TV_SEATS} phones` : `Couch · ${this.count} players`;
-    return `${this.sim.level.name} · ${who} · ${this.match.phase === "waiting" && this.mode === "tv" && !o.botFill ? "warm-up" : rule}`;
+    const perf = this.fpsOn ? ` · ${Math.round(this.perf.fps)} FPS · ${(this.perf.tris / 1e6).toFixed(2)}M tris · x${this.perf.ratio}` : "";
+    return `${this.sim.level.name} · ${who} · ${this.match.phase === "waiting" && this.mode === "tv" && !o.botFill ? "warm-up" : rule}${perf}`;
   }
 
   private showBar(): void {
@@ -557,6 +572,7 @@ export class ArenaWorld implements World {
   private handedOff = false;
 
   dispose(): void {
+    renderBudget.split = 1;
     this.stopCastReport(); if (!this.handedOff) this.tv?.close(); this.joinScreen?.dispose();
     this.overlay.dispose(); window.removeEventListener("keyup", this.keyUp);
     for (const view of this.views) { view.guide.dispose(); view.hud.dispose(); view.gun.dispose(); }

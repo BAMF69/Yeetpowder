@@ -19,10 +19,9 @@ import { GridMenu, sr, bar, chip, goButton, group, pick, pictureTile, stepper, t
 import { el, tl, val } from "./ui";
 import { castToTv, launchRoom, type RoomKind } from "./launch";
 import { canCast } from "../game/net/tvCast";
-import { preparePad } from "../game/PadWorld";
 import { scanQr } from "./qrScan";
 import { roomOptions, type RoomOptions } from "../net/roomOptions";
-import { tvOptions } from "../net/tvCouch";
+import { padLink, tvOptions } from "../net/tvCouch";
 import { settingsScreen } from "./settingsScreen";
 import { TABS } from "./settingsScreen";
 import { creditsScreen, title } from "./screens";
@@ -369,7 +368,13 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false): Screen 
   const go = async () => {
     if (busy) return;
     if (code.length !== 4) { status = i.t("room.codeRequired"); s.render?.(); return; }
-    if (tv) { handedOff = true; preparePad(code); shell.startGame("main"); return; } // PadWorld joins and shows progress
+    if (tv) {
+      // a fresh page, not an in-page switch: iOS offers "Undo Typing" on every shake while the typed code is in its
+      // undo history (2026-11-29), which covered the controls during shake moves. Same-origin: stays in the home-screen app.
+      handedOff = true;
+      location.assign(padLink(location.origin + location.pathname, code, shell.params.has("local-link")));
+      return;
+    }
     busy = true; status = i.t("room.connecting"); s.render?.();
     const result = await launchRoom(shell, spectate ? "spectate" : "join", { t: "join", code, spectate }, controller.signal);
     if (result.ok) { handedOff = true; return; }

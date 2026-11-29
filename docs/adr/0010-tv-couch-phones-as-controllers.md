@@ -83,3 +83,19 @@ automatically as players join.
   and the home-screen app cannot be opened by the camera app's link. Decoding stays in the page.
 - Fixed while there: the touch fullscreen button (on main since 2026-11-29) covered GO on setup screens.
 - Not verified on devices: camera scanning in the iPhone home-screen app, shake feel through the TV.
+
+## Addendum 2026-11-29: third test (iPhone home-screen app, Fire TV frame rate)
+- **Scanner zoom:** pinching zoomed the whole app. The scanner now blocks page zoom (touch-action, iOS gesture
+  events) and zooms the camera by pinch or + / -: the camera's own zoom where getCapabilities offers it, else a digital
+  zoom that decodes the picture's centre at full resolution.
+- **"Undo Typing" on shake:** iOS offered to undo the typed join code on every shake, covering the controls. Joining
+  from the Join screen now loads `?pad=CODE` as a fresh page (same origin: stays in the home-screen app), which
+  clears the undo history. (iPhone users can also turn off Settings > Accessibility > Touch > Shake to Undo.)
+- **TV frame rate:** measured here: sim plus 4 bots costs 1-3 % of a desktop core per frame on every map (Shark Island
+  the most), so drawing is the cost. Four views draw 1.5-1.6 M triangles on Industrial and Junkyard (Shark Island
+  0.49 M, Coliseum 0.26 M; Coliseum is likely fill-bound: textured ground across the whole screen). Changes: split
+  views render at a lower resolution (`splitScale`: low tier 0.85 for 2 views, 0.7 for 3-4; high 0.9 / 0.8), and low
+  tier terrain uses its colour map only on a Lambert material (`renderBudget.lowDetail`). `?fps` shows FPS, triangles
+  and render scale in the TV bar. Not verified on the Fire TV; scenery triangle reduction is the next lever if needed.
+- **Loading tips** sit at the top of the screen. **Auto-spawn** on couch: phones have an Auto-spawn toggle on the
+  knocked-out card (this device's setting, shared with single player); local couch seats toggle it with X (keyboard R).
