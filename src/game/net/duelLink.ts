@@ -47,13 +47,23 @@ const CSS = `
 /* waiting for player 2: tucked in the top right (under the kill feed's row) so you can warm up with a clear view */
 .yd.corner { align-items: flex-start; justify-content: flex-end; padding: 56px 14px 0 0; box-sizing: border-box; }
 /* with touch controls the weapon slots fill the top middle: sit below them */
-body.yt-touch .yd.corner { padding-top: 120px; }
+body.yt-touch .yd.corner { padding-top: 66px; }
 .yd.corner .yd-panel { padding: 10px 14px; min-width: 0; max-width: min(320px, 46vw); text-align: left; }
 .yd.corner h2 { font-size: 16px; margin: 0 0 2px; }
 .yd.corner .yd-code { font-size: 28px; letter-spacing: 5px; margin: 0 0 4px; }
 .yd.corner .yd-link { font-size: 12px; }
 .yd.corner .yd-wait { font-size: 13px; margin-top: 6px; opacity: 0.85; }
 .yd.corner .yd-err { min-height: 0; }
+/* in play: the chips alone, stacked down the right edge, no panel behind them (playtest 2026-11-29) */
+.yd.corner .yd-panel.yd-bare { background: none !important; border: 0 !important; box-shadow: none !important; clip-path: none !important;
+  padding: 0 !important; text-align: right; filter: none !important; }
+.yd.corner .yd-panel.yd-bare::before, .yd.corner .yd-panel.yd-bare::after { display: none !important; }
+.yd.corner .yd-panel.yd-bare { display: grid !important; grid-template-columns: auto auto; column-gap: 12px; align-content: start; max-width: 70vw !important; }
+.yd.corner .yd-bare .yd-row { flex-direction: column; align-items: flex-end; gap: 6px; grid-column: 2; grid-row: 1 / span 30; }
+.yd.corner .yd-bare > :not(.yd-row) { grid-column: 1; }
+.yd.corner .yd-bare .yd-row button { min-width: 7.5em; }
+.yd.corner .yd-bare h2, .yd.corner .yd-bare .yd-note, .yd.corner .yd-bare > div:not(.yd-row) {
+  text-shadow: 0 1px 2px #000, 0 0 6px #000; margin-top: 4px; }
 .yd-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .yd .yd-row button { margin: 0; }
 .yd .yd-chip { font-family: var(--bz-stencil, inherit); letter-spacing: .12em; }
@@ -397,6 +407,7 @@ export class DuelLink {
     this.rosterStamp = state;
     this.root.style.display = "flex";
     this.root.classList.toggle("corner", !finished);
+    this.panel.classList.toggle("yd-bare", !finished);
     // Room controls stay usable after focus loss opens the shell's pause overlay (z-index 10).
     this.root.style.zIndex = finished ? "50" : "12";
     this.panel.replaceChildren(); this.inviteEl?.remove(); this.inviteEl = null;

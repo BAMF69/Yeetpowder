@@ -15,6 +15,7 @@
 //           the player is given the context's rate: bar points come from the tempo and are right at any rate.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { inBatches, withRetry } from "./assetFetch";
 import eventsJson from "../../../data/audio_events.json";
 import type { AudioSliders } from "../../core/audioAccess";
 import { Log } from "../../core/log";
@@ -42,12 +43,21 @@ export function preloadSounds(progress: (v: number) => void = () => {}): Promise
     const buffers: Record<string, AudioBuffer> = {};
     let done = 0;
     try {
-      await Promise.all(files.map(async (f) => {
-        const res = await fetch(AUDIO_ROOT + f);
-        if (!res.ok) throw new Error(`sound ${AUDIO_ROOT + f}: HTTP ${res.status}`);
-        buffers[f] = await decoder.decodeAudioData(await res.arrayBuffer());
+      // six at a time, three tries each; a sound that still fails is silence, not a crash (playtest 2026-11-29:
+      // downloads failed on a phone over GitHub Pages and one missing file stopped the whole game)
+      await inBatches(files, 6, async (f) => {
+        try {
+          buffers[f] = await withRetry(async () => {
+            const res = await fetch(AUDIO_ROOT + f);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return decoder.decodeAudioData(await res.arrayBuffer());
+          });
+        } catch (err) {
+          Log.warn("audio", `sound ${AUDIO_ROOT + f} did not load, it stays silent (${String(err)})`);
+          buffers[f] = decoder.createBuffer(1, Math.max(1, Math.round(decoder.sampleRate * 0.05)), decoder.sampleRate);
+        }
         progress(++done / files.length);
-      }));
+      });
     } finally {
       void decoder.close().catch(() => {});
     }

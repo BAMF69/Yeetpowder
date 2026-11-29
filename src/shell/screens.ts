@@ -100,12 +100,8 @@ export function title(shell: Shell): Screen {
       go();
       return true;
     },
-    enter: () => {
-      if (shell.settings.telemetry.consent === "unset" && !shell.consentAsked) {
-        shell.consentAsked = true; // once per launch while undecided ("Later" asks again next time)
-        queueMicrotask(() => shell.push(consent(shell)));
-      }
-    },
+    // No first-run "help improve the game" prompt (Elaina, 2026-11-29): undecided means nothing is recorded, and
+    // the choice stays in Settings for anyone who wants to opt in.
   });
   return s;
 }
