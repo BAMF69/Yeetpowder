@@ -22,8 +22,40 @@
 - **Own work; check OpenAI's terms for commercial use before release**: A-0002 (was public/assets/ui/title_logo.jpg (from docs/concept/keyframes/09 yeetpowder logo.png, JPEG q86)), A-0023 (public/assets/ui/title_metal.webp, title_burst.webp, load_flames.webp, bg_plate.webp, bg_metal.webp, load_barrel.webp; play_tile.webp (a 270x360 crop of load_flames above its logo, scaled to 405x540))
 - **Project's own**: A-0025 (src/game/yeet/weaponIcons.ts, src/game/yeet/bulletHole.ts)
 - **SIL Open Font License 1.1**: A-0024 (src/shell/fonts/SairaStencilOne-Regular.ttf, Teko-Medium.ttf, Teko-Bold.ttf, BlackOpsOne-Regular.ttf, RussoOne-Regular.ttf; licences src/shell/fonts/OFL-sairastencilone.txt, OFL-teko.txt, OFL-blackopsone.txt, OFL-russoone.txt)
+- **Store-page terms: "All sounds can be used commercially, and credit is not needed"; docs/licenses/A-0027.txt**: A-0027 (public/assets/audio/sfx/snake/*.ogg; picks and edits in tools/audio/prepare_snake.py; layers data/audio_layers.json)
 
 ## License texts
+
+### A-0027.txt
+
+```
+A-0027: Snake's Authentic Gun Sounds packs (SnakeF8 / F8 Studios)
+Checked: 2026-11-29 by Claude for Elaina the Great (pages fetched directly; packs uploaded by Elaina).
+
+Sources
+- Snake's Authentic Gun Sounds (And More), "Name your own price" (downloaded free):
+  https://f8studios.itch.io/snakes-authentic-gun-sounds  (zip: "Snake's Authentic Gun Sounds And More.zip", 11 MB)
+- Snake's SECOND Authentic Gun Sounds, "Name your own price" (downloaded free):
+  https://f8studios.itch.io/snakes-second-authentic-gun-sounds-pack  (zip: "Snake's SECOND Authentic Gun Sounds.zip", 12 MB)
+Author: SnakeF8 (F8 Studios). Made for the author's game Soldiers' Descent.
+
+Licence terms, quoted verbatim from both store pages (the only terms given; no licence file in either zip):
+  "All sounds can be used commercially, and credit is not needed (I would appreciate it a lot though!)."
+  Pack 1 also: "Most of the sounds in this pack can either be used as is or edited to fit your needs."
+  Pack 2 also: "Most of these sounds can be used as-is or edited to fit your needs!"
+itch.io metadata on both pages: "Content: No generative AI was used".
+The SECOND pack's "Please ReadMe.txt" holds only thanks and links (no terms).
+
+Not stated: redistribution of the raw files on their own. Shipping them inside the game is the use the page grants
+(commercial use, edited). The raw packs are NOT committed; only 19 trimmed, mono, re-encoded OGGs ship.
+We credit SnakeF8 anyway (asked for, not required).
+
+Files (picks and edits in tools/audio/prepare_snake.py):
+  public/assets/audio/sfx/snake/*.ogg  (19 files, 189 KB): gunshots for the Pea Pistol, Boomstick, Spin Doctor,
+  Reaper, Gatling Copter and Sakura revolver; reload, chamber and dry-fire handling.
+Edits: leading silence cut, trimmed to 0.28-1.3 s, faded out, mixed to mono, peak-normalised to -1 dBFS,
+  44.1 kHz Ogg Vorbis q5. Played with random pitch and gain under the code-made cartoon shots (data/audio_layers.json).
+```
 
 ### art-preview-NOTICE.txt
 
