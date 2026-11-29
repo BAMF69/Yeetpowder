@@ -7,6 +7,14 @@
 **Branch / commit:** claude/friendly-davinci-0fe9nl (cloud session); built on main 34e65a1
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-11-29: TV couch field test (Fire TV + iPhones + tablet): phones never connected
+- Phones sat on "Joining TV" forever. The TV had registered its code, so the broker worked; the direct WebRTC link to
+  the TV most likely never opened (same symptom as the 2026-11-24 iPhone-on-Wi-Fi report that worked on mobile data).
+- Added evidence: the phone shows each join stage and gives up after 20 s with advice and Try again
+  (joinStatus.ts); the TV's join card says "A phone is connecting (link: ...)" or why it failed (TvHost.linkNote).
+- Next: retest, one phone on mobile data, and read both screens. If mobile data works, the fix is a TURN relay
+  (a hosted service: Elaina's decision, ADR first).
+
 ## 2026-11-28: TV couch, phones as controllers (ADR 0010), branch claude/friendly-davinci-0fe9nl
 - Elaina asked for couch on mobile: put the game on a TV, join by QR code, and split 2/3/4 views automatically as
   players join. She chose controller-only phones, with the TV page hosting the room.

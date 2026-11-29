@@ -27,6 +27,8 @@ export interface LinkConn {
   close(): void;
   on(event: "data", fn: (raw: unknown) => void): void;
   on(event: "close" | "error", fn: () => void): void;
+  /** PeerJS only: the WebRTC connection, read for its ICE state (how far the direct link got). */
+  readonly peerConnection?: RTCPeerConnection;
 }
 
 /** Hands out phone connections for one room code. */
@@ -63,6 +65,10 @@ class PeerListener implements LinkListener {
 export class TvHost {
   private readonly listener: LinkListener;
   private readonly conns = new Map<number, LinkConn>();
+  /** Phones that reached the TV through the matchmaker but have not taken a seat yet (their link is opening). */
+  private readonly pending = new Set<LinkConn>();
+  private failedAt = 0;
+  private failedIce = "";
 
   constructor(private readonly room: Room, local: boolean) {
     const accept = (c: LinkConn) => this.accept(c);
@@ -80,7 +86,27 @@ export class TvHost {
     for (const c of this.conns.values()) if (c.open) c.send(json);
   }
 
+  /**
+   * For the TV's join card while a phone connects, pseudocode:
+   *   a phone is mid-connect -> "A phone is connecting (link: checking)"
+   *   one gave up in the last 15 s -> why, with the same-Wi-Fi advice
+   * "" when there is nothing to say. Field notes: 2026-11-29 Fire TV + iPhones never connected.
+   */
+  linkNote(): string {
+    let ice = "";
+    for (const c of this.pending) {
+      const state = c.peerConnection?.iceConnectionState ?? "opening";
+      if (state === "failed" || state === "closed") { this.pending.delete(c); this.failedAt = performance.now(); this.failedIce = state; Log.warn("net", `TV_PHONE_LINK_FAILED ice=${state}`); continue; }
+      ice = state;
+    }
+    if (ice) return `A phone is connecting (link: ${ice})`;
+    if (this.failedAt && performance.now() - this.failedAt < 15000) return `A phone could not connect (link ${this.failedIce}): this Wi-Fi may keep devices apart`;
+    return "";
+  }
+
   close(): void {
+    for (const c of this.pending) c.close();
+    this.pending.clear();
     for (const c of this.conns.values()) c.close();
     this.conns.clear();
     this.listener.close();
@@ -94,6 +120,8 @@ export class TvHost {
    */
   private accept(conn: LinkConn): void {
     let slot = -1;
+    this.pending.add(conn);
+    Log.info("net", `TV_PHONE_KNOCKING ice=${conn.peerConnection?.iceConnectionState ?? "n/a"}`);
     const send = (m: ServerMsg) => conn.send(JSON.stringify(m));
     conn.on("data", (raw) => {
       const msg = parse(raw) as ClientMsg | null;
@@ -108,13 +136,14 @@ export class TvHost {
         if (!tvHasSeat(room.present)) { send({ t: "error", reason: "The TV is full (4 players)." }); return; }
         slot = room.join(msg.profile);
         if (slot < 0) { send({ t: "error", reason: room.match.phase === "finished" ? "This match just ended: join when the rematch starts." : "No free seat in this match." }); return; }
-        this.conns.set(slot, conn);
+        this.conns.set(slot, conn); this.pending.delete(conn);
         send({ t: "joined", code: this.listener.code, slot, level: room.options.level, options: room.options });
         send({ ...room.snapshot(false), events: [] });
         Log.info("net", `TV_PHONE_JOINED slot=${slot} phones=${this.conns.size}`);
       }
     });
     const gone = () => {
+      this.pending.delete(conn);
       if (slot < 0) return;
       this.room.leave(slot);
       this.conns.delete(slot);
