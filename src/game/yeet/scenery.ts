@@ -37,6 +37,13 @@ const FALLBACK_TINT: Partial<Record<SceneryId, string>> = {
   wreckedCar: "#7a4b3a", charredCar: "#3b3330", van: "#9c9a90", carPile: "#7a4b3a", stylizedPalm: "#8a6a46",
 };
 
+/** The model files a level's scenery loads (the landing page's warm start fetches them early into the HTTP cache). */
+export function sceneryFiles(level: Pick<Level, "scenery">): string[] {
+  const wanted = new Set<SceneryId>();
+  for (const p of level.scenery ?? []) { wanted.add(p.art); const w = WRECK_OF[p.art]; if (w && p.prop) wanted.add(w.art); }
+  return [...wanted].map((art) => `assets/models/scenery/${SCENERY_ART[art].file}.glb`);
+}
+
 type Materials = Map<THREE.Mesh, THREE.Material | THREE.Material[]>;
 /**
  * `slot` is the explosive's index in the sim's list, read fresh every frame: online and in local rooms the sim's
