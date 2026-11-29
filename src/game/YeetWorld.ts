@@ -31,7 +31,7 @@ import * as THREE from "three";
 import { Log } from "../core/log";
 import { effectiveShake } from "../core/settings";
 import { Shake } from "../core/shake";
-import { rayArena } from "../core/yeet/arena";
+import { rayArena, type Arena } from "../core/yeet/arena";
 import { AUTOPLAY_SECONDS, autoplayStep } from "../core/yeet/autoplay";
 import { levelById } from "../core/yeet/levels";
 import { parseMatch } from "../core/yeet/matchSetup";
@@ -83,6 +83,15 @@ const SUITS: Array<[string, string]> = [
 const PLAYER_SUIT = "#3d4b75"; // the keyframes' navy (tints the operative's fabric texture; the sleeves match)
 /** Duel: how each player looks to the other (blue and orange read apart for colour-blind players too). */
 const DUEL_SUITS = ["#1e88e5", "#fb8c00"];
+/** The kill feed's verb for a pvpDown's `how` (a weapon, or a named move). */
+function killVerb(how: string | undefined): string {
+  if (how === "yeetreap") return "YEETREAPED";
+  if (how === "blast") return "EXPLODED";
+  if (how === "bonk") return "BONKED";
+  if (how === "shark") return "FED TO THE SHARK";
+  return (how && DOWN_VERB[how as WeaponId]) || "KNOCKED OUT";
+}
+
 const DOWN_VERB: Record<WeaponId, string> = {
   shield: "BASHED",
   pistol: "PEA'D", shotgun: "BLASTED", sniper: "YEETED", copter: "SHREDDED", reaper: "REAPED", sakura: "SLICED",
@@ -101,7 +110,7 @@ const HARD_LANDING = 14; // m/s
 const CHASE = { back: 5, up: 2.2, blend: 0.18 };
 /** Gatling Copter flight (playtest 2026-11-29): `rise` m above where you last stood, the camera pulls out `back` m
  *  behind your aim and `up` m above, over `blend` s; you keep steering and aiming with it. */
-const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45 }; // third-person camera: metres behind and above, seconds to swing out
+const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45, hideBody: 2 }; // third-person camera: metres behind and above, seconds to swing out
 /**
  * Launch camera kick-out (GDD art direction): a "YEET!" launch swings the camera out to your right side, low and a
  * little behind, for `out + hold + back` s, then snaps back. Only launches of `minSpeed` m/s or more, at most once per `cooldown` s, never while zoomed.
@@ -937,6 +946,17 @@ export class YeetWorld implements World {
     Log.debug("touch", `shake ${dir}: ${move.name}`);
   }
 
+  /** The arena as drawn: walls cut at their drawn height (the camera's view of what is in the way). */
+  private drawnArena(): Arena {
+    if (this.drawn?.src !== this.sim.arena) {
+      const arena = this.sim.arena;
+      this.drawn = { src: arena, arena: { dummySpawns: arena.dummySpawns, boxes: arena.boxes.map((b) => b.kind === "wall" && b.drawTop !== undefined
+        ? { ...b, max: { ...b.max, y: Math.min(b.max.y, b.drawTop) } } : b) } }; // drawTop is a height, as room.ts draws it
+    }
+    return this.drawn.arena;
+  }
+  private drawn: { src: Arena; arena: Arena } | null = null;
+
   /** Metres from the eye to the first wall along the aim (the digital sight's readout; 300 when open sky). */
   private sightRange(): number {
     const pl = this.sim.player;
@@ -1172,7 +1192,7 @@ export class YeetWorld implements World {
         this.vm.slashed(e.weapon, e.combo);
         this.slashTrail(e.combo % 2 === 0);
         this.sound.play(e.hits > 0 ? "shing" : "swish");
-        if (e.reap) this.hud.pop("REAP!", true);
+        if (e.reap && e.hits > 0) this.hud.pop("REAP!", true); // only a slash that hit (playtest 2026-11-29)
         else if (e.weapon === "sakura" && e.combo >= 2 && e.hits > 0) this.hud.pop(`x${e.combo}`);
         if (e.hits > 0) this.shake.addTrauma(e.reap ? 0.35 : 0.15);
         break;
@@ -1208,7 +1228,8 @@ export class YeetWorld implements World {
         // e.dummy is a target code: a dummy's index, or PLAYER_CODE + a player (a duel or a bot match). Only dummies
         // have a view to note the kill weapon on (a YEETREAP on the bot crashed here, 2026-11-22)
         if (e.dummy < PLAYER_CODE) this.views[e.dummy].lastWeapon = "yeetreap";
-        this.hud.pop("YEETREAP!", true);
+        // a player's knockout stamps YEETREAP! from the room's pvpDown (no double stamp); dummies have none
+        if (e.dummy < PLAYER_CODE) this.hud.pop("YEETREAP!", true);
         this.sound.play("kaboom");
         this.sound.play("crowd_cheer");
         this.announce("yeetreap");
@@ -1364,7 +1385,10 @@ export class YeetWorld implements World {
       const a = aimDir(pl.yaw, pl.pitch);
       const dv = vec(-a.x * FLIGHT.back, -a.y * FLIGHT.back + FLIGHT.up, -a.z * FLIGHT.back);
       const full = len(dv);
-      const dist = Math.max(0.5, Math.min(full, rayArena(this.sim.arena, mid, normalize(dv), full) - 0.3));
+      // only what is drawn stops it: the walls' invisible tops (solid far up, to keep the copter in) pulled the
+      // camera into your back high over Industrial Yard (playtest 2026-11-29)
+      const dist = Math.max(0.5, Math.min(full, rayArena(this.drawnArena(), mid, normalize(dv), full) - 0.3));
+      if (dist < FLIGHT.hideBody) this.body.root.visible = false; // still squeezed in: never your back filling the view
       const t = this.flight * this.flight * (3 - 2 * this.flight);
       this.camera.position.lerp(this.tmpA.set(mid.x + dv.x * dist / full, mid.y + dv.y * dist / full, mid.z + dv.z * dist / full), t);
       return;
@@ -1695,17 +1719,22 @@ export class YeetWorld implements World {
       return;
     }
     if (e.type === "pvpDown") {
+      // the whole lobby's knockouts show, each with the move that did it (playtest 2026-11-29)
+      const verb = killVerb(e.how);
       if (e.target === me) {
         this.killer = this.playerName(e.by);
         this.killerOp = this.link?.profiles[e.by]?.operator;
-        this.hud.feedLine("WAS KNOCKED OUT BY", this.killer);
+        this.hud.feedLine(`GOT ${verb} BY`, this.killer);
         this.sound.play("ko");
         this.sound.play("crowd_aww");
       } else if (e.by === me) {
-        this.hud.feedLine("KNOCKED OUT", this.playerName(e.target));
-        this.hud.pop("KNOCKOUT!", true);
+        this.hud.feedLine(verb, this.playerName(e.target));
+        // the authoritative YEETREAP (the predicted hook can miss online): its own stamp
+        this.hud.pop(e.how === "yeetreap" ? "YEETREAP!" : "KNOCKOUT!", true);
         this.sound.play("ko");
         this.sound.play("crowd_cheer");
+      } else {
+        this.hud.feedKill(this.playerName(e.by), verb, this.playerName(e.target));
       }
       return;
     }
@@ -1736,8 +1765,7 @@ export class YeetWorld implements World {
         this.sound.play(e.hits > 0 ? "shing" : "swish");
         break;
       case "yeetreap":
-        this.sound.play("kaboom");
-        this.hud.pop("YEETREAP!", true);
+        this.sound.play("kaboom"); // their YEETREAP: the feed names it; the stamps are yours
         break;
       case "bonk":
         this.sound.play("bonk");

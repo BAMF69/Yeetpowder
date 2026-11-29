@@ -282,7 +282,6 @@
  "mk.yeeted": "T'a éjecté",
  "mk.leave": "Quitter",
  "mk.watching": "En direct",
- "mk.join": "Rejoindre",
  "mk.menu": "Menu",
  "mk.joining": "…",
  "mk.seats_full": "Complet : spectateur",
@@ -293,5 +292,18 @@
  "mk.on_phone": "sur ton téléphone",
  "mk.tv_open": "Sur le navigateur de la télé, ou un portable branché à la télé, ouvre :",
  "mk.tv_scan": "Puis vise le code affiché sur la télé avec l'appareil photo du téléphone. Chaque téléphone qui le scanne rejoint, et la télé se partage jusqu'à 4 joueurs.",
- "mk.tv_here": "Cet écran"
+ "mk.tv_here": "Cet écran",
+ "loading.tip_label": "ASTUCE",
+ "loading.tip1": "Tirez au sol avec le Boomstick pour vous propulser dans les airs.",
+ "loading.tip2": "Le tir à la hanche vous secoue. Visez pour rester stable.",
+ "loading.tip3": "Regardez vers le bas et maintenez le tir du Gatling Copter pour voler.",
+ "loading.tip4": "Les chocs contre les murs font mal, et celui qui vous a projeté marque le K.O.",
+ "loading.tip5": "Maintenez la frappe avec Reaper's Kick près d'un ennemi pour l'accrocher, puis tirez : YEETREAP !",
+ "loading.tip6": "Sur téléphone, secouez-le pour lancer le coup spécial de votre arme.",
+ "loading.tip7": "Le repère de grenade montre où elle touche d'abord. Ensuite, elle rebondit.",
+ "loading.tip8": "Vous portez trois soins. Soignez-vous avec V ou touchez la puce +.",
+ "loading.tip9": "Tirez sur les barils et les camions pour faire sauter ceux qui sont autour.",
+ "loading.tip10": "Sur Shark Island, l'eau, c'est le requin. Sortez vite !",
+ "loading.tip11": "Le Yeet Shield bloque les tirs de face. Attaquez ses porteurs par le côté.",
+ "loading.tip12": "Le vol de K.O. le plus rapide du match devient le Yeet of the match."
 }

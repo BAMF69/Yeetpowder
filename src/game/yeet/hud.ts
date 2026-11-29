@@ -131,7 +131,7 @@ export const HUD_CSS = `
 .yh-wedge { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s;
   background: radial-gradient(ellipse 34% 60% at var(--wx, 0%) var(--wy, 50%), rgba(255,46,136,.45), transparent 70%); }
 .yh-wedge.on { opacity: 1; transition: none; }
-.yh-low { position: absolute; inset: 0; opacity: 0; transition: opacity .4s; box-shadow: inset 0 0 90px rgba(255,46,136,.28); }
+.yh-low { position: absolute; inset: 0; opacity: 0; transition: opacity .4s; box-shadow: inset 0 0 120px rgba(255,46,136,.42); }
 .yh-low.on { opacity: 1; }
 
 /* ---- crosshair, hit marker, stars ---- */
@@ -186,12 +186,14 @@ export const HUD_CSS = `
   background: rgba(14,14,16,.82); box-shadow: inset 0 0 0 1px rgba(232,220,196,.4); }
 
 /* ---- feed (top right) and controls hint (top left) ---- */
-.yh-feed { position: absolute; right: calc(24px + var(--sr)); top: calc(20px + var(--st)); display: flex; flex-direction: column;
-  align-items: flex-end; gap: 3px; }
+/* the feed sits top left, under the pause and health chips: the room chips own the top right (playtest 2026-11-29) */
+.yh-feed { position: absolute; left: calc(24px + var(--sl, 0px)); top: calc(96px + var(--st)); display: flex; flex-direction: column;
+  align-items: flex-start; gap: 3px; }
 .yh-feed div { font: 500 calc(17px * var(--tk))/1 var(--num); letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px 2px;
   background: rgba(14,14,16,.72); border-left: 2px solid #55534e; animation: yh-fade 4s forwards; white-space: nowrap; }
 .yh-feed em { font-style: normal; color: var(--pink); }
 .yh-feed div.me { border-left-color: var(--pink); }
+.yh-feed b { font-weight: 500; color: #f2e4c8; }
 @keyframes yh-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 .yh-hint { position: absolute; left: calc(24px + var(--sl)); top: calc(58px * var(--k) + var(--st)); /* under the shell's "Esc Pause" prompt */ max-width: 46vw;
   font: 500 calc(15px * var(--tk))/1.35 var(--num); letter-spacing: .04em; color: var(--cream-dim);
@@ -214,6 +216,11 @@ export const HUD_CSS = `
 .yh-hp .yh-rail { left: calc(74px * var(--k)); top: calc(27px * var(--k)); width: calc(120px * var(--k)); }
 .yh-hp.low .yh-rail b { background: linear-gradient(180deg, #ff5aa3, #d81f6f); }
 .yh-hp.low .val, .yh-hp.low .lbl { color: var(--pink); }
+/* low health (playtest 2026-11-29: "more obvious"): the plate grows and glows pink, pulsing */
+.yh-hp { transform-origin: left bottom; transition: transform .25s ease-out; }
+.yh-hp.low { transform: scale(1.3); animation: yh-lowglow .9s ease-in-out infinite; }
+@keyframes yh-lowglow { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255,46,136,.75)); } 50% { filter: drop-shadow(0 0 18px rgba(255,46,136,1)); } }
+.yh.rm .yh-hp.low { animation: none; filter: drop-shadow(0 0 12px rgba(255,46,136,.9)); }
 .yh-heal { position: absolute; left: calc(204px * var(--k)); top: calc(9px * var(--k)); width: calc(50px * var(--k)); }
 .yh-pips { display: flex; gap: calc(5px * var(--k)); }
 .yh-pip { position: relative; width: calc(12px * var(--k)); height: calc(12px * var(--k)); }
@@ -263,6 +270,8 @@ export const HUD_CSS = `
 .yh.touch .yh-wp, .yh.touch .yh-strip, .yh.touch .yh-hint, .yh.touch .yh-click { display: none !important; }
 /* health chip: top left, after the touch layer's pause button (touchControls.ts places Pause and Heal around it) */
 /* the chip grows with text size; touchControls.ts places Heal after it with the same sum (TOUCH_HP_WIDTH) */
+.yh.touch .yh-hp { transform-origin: left top; }
+.yh.touch .yh-hp.low { transform: scale(1, 1.3); } /* taller, not wider: the Heal chip sits right of it */
 .yh.touch .yh-hp { left: calc(52px * var(--k) + var(--sl)); top: calc(10px + var(--st)); bottom: auto; width: ${TOUCH_HP_WIDTH}; height: calc(34px * var(--k)); }
 .yh.touch .yh-hp > .yh-plate { background: linear-gradient(180deg, rgba(40,42,46,.88), rgba(20,21,24,.88));
   clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
@@ -270,7 +279,7 @@ export const HUD_CSS = `
 .yh.touch .yh-hp .val { left: calc(4px * var(--k)); top: calc(7px * var(--k)); width: calc(42px * var(--tk)); font-size: calc(28px * var(--tk)); }
 .yh.touch .yh-hp .yh-rail { left: calc(52px * var(--tk)); top: calc(13px * var(--k)); width: calc(90px * var(--k)); height: calc(8px * var(--k)); }
 .yh.touch .yh-stam { top: auto; bottom: calc(-6px * var(--k)); }
-.yh.touch .yh-feed { top: calc(52px * var(--k) + var(--st)); right: calc(10px + var(--sr)); }
+.yh.touch .yh-feed { top: calc(112px * var(--k) + var(--st)); left: calc(10px + var(--sl, 0px)); }
 .yh.touch .yh-feed div { font-size: calc(14px * var(--tk)); }
 .yh.touch .yh-feed div:nth-last-child(n+${HUD_TUNING.feedMaxTouch + 1}) { display: none; }
 .yh.touch .yh-heat { bottom: auto; top: calc(14px + var(--st)); width: calc(140px * var(--k)); }
@@ -655,6 +664,16 @@ export class YeetHud {
     this.trimFeed(d);
   }
 
+  /** Somebody else's knockout: "KILLER <em>verb</em> VICTIM" (names set as text, never HTML). */
+  feedKill(killer: string, verb: string, victim: string): void {
+    const d = el("", this.feed);
+    const k = document.createElement("b"); k.textContent = killer;
+    const e = document.createElement("em"); e.textContent = ` ${verb} `;
+    const v = document.createElement("b"); v.textContent = victim;
+    d.append(k, e, v);
+    this.trimFeed(d);
+  }
+
   /** A quiet feed line (pickups and other news), plain text. */
   feedNote(text: string): void {
     this.trimFeed(el("", this.feed, text));
@@ -726,6 +745,7 @@ export class YeetHud {
       const low = hp <= HUD_TUNING.lowHp && hp > 0;
       this.hp.classList.toggle("low", low);
       this.low.classList.toggle("on", low);
+      this.root.classList.toggle("rm", s.reduceMotion);
     } else this.low.classList.remove("on");
     this.heal.style.display = s.heal ? "block" : "none";
     if (s.heal) {

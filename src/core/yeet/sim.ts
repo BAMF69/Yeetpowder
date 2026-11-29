@@ -128,7 +128,8 @@ export type YeetEvent =
   | { type: "dash" }
   | { type: "ultraslash"; hits: number; round: number; last: boolean }
   | { type: "pvpHit"; by: number; target: number; damage: number; at: Vec3 }
-  | { type: "pvpDown"; by: number; target: number }
+  /** A player knocked out another. `how`: the weapon, or "yeetreap", "blast", "bonk", "shark" (the kill feed's verb). */
+  | { type: "pvpDown"; by: number; target: number; how?: string }
   | { type: "heroLanding" }
   | { type: "explode"; index: number; kind: ExplosiveKind; at: Vec3 }
   | { type: "blast"; kind: "rocket" | "grenade"; at: Vec3; radius: number }
@@ -518,7 +519,7 @@ export class YeetSim {
         this.knockOut(v);
         if (!mine && by >= 0) {
           this.kos[by]++;
-          ev.push({ type: "pvpDown", by, target: j });
+          ev.push({ type: "pvpDown", by, target: j, how: "blast" });
         }
       }
     });
@@ -626,7 +627,7 @@ export class YeetSim {
     const recent = this.time - pl.lastHitAt <= this.t.water.credit;
     const by = pl.lastHitBy >= 0 && pl.lastHitBy !== this.cur && recent ? pl.lastHitBy : -1;
     this.knockOut(pl);
-    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur }); }
+    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "bonk" }); }
   }
 
   /** Feet below the surface while alive: paddling (swim) instead of running and jumping. */
@@ -686,7 +687,7 @@ export class YeetSim {
     ev.push({ type: "eaten", who: "player", by, at: copy(pl.pos) });
     this.knockOut(pl); pl.swallowed = true;
     pl.pos.y = w.y - this.t.water.sink; pl.vel = vec();
-    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur }); }
+    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "shark" }); }
   }
 
   private waterDummy(d: DummyState, i: number, ev: YeetEvent[]): void {
@@ -738,6 +739,9 @@ export class YeetSim {
     d.aiming = 0;
   }
 
+  /** Set around a hit that is a named move (the YEETREAP), for the kill feed. */
+  private hitHow: string | null = null;
+
   /** Damage and knock a target (a dummy, or another player in a duel). lift adds upward speed after the knock. */
   private hitTarget(code: number, dir: Vec3, damage: number, knockback: number, at: Vec3, ev: YeetEvent[], lift = 0, bullet = false): void {
     if (code < PLAYER_CODE) {
@@ -761,7 +765,7 @@ export class YeetSim {
     if (v.hp <= 0) {
       this.knockOut(v);
       this.kos[this.cur]++;
-      ev.push({ type: "pvpDown", by: this.cur, target: j });
+      ev.push({ type: "pvpDown", by: this.cur, target: j, how: this.hitHow ?? this.players[this.cur].weapon });
     }
   }
 
@@ -805,7 +809,7 @@ export class YeetSim {
         const by = pl.sharkBy;
         ev.push({ type: "eaten", who: "player", by, at: copy(pl.pos) });
         this.knockOut(pl); pl.swallowed = true;
-        if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur }); }
+        if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "shark" }); }
       }
       return;
     }
@@ -1313,7 +1317,8 @@ export class YeetSim {
     if (!body || !body.alive) return;
     const f = aimDir(pl.yaw, 0);
     const at = vec(body.pos.x, body.pos.y + 1, body.pos.z);
-    this.hitTarget(code, vec(f.x, 0.25, f.z), y.damage, y.knockback, at, ev, y.lift);
+    this.hitHow = "yeetreap";
+    try { this.hitTarget(code, vec(f.x, 0.25, f.z), y.damage, y.knockback, at, ev, y.lift); } finally { this.hitHow = null; }
     ev.push({ type: "yeetreap", dummy: code });
   }
 
