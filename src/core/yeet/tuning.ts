@@ -104,6 +104,8 @@ export const TUNING = {
     respawnDelay: 2.2,
     /** Seconds after a knockout before the respawn screen's SPAWN works (Elaina, 2026-11-26). Bots spawn then. */
     respawnUnlock: 10,
+    /** Seconds after a knockout before move left/right switches operator on the respawn screen. */
+    respawnOpGrace: 1.5,
     /** Seconds after a knockout when you respawn anyway, if you never pressed SPAWN. */
     respawnAuto: 30,
   },
