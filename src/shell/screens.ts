@@ -169,6 +169,9 @@ export function creditsScreen(shell: Shell): Screen {
   });
 }
 
+/** Loading-screen tips: data/i18n loading.tip1..tip<count>; a new one every `every` s. */
+const LOADING_TIPS = { count: 12, every: 4.5 };
+
 export function loading(shell: Shell, key: GameKey): Screen {
   let fill: HTMLElement | null = null;
   let pct: HTMLElement | null = null;
@@ -176,6 +179,15 @@ export function loading(shell: Shell, key: GameKey): Screen {
   let loaded = 0;
   let started = false;
   let created = false;
+  // gameplay tips, a random one every LOADING_TIPS.every s, never the same twice in a row (Elaina, 2026-11-29)
+  let tip: HTMLElement | null = null;
+  let tipT = 0, tipAt = -1;
+  const nextTip = () => {
+    let k = Math.floor(Math.random() * LOADING_TIPS.count);
+    if (k === tipAt) k = (k + 1) % LOADING_TIPS.count;
+    tipAt = k;
+    if (tip) tip.textContent = shell.i18n.t(`loading.tip${k + 1}`);
+  };
   const s = built("loading", "yp-loading", (root) => {
     // full-bleed art behind the bar, one of two pictures in turn (A-0023)
     root.style.backgroundImage = `url(assets/ui/${LOADING_ART[loadingTurn++ % LOADING_ART.length]})`;
@@ -186,6 +198,12 @@ export function loading(shell: Shell, key: GameKey): Screen {
     bar.append(fill);
     pct = val("0 %", "muted");
     p.append(tl(shell.i18n, "loading.title", "heading", {}, "div"), bar, pct);
+    const tipBox = el("div", "yp-tip");
+    tipBox.append(tl(shell.i18n, "loading.tip_label", "yp-tiplabel", {}, "span"));
+    tip = el("span", "yp-tiptext");
+    tipBox.append(tip);
+    p.append(tipBox);
+    nextTip();
     root.append(p);
   }, {
     enter: () => {
@@ -199,6 +217,8 @@ export function loading(shell: Shell, key: GameKey): Screen {
     },
     tick: (dt) => {
       t += dt;
+      tipT += dt;
+      if (tipT >= LOADING_TIPS.every) { tipT = 0; nextTip(); }
       const shown = Math.min(loaded, t / LOADING_MIN_S, 1);
       if (fill) fill.style.width = `${Math.round(shown * 100)}%`;
       if (pct) pct.textContent = `${Math.round(shown * 100)} %`;

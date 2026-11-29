@@ -588,3 +588,7 @@
 body:has([data-screen="loading"]:not(.hidden)) .yd,
 body:has([data-screen="loading"]:not(.hidden)) .yd-invite,
 body:has([data-screen="loading"]:not(.hidden)) .yd-net { display: none !important; }
+
+/* loading-screen tips (2026-11-29) */
+.yp-loading .yp-tip { margin-top: 12px; max-width: min(520px, 86vw); font-size: 15px; line-height: 1.35; text-align: left; color: #f2e4c8; }
+.yp-loading .yp-tiplabel { font-family: "Saira Stencil One", system-ui, sans-serif; color: #ff5fae; letter-spacing: .1em; margin-right: .6em; }

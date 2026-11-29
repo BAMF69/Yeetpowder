@@ -282,7 +282,6 @@
  "mk.yeeted": "Yeeted you",
  "mk.leave": "Leave",
  "mk.watching": "Watching live",
- "mk.join": "Join",
  "mk.menu": "Menu",
  "mk.joining": "…",
  "mk.seats_full": "Seats full: watching",
@@ -293,5 +292,18 @@
  "mk.on_phone": "on your phone",
  "mk.tv_open": "On the TV's browser, or a laptop plugged into the TV, open:",
  "mk.tv_scan": "Then point this phone's camera at the code on the TV. Every phone that scans it joins, and the TV splits for up to 4 players.",
- "mk.tv_here": "This screen"
+ "mk.tv_here": "This screen",
+ "loading.tip_label": "TIP",
+ "loading.tip1": "Fire the Boomstick at the ground to launch yourself into the air.",
+ "loading.tip2": "Hip fire throws you around. Aim to brace and keep your feet.",
+ "loading.tip3": "Look down and hold fire with the Gatling Copter to fly.",
+ "loading.tip4": "Wall bonks hurt, and whoever launched you gets the knockout.",
+ "loading.tip5": "Hold slash with Reaper's Kick next to an enemy to hook them, then fire: YEETREAP!",
+ "loading.tip6": "On a phone, shake it to pull off your gun's special move.",
+ "loading.tip7": "The grenade marker shows where it lands first. Then it bounces.",
+ "loading.tip8": "You carry three health packs. Heal with V, or tap the + chip.",
+ "loading.tip9": "Shoot barrels and trucks to blow up anyone standing near them.",
+ "loading.tip10": "On Shark Island, the water means the shark. Get out fast!",
+ "loading.tip11": "The Yeet Shield blocks shots from the front. Hit shield users from the side.",
+ "loading.tip12": "The match's fastest knockout flight becomes the Yeet of the match."
 }
