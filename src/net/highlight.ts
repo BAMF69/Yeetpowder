@@ -4,11 +4,15 @@ import type { OperatorId } from "./profile";
 import type { WeaponId } from "../core/yeet/tuning";
 export interface ReplayActor { x: number; y: number; z: number; yaw: number; pitch: number; speed: number; weapon: WeaponId; dead: boolean; ground: boolean; hidden?: boolean }
 export interface ReplayFrame { time: number; actors: (ReplayActor | null)[] }
-export interface ReplayClip { slot: number; speed: number; peak: number; frames: ReplayFrame[]; killAt?: number; name?: string; operator?: OperatorId; operators?: OperatorId[]; winner?: { slot: number; name: string; score: number }; intro?: ReplayFrame }
+/** The match's best knockout. `slot` is the player knocked out (the camera follows them; `speed` is theirs, playtest
+ *  2026-11-29), `shooter` who did it (kept in frame). */
+export interface ReplayClip { slot: number; shooter?: number; shooterName?: string; speed: number; peak: number; frames: ReplayFrame[]; killAt?: number; name?: string; operator?: OperatorId; operators?: OperatorId[]; winner?: { slot: number; name: string; score: number }; intro?: ReplayFrame }
 export const HIGHLIGHT = { interval: 0.1, before: 3, after: 2, minSpeed: 0.1 };
 export class HighlightRecorder {
   private history: ReplayFrame[] = [];
   private best: ReplayClip | null = null;
+  /** Knockouts still being watched: the victim's flight after the KO counts too (playtest 2026-11-29). */
+  private pending: ReplayClip[] = [];
   private next = 0;
   private recent: ReplayFrame[] = [];
   record(time: number, players: PlayerState[], active: boolean[], events: TaggedEvent[] = []): void {
@@ -20,19 +24,34 @@ export class HighlightRecorder {
     const sampled = time >= this.next;
     if (sampled) { this.next = time + HIGHLIGHT.interval; this.history.push(frame); }
     this.history = this.history.filter((f) => time - f.time <= HIGHLIGHT.before + HIGHLIGHT.after);
+    // the knockouts already being watched: a faster moment of the victim's flight moves the peak
+    for (const c of this.pending) {
+      const a = frame.actors[c.slot];
+      if (a && a.speed > c.speed) { c.speed = a.speed; c.peak = time; }
+      if (sampled && time > c.frames.at(-1)!.time) c.frames.push(frame);
+    }
     for (const event of events) {
-      const slot = event.type === "pvpDown" ? event.by : event.type === "down" ? event.p : undefined;
-      if (slot === undefined || slot < 0) continue;
-      const peak = this.recent.filter((f) => f.actors[slot] && !f.actors[slot]!.dead).sort((a, b) => b.actors[slot]!.speed - a.actors[slot]!.speed)[0];
-      const speed = peak?.actors[slot]?.speed ?? 0;
-      if (!peak || speed <= Math.max(HIGHLIGHT.minSpeed, this.best?.speed ?? 0)) continue;
+      // only credited knockouts; the camera follows the victim and the speed is theirs
+      if (event.type !== "pvpDown" || event.by < 0) continue;
+      const slot = event.target, shooter = event.by;
+      const peak = this.recent.filter((f) => f.actors[slot]).sort((a, b) => b.actors[slot]!.speed - a.actors[slot]!.speed)[0];
+      if (!peak) continue;
       const frames = [...this.history.filter((f) => f.time >= peak.time - HIGHLIGHT.before), peak, frame]
         .sort((a, b) => a.time - b.time).filter((f, i, all) => i === 0 || f.time !== all[i - 1].time);
-      this.best = { slot, speed, peak: peak.time, killAt: time, frames };
+      this.pending.push({ slot, shooter, speed: peak.actors[slot]!.speed, peak: peak.time, killAt: time, frames });
     }
-    if (sampled && this.best && time <= this.best.peak + HIGHLIGHT.after && time > this.best.frames.at(-1)!.time) this.best.frames.push(frame);
+    for (const c of this.pending.filter((c) => time > c.killAt! + HIGHLIGHT.after)) this.keep(c);
+    this.pending = this.pending.filter((c) => time <= c.killAt! + HIGHLIGHT.after);
   }
-  clip(): ReplayClip | null { return this.best ? structuredClone(this.best) : null; }
+  private keep(c: ReplayClip): void {
+    if (c.speed > Math.max(HIGHLIGHT.minSpeed, this.best?.speed ?? 0)) this.best = c;
+  }
+  /** The best knockout so far, counting the ones still being watched (a match can end on its last KO). */
+  clip(): ReplayClip | null {
+    let best = this.best;
+    for (const c of this.pending) if (c.speed > Math.max(HIGHLIGHT.minSpeed, best?.speed ?? 0)) best = c;
+    return best ? structuredClone(best) : null;
+  }
 }
 
 /** Interpolate recorded transforms, never resimulate combat or change the match result. */

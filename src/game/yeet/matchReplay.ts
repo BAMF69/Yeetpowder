@@ -12,6 +12,28 @@ export function followCamera(camera: THREE.PerspectiveCamera, arena: Arena, targ
   camera.position.copy(target).addScaledVector(direction, clear); camera.lookAt(target);
 }
 
+/**
+ * The replay's spectator view (playtest 2026-11-29): it follows the knocked-out player and keeps the shooter in
+ * frame, from the side of the line between them, looking at a point nearer the victim. Too far apart: the victim only.
+ */
+export function spectatorCamera(camera: THREE.PerspectiveCamera, arena: Arena, victim: { x: number; y: number; z: number }, shooter: { x: number; y: number; z: number }): void {
+  const v = new THREE.Vector3(victim.x, victim.y + 1, victim.z), s = new THREE.Vector3(shooter.x, shooter.y + 1, shooter.z);
+  const sep = Math.hypot(v.x - s.x, v.z - s.z);
+  const dir = sep > 0.5 ? new THREE.Vector3(v.x - s.x, 0, v.z - s.z).normalize() : new THREE.Vector3(0, 0, 1);
+  const side = new THREE.Vector3(-dir.z, 0, dir.x);
+  const both = sep <= SPECTATOR.maxSep;
+  const look = both ? v.clone().lerp(s, SPECTATOR.towardShooter) : v;
+  const dist = both ? Math.min(SPECTATOR.maxDist, SPECTATOR.minDist + sep * SPECTATOR.perMetre) : SPECTATOR.minDist;
+  // either side of the line, or high above it: whichever a wall cuts short the least
+  const up = new THREE.Vector3(0, dist * 0.35, 0);
+  const options = [side.clone(), side.clone().negate()].map((sd) => sd.multiplyScalar(dist).addScaledVector(dir, dist * 0.35).add(up));
+  options.push(side.clone().multiplyScalar(dist * 0.4).add(new THREE.Vector3(0, dist, 0)));
+  const room = (o: THREE.Vector3) => rayArena(arena, look, o.clone().normalize(), o.length()) / o.length();
+  const offset = options.reduce((a, b) => (room(b) > room(a) + 0.05 ? b : a));
+  followCamera(camera, arena, look, offset);
+}
+const SPECTATOR = { maxSep: 45, towardShooter: 0.35, minDist: 7, perMetre: 0.55, maxDist: 24 };
+
 export class MatchReplay {
   readonly root = new THREE.Group();
   private actors: Operative[] = [];
@@ -55,7 +77,7 @@ export class MatchReplay {
     const intro = this.introTime < 2; this.introTime += dt;
     if (!intro) this.time += dt * (Math.abs(this.time - clip.peak) < 0.6 ? 0.45 : 1);
     if (this.title) this.title.textContent = intro ? `${clip.winner?.name ?? clip.name ?? "Player " + (clip.slot + 1)} · ${clip.winner?.score ?? 0} KOs`
-      : `Yeet of the match · ${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} yeters per second`;
+      : `Yeet of the match · ${clip.shooterName ? clip.shooterName + " yeeted " : ""}${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} yeters per second`;
     const frame = intro ? clip.intro ?? clip.frames.at(-1)! : replayFrame(clip, this.time);
     frame.actors.forEach((p, i) => {
       const op = this.actors[i]; op.root.visible = !!p && !p.hidden;
@@ -65,7 +87,11 @@ export class MatchReplay {
       op.update(intro ? 0 : dt, this.camera);
     });
     const target = frame.actors[intro ? clip.winner?.slot ?? clip.slot : clip.slot];
-    if (target) {
+    const shooter = clip.shooter !== undefined ? frame.actors[clip.shooter] : null;
+    if (!intro && frame.actors[clip.slot] && shooter) {
+      spectatorCamera(this.camera, this.arena, frame.actors[clip.slot]!, shooter);
+      this.camera.fov = 70; this.camera.updateProjectionMatrix();
+    } else if (target) {
       const orbit = target.yaw + (intro ? this.introTime * 0.7 : 0);
       const backX = Math.sin(orbit) * 9, backZ = Math.cos(orbit) * 9;
       followCamera(this.camera, this.arena, new THREE.Vector3(target.x, target.y + 1, target.z), new THREE.Vector3(backX + 3, 4, backZ));
