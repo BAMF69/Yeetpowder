@@ -23,8 +23,22 @@ describe("Yeetpowder sounds", () => {
     const fire = /FIRE_SOUND[^=]*=\s*\{([^}]*)\}/.exec(world);
     expect(fire).not.toBeNull();
     for (const m of fire![1].matchAll(/"([a-z_]+)"/g)) played.add(m[1]);
+    for (const map of ["RELOAD_SOUND", "LOADED_SOUND"]) {
+      const body = new RegExp(`${map}[^=]*=\\s*\\{([^}]*)\\}`).exec(world);
+      expect(body, map).not.toBeNull();
+      for (const m of body![1].matchAll(/"([a-z_]+)"/g)) played.add(m[1]);
+    }
     expect(played.size).toBeGreaterThan(10);
     for (const name of played) expect(Object.keys(events.events), `event "${name}"`).toContain(name);
+  });
+
+  it("every layer (data/audio_layers.json) joins two events that exist", () => {
+    const { layers } = JSON.parse(readFileSync("data/audio_layers.json", "utf-8")) as { layers: Record<string, string[]> };
+    expect(Object.keys(layers).length).toBeGreaterThan(0);
+    for (const [key, list] of Object.entries(layers)) {
+      expect(Object.keys(events.events), `layer key "${key}"`).toContain(key);
+      for (const l of list) expect(Object.keys(events.events), `layer "${l}" of "${key}"`).toContain(l);
+    }
   });
 
   it("every file an event names exists", () => {

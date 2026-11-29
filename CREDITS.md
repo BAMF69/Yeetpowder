@@ -70,6 +70,10 @@
 
 - Atkinson Hyperlegible, Copyright 2020 Braille Institute of America, Inc. (SIL Open Font License 1.1) (license: OFL-1.1; source: https://github.com/googlefonts/atkinson-hyperlegible)
 
+## Gun sounds: gunshots and reload handling (19 OGGs)
+
+- Gun sounds by SnakeF8 (F8 Studios), Snake's Authentic Gun Sounds packs (credit not required, given with thanks). (license: Store-page terms: "All sounds can be used commercially, and credit is not needed"; docs/licenses/A-0027.txt; source: https://f8studios.itch.io/snakes-authentic-gun-sounds ; https://f8studios.itch.io/snakes-second-authentic-gun-sounds-pack; modified)
+
 ## HUD weapon icons and bullet-hole button rims
 
 - — (license: Project's own; source: Original, drawn as SVG paths in code for Yeetpowder (2026-11-28); made with AI assistance (pre-generated); modified)

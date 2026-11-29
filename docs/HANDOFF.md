@@ -7,6 +7,14 @@
 **Branch / commit:** claude/friendly-davinci-0fe9nl (cloud session); built on main 34e65a1
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-11-29: real gun sounds (A-0027), branch claude/inspiring-brown-k5lu51
+- SnakeF8's two free gun packs: 19 trimmed OGGs in public/assets/audio/sfx/snake (tools/audio/prepare_snake.py
+  --src <unzipped packs>; packs not in the repo). Real shots play UNDER the cartoon shots via data/audio_layers.json
+  (sound.ts); per-gun reload/reloaded sounds (RELOAD_SOUND / LOADED_SOUND in YeetWorld); pistol dry fire; heal now
+  plays "heal_done" (the old loaded.wav). Verified: check, 720 tests, smoke play&autoplay (73 files decode).
+- Next: Elaina listens in play: is the real/cartoon balance right? Tune gun_* volume_db in data/audio_events.json.
+- Still open: free FPS SFX / music listings on itch.io sit behind a bot check; Elaina pastes picks to vet.
+
 ## 2026-11-29: TV couch field test (Fire TV + iPhones + tablet): phones never connected
 - Phones sat on "Joining TV" forever. The TV had registered its code, so the broker worked; the direct WebRTC link to
   the TV most likely never opened (same symptom as the 2026-11-24 iPhone-on-Wi-Fi report that worked on mobile data).
