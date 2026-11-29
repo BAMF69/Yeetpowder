@@ -15,8 +15,11 @@
 - Retest result: Wi-Fi "could not reach the TV", mobile data joined. Then: ~2 s lag that cleared after a lock
   (input backlog), a ghost P1 after closing the tab, rejoin as P2. Fixed (ADR 0010 addendum): TV seats fold inputs
   past 0.1 s, silent phones are dropped after 6 s, seat tokens reclaim a seat, phones reconnect on return.
-- Open: Wi-Fi needs a TURN relay (Elaina's decision on a service) unless a router setting (guest network, client
-  isolation) is the cause. Fire TV frame rate not yet known.
+- Second test: 2.4 GHz was a guest network; on 5 GHz phones join directly. Then built (ADR 0010 addendum 2): bot count
+  and difficulty for TV and couch, Small/Large for 2-player couch, the captain's MENU (switch map/rules without
+  dropping phones), shake moves on phones, Couch -> Join with code or camera Scan (jsQR 1.4.0). 717 tests; TV browser
+  test covers shake, captain switch, silent drop and reload; smoke and pseudo menu drive pass.
+- Next: Elaina plays a few rounds on 5 GHz: captain switching maps, bots, shakes, Scan from the home-screen app.
 
 ## 2026-11-28: TV couch, phones as controllers (ADR 0010), branch claude/friendly-davinci-0fe9nl
 - Elaina asked for couch on mobile: put the game on a TV, join by QR code, and split 2/3/4 views automatically as

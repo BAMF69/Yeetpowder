@@ -65,3 +65,21 @@ automatically as players join.
 - A locked or closed phone left a ghost player in warm-up and came back as P2: the TV only noticed a clean close.
   Now the TV frees a seat silent for TV_SILENT_S (6 s, phones ping every second), a join carries a per-tab seat
   token that reclaims a still-held seat, and a phone returning to the page with a dropped link reconnects itself.
+
+## Addendum 2026-11-29: second test (5 GHz works) and Elaina's requests
+- Wi-Fi: the 2.4 GHz band was a guest network (devices kept apart); on the 5 GHz main network phones join directly.
+  No relay needed for now.
+- **Bots:** rooms take `botCount` (0-7): exactly that many bots in the highest seats, whoever joins or leaves
+  (`Room.rebalance`). TV rooms are always 8 seats (up to 4 phones plus bots); TV and couch setup screens have a bot
+  stepper and difficulty chips. Couch: 2 players with no bots may pick Small (duel maps, two spawns) or Large.
+  Anything over two players already uses the large Party layouts.
+- **Captain's menu:** the captain's phone has MENU (the TV room setup). GO sends `{ t: "setup", options }`; the TV
+  runs `Room.reconfigure` (owner only: new level and rules, seats and players kept, warm-up, new round), announces
+  `round` to the phones and rebuilds its world with the same Room and TvHost (`TvSetup.keep`).
+- **Shake moves on phones:** PadWorld runs the ShakeRunner on its copy of the match, as YeetWorld does in single
+  player, and sends the move's controls and homing turn in its inputs.
+- **Join inside the app:** Couch -> Join takes the TV's code or **Scan** (camera). New dependency **jsQR 1.4.0**
+  (Apache-2.0, no dependencies, MIT-compatible with the bundle; pinned exact): iPhone Safari has no BarcodeDetector,
+  and the home-screen app cannot be opened by the camera app's link. Decoding stays in the page.
+- Fixed while there: the touch fullscreen button (on main since 2026-11-29) covered GO on setup screens.
+- Not verified on devices: camera scanning in the iPhone home-screen app, shake feel through the TV.

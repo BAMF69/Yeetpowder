@@ -5,7 +5,7 @@ import { TUNING } from "../src/core/yeet/tuning";
 import { Room, collapseQueue } from "../src/net/room";
 import { NO_INPUT } from "../src/core/yeet/sim";
 import type { NetInput } from "../src/net/protocol";
-import { joinBase, decodeTvOptions, encodeTvOptions, padLink, seatName, tvHasSeat, tvOptions, tvViewSlots, TV_MAX_LAG, TV_SEATS } from "../src/net/tvCouch";
+import { joinBase, decodeTvOptions, encodeTvOptions, padLink, seatName, tvHasSeat, tvOptions, tvViewSlots, TV_MAX_LAG } from "../src/net/tvCouch";
 
 const steps = (room: Room, n: number) => { for (let i = 0; i < n; i++) room.step(); };
 
@@ -21,7 +21,7 @@ describe("TV couch seats and views", () => {
     expect(tvViewSlots([false, true, false, false])).toEqual([1]);
     expect(tvHasSeat([true, true, true, false])).toBe(true);
     expect(tvHasSeat([true, true, true, true, false])).toBe(false);
-    const room = new Room("TV", tvOptions({ botFill: true }));
+    const room = new Room("TV", tvOptions({ botCount: 7 }));
     const a = room.join(), b = room.join(), c = room.join();
     expect(tvViewSlots(room.present)).toEqual([a, b, c]);
     room.leave(b);
@@ -29,8 +29,9 @@ describe("TV couch seats and views", () => {
     expect(room.join()).toBe(b); // the next phone takes the freed seat (and its place in the views)
   });
   it("keeps TV rooms private with four human seats, or eight combatants with bots", () => {
-    expect(tvOptions()).toMatchObject({ capacity: TV_SEATS, botFill: false, visibility: "private", level: "coliseum" });
-    expect(tvOptions({ botFill: true, visibility: "public" })).toMatchObject({ capacity: 8, botFill: true, visibility: "private" });
+    expect(tvOptions()).toMatchObject({ capacity: 8, botCount: 0, botFill: false, visibility: "private", level: "coliseum" });
+    expect(tvOptions({ botFill: true, visibility: "public" })).toMatchObject({ capacity: 8, botCount: 7, botFill: true, visibility: "private" });
+    expect(tvOptions({ botCount: 3, botSkill: "hard" })).toMatchObject({ botCount: 3, botFill: true, botSkill: "hard" });
   });
   it("narrows a very wide split view instead of fish-eyeing it, and leaves 16:9 alone", () => {
     expect(splitFov(75, 16 / 9)).toBeCloseTo(75);
@@ -47,6 +48,30 @@ describe("TV couch seats and views", () => {
   });
 });
 
+describe("TV couch bot count", () => {
+  it("keeps exactly that many bots in the top seats however many phones join or leave", () => {
+    const room = new Room("TV", tvOptions({ botCount: 3, botSkill: "hard" }));
+    const bots = () => room.bots.flatMap((b, s) => b ? [s] : []);
+    expect(bots()).toEqual([5, 6, 7]);
+    expect(room.bots[7]).toBe("hard");
+    const a = room.join(), b = room.join();
+    expect([a, b]).toEqual([0, 1]);
+    expect(bots()).toEqual([5, 6, 7]);
+    expect(room.active.filter(Boolean)).toHaveLength(5); // two phones and three bots
+    room.leave(a);
+    expect(bots()).toEqual([5, 6, 7]);
+    expect(room.active.filter(Boolean)).toHaveLength(4);
+  });
+  it("starts by itself with bots, and waits for the captain without", () => {
+    const withBots = new Room("TV", tvOptions({ botCount: 2 }));
+    withBots.join(); withBots.step();
+    expect(withBots.match.phase).toBe("playing");
+    const none = new Room("TV", tvOptions({ botCount: 0 }));
+    none.join(); none.join(); for (let i = 0; i < 5; i++) none.step();
+    expect(none.match.phase).toBe("waiting");
+  });
+});
+
 describe("TV couch links", () => {
   it("round-trips room options through a cast link and survives junk", () => {
     const o = tvOptions({ level: "island-party", botFill: true, mode: "timed", minutes: 3 });
@@ -54,7 +79,7 @@ describe("TV couch links", () => {
     expect(enc).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(decodeTvOptions(enc)).toEqual(o);
     expect(decodeTvOptions("%%%not-base64")).toEqual(tvOptions());
-    expect(decodeTvOptions(btoa(JSON.stringify({ capacity: 99, visibility: "public" })))).toMatchObject({ capacity: TV_SEATS, visibility: "private" });
+    expect(decodeTvOptions(btoa(JSON.stringify({ capacity: 99, visibility: "public", botCount: 99 })))).toMatchObject({ capacity: 8, visibility: "private", botCount: 7 });
     expect(decodeTvOptions(null)).toEqual(tvOptions());
   });
   it("builds the phone join link (and keeps the same-browser test channel)", () => {
@@ -138,5 +163,17 @@ describe("TV couch input backlog", () => {
     online.push(o, Array.from({ length: 100 }, (_, i) => input(i + 1)));
     online.step();
     expect(online.acks[o]).toBe(1);
+  });
+});
+
+describe("TV couch QR scan", () => {
+  it("reads the TV code from a join link or a bare code, and nothing else", async () => {
+    const { tvCodeFrom } = await import("../src/shell/qrScan");
+    expect(tvCodeFrom("https://bamf69.github.io/yeetpowder/?pad=KPTM")).toBe("KPTM");
+    expect(tvCodeFrom("https://192.168.1.20:5180/?pad=abcd&local-link")).toBe("ABCD");
+    expect(tvCodeFrom(" wxyz ")).toBe("WXYZ");
+    expect(tvCodeFrom("https://example.com/?room=ABCD")).toBe("");
+    expect(tvCodeFrom("hello world")).toBe("");
+    expect(tvCodeFrom("https://x.test/?pad=AB")).toBe("");
   });
 });

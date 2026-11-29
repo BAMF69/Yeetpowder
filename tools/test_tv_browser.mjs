@@ -143,8 +143,31 @@ try {
   await poll(async () => (await world(tv, 'return world.slots.join();')) === '0,3', 'phone 1 back in seat 1');
   console.log('Reloaded phone 1 came back as P1');
 
+  // a shake on the phone plays its move on the TV (the phone runs the move on its copy of the match, shake.ts)
+  await world(tv, `const p = world.room.sim.players[0]; p.owned = [...new Set([...p.owned, "sakura"])]; p.weapon = "sakura"; p.hp = 1e6;
+    world.__slashes = 0; const ev = world.event.bind(world); world.event = (e) => { if ((e.type === "slash" || e.type === "ultraslash") && e.p === 0) world.__slashes++; ev(e); }; return true;`);
+  await poll(() => world(p1, 'return world.me()?.weapon === "sakura";'), 'phone sees the Sakura');
+  const move = await world(p1, 'world.startShake("left", world.me()); return world.shakeRun.name;');
+  assert.ok(move, 'a shake with the Sakura starts a move on the phone');
+  await poll(() => world(tv, 'return world.__slashes > 0;'), 'shake move reached the TV', 15000);
+  console.log(`Phone shake (${move}) played its move on the TV`);
+
+  // the captain's MENU: another map and two bots, sent to the TV, which rebuilds with the same phones seated
+  await p1.getByRole('button', { name: 'MENU' }).dispatchEvent('pointerdown');
+  const menuItem = (id) => p1.locator(`.screen:not(.hidden) [data-item="${id}"]`).last();
+  await menuItem('map-island').click();
+  const plus = p1.locator('.screen:not(.hidden) [data-item="bots"] .mk-step:not([data-dir="left"])').last();
+  await plus.click(); await plus.click();
+  await menuItem('go').click();
+  await poll(() => world(tv, 'return world.room?.options.level === "island-party" && world.room.options.botCount === 2;'), 'TV switched map');
+  await poll(async () => (await world(tv, 'return world.slots.join();')) === '0,3', 'phones still seated after the switch');
+  await poll(() => world(tv, 'return world.room.bots.filter(Boolean).length === 2;'), 'two bots');
+  await poll(() => world(p1, 'return world.sim?.level.id === "island-party";'), 'phone has the new level');
+  await p1.locator('.pw .seat').waitFor();
+  await tv.screenshot({ path: 'captures/progress/tv-07-captain-switched-map.png' });
+  console.log('Captain MENU switched the TV to Shark Island with 2 bots; both phones stayed seated');
+
   // a knocked-out phone gets SPAWN once it unlocks, and the TV view shows the respawn badge
-  await world(tv, `const p = world.room.sim.players[0]; p.hp = 0; p.dead = ${0.01}; return true;`);
   await world(tv, 'const p = world.room.sim.players[0]; p.dead = 1; p.hp = 0; return true;');
   await p1.getByRole('button', { name: /SPAWN/ }).waitFor();
   await tv.locator('[data-player="1"] .rs-couch:not([hidden])').waitFor();

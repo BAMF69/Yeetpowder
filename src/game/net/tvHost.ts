@@ -15,6 +15,7 @@ import { Peer, type DataConnection } from "peerjs";
 import { Log } from "../../core/log";
 import { makeCode, type ClientMsg, type ServerMsg, type Snapshot } from "../../net/protocol";
 import type { Room } from "../../net/room";
+import type { RoomOptions } from "../../net/roomOptions";
 import { tvHasSeat, TV_SILENT_S } from "../../net/tvCouch";
 import { parse, PREFIX, reasonFor } from "./peerLink";
 import { LocalListener } from "./localLink";
@@ -69,6 +70,8 @@ export class TvHost {
   /** Phones that reached the TV through the matchmaker but have not taken a seat yet (their link is opening). */
   private readonly pending = new Set<LinkConn>();
   private failedAt = 0;
+  /** The world's answer to a captain's setup message (ArenaWorld: reconfigure the room, rebuild the world). */
+  onSetup: (slot: number, options: Partial<RoomOptions>) => void = () => {};
   private failedIce = "";
 
   constructor(private readonly room: Room, local: boolean) {
@@ -79,6 +82,12 @@ export class TvHost {
   get status(): NetStatus { return this.listener.status; }
   get code(): string { return this.listener.status === "open" ? this.listener.code : ""; }
   get failReason(): string { return this.listener.failReason; }
+
+  /** A new round (the captain changed map or rules): every phone rebuilds its copy of the level. */
+  announce(): void {
+    const json = JSON.stringify({ t: "round", options: { ...this.room.options }, round: this.room.round } satisfies ServerMsg);
+    for (const { conn } of this.conns.values()) if (conn.open) conn.send(json);
+  }
 
   /** Every snapshot the TV takes goes to every phone (each shows its own slot's health and ammo). */
   broadcast(snap: Snapshot): void {
@@ -127,6 +136,7 @@ export class TvHost {
     conn.on("data", (raw) => {
       const msg = parse(raw) as ClientMsg | null;
       if (!msg) return;
+      this.pending.delete(conn); // it reached us: its link is open (a phone turned away must not read "connecting")
       const room = this.room, slot = seat.slot, held = slot >= 0 ? this.conns.get(slot) : undefined;
       if (held && held.conn === conn) held.seen = performance.now();
       if (msg.t === "ping") send({ t: "pong", at: msg.at });
@@ -135,6 +145,7 @@ export class TvHost {
       else if (msg.t === "profile") room.setProfile(slot, msg.profile);
       else if (msg.t === "start") room.begin(slot);
       else if (msg.t === "rematch") room.restart(slot);
+      else if (msg.t === "setup" && msg.options && typeof msg.options === "object") this.onSetup(slot, msg.options);
     });
     const gone = () => {
       this.pending.delete(conn);
