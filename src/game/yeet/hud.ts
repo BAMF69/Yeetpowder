@@ -186,12 +186,14 @@ export const HUD_CSS = `
   background: rgba(14,14,16,.82); box-shadow: inset 0 0 0 1px rgba(232,220,196,.4); }
 
 /* ---- feed (top right) and controls hint (top left) ---- */
-.yh-feed { position: absolute; right: calc(24px + var(--sr)); top: calc(20px + var(--st)); display: flex; flex-direction: column;
-  align-items: flex-end; gap: 3px; }
+/* the feed sits top left, under the pause and health chips: the room chips own the top right (playtest 2026-11-29) */
+.yh-feed { position: absolute; left: calc(24px + var(--sl, 0px)); top: calc(96px + var(--st)); display: flex; flex-direction: column;
+  align-items: flex-start; gap: 3px; }
 .yh-feed div { font: 500 calc(17px * var(--tk))/1 var(--num); letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px 2px;
   background: rgba(14,14,16,.72); border-left: 2px solid #55534e; animation: yh-fade 4s forwards; white-space: nowrap; }
 .yh-feed em { font-style: normal; color: var(--pink); }
 .yh-feed div.me { border-left-color: var(--pink); }
+.yh-feed b { font-weight: 500; color: #f2e4c8; }
 @keyframes yh-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 .yh-hint { position: absolute; left: calc(24px + var(--sl)); top: calc(58px * var(--k) + var(--st)); /* under the shell's "Esc Pause" prompt */ max-width: 46vw;
   font: 500 calc(15px * var(--tk))/1.35 var(--num); letter-spacing: .04em; color: var(--cream-dim);
@@ -270,7 +272,7 @@ export const HUD_CSS = `
 .yh.touch .yh-hp .val { left: calc(4px * var(--k)); top: calc(7px * var(--k)); width: calc(42px * var(--tk)); font-size: calc(28px * var(--tk)); }
 .yh.touch .yh-hp .yh-rail { left: calc(52px * var(--tk)); top: calc(13px * var(--k)); width: calc(90px * var(--k)); height: calc(8px * var(--k)); }
 .yh.touch .yh-stam { top: auto; bottom: calc(-6px * var(--k)); }
-.yh.touch .yh-feed { top: calc(52px * var(--k) + var(--st)); right: calc(10px + var(--sr)); }
+.yh.touch .yh-feed { top: calc(112px * var(--k) + var(--st)); left: calc(10px + var(--sl, 0px)); }
 .yh.touch .yh-feed div { font-size: calc(14px * var(--tk)); }
 .yh.touch .yh-feed div:nth-last-child(n+${HUD_TUNING.feedMaxTouch + 1}) { display: none; }
 .yh.touch .yh-heat { bottom: auto; top: calc(14px + var(--st)); width: calc(140px * var(--k)); }
@@ -652,6 +654,16 @@ export class YeetHud {
     const d = el("me", this.feed);
     d.innerHTML = `YOU <em>${verb}</em> `;
     d.append(who);
+    this.trimFeed(d);
+  }
+
+  /** Somebody else's knockout: "KILLER <em>verb</em> VICTIM" (names set as text, never HTML). */
+  feedKill(killer: string, verb: string, victim: string): void {
+    const d = el("", this.feed);
+    const k = document.createElement("b"); k.textContent = killer;
+    const e = document.createElement("em"); e.textContent = ` ${verb} `;
+    const v = document.createElement("b"); v.textContent = victim;
+    d.append(k, e, v);
     this.trimFeed(d);
   }
 

@@ -83,6 +83,15 @@ const SUITS: Array<[string, string]> = [
 const PLAYER_SUIT = "#3d4b75"; // the keyframes' navy (tints the operative's fabric texture; the sleeves match)
 /** Duel: how each player looks to the other (blue and orange read apart for colour-blind players too). */
 const DUEL_SUITS = ["#1e88e5", "#fb8c00"];
+/** The kill feed's verb for a pvpDown's `how` (a weapon, or a named move). */
+function killVerb(how: string | undefined): string {
+  if (how === "yeetreap") return "YEETREAPED";
+  if (how === "blast") return "EXPLODED";
+  if (how === "bonk") return "BONKED";
+  if (how === "shark") return "FED TO THE SHARK";
+  return (how && DOWN_VERB[how as WeaponId]) || "KNOCKED OUT";
+}
+
 const DOWN_VERB: Record<WeaponId, string> = {
   shield: "BASHED",
   pistol: "PEA'D", shotgun: "BLASTED", sniper: "YEETED", copter: "SHREDDED", reaper: "REAPED", sakura: "SLICED",
@@ -1172,7 +1181,7 @@ export class YeetWorld implements World {
         this.vm.slashed(e.weapon, e.combo);
         this.slashTrail(e.combo % 2 === 0);
         this.sound.play(e.hits > 0 ? "shing" : "swish");
-        if (e.reap) this.hud.pop("REAP!", true);
+        if (e.reap && e.hits > 0) this.hud.pop("REAP!", true); // only a slash that hit (playtest 2026-11-29)
         else if (e.weapon === "sakura" && e.combo >= 2 && e.hits > 0) this.hud.pop(`x${e.combo}`);
         if (e.hits > 0) this.shake.addTrauma(e.reap ? 0.35 : 0.15);
         break;
@@ -1208,7 +1217,8 @@ export class YeetWorld implements World {
         // e.dummy is a target code: a dummy's index, or PLAYER_CODE + a player (a duel or a bot match). Only dummies
         // have a view to note the kill weapon on (a YEETREAP on the bot crashed here, 2026-11-22)
         if (e.dummy < PLAYER_CODE) this.views[e.dummy].lastWeapon = "yeetreap";
-        this.hud.pop("YEETREAP!", true);
+        // a player's knockout stamps YEETREAP! from the room's pvpDown (no double stamp); dummies have none
+        if (e.dummy < PLAYER_CODE) this.hud.pop("YEETREAP!", true);
         this.sound.play("kaboom");
         this.sound.play("crowd_cheer");
         this.announce("yeetreap");
@@ -1695,17 +1705,22 @@ export class YeetWorld implements World {
       return;
     }
     if (e.type === "pvpDown") {
+      // the whole lobby's knockouts show, each with the move that did it (playtest 2026-11-29)
+      const verb = killVerb(e.how);
       if (e.target === me) {
         this.killer = this.playerName(e.by);
         this.killerOp = this.link?.profiles[e.by]?.operator;
-        this.hud.feedLine("WAS KNOCKED OUT BY", this.killer);
+        this.hud.feedLine(`GOT ${verb} BY`, this.killer);
         this.sound.play("ko");
         this.sound.play("crowd_aww");
       } else if (e.by === me) {
-        this.hud.feedLine("KNOCKED OUT", this.playerName(e.target));
-        this.hud.pop("KNOCKOUT!", true);
+        this.hud.feedLine(verb, this.playerName(e.target));
+        // the authoritative YEETREAP (the predicted hook can miss online): its own stamp
+        this.hud.pop(e.how === "yeetreap" ? "YEETREAP!" : "KNOCKOUT!", true);
         this.sound.play("ko");
         this.sound.play("crowd_cheer");
+      } else {
+        this.hud.feedKill(this.playerName(e.by), verb, this.playerName(e.target));
       }
       return;
     }
@@ -1736,8 +1751,7 @@ export class YeetWorld implements World {
         this.sound.play(e.hits > 0 ? "shing" : "swish");
         break;
       case "yeetreap":
-        this.sound.play("kaboom");
-        this.hud.pop("YEETREAP!", true);
+        this.sound.play("kaboom"); // their YEETREAP: the feed names it; the stamps are yours
         break;
       case "bonk":
         this.sound.play("bonk");
