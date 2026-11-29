@@ -27,6 +27,36 @@ import { shell } from "../../shell/app";
 const EVENTS = eventsJson as unknown as EventsFile;
 const MUSIC = musicJson as unknown as MusicFile;
 const AUDIO_ROOT = "assets/audio/"; // relative: works under itch.io and GitHub Pages subfolders
+
+/** Every file decoded once per page (AudioBuffers are not tied to a context): the landing page's warm start
+ *  (warmStart.ts) decodes them before any world exists, and each world's own AudioContext reuses them. */
+let decoded: Promise<Record<string, AudioBuffer>> | null = null;
+/** Fetches and decodes every sound file once (a suspended context decodes before any key press). */
+export function preloadSounds(progress: (v: number) => void = () => {}): Promise<Record<string, AudioBuffer>> {
+  if (decoded) { void decoded.then(() => progress(1), () => {}); return decoded; }
+  const musicFiles = Object.values(MUSIC.tracks).flatMap((t) => Object.values(t.stems));
+  const files = [...new Set([...Object.values(EVENTS.events).flatMap((e) => e.files), ...musicFiles])];
+  const work = (async () => {
+    const decoder = new AudioContext({ latencyHint: 0 });
+    void decoder.suspend().catch(() => {}); // it never plays: only decodes
+    const buffers: Record<string, AudioBuffer> = {};
+    let done = 0;
+    try {
+      await Promise.all(files.map(async (f) => {
+        const res = await fetch(AUDIO_ROOT + f);
+        if (!res.ok) throw new Error(`sound ${AUDIO_ROOT + f}: HTTP ${res.status}`);
+        buffers[f] = await decoder.decodeAudioData(await res.arrayBuffer());
+        progress(++done / files.length);
+      }));
+    } finally {
+      void decoder.close().catch(() => {});
+    }
+    return buffers;
+  })();
+  decoded = work;
+  work.catch(() => { if (decoded === work) decoded = null; }); // a failed load is tried again by the next world
+  return work;
+}
 /** A sound's caption ("[BOOM]") shows at most this often (s): a Gatling burst would flood the bar otherwise. */
 const CAPTION_EVERY = 1.2;
 
@@ -48,19 +78,11 @@ export class YeetSound {
       return;
     }
     const ctx = this.ctx;
-    const musicFiles = Object.values(MUSIC.tracks).flatMap((t) => Object.values(t.stems));
-    const files = [...new Set([...Object.values(EVENTS.events).flatMap((e) => e.files), ...musicFiles])];
-    const buffers: Record<string, AudioBuffer> = {};
-    let done = 0;
-    await Promise.all(files.map(async (f) => {
-      const res = await fetch(AUDIO_ROOT + f);
-      if (!res.ok) throw new Error(`sound ${AUDIO_ROOT + f}: HTTP ${res.status}`);
-      buffers[f] = await ctx.decodeAudioData(await res.arrayBuffer());
-      progress(++done / files.length);
-    }));
+    const buffers = await preloadSounds(progress);
+    if (this.ctx !== ctx) return; // disposed while loading
     this.player = new AudioPlayer(ctx, EVENTS, buffers);
     this.music = new MusicPlayer(ctx, { ...MUSIC, sample_rate: ctx.sampleRate }, buffers, this.player.bus("music"));
-    Log.info("audio", `${files.length} sound files loaded, ${Object.keys(EVENTS.events).length} events`);
+    Log.info("audio", `${Object.keys(buffers).length} sound files loaded, ${Object.keys(EVENTS.events).length} events`);
   }
 
   /** Call from a click or key press: browsers only start audio after one. */

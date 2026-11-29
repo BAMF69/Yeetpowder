@@ -433,6 +433,8 @@
 
 /* respawn screen in the same metal */
 .rs { color:var(--mk-cream); background:radial-gradient(ellipse at center, rgba(11,9,8,.45), rgba(11,9,8,.9) 80%), var(--mk-grain); }
+/* join mode (the landing page drop-in): a lighter veil, so the live match you are watching reads behind the menu */
+.rs.rs-join { background:radial-gradient(ellipse at center, rgba(11,9,8,.1), rgba(11,9,8,.6) 85%); }
 .rs-killer { border-radius:0; clip-path:var(--mk-cut); border-color:var(--mk-pink); background:rgba(11,9,8,.85); }
 .rs-gun, .rs-yeeted { color:var(--mk-pink); }
 .rs-scores, .rs-portrait, .rs-btn, .rs-keys, .rs-couch { border-radius:0; background:var(--mk-grain), rgba(21,18,15,.88); border-color:var(--mk-line); }

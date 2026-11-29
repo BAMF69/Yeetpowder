@@ -48,6 +48,7 @@
  "version": "Version {v}",
  "boot.loading": "Starting up",
  "title.press": "Press any key or button",
+ "title.joining": "Joining a match…",
  "consent.title": "Help improve the game?",
  "consent.body": "May the game record which screens you visit and how long you play? It stays on this device (telemetry.csv) and is never sent anywhere.",
  "consent.yes": "Yes, record it",
@@ -280,6 +281,11 @@
  "mk.autospawn": "Auto-spawn",
  "mk.yeeted": "Yeeted you",
  "mk.leave": "Leave",
+ "mk.watching": "Watching live",
+ "mk.join": "Join",
+ "mk.menu": "Menu",
+ "mk.joining": "…",
+ "mk.seats_full": "Seats full: watching",
  "mk.first_to": "First to {n}",
  "mk.quick_status": "Bots fill empty seats"
 }

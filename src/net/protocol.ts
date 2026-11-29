@@ -34,8 +34,12 @@ export interface NetInput extends YeetInput {
 }
 
 export type ClientMsg =
-  | { t: "create"; options?: Partial<RoomOptions>; profile?: PlayerProfile }
-  | { t: "quick"; profile?: PlayerProfile }
+  /** spectate: the browser hosting the room watches it first (the landing page's warm start, warmStart.ts). */
+  | { t: "create"; options?: Partial<RoomOptions>; profile?: PlayerProfile; spectate?: boolean }
+  /** spectate: watch a Quick Play room without a seat (the landing page's warm start); "claim" seats you later. */
+  | { t: "quick"; profile?: PlayerProfile; spectate?: boolean }
+  /** A spectator takes a seat in the room it watches: answered with "joined" (its new slot) or "error". */
+  | { t: "claim"; profile?: PlayerProfile }
   | { t: "next" }
   | { t: "rematch" }
   | { t: "leave" }

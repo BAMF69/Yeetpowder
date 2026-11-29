@@ -33,7 +33,7 @@ import { MatchReplay, followCamera } from "./yeet/matchReplay";
 import { RemoteBuffer, INTERP_MS } from "./net/remote";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { localProfile, saveProfile } from "./playerProfile";
-import { CouchRespawnBadge } from "./respawnScreen";
+import { CouchRespawnBadge, RespawnScreen, type ScoreRow } from "./respawnScreen";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
 
 export class ArenaWorld implements World {
@@ -59,6 +59,10 @@ export class ArenaWorld implements World {
   private readonly cards: HTMLDivElement[] = [];
   /** Couch: one respawn badge per local player's view (respawnScreen.ts). */
   private readonly badges: CouchRespawnBadge[] = [];
+  /** The landing page's drop-in (warmStart.ts): the join screen over the watched match, and its claim state. */
+  private readonly joinScreen: RespawnScreen | null = null;
+  private claiming = false;
+  private joinNote = "";
   private readonly cinema: MatchReplay;
   private readonly sound = new YeetSound();
   private readonly fx: Effects;
@@ -83,7 +87,7 @@ export class ArenaWorld implements World {
   private readonly resumeSound = () => this.sound.resume();
   private readonly key = (e: KeyboardEvent) => {
     if (e.code === "Tab" && shell.top?.gameplay) { e.preventDefault(); this.scoresHeld = true; return; }
-    if (!this.session || !shell.top?.gameplay) return;
+    if (!this.session || !shell.top?.gameplay || this.joinScreen) return; // the join screen uses the arrows (operator)
     if (e.code === "ArrowRight") this.cycle(1);
     if (e.code === "ArrowLeft") this.cycle(-1);
   };
@@ -133,6 +137,13 @@ export class ArenaWorld implements World {
     this.toolbar.className = "bz-plate bz-toolbar";
     this.toolbar.style.cssText = "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:50;padding:10px 16px;text-align:center;max-height:85vh;overflow:auto";
     document.body.append(this.toolbar);
+    if (this.session?.dropIn && this.session.watching) {
+      this.joinScreen = new RespawnScreen(document.getElementById("game")!, {
+        i18n: shell.i18n, noart: shell.params.has("noart"), join: true,
+        onProfile: () => {}, // not seated yet: the profile goes with the claim
+        onLeave: () => shell.quitToTitle(),
+      });
+    }
     this.showToolbar();
     this.canvas.addEventListener("click", this.resumeSound); window.addEventListener("keydown", this.key);
     this.session?.subscribe((m) => {
@@ -222,7 +233,31 @@ export class ArenaWorld implements World {
       const down = p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
       this.badges[i]?.update(down ? { downFor: downFor(p, TUNING), killer: this.lastKiller[i] ?? "", operator: this.profile(i).operator } : null);
     });
-    else this.spectatorCamera();
+    else { this.spectatorCamera(); this.updateJoin(); }
+  }
+
+  /** The drop-in's join screen: scores of the watched match; JOIN asks the room for a seat (PartySession.claim). */
+  private updateJoin(): void {
+    const js = this.joinScreen, session = this.session;
+    // not before the play screen is up: the title's own key press is still queued while the world loads (it
+    // joined at once), and entering the game clears it
+    if (!js || !session || !shell.top?.gameplay) return;
+    js.root.style.display = this.cinema.playing ? "none" : "";
+    this.toolbar.style.display = "none";
+    const scores: ScoreRow[] = this.sim.kos.map((score, i) => ({ name: this.profile(i).name, score, me: false, i }))
+      .filter((r) => this.active[r.i]).sort((a, b) => b.score - a.score).slice(0, 8).map(({ name, score, me }) => ({ name, score, me }));
+    const where = this.sim.level.name; // the chip's own label says "Watching live"
+    const goal = session.options.mode === "timed" ? `${Math.ceil(this.match.remaining)} s` : session.options.mode === "lives" ? "" : `→ ${session.options.scoreLimit}`;
+    if (js.updateJoin({ where, scores, goal, busy: this.claiming, note: this.claiming ? shell.i18n.t("mk.joining") : this.joinNote })) {
+      this.sound.resume();
+      this.claiming = true; this.joinNote = "";
+      session.claim(js.chosen, (ok) => {
+        if (ok) return; // the session reloads the world as a player
+        this.claiming = false;
+        this.joinNote = shell.i18n.t("mk.seats_full");
+        Log.warn("net", "CLAIM_REFUSED (the room is full): still watching");
+      });
+    }
   }
   render(renderer: THREE.WebGLRenderer): void {
     const size = renderer.getSize(new THREE.Vector2());
@@ -320,6 +355,7 @@ export class ArenaWorld implements World {
   }
   dispose(): void {
     this.killBanner.remove();
+    this.joinScreen?.dispose();
     this.scoreboard.remove(); window.removeEventListener("keyup", this.scoreUp); for (const guide of this.guides) guide.dispose();
     this.session?.close(); this.controls?.dispose(); this.cinema.dispose(); this.hud.remove(); this.toolbar.remove();
     this.sound.dispose(); this.fx.dispose(); this.pickups.dispose(); this.props.dispose(); this.surroundings.dispose(); this.scenery.dispose(); this.roomView.dispose();

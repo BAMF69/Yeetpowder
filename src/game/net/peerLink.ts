@@ -114,16 +114,24 @@ export class PeerHost implements Transport {
     if (msg.t === "next") { this.room?.nextRound(this.hostSlot); return; }
     if (msg.t === "rematch") { this.room?.restart(this.hostSlot); return; }
     if (msg.t === "profile") { this.room?.setProfile(this.hostSlot, msg.profile); return; }
+    if (msg.t === "claim") {
+      // the host stops watching its own room and takes a seat (the warm start's drop-in)
+      if (!this.room || this.hostSlot >= 0) return;
+      this.hostSlot = this.room.join(msg.profile);
+      this.onMsg(this.hostSlot < 0 ? { t: "error", reason: "That room is full." }
+        : { t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options });
+      return;
+    }
     if (msg.t !== "create" || this.room) return; // the host only ever makes its own room
     this.room = new Room(this.code, msg.options);
-    this.hostSlot = this.room.join(msg.profile);
+    this.hostSlot = msg.spectate ? -1 : this.room.join(msg.profile); // spectate: watch your own room until "claim"
     this.onMsg({ t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options });
     this.last = performance.now();
     this.clock = tickWorker(() => this.tick());
   }
 
   queue(input: NetInput): void {
-    this.room?.push(this.hostSlot, [input]); // no network between you and your own room
+    if (this.hostSlot >= 0) this.room?.push(this.hostSlot, [input]); // no network between you and your own room
   }
 
   flush(): void {}

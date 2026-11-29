@@ -65,7 +65,13 @@ function leave(ws: WebSocket): void {
   const s = seats.get(ws);
   if (!s) return;
   seats.delete(ws);
-  if (s.slot < 0) { spectators.get(s.room)?.delete(ws); return; }
+  if (s.slot < 0) {
+    const watchers = spectators.get(s.room);
+    watchers?.delete(ws);
+    // a Quick Play room opened only to be watched (the landing page's warm start) goes when its last watcher does
+    if (s.room.empty && !watchers?.size) { spectators.delete(s.room); rooms.delete(s.room.code); sockets.delete(s.room); }
+    return;
+  }
   s.room.leave(s.slot);
   const list = sockets.get(s.room);
   if (list) list[s.slot] = null;
@@ -96,11 +102,21 @@ function onMessage(ws: WebSocket, raw: string): void {
   if (msg.t === "rematch") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.restart(s.slot); return; }
   if (msg.t === "profile") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.setProfile(s.slot, msg.profile); return; }
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
+  if (msg.t === "claim") {
+    // a spectator takes a seat in the room it watches (the warm start's drop-in); full: it stays a spectator
+    const s = seats.get(ws);
+    if (!s || s.slot >= 0) return;
+    if (s.room.full || s.room.match.phase === "finished") { send(ws, { t: "error", reason: "That room is full." }); return; }
+    spectators.get(s.room)?.delete(ws); seats.delete(ws);
+    seat(ws, s.room, false, msg.profile);
+    if (!seats.has(ws)) seat(ws, s.room, true); // the room refused the seat: back to watching
+    return;
+  }
   if (seats.has(ws)) return; // already in a room
   if (msg.t === "create") {
     seat(ws, directory.create(msg.options), false, msg.profile);
   } else if (msg.t === "quick") {
-    seat(ws, directory.quick(), false, msg.profile);
+    seat(ws, directory.quick(), msg.spectate === true, msg.profile);
   } else if (msg.t === "join") {
     const room = rooms.get(cleanCode(String(msg.code ?? "")));
     if (!room) send(ws, { t: "error", reason: "No room with that code." });
