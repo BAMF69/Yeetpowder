@@ -236,8 +236,10 @@ export class RespawnScreen {
     // controls (the name field has the keyboard while it is focused)
     if (document.activeElement !== this.name) {
       const input = shell.input;
-      if (input.takePress("move_left")) this.stepOperator(-1);
-      if (input.takePress("move_right")) this.stepOperator(1);
+      // A/D still held or tapped from the fight must not switch operator (playtest 2026-11-29: Robot became
+      // Black Ops on death): the keys only count once the screen has been up a moment
+      const left = input.takePress("move_left"), right = input.takePress("move_right");
+      if (state.downFor >= TUNING.player.respawnOpGrace) { if (left) this.stepOperator(-1); if (right) this.stepOperator(1); }
       if (input.takePress("interact")) { this.name.focus(); this.name.select(); }
       if (input.takePress("jump") || input.takePress("ui_accept")) this.pressed = true;
     }
