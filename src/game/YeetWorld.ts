@@ -401,19 +401,20 @@ export class YeetWorld implements World {
     this.scene.add(this.scenery.group);
     // everything at once (playtest 2026-11-29: the stages one after another made the tablet's loading long);
     // the bar shows the sounds and the Meshy weapon art, the biggest parts
-    let soundP = 0, artP = 0;
-    const show = () => progress(soundP * 0.4 + artP * 0.4);
+    // The weapon and operative art (~8 MB) no longer holds up the start (playtest 2026-11-29: long loads on the
+    // tablet): the match opens with the code-built guns and swaps the art in when it arrives. Test runs
+    // (navigator.webdriver) and the grip editor wait for it, so captures show the art; ?art-stream forces streaming.
+    // Streamed, the art starts after the rest, so it does not share the connection with what the start needs.
+    const loadArt = () => loadMeshyArt(() => {}, shell.params.has("noart"), shell.params.get("art-preview"));
+    const stream = !this.editingGrips && (shell.params.has("art-stream") || !navigator.webdriver);
     await Promise.all([
       this.scenery.load(shell.params.has("noart")),
-      this.sound.load((v) => { soundP = v; show(); }), loadVinishVfx(), loadTerrainTextures(),
-      // Elaina's Meshy models (the scythe); ?noart keeps the code-built ones
-      loadMeshyArt((v) => { artP = v; show(); }, shell.params.has("noart"), shell.params.get("art-preview")),
+      this.sound.load((v) => progress(v * 0.8)), loadVinishVfx(), loadTerrainTextures(),
+      ...(stream ? [] : [loadArt()]),
     ]);
-    for (const id of ART_WEAPONS) this.vm.rebuildGun(id); // the first-person guns were built before the art loaded
-    this.vm.rebuildHealthPack();
+    if (stream) void loadArt().then(() => { if (!this.disposed) this.applyArt(); }).catch((err) => Log.warn("art", `weapon art failed, code-built guns stay (${String(err)})`));
+    else this.applyArt();
     const skin = operativeArt();
-    if (skin) for (const op of [this.body, ...this.others]) op.useSkin(skin);
-    this.pickups.rebuildModels();
     if (this.editingGrips && !this.gripEditor) {
       const operators = this.editingFirstPerson
         ? [{ id: "operative", name: "Current operative", scene: null },
@@ -441,7 +442,21 @@ export class YeetWorld implements World {
     Log.info("yeet", `YEET_LEVEL_READY ${this.sim.level.id}`);
   }
 
+  /** Swaps the loaded weapon and operative art in for the code-built stand-ins (at load, or later when streamed). */
+  private applyArt(): void {
+    for (const id of ART_WEAPONS) this.vm.rebuildGun(id); // the first-person guns were built before the art loaded
+    this.vm.rebuildHealthPack();
+    const skin = operativeArt();
+    if (skin) for (const op of [this.body, ...this.others]) op.useSkin(skin);
+    this.pickups.rebuildModels();
+    this.props.refreshArt();
+    Log.info("art", "YEET_ART_READY");
+  }
+
+  private disposed = false;
+
   dispose(): void {
+    this.disposed = true;
     this.respawn?.dispose();
     this.scoreOverlay?.dispose();
     this.grenadeGuide.dispose();

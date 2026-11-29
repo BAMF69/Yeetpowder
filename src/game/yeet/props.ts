@@ -30,6 +30,8 @@ export interface Props {
   group: THREE.Group;
   update(dt: number): void;
   explode(at: { x: number; y: number; z: number }, radius: number): void;
+  /** The weapon art arrived after the match started: rockets and grenades in flight are rebuilt with it. */
+  refreshArt(): void;
   /** The shark swims in toward `at` and bites after TUNING.shark.approach s; `track` (if given) moves the target
    *  with a swimmer each frame, and returning null calls the shark off (they climbed out). */
   shark(at: { x: number; y: number; z: number }, track?: () => { x: number; z: number } | null): void;
@@ -338,6 +340,9 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
           blasts.splice(i, 1);
         }
       }
+    },
+    refreshArt() {
+      for (const s of pool.splice(0)) group.remove(s.rocket, s.grenade);
     },
     explode(at, radius) {
       const outer = new THREE.Mesh(ball, fire.clone()); // its own copy: each fades on its own

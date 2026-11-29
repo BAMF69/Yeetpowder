@@ -45,7 +45,9 @@ Outcomes (2026-11-29, branch menu-remaster):
 - Coliseum choppy: cause found, 848 collision boxes tested by every move and ray. Grid added: sim step 1.34 -> 0.19 ms. Done.
 - Junkyard floor: outer ground sinks 15 cm and is depth-offset. Not verified (software rendering hides z-fighting).
 - Load times: a first match downloads ~14 MB (weapon art 8.3, audio 3.2, VFX 1.4); bandwidth-bound, parallel loading
-  did not change a throttled 20 Mbps test (13.7 s). Next: start with code-built guns and stream the art in. Open.
+  did not change a throttled 20 Mbps test (13.7 s). Then the weapon and operative art was moved after the start (code-built
+  guns until it arrives, `applyArt` in YeetWorld; test runs wait for it, ?art-stream forces streaming): 9.4 s to play,
+  art in 3 s later. Done; music and VFX still load before play.
 
 ## Tablet playtest
 ### 2026-11-28  Build addbe63 (main after PR #10)  Tester: self (Elaina), old tablet  Duration: not provided
