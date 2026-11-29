@@ -2,12 +2,14 @@
 // mixamo_download.js (generated from tools/mixamo/download_template.js by tools/mixamo/grid.py: edit the template)
 // Purpose : Downloads exactly the Mixamo clips data/animation_grid.json asks for, one by one, in your own signed-in
 //           browser. Paste it into the console (F12) on mixamo.com's Animations tab. Not a library scraper: it
-//           searches each listed name and downloads only a card whose title matches it exactly.
+//           searches each listed clip and downloads only the card whose title AND description match ("Title ::
+//           Description" in the grid: titles repeat on Mixamo).
 // Usage   : paste, Enter. mixamoGrid.status(), mixamoGrid.misses(), mixamoGrid.stop(), mixamoGrid.reset()
 // Notes   : Adapted from the approach of krazyjakee's gist 1e3592856dd636b8043cc359ad9d66fc (it clicks the page like
-//           a person; no API calls, no tokens). Mixamo's page is undocumented and changes: the selectors below were
-//           taken from that gist and are NOT tested here. If a step fails, it logs which one, skips the clip and moves
-//           on. Export: FBX Binary, Without Skin, 30 fps, no keyframe reduction, In Place where the clip has it.
+//           a person; no API calls, no tokens). Mixamo's page is undocumented and changes. Tested 2026-11-29 while
+//           signed out: the search and card matching (find) for all the grid's clips. NOT tested: the preview, In
+//           Place and download-dialog selectors (from the gist; downloading needs a signed-in account). If a step
+//           fails, it logs which one, skips the clip and moves on. Export: FBX Binary, Without Skin, 30 fps, no keyframe reduction, In Place where the clip has it.
 //           Progress survives a reload (localStorage "yeetpowder-mixamo-grid").
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-29
 // ---------------------------------------------------------------------------
@@ -15,468 +17,414 @@
   const WANTED = [
   {
     "names": [
-      "Idle"
+      "Idle :: Standing Idle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Walking"
+      "Walking :: Male Standard Walk"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Running"
+      "Running :: Running Forward Quickly"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Walking Backwards"
+      "Walking Backwards :: Male Walk Backwards"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Left Strafe Walking"
+      "Left Strafe Walking :: Strafe Walking To The Left"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Right Strafe Walking"
+      "Right Strafe Walking :: Strafe Walking To The Right"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Idle"
+      "Pistol Idle :: Ready Alert Two Hand Pistol Grip"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Aiming Idle"
+      "Pistol Idle :: Idle With Aimed Pistol"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Walk"
+      "Pistol Walk :: Walking With An Aimed Pistol"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Walk Aiming"
+      "Pistol Run :: Running With A Pistol"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Run"
+      "Pistol Run :: Running With Aimed Pistol"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Run Aiming"
+      "Pistol Walk Backward :: Walking Backward With An Aimed Pistol"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Walk Backward"
+      "Pistol Strafe :: Strafe Left With An Aimed Pistol"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Walk Backward Aiming"
+      "Pistol Strafe :: Strafe Right With An Aimed Pistol"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Strafe Left"
+      "Rifle Idle :: Two Hand Lowered Gun Rifle Idle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Strafe Left Aiming"
+      "Rifle Aiming Idle :: Rifle Standing Aiming Idle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Strafe Right"
+      "Rifle Walk :: Walking With Rifle Down"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Strafe Right Aiming"
+      "Walking :: Walking While Aiming Rifle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Rifle Idle"
+      "Rifle Run :: Running With Rifle Down"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Rifle Aiming Idle"
+      "Rifle Run :: Running With Rifle Aimed"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Rifle Walk"
+      "Backwards Rifle Walk :: Walking Backwards With Rifle Down"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Walking Aiming Rifle"
+      "Walking Backwards :: Walking Backwards While Aiming Rifle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Rifle Run"
+      "Strafe Left :: Rifle Walk Strafe Left"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Run Forward Aiming Rifle"
+      "Strafe :: Strafe Left While Aiming Rifle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Rifle Walk Backwards"
+      "Strafe Right :: Rifle Walk Strafe Right"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Walk Backward Aiming Rifle"
+      "Strafe :: Strafe Right With Rifle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Rifle Strafe Left"
+      "Sword And Shield Idle :: Sword And Shield Idle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Strafe Left Aiming Rifle"
+      "Sword And Shield Walk :: Sword And Shield Walk"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Rifle Strafe Right"
+      "Run With Sword :: Running With A Sword In The Right Hand"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Strafe Right Aiming Rifle"
+      "Sword And Shield Walk :: Sword And Shield Backward Walk"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Heavy Weapon Idle"
+      "Sword And Shield Strafe :: Sword And Shield Left Strafe Walk"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Heavy Weapon Walk"
+      "Sword And Shield Strafe :: Sword And Shield Right Strafe Walk"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Heavy Weapon Run"
+      "Jump :: Jump In Place"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Sword Idle"
+      "Falling Idle :: Mid-Air Falling Idle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Sword Walk"
+      "Falling To Landing :: Landing From Falling Idle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Sword Run"
+      "Hard Landing :: Mid-Air Falling To A Hard Landing"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Sword Walk Back"
+      "Flying :: Flying Idle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Sword Strafe Left"
+      "Falling :: Falling In The Air Idle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Sword Strafe Right"
+      "Stand To Roll :: Dive Roll From Standing",
+      "Sprinting Forward Roll :: Sprint To Forward Roll To Sprinting"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Jump"
+      "Knocked Down :: Knocked Down To Stomach",
+      "Sweep Fall :: Getting Feet Swept Out From Underneath And Falling"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Falling Idle"
+      "Getting Up :: Getting Up From Back",
+      "Stand Up :: Standing Up From Back"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Falling To Landing"
+      "Getting Up :: Getting Up From Stomach",
+      "Standing Up :: Standing Up From Lying On Stomach"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Superhero Landing",
-      "Hard Landing"
+      "Kip Up :: Male Kip Up To Standing"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Flying",
-      "Falling Back"
+      "Falling Back Death :: Dying Falling Backward"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Falling",
-      "Fall A Loop"
+      "Falling Forward Death :: Dying Falling Forward"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Sprinting Forward Roll",
-      "Stand To Roll"
+      "Flying Back Death :: Dying Flying Backward",
+      "Dying :: Explosion From Behind"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Knocked Down",
-      "Sweep Fall"
+      "Death From Front Headshot :: Rifle Death From Front Headshot"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Getting Up",
-      "Standing Up"
+      "Hit Reaction :: Hit Reaction"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Stand Up",
-      "Getting Up From Prone"
+      "Standing React Large From Back :: Large Hit Reaction From The Back",
+      "Getting Hit :: Getting Hit From Back"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Kip Up"
+      "Stable Sword Inward Slash :: Inward Slashing With A Sword Standing Stable",
+      "Sword And Shield Slash :: Sword And Shield Cross Slash"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Falling Back Death",
-      "Dying"
+      "Stable Sword Outward Slash :: Outward Slashing With A Sword Standing Stable"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Falling Forward Death"
+      "Great Sword Slash :: Great Sword Downward Slash",
+      "Standing Melee Attack Downward :: Downward Attack With Axe"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Flying Back Death"
+      "Great Sword Jump Attack :: Great Sword Jump Attack From Run",
+      "Sword And Shield Attack :: Sword And Shield Jump Attack"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Death From Front Headshot",
-      "Headshot"
+      "Sword And Shield Block :: Sword And Shield Idle To Block",
+      "Sword And Shield Block Idle :: Sword And Shield Block Idle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Hit Reaction"
+      "Backflip :: Standing Backflip"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Hit Reaction From Back",
-      "Big Back Hit"
+      "Front Flip :: Big Front Flip",
+      "Running Forward Flip :: Doing A Forward Flip While Running"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Stable Sword Inward Slash",
-      "Sword And Shield Slash"
+      "Flip Kick :: Flipping Backwards To Kick"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Stable Sword Outward Slash"
+      "Cartwheel :: Male Doing A Cartwheel",
+      "Macaco Side :: Capoeira Side Step Flip Escape"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Great Sword Slash",
-      "Standing Melee Attack Downward"
+      "Shooting Gun :: Shooting Handgun",
+      "Shooting :: Firing A Gun"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Great Sword Jump Attack",
-      "Sword And Shield Attack"
+      "Firing Rifle :: Firing A Rifle While Standing"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Sword And Shield Block",
-      "Standing Block"
+      "Throw :: Throwing An Object From A Standard Pose",
+      "Run And Throw Grenade :: Throw Grenade While Running"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Backflip",
-      "Back Flip"
+      "Reloading :: Gun Reload While Walking"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Front Flip",
-      "Running Forward Flip"
+      "Reloading :: Reloading Rifle While Standing",
+      "Reload :: Walk While Reloading Rifle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Flip Kick"
+      "Drawing Gun :: Drawing Gun From Lower Back",
+      "Rifle Pull Out :: Pulling Out Rifle"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Side Flip",
-      "Cartwheel"
+      "Victory :: Celebrating After A Win",
+      "Taunt :: Flexing Muscles"
     ],
     "inPlace": true
   },
   {
     "names": [
-      "Pistol Shoot",
-      "Shooting"
-    ],
-    "inPlace": true
-  },
-  {
-    "names": [
-      "Firing Rifle",
-      "Shoot Rifle"
-    ],
-    "inPlace": true
-  },
-  {
-    "names": [
-      "Toss Grenade",
-      "Throw"
-    ],
-    "inPlace": true
-  },
-  {
-    "names": [
-      "Pistol Reload",
-      "Reloading"
-    ],
-    "inPlace": true
-  },
-  {
-    "names": [
-      "Reloading Shotgun"
-    ],
-    "inPlace": true
-  },
-  {
-    "names": [
-      "Rifle Reload"
-    ],
-    "inPlace": true
-  },
-  {
-    "names": [
-      "Draw Pistol",
-      "Unequip Rifle"
-    ],
-    "inPlace": true
-  },
-  {
-    "names": [
-      "Victory",
-      "Taunt"
-    ],
-    "inPlace": true
-  },
-  {
-    "names": [
-      "Landing"
+      "Landing :: Landing From Jump"
     ],
     "inPlace": true
   }
@@ -514,27 +462,37 @@
     return true;
   }
   const cards = () => [...document.querySelectorAll(".product-results-holder .product-list .product-animation")];
-  const cardTitle = (card) => norm(card.innerText.split("\n").find((l) => l.trim()) || "");
+  /** A card as "title :: description" (lower case), the way the grid writes a clip. */
+  const cardKey = (card) => {
+    const l = card.innerText.split("\n").map((x) => x.trim()).filter(Boolean);
+    const d = l.find((x) => x.startsWith("Description:"));
+    return norm(l[0]) + " :: " + norm(d ? d.slice(12) : "");
+  };
   const previewTitle = () => norm(document.querySelector(".product-preview-holder .product-nav h2")?.textContent);
 
-  /** The first of the item's names with a card of exactly that title: [name, card], or throws. */
+  /**
+   * The first of the item's clips with a card whose title and description both match: [clip, card], or throws.
+   * Searches by the description (checked 2026-11-29: it puts the clip on the first page, where a title like
+   * "Walking" has 190 results).
+   */
   async function find(item) {
-    for (const name of item.names) {
-      location.hash = `#/?page=1&query=${encodeURIComponent(name)}&type=Motion%2CMotionPack`;
+    for (const clip of item.names) {
+      const [title, desc] = clip.split(" :: ");
+      location.hash = `#/?page=1&query=${encodeURIComponent(desc || title)}&type=Motion%2CMotionPack`;
       await sleep(WAIT.between);
       const card = await until(() => {
         const list = cards();
-        return list.length ? (list.find((c) => cardTitle(c) === norm(name)) || "none") : null;
+        return list.length ? (list.find((c) => cardKey(c) === norm(title) + " :: " + norm(desc)) || "none") : null;
       }, WAIT.results, "search results").catch(() => "none");
-      if (card !== "none") return [name, card];
+      if (card !== "none") return [clip, card];
     }
-    throw new Error("no card with any of these exact titles");
+    throw new Error("no card with these titles and descriptions");
   }
 
   async function one(item) {
-    const [name, card] = await find(item);
-    item.name = name;
-    const target = norm(name);
+    const [clip, card] = await find(item);
+    item.name = clip;
+    const target = norm(clip.split(" :: ")[0]);
     click(card.querySelector("img") || card);
     await until(() => previewTitle() === target, WAIT.preview, "the preview");
     const inplace = document.querySelector('input[name="inplace"]');

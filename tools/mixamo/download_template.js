@@ -2,12 +2,14 @@
 // mixamo_download.js (generated from tools/mixamo/download_template.js by tools/mixamo/grid.py: edit the template)
 // Purpose : Downloads exactly the Mixamo clips data/animation_grid.json asks for, one by one, in your own signed-in
 //           browser. Paste it into the console (F12) on mixamo.com's Animations tab. Not a library scraper: it
-//           searches each listed name and downloads only a card whose title matches it exactly.
+//           searches each listed clip and downloads only the card whose title AND description match ("Title ::
+//           Description" in the grid: titles repeat on Mixamo).
 // Usage   : paste, Enter. mixamoGrid.status(), mixamoGrid.misses(), mixamoGrid.stop(), mixamoGrid.reset()
 // Notes   : Adapted from the approach of krazyjakee's gist 1e3592856dd636b8043cc359ad9d66fc (it clicks the page like
-//           a person; no API calls, no tokens). Mixamo's page is undocumented and changes: the selectors below were
-//           taken from that gist and are NOT tested here. If a step fails, it logs which one, skips the clip and moves
-//           on. Export: FBX Binary, Without Skin, 30 fps, no keyframe reduction, In Place where the clip has it.
+//           a person; no API calls, no tokens). Mixamo's page is undocumented and changes. Tested 2026-11-29 while
+//           signed out: the search and card matching (find) for all the grid's clips. NOT tested: the preview, In
+//           Place and download-dialog selectors (from the gist; downloading needs a signed-in account). If a step
+//           fails, it logs which one, skips the clip and moves on. Export: FBX Binary, Without Skin, 30 fps, no keyframe reduction, In Place where the clip has it.
 //           Progress survives a reload (localStorage "yeetpowder-mixamo-grid").
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-29
 // ---------------------------------------------------------------------------
@@ -46,27 +48,37 @@
     return true;
   }
   const cards = () => [...document.querySelectorAll(".product-results-holder .product-list .product-animation")];
-  const cardTitle = (card) => norm(card.innerText.split("\n").find((l) => l.trim()) || "");
+  /** A card as "title :: description" (lower case), the way the grid writes a clip. */
+  const cardKey = (card) => {
+    const l = card.innerText.split("\n").map((x) => x.trim()).filter(Boolean);
+    const d = l.find((x) => x.startsWith("Description:"));
+    return norm(l[0]) + " :: " + norm(d ? d.slice(12) : "");
+  };
   const previewTitle = () => norm(document.querySelector(".product-preview-holder .product-nav h2")?.textContent);
 
-  /** The first of the item's names with a card of exactly that title: [name, card], or throws. */
+  /**
+   * The first of the item's clips with a card whose title and description both match: [clip, card], or throws.
+   * Searches by the description (checked 2026-11-29: it puts the clip on the first page, where a title like
+   * "Walking" has 190 results).
+   */
   async function find(item) {
-    for (const name of item.names) {
-      location.hash = `#/?page=1&query=${encodeURIComponent(name)}&type=Motion%2CMotionPack`;
+    for (const clip of item.names) {
+      const [title, desc] = clip.split(" :: ");
+      location.hash = `#/?page=1&query=${encodeURIComponent(desc || title)}&type=Motion%2CMotionPack`;
       await sleep(WAIT.between);
       const card = await until(() => {
         const list = cards();
-        return list.length ? (list.find((c) => cardTitle(c) === norm(name)) || "none") : null;
+        return list.length ? (list.find((c) => cardKey(c) === norm(title) + " :: " + norm(desc)) || "none") : null;
       }, WAIT.results, "search results").catch(() => "none");
-      if (card !== "none") return [name, card];
+      if (card !== "none") return [clip, card];
     }
-    throw new Error("no card with any of these exact titles");
+    throw new Error("no card with these titles and descriptions");
   }
 
   async function one(item) {
-    const [name, card] = await find(item);
-    item.name = name;
-    const target = norm(name);
+    const [clip, card] = await find(item);
+    item.name = clip;
+    const target = norm(clip.split(" :: ")[0]);
     click(card.querySelector("img") || card);
     await until(() => previewTitle() === target, WAIT.preview, "the preview");
     const inplace = document.querySelector('input[name="inplace"]');
