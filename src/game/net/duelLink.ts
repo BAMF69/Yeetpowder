@@ -54,13 +54,16 @@ body.yt-touch .yd.corner { padding-top: 120px; }
 .yd.corner .yd-link { font-size: 12px; }
 .yd.corner .yd-wait { font-size: 13px; margin-top: 6px; opacity: 0.85; }
 .yd.corner .yd-err { min-height: 0; }
+.yd-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.yd .yd-row button { margin: 0; }
+.yd .yd-chip { font-family: var(--bz-stencil, inherit); letter-spacing: .12em; }
+.yd .yd-row button.on { outline: 2px solid #ff5fae; }
 .yd-invite { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(11, 9, 8, 0.78); pointer-events: auto; }
 .yd .yd-invitebox { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 92vw; max-height: 94vh; overflow: auto; text-align: center; padding: 14px 22px; }
 body .yd-qr.yd-qrbig, body.yt-touch .yd-qr.yd-qrbig { width: min(48vmin, 240px); height: auto; aspect-ratio: 1; flex: none; }
 body .yd-qr.yd-qrbig svg { width: 100%; height: 100%; display: block; }
 body.yt-touch .yd.corner .yd-panel { max-width: min(340px, 46vw); padding: 6px 10px; }
 body.yt-touch .yd.corner h2 { font-size: 13px; }
-body.yt-touch .yd.corner .yd-note { display: none; }
 body.yt-touch .yd.corner .yd-panel button { font-size: 13px !important; padding: 2px 10px !important; margin: 3px; }
 .yd-qr { width: 132px; height: 132px; margin: 6px 0 2px; border-radius: 4px; overflow: hidden; }
 .yd-qr svg { display: block; width: 100%; height: 100%; }
@@ -103,6 +106,8 @@ export class DuelLink {
   private rosterStamp = "";
   private detailsOpen = false;
   private inviteOpen = false;
+  /** The collapsed card's room chip, opened: the title and the match rules (playtest 2026-11-29). */
+  private roomOpen = false;
   private inviteEl: HTMLElement | null = null; // on <body>: the card's clip-path would clip a fixed child
   private countdownLine: HTMLParagraphElement | null = null;
   private modeLine: HTMLDivElement | null = null;
@@ -387,7 +392,7 @@ export class DuelLink {
     if (this.countdownLine) this.countdownLine.textContent = countdownText;
     // Clock ticks must preserve the buttons and keyboard focus, even on a slow renderer.
     const state = JSON.stringify([humans, bots, this.bots, this.match?.phase,
-      this.predictor.sim.kos, this.match?.lives, this.detailsOpen, this.inviteOpen, this.owner, this.profiles]);
+      this.predictor.sim.kos, this.match?.lives, this.detailsOpen, this.inviteOpen, this.roomOpen, this.owner, this.profiles]);
     if (!force && state === this.rosterStamp) return;
     this.rosterStamp = state;
     this.root.style.display = "flex";
@@ -396,24 +401,38 @@ export class DuelLink {
     this.root.style.zIndex = finished ? "50" : "12";
     this.panel.replaceChildren(); this.inviteEl?.remove(); this.inviteEl = null;
     this.countdownLine = null;
-    const title = document.createElement("h2");
-    title.textContent = finished ? "Match complete" : `${party.offline ? "Offline" : "Room " + this.code} · ${humans} player${humans === 1 ? "" : "s"} + ${bots} bots`;
-    this.panel.append(title);
-    const note = document.createElement("div"); note.className = "yd-note"; this.modeLine = note;
-    note.textContent = modeText;
-    this.panel.append(note);
+    // In play the card is one row: the room chip, Players and Invite; each opens its own details (playtest
+    // 2026-11-29: the full card covered the phone's controls). The end screen shows everything.
+    const row = document.createElement("div"); row.className = "yd-row";
+    if (!finished) {
+      const chip = document.createElement("button"); chip.className = "yd-chip" + (this.roomOpen ? " on" : "");
+      chip.textContent = party.offline ? "Offline" : this.code;
+      chip.onclick = () => { this.roomOpen = !this.roomOpen; this.showParty(true); };
+      row.append(chip);
+      this.panel.append(row);
+    }
+    this.modeLine = null;
+    if (finished || this.roomOpen) {
+      const title = document.createElement("h2");
+      title.textContent = finished ? "Match complete" : `${party.offline ? "Offline" : "Room " + this.code} · ${humans} player${humans === 1 ? "" : "s"} + ${bots} bots`;
+      this.panel.append(title);
+      const note = document.createElement("div"); note.className = "yd-note"; this.modeLine = note;
+      note.textContent = modeText;
+      this.panel.append(note);
+    }
     if (finished) {
       const result = document.createElement("p");
       result.textContent = this.match!.winners.length === 1 ? `Winner: ${this.name(this.match!.winners[0])}` : "Draw";
       this.panel.append(result);
       if (this.match?.nextRoundIn !== undefined) { const countdown = document.createElement("p"); this.countdownLine = countdown; countdown.textContent = countdownText; this.panel.append(countdown); }
     }
-    const button = (label: string, action: () => void) => {
-      const b = document.createElement("button"); b.textContent = label; b.onclick = action; this.panel.append(b);
+    const button = (label: string, action: () => void, inRow = false) => {
+      const b = document.createElement("button"); b.textContent = label; b.onclick = action; (inRow ? row : this.panel).append(b);
+      return b;
     };
     if (finished && this.replay) button("Yeet of the match", () => { shell.resumeGame(); this.onReplay?.(); });
     if (finished && party.options.visibility === "public") button("Next match · new map", () => { this.net?.send({ t: "next" }); shell.resumeGame(); });
-    if (!finished) button(this.detailsOpen ? "Hide players" : "Players", () => { this.detailsOpen = !this.detailsOpen; this.showParty(true); });
+    if (!finished) button("Players", () => { this.detailsOpen = !this.detailsOpen; this.showParty(true); }, true).classList.toggle("on", this.detailsOpen);
     if (this.detailsOpen || finished) {
       this.predictor.sim.players.forEach((_, slot) => {
         if (!this.present[slot] && !this.bots[slot]) return;
@@ -428,7 +447,7 @@ export class DuelLink {
       button("Invite", () => {
         this.inviteOpen = !this.inviteOpen; this.showParty(true);
         void navigator.clipboard?.writeText(url.href).catch(() => {});
-      });
+      }, true);
       // Invite opens its own centred panel: inside the corner card the QR fell off the bottom of a phone screen
       // (iPhone playtest 2026-11-29)
       if (this.inviteOpen) {
