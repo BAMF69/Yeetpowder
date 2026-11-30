@@ -11,6 +11,7 @@
 //           operativePose.ts); the rest are loop lengths picked to show the whole move once.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5) for the Animation Lab, 2026-11-27
 // ---------------------------------------------------------------------------
+import { GET_UPS, getUpSeconds } from "../core/yeet/operatorMoves";
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import type { PoseInput } from "../game/yeet/operativePose";
 import type { Viewmodel } from "../game/yeet/viewmodel";
@@ -61,6 +62,25 @@ const flingAt = (s: number) => s < 0 ? 0 : s < FLING.rise ? s / FLING.rise : s <
 const flings = (w: WeaponId) => w === "shotgun" || w === "rocket" || w === "axe";
 const fixed = (s: number) => () => s;
 
+/** Tumbling before a get-up in its lab entry (s): shows the blend from the flail into the lying pose. */
+export const GETUP_LEAD = 0.6;
+/** After a get-up (s): the clip hands back to the code pose. */
+const GETUP_TAIL = 0.6;
+
+/** One lab entry per get-up in data/operator_moves.json (the tuner edits the same objects, so times follow it). */
+function getUpEntries(): ProceduralEntry[] {
+  return GET_UPS.map((g, id) => ({
+    kind: "procedural" as const, id: `proc:getup:${g.id}`, name: `Get up (${g.for === "hit" ? "thrown" : "own fall"}): ${g.id}, from ${g.from}`,
+    duration: () => GETUP_LEAD + getUpSeconds(id) + GETUP_TAIL, thumbAt: 0.45,
+    blurb: `${g.clip}, ${g.start.toFixed(2)}-${g.end.toFixed(2)} s at ${g.speed}x = ${getUpSeconds(id).toFixed(2)} s down. ${g.for === "hit" ? "After being thrown by someone else" : "After your own run-and-gun tumble"} (weight ${g.weight}).`,
+    tp: (w: WeaponId, t: number) => {
+      if (t < GETUP_LEAD) return { input: pose(w, { tumbling: true, onGround: false }) };
+      const e = t - GETUP_LEAD;
+      return { input: pose(w, e < getUpSeconds(id) ? { getUp: { id, elapsed: e } } : {}) };
+    },
+  }));
+}
+
 export const PROCEDURAL: ProceduralEntry[] = [
   { kind: "procedural", id: "proc:ready", name: "Ready (hip)", duration: fixed(2), thumbAt: 0.5,
     blurb: "Standing, gun at the hip.",
@@ -72,6 +92,20 @@ export const PROCEDURAL: ProceduralEntry[] = [
     blurb: "Third-person stride at 2.5 m/s.", tp: (w) => ({ input: pose(w, { speed: 2.5 }) }) },
   { kind: "procedural", id: "proc:run", name: "Run", duration: fixed(1.6), thumbAt: 0.3,
     blurb: "Full run (6 m/s and up).", tp: (w) => ({ input: pose(w, { speed: 7 }) }) },
+  { kind: "procedural", id: "proc:walk-aimed", name: "Walk (aimed)", duration: fixed(2), thumbAt: 0.3,
+    blurb: "Walking clip legs under the gun's aimed hold (2.5 m/s).", tp: (w) => ({ input: pose(w, { speed: 2.5, aim: 1 }) }) },
+  { kind: "procedural", id: "proc:run-aimed", name: "Run (aimed)", duration: fixed(1.6), thumbAt: 0.3,
+    blurb: "Running clip legs under the gun's aimed hold (7 m/s).", tp: (w) => ({ input: pose(w, { speed: 7, aim: 1 }) }) },
+  { kind: "procedural", id: "proc:walk-back", name: "Walk backwards", duration: fixed(2), thumbAt: 0.3,
+    blurb: "The walk clip played in reverse (moving straight back at 2.5 m/s).", tp: (w) => ({ input: pose(w, { speed: 2.5, moveAngle: Math.PI }) }) },
+  { kind: "procedural", id: "proc:strafe-left", name: "Strafe left (aimed)", duration: fixed(2), thumbAt: 0.3,
+    blurb: "No strafe clip yet: the walk's legs turn toward the move (up to 75°) under the aimed upper body.",
+    tp: (w) => ({ input: pose(w, { speed: 2.5, aim: 1, moveAngle: Math.PI / 2 }) }) },
+  { kind: "procedural", id: "proc:strafe-right", name: "Strafe right (aimed)", duration: fixed(2), thumbAt: 0.3,
+    blurb: "No strafe clip yet: the walk's legs turn toward the move (up to 75°) under the aimed upper body.",
+    tp: (w) => ({ input: pose(w, { speed: 2.5, aim: 1, moveAngle: -Math.PI / 2 }) }) },
+  { kind: "procedural", id: "proc:run-diag", name: "Run diagonal (forward-left)", duration: fixed(1.6), thumbAt: 0.3,
+    blurb: "Running at 45° to where you face: legs turned, upper body aiming ahead.", tp: (w) => ({ input: pose(w, { speed: 7, aim: 1, moveAngle: Math.PI / 4 }) }) },
   { kind: "procedural", id: "proc:air", name: "Airborne", duration: fixed(1.5), thumbAt: 0.5,
     blurb: "Legs tucked in the air.", tp: (w) => ({ input: pose(w, { onGround: false }) }) },
   { kind: "procedural", id: "proc:fire", name: "Fire (hip)", duration: fixed(1.6), thumbAt: 0.12,
@@ -123,4 +157,5 @@ export const PROCEDURAL: ProceduralEntry[] = [
     tp: (w) => ({ input: pose(w, { stance: true }) }), fp: { frame: (vm) => vm.setHold("stance") } },
   { kind: "procedural", id: "proc:raise", name: "Raised axe", duration: fixed(2), thumbAt: 0.6, weapons: ["axe"],
     blurb: "Rocket Axe raised with F held.", fp: { frame: (vm) => vm.setHold("raise") } },
+  ...getUpEntries(),
 ];

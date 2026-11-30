@@ -17,6 +17,7 @@ import { duelLevel, fightLevel, levelById, sandboxLevel, TOWER_TOP, type Level }
 const islandLevel = () => levelById("island"), industrialLevel = () => levelById("industrial"), junkyardLevel = () => levelById("junkyard");
 import { NO_INPUT, PLAYER_CODE, canSpawn, YeetSim, type TaggedEvent, type YeetEvent, type YeetInput } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
+import { GET_UPS, getUpSeconds } from "../src/core/yeet/operatorMoves";
 import { aimDir, vec } from "../src/core/yeet/vec";
 
 const newSim = (level: Level = sandboxLevel()) => new YeetSim(structuredClone(TUNING), level);
@@ -305,6 +306,57 @@ describe("run-and-gun tumbles", () => {
 
   it("the same inputs give the same tumbles (seeded, replayable)", () => {
     expect(runAndGun(1, 30)).toEqual(runAndGun(1, 30));
+  });
+});
+
+describe("get-ups (a landed tumble lies you down, then you get up)", () => {
+  const landTumble = (sim: YeetSim) => {
+    parkDummies(sim);
+    sim.startTumble([]);
+    const ev: YeetEvent[] = [];
+    for (let i = 0; i < 600 && !ev.some((e) => e.type === "getUp" || e.type === "recover"); i++) ev.push(...run(sim, TUNING.step));
+    return ev;
+  };
+
+  it("picks a get-up when the tumble lands and keeps you down for its length, then recovers", () => {
+    const sim = newSim();
+    const ev = landTumble(sim);
+    const e = ev.find((x) => x.type === "getUp");
+    expect(e?.type).toBe("getUp");
+    const id = e?.type === "getUp" ? e.id : -1;
+    expect(GET_UPS[id].weight).toBeGreaterThan(0);
+    expect(sim.player.getUpId).toBe(id);
+    expect(sim.player.getUp).toBeCloseTo(getUpSeconds(id), 1);
+    expect(sim.helpless).toBe(true);
+    const later = run(sim, getUpSeconds(id) - 0.1);
+    expect(has(later, "recover")).toBe(false);
+    expect(sim.helpless).toBe(true);
+    expect(has(run(sim, 0.2), "recover")).toBe(true);
+    expect(sim.helpless).toBe(false);
+    expect(sim.player.getUpId).toBe(-1);
+  });
+
+  it("with get-ups off, a landed tumble recovers at once (the old rule)", () => {
+    const sim = newSim();
+    sim.t.tumble.getUp = false;
+    const ev = landTumble(sim);
+    expect(has(ev, "getUp")).toBe(false);
+    expect(has(ev, "recover")).toBe(true);
+    expect(sim.helpless).toBe(false);
+  });
+
+  it("the same tumble lands in the same get-up (replays agree)", () => {
+    const pick = () => { const ev = landTumble(newSim()); const e = ev.find((x) => x.type === "getUp"); return e?.type === "getUp" ? e.id : -1; };
+    expect(pick()).toBe(pick());
+  });
+
+  it("respawning clears a get-up", () => {
+    const sim = newSim();
+    landTumble(sim);
+    expect(sim.player.getUp).toBeGreaterThan(0);
+    sim.respawnPlayer(false);
+    expect(sim.player.getUp).toBe(0);
+    expect(sim.player.getUpId).toBe(-1);
   });
 });
 
@@ -1098,6 +1150,47 @@ describe("duels: two players (vertical slice netcode groundwork)", () => {
     expect(hit).toMatchObject({ by: 0, target: 1, damage: TUNING.weapons.pistol.damage, p: 0 });
     expect(sim.players[1].hp).toBe(TUNING.player.hp - TUNING.weapons.pistol.damage);
     expect(sim.players[1].vel.x).toBeGreaterThan(1); // pushed away along the shot
+  });
+
+  it("a hard hit from someone else knocks you down: a tumble, then a short 'hit' get-up; a pistol shot does not", () => {
+    const sim = duel();
+    faceOff(sim, 10);
+    let ev = both(sim, 1 / 120, { firePressed: true }); // Pea Pistol: 2.5 m/s, a nudge
+    expect(ev.some((e) => e.type === "knockedDown")).toBe(false);
+    expect(sim.players[1].tumbling).toBe(0);
+    both(sim, 0.3, { select: 2 }); // Spin Doctor: 16 m/s
+    faceOff(sim, 10); // the pistol's recoil twist and push moved them: line up again
+    for (const pl of sim.players) { pl.vel = vec(0, 0, 0); pl.spin = 0; pl.pitch = 0; }
+    sim.players[1].hp = 999; // survives the hit (a knockout tumbles anyway, with no get-up)
+    ev = both(sim, 1 / 120, { firePressed: true });
+    const down = ev.find((e) => e.type === "knockedDown");
+    expect(down).toMatchObject({ by: 0, p: 1 });
+    expect(ev.some((e) => e.type === "tumble" && e.p === 1)).toBe(true);
+    expect(sim.players[1].tumbleCause).toBe("hit");
+    expect(sim.players[0].tumbling).toBe(0); // the shooter stays up
+    // it lands in a "hit" get-up of 1-1.5 s
+    let picked = -1;
+    for (let i = 0; i < 900 && picked < 0; i++) {
+      const e = both(sim, sim.t.step).find((x) => x.type === "getUp" && x.p === 1);
+      if (e?.type === "getUp") picked = e.id;
+    }
+    expect(picked).toBeGreaterThanOrEqual(0);
+    expect(GET_UPS[picked].for).toBe("hit");
+    expect(getUpSeconds(picked)).toBeGreaterThanOrEqual(0.95);
+    expect(getUpSeconds(picked)).toBeLessThanOrEqual(1.55);
+  });
+
+  it("your own run-and-gun tumble ends in a quick 'self' get-up", () => {
+    const sim = newSim();
+    parkDummies(sim);
+    sim.startTumble([]);
+    let picked = -1;
+    for (let i = 0; i < 900 && picked < 0; i++) {
+      const e = run(sim, TUNING.step).find((x) => x.type === "getUp");
+      if (e?.type === "getUp") picked = e.id;
+    }
+    expect(GET_UPS[picked].for).toBe("self");
+    expect(getUpSeconds(picked)).toBeLessThanOrEqual(0.6);
   });
 
   it("enough hits knock the other player out: a KO for the shooter, then they respawn on their spot", () => {

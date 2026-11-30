@@ -660,7 +660,7 @@ export class YeetWorld implements World {
     if (this.debugTumble && this.sim.time >= 1 && !this.tumbled) {
       this.tumbled = true;
       const evs: YeetEvent[] = [];
-      this.sim.startTumble(evs);
+      this.sim.startTumble(evs, shell.params.get("tumble") === "hit" ? "hit" : "self"); // ?tumble=hit: as if thrown
       for (const e of evs) this.onEvent(e);
       this.marks.push([this.sim.time + 0.4, "tumble"]);
       this.marks.sort((a, b) => a[0] - b[0]);
@@ -1148,6 +1148,9 @@ export class YeetWorld implements World {
         this.hud.pop("WHOA!", true);
         this.sound.play("tumble");
         break;
+      case "getUp":
+        this.sound.play("thud"); // the body hits the ground in its get-up's lying pose
+        break;
       case "recover":
         break;
       case "pickup":
@@ -1337,7 +1340,7 @@ export class YeetWorld implements World {
     }
 
     // tumbling or knocked out: swing out behind you (from the direction you faced as it began) and watch
-    const wantThird = (pl.tumbling > 0 || pl.dead > 0) && !shell.settings.access.reduce_motion;
+    const wantThird = (pl.tumbling > 0 || pl.getUp > 0 || pl.dead > 0) && !shell.settings.access.reduce_motion;
     if (wantThird && this.third === 0) {
       this.chaseYaw = pl.yaw;
       this.bodyRoll = 0;
@@ -1360,7 +1363,7 @@ export class YeetWorld implements World {
     const kicking = this.third === 0;
 
     // your body: facing where you face, flipping head over heels at the sim's tumble rate
-    this.bodyRoll = kicking ? 0 : this.bodyRoll + pl.tumbleRoll * dt;
+    this.bodyRoll = kicking ? 0 : pl.getUp > 0 ? settleRoll(this.bodyRoll, dt) : this.bodyRoll + pl.tumbleRoll * dt;
     this.body.root.position.set(pl.pos.x, pl.pos.y + PIVOT - this.sim.kneelDepth(pl) * 0.6, pl.pos.z); // sinks into the hero landing
     facing(pl.yaw, this.body.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.bodyRoll));
     // a flip seen from outside (the grenade slash pops the camera out for it): the body turns head over heels
@@ -1529,7 +1532,8 @@ export class YeetWorld implements World {
     if (!fig || !st) return;
     const kneel = this.sim.kneelDepth(st);
     fig.root.position.set(st.pos.x, st.pos.y + PIVOT - kneel * 0.6, st.pos.z);
-    this.otherRoll[1] = st.tumbling > 0 || st.dead > 0 ? this.otherRoll[1] + (st.tumbleRoll || 8) * dt : 0;
+    this.otherRoll[1] = st.tumbling > 0 || st.dead > 0 ? this.otherRoll[1] + (st.tumbleRoll || 8) * dt
+      : (st.getUp ?? 0) > 0 ? settleRoll(this.otherRoll[1], dt) : 0;
     facing(st.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[1]));
     fig.setPose(this.otherPose(1, st, this.botAiming, kneel, dt, fig.root.quaternion));
     fig.setHp(st.hp / TUNING.player.hp);
@@ -1665,7 +1669,8 @@ export class YeetWorld implements World {
       if (!v) return;
       const st = v.state;
       fig.root.position.set(v.pos.x, v.pos.y + PIVOT - this.sim.kneelDepth(st) * 0.6, v.pos.z);
-      this.otherRoll[j] = st.tumbling > 0 || st.dead > 0 ? this.otherRoll[j] + (st.tumbleRoll || 8) * dt : 0;
+      this.otherRoll[j] = st.tumbling > 0 || st.dead > 0 ? this.otherRoll[j] + (st.tumbleRoll || 8) * dt
+        : (st.getUp ?? 0) > 0 ? settleRoll(this.otherRoll[j], dt) : 0;
       facing(v.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[j]));
       const aiming = link.predictor.heldBy(j)?.aiming ?? false;
       fig.setPose(this.otherPose(j, st, aiming, this.sim.kneelDepth(st), dt, fig.root.quaternion));
@@ -1803,4 +1808,13 @@ export class YeetWorld implements World {
       if (m.visible) m.position.set(balls[i].pos.x, balls[i].pos.y, balls[i].pos.z);
     });
   }
+}
+
+/**
+ * A tumble's head-over-heels roll settling as the body lands in a get-up: the nearest upright turn (whole turns
+ * dropped, so it never unwinds) in about a tenth of a second. The get-up clip lies the body down itself.
+ */
+export function settleRoll(roll: number, dt: number): number {
+  const r = Math.atan2(Math.sin(roll), Math.cos(roll));
+  return Math.abs(r) < 1e-3 ? 0 : r * Math.exp(-25 * dt);
 }

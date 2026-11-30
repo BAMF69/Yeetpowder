@@ -82,3 +82,11 @@ docs/concept/*.zip
 # The game ships the slimmed copies in public/assets/models/meshy/ (tools/slim_glb.mjs; ASSET_LOG A-0012, A-0013).
 /Meshy_AI_Sniper_Scythe_*.glb
 /Meshy_AI_Tactical_Character_Rigged_*.glb
+
+# Raw Mixamo downloads (license: use in the game, no redistribution of the files; docs/ANIMATION_GRID.md)
+assets_src/mixamo/
+# ...and anything baked from them (data/operator_moves.json sources marked local)
+public/assets/models/meshy/operator-moves-mixamo.glb
+
+# Reload comparison trial files (Arsenal 128 parts may not be redistributed as files; cut prototypes)
+assets_src/reload-trial/
