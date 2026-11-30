@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# ---------------------------------------------------------------------------
+# announcer_tts.py
+# Purpose : Voices the announcer lines with ElevenLabs text-to-speech instead of a microphone. Writes one WAV per
+#           line into assets_src/voice/announcer/<id>.wav, the folder announcer.py imports from, so the existing
+#           import (trim, PA punch, events, subtitles) stays the single path into the game.
+# Usage   : python tools/audio/announcer_tts.py --list            # lines, delivery, which are generated
+#           python tools/audio/announcer_tts.py                   # generate missing lines (costs credits)
+#           python tools/audio/announcer_tts.py --only knockout --force
+#           python tools/audio/announcer.py --pa --echo           # then import them into the game
+# Needs   : pip install elevenlabs (ADR 0011). ELEVENLABS_API_KEY in the environment or in .env at the repo root
+#           (gitignored; made by `npx -y @elevenlabs/cli@latest onboard init`). The key never leaves this tool.
+# Notes   : Line text comes from data/dialogue.json (what the game actually speaks); delivery comes from the tags in
+#           docs/audio/ANNOUNCER_SCRIPT.md, mapped to Eleven v4 audio tags below. Voice and settings are recorded
+#           in docs/BRIEFS.md Prompt Library once locked. Existing files are kept unless --force.
+# Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
+# ---------------------------------------------------------------------------
+#
+# Pseudocode
+#   load .env into os.environ (only keys not already set) -> read announcer lines from dialogue.json
+#   for each line (filtered by --only, skipping existing unless --force):
+#     text = delivery tag + line text -> ElevenLabs convert (wav_44100) -> write assets_src/voice/announcer/<id>.wav
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DIALOGUE = ROOT / "data" / "dialogue.json"
+OUT = ROOT / "assets_src" / "voice" / "announcer"
+ENV_FILE = ROOT / ".env"
+
+# Tunables (BRIEFS.md: lock the voice once, reuse for every line)
+VOICE_ID = "JBFqnCBsd6RMkjVDRZzb"   # George, pre-made (works on the free plan); swap once a voice is locked
+MODEL_ID = "eleven_v4"
+OUTPUT_FORMAT = "wav_44100"
+STABILITY = 0.3                     # low = wilder, more "unhinged arena host"
+SIMILARITY = 0.75
+
+# ANNOUNCER_SCRIPT.md delivery tags -> v4 audio tags
+DELIVERY_TAGS = {
+    "HYPE": "[shouting] [excited]",
+    "PUNCH": "[shouting]",
+    "SMUG": "[sarcastic]",
+    "DRAWL": "[drawn out]",
+    "DEADPAN": "[deadpan]",
+}
+# Delivery per dialogue.json id (from the script's tables; ids not in the script get HYPE)
+DELIVERY = {
+    "big_air": "HYPE", "bonked": "PUNCH", "hero_landing": "DRAWL", "yeetreap": "HYPE",
+    "finisher": "HYPE", "knockout": "HYPE", "wipeout": "HYPE", "copter_yeat": "HYPE",
+}
+
+
+def load_env(path):
+    """Minimal .env reader: KEY=VALUE lines into os.environ, never overriding what is already set."""
+    if not path.exists():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+def lines():
+    d = json.loads(DIALOGUE.read_text(encoding="utf-8"))
+    return [(l["id"].split(".", 1)[1], l["text"]) for l in d["lines"] if l["id"].startswith("announcer.")]
+
+
+def prompt(lid, text):
+    return f"{DELIVERY_TAGS[DELIVERY.get(lid, 'HYPE')]} {text}"
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Generate announcer lines with ElevenLabs TTS.")
+    ap.add_argument("--list", action="store_true", help="show lines and which are generated; no API calls")
+    ap.add_argument("--only", nargs="+", metavar="ID", help="generate just these line ids")
+    ap.add_argument("--force", action="store_true", help="regenerate lines that already have a file")
+    ap.add_argument("--voice", default=VOICE_ID, help=f"ElevenLabs voice id (default {VOICE_ID})")
+    args = ap.parse_args()
+
+    todo = lines()
+    if args.only:
+        unknown = set(args.only) - {lid for lid, _ in todo}
+        if unknown:
+            sys.exit(f"[FAIL] not announcer ids in dialogue.json: {', '.join(sorted(unknown))}")
+        todo = [(lid, t) for lid, t in todo if lid in args.only]
+
+    if args.list:
+        for lid, text in todo:
+            mark = "[x]" if (OUT / f"{lid}.wav").exists() else "[ ]"
+            print(f"  {mark} {lid:14} {prompt(lid, text)}")
+        return 0
+
+    load_env(ENV_FILE)
+    if not os.environ.get("ELEVENLABS_API_KEY"):
+        sys.exit("[FAIL] ELEVENLABS_API_KEY not set and no .env at the repo root "
+                 "(run: npx -y @elevenlabs/cli@latest onboard init)")
+    try:
+        from elevenlabs import ElevenLabs, VoiceSettings
+    except ImportError:
+        sys.exit("[FAIL] the ElevenLabs SDK is missing: pip install elevenlabs")
+
+    client = ElevenLabs()
+    OUT.mkdir(parents=True, exist_ok=True)
+    made, failed = 0, []
+    for lid, text in todo:
+        dest = OUT / f"{lid}.wav"
+        if dest.exists() and not args.force:
+            print(f"[keep] {lid}: {dest.name} exists (--force to redo)")
+            continue
+        try:
+            audio = client.text_to_speech.convert(
+                text=prompt(lid, text), voice_id=args.voice, model_id=MODEL_ID, output_format=OUTPUT_FORMAT,
+                voice_settings=VoiceSettings(stability=STABILITY, similarity_boost=SIMILARITY))
+            with open(dest, "wb") as f:
+                for chunk in audio:
+                    f.write(chunk)
+        except Exception as exc:  # API errors (401 key, 402 plan, 429 rate) are reported, the rest still run
+            failed.append(f"{lid}: {exc}")
+            continue
+        made += 1
+        print(f"[ OK ] {lid}: {dest.relative_to(ROOT)}")
+    for f in failed:
+        print(f"[FAIL] {f}")
+    print(f"{made} generated. Next: python tools/audio/announcer.py --pa --echo")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
