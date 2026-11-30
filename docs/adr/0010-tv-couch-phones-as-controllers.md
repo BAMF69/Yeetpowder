@@ -1,11 +1,11 @@
 # ADR 0010: TV couch, phones as controllers
 
-- **Status:** Accepted (Elaina, 2026-11-28: "controller only" phones, the TV page hosts the room); first build the
+- **Status:** Accepted (BAMF69, 2026-11-28: "controller only" phones, the TV page hosts the room); first build the
   same day. Not yet played on real phones, a real TV or a cast device.
 
 ## Context
 Couch mode (ADR 0006) needed one computer with a keyboard and gamepads, and its split views had plain text cards
-instead of the Blast Zone HUD (ADR 0009 named restyling it as separate work). Elaina asked for couch on mobile:
+instead of the Blast Zone HUD (ADR 0009 named restyling it as separate work). BAMF69 asked for couch on mobile:
 send the game to a TV, show a QR code so others can join, and switch to 2, 3 or 4 player split screen
 automatically as players join.
 
@@ -66,7 +66,7 @@ automatically as players join.
   Now the TV frees a seat silent for TV_SILENT_S (6 s, phones ping every second), a join carries a per-tab seat
   token that reclaims a still-held seat, and a phone returning to the page with a dropped link reconnects itself.
 
-## Addendum 2026-11-29: second test (5 GHz works) and Elaina's requests
+## Addendum 2026-11-29: second test (5 GHz works) and BAMF69's requests
 - Wi-Fi: the 2.4 GHz band was a guest network (devices kept apart); on the 5 GHz main network phones join directly.
   No relay needed for now.
 - **Bots:** rooms take `botCount` (0-7): exactly that many bots in the highest seats, whoever joins or leaves

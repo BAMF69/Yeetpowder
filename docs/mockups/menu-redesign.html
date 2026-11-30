@@ -412,7 +412,7 @@ body { background: var(--ink); color: var(--cream); font-family: var(--ui); padd
 const { operatorIcon, OPERATORS } = window.OPI;
 const OPS = Object.entries(OPERATORS).map(([id, o]) => ({ id, name: o.name }));
 const MAPS = [["Coliseum", "coliseum"], ["Shark Island", "island"], ["Industrial", "industrial"], ["Junkyard", "junkyard"]];
-let op = 2, playerName = "Elaina";
+let op = 2, playerName = "BAMF69";
 try { op = Number(localStorage.getItem("mock.op") ?? 2) % OPS.length; playerName = localStorage.getItem("mock.name") || playerName; } catch {}
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 

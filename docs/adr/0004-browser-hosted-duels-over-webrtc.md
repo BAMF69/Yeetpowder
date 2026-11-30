@@ -4,9 +4,9 @@
 - Date: 2026-11-23
 
 ## Context
-Online duels ran on a Node duel server on Elaina's PC (ADR 0002). Fine on one Wi-Fi, but over the internet every host
+Online duels ran on a Node duel server on BAMF69's PC (ADR 0002). Fine on one Wi-Fi, but over the internet every host
 would need Node, a terminal and an open router port, and a rented server costs money and upkeep. The duel's rules
-(`src/net/room.ts`) have no sockets in them, so they can run anywhere, a browser tab included. Elaina chose one player
+(`src/net/room.ts`) have no sockets in them, so they can run anywhere, a browser tab included. BAMF69 chose one player
 hosting (2026-11-23), and the PeerJS free broker for introductions. Couch mode (phones as controllers for a TV, design
 doc "Future systems") needs the same browser-to-browser connection next.
 
@@ -42,10 +42,10 @@ It puts "online by link" (GDD) in reach with no cost and no server to run.
 ## Notes
 - Versions and licences: `npm view peerjs` (1.5.5, MIT, published 2025-06-07) and each installed dependency's
   package.json. **verified**
-- 2026-11-23: the waiting panel shows the room link as a QR code (Elaina asked), made in the page by
+- 2026-11-23: the waiting panel shows the room link as a QR code (BAMF69 asked), made in the page by
   `qrcode-generator` 2.0.4 (MIT, Kazuhiko Arase, no dependencies, `npm view`: published 2025-08-07). **verified**
   An online QR service was rejected: it would see every room link. `src/game/net/roomQr.ts`, tests/roomQr.test.ts.
 - Tested 2026-11-23 in the desktop app's browser, two tabs on this PC through the public broker: host made room PTSS,
   guest joined by link as player 2 (ping 2 ms, 31 snapshots/s, no prediction corrections), the guest's inputs were
   acknowledged by the host's room, rejoining after a reload worked, and the guest was told when the host left.
-  **verified** on one PC only; across two devices and two networks **unverified** until Elaina tries it.
+  **verified** on one PC only; across two devices and two networks **unverified** until BAMF69 tries it.

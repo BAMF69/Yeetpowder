@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // respawnScreen.ts
-// Purpose : The respawn screen (mockup docs/mockups/menu-redesign.html, Elaina 2026-11-26): it comes up over the
+// Purpose : The respawn screen (mockup docs/mockups/menu-redesign.html, BAMF69 2026-11-26): it comes up over the
 //           live game while you are knocked out. Who got you, one big SPAWN ring (locked 10 s, then yours to press
 //           until the 30 s auto-respawn), the scores, an operator carousel with the operator icons, your name, an
 //           Auto-spawn toggle and Leave.

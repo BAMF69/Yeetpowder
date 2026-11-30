@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // hazards.test.ts
-// Purpose : The new levels' hazards (src/core/yeet/hazards.ts and the sim's use of them; Elaina 2026-11-24):
+// Purpose : The new levels' hazards (src/core/yeet/hazards.ts and the sim's use of them; BAMF69 2026-11-24):
 //           an explosive blows up when shot enough, launches whoever is near (you too), sets off its neighbours,
 //           leaves low cover and comes back (not on top of someone); water eats you and credits who hit you.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)

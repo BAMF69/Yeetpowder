@@ -43,7 +43,7 @@ function blockKind(b: Box): PaintKind {
 
 /**
  * Surfaces painted as a whole object (a crate's frame and X-brace, a riveted panel, a light): each face shows a
- * whole number of copies, never a cut-off one (Elaina, 2026-11-24: "boxes appear as partial textures").
+ * whole number of copies, never a cut-off one (BAMF69, 2026-11-24: "boxes appear as partial textures").
  */
 const FITTED = new Set<PaintKind>(["crate", "steel", "light"]);
 

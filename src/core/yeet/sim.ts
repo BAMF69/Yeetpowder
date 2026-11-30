@@ -676,7 +676,7 @@ export class YeetSim {
 
   /**
    * Paddling: WASD steers toward a slow swim speed, water drag bleeds anything faster (a recoil launch still carries
-   * you), and there is no jump: the way out is a gun's kick (Elaina, 2026-11-27).
+   * you), and there is no jump: the way out is a gun's kick (BAMF69, 2026-11-27).
    */
   private swim(input: YeetInput, dt: number): void {
     const s = this.t.swim, pl = this.player;

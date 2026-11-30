@@ -35,7 +35,7 @@ public); verify in the browser (lab and game) and send me GIFs of each finished 
 
 ## Where things stand
 
-- **Decisions made by the owner (Elaina):**
+- **Decisions made by the owner (BAMF69):**
   - The repo stays public; a private repo is out.
   - The Arsenal 128 guns look right, but may only be used as local, dev-only stand-ins. They must never be committed or
     shipped from this repo.

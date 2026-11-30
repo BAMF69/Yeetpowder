@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // fullscreen.ts
 // Purpose : Fullscreen from a tap on touch devices (the ⛶ button on the touch bar): an Android tablet's browser
-//           tab or home-screen shortcut kept the browser's bars (Elaina, 2026-11-24). Also turns the screen to
+//           tab or home-screen shortcut kept the browser's bars (BAMF69, 2026-11-24). Also turns the screen to
 //           landscape where the browser allows it (Android, while fullscreen).
 // Usage   : if (canFullscreen()) button.onpointerup = () => toggleFullscreen();
 // Notes   : Browsers only allow it from a tap or click, and on touch that is the finger lifting (pointerup), not

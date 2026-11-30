@@ -17,7 +17,7 @@ export const BOULDER = { hop: 1.2, step: 2.1, high: 2.4, cover: 2.8 } as const;
 const PALM = { straight: 3.6, leaning: 4 } as const;
 const boulder = (x: number, z: number, scale: number, quarter = 0) => place("boulder", x, 0, z, scale, quarter);
 /**
- * Offshore landmark and perch (Elaina, 2026-11-27): solid, its base under the water and its flat top 6-10 m up, far
+ * Offshore landmark and perch (BAMF69, 2026-11-27): solid, its base under the water and its flat top 6-10 m up, far
  * beyond a swim (the shark bites after 2 s), so the way there is the Gatling Copter or a big launch.
  */
 const seaStack = (x: number, z: number, scale: number, quarter = 0) => place("seaStack", x, ISLAND_WATER - 1.5, z, scale, quarter);
