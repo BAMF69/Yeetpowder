@@ -15,13 +15,14 @@ gets. The story is a frame for the tutorial, never in the way of it.
 **Setting: post-apocalyptic steampunk.** Brass pipes, rusty boilers, gauges, rivets, patched leather,
 salvaged scrap on top of old ruins, all lit by hot-pink yeetpowder glow.
 
-**The backstory (told in 4 narrator lines over the title):**
+**The backstory (told in 5 narrator lines over the title):**
 1. "The old world ran on steam and powder."
-2. "Then someone made the powder better. Much, much better."
-3. "Every gun, boiler and factory kicked at once. The world fell down."
-4. "The survivors kept the pink stuff. They call it yeetpowder."
+2. "Then someone found a new powder. Pink. Cheap. Easy to make in any kitchen."
+3. "Soon everyone made it. Every gun, boiler and factory ran on it."
+4. "It kicked ten times harder. One day, everything kicked at once. The world fell down."
+5. "The survivors still make it. They call it yeetpowder."
 
-So yeetpowder was **the spark of the fall**, and now it's what survivors build everything with.
+So yeetpowder caused the fall, and **how easy it is to make is why it spread everywhere**. It's still what survivors build everything with.
 The **Smiths** learned to tame it and forged the gunblades. The **Stuffers** are raiders who just cram
 it into scrap guns.
 
