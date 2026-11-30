@@ -20,7 +20,7 @@ import { durationOf, sectionOf, viewsOf, type LabEntry, type LabView } from "./c
 import { ClipActor } from "./clipActor";
 import { FitPanel } from "./fitPanel";
 import { GetUpPanel } from "./getUpPanel";
-import { GET_UPS, MOVES_SOURCE } from "../core/yeet/operatorMoves";
+import { GET_UPS, MOVE_SOURCES } from "../core/yeet/operatorMoves";
 import { useOperatorMovesFrom } from "../game/yeet/clipLayer";
 import { LibraryPane } from "./libraryPane";
 import { loadClipLibrary } from "./library";
@@ -57,7 +57,7 @@ function loadState(): LabState {
 async function boot(): Promise<void> {
   const loading = $("loading");
   // whole clips for the get-up tuner (the game's baked file holds only the trimmed ranges)
-  useOperatorMovesFrom(`/lab-animations/${encodeURIComponent(MOVES_SOURCE)}`);
+  useOperatorMovesFrom((src) => `/lab-animations/${encodeURIComponent(MOVE_SOURCES[src].file)}`);
   const state = loadState();
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { /* fine */ } };
 

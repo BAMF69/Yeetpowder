@@ -70,9 +70,9 @@ const GETUP_TAIL = 0.6;
 /** One lab entry per get-up in data/operator_moves.json (the tuner edits the same objects, so times follow it). */
 function getUpEntries(): ProceduralEntry[] {
   return GET_UPS.map((g, id) => ({
-    kind: "procedural" as const, id: `proc:getup:${g.id}`, name: `Get up: ${g.id} (from ${g.from})`,
+    kind: "procedural" as const, id: `proc:getup:${g.id}`, name: `Get up (${g.for === "hit" ? "thrown" : "own fall"}): ${g.id}, from ${g.from}`,
     duration: () => GETUP_LEAD + getUpSeconds(id) + GETUP_TAIL, thumbAt: 0.45,
-    blurb: `${g.clip}, ${g.start.toFixed(2)}-${g.end.toFixed(2)} s at ${g.speed}x. A tumble that lands can end in it (weight ${g.weight}).`,
+    blurb: `${g.clip}, ${g.start.toFixed(2)}-${g.end.toFixed(2)} s at ${g.speed}x = ${getUpSeconds(id).toFixed(2)} s down. ${g.for === "hit" ? "After being thrown by someone else" : "After your own run-and-gun tumble"} (weight ${g.weight}).`,
     tp: (w: WeaponId, t: number) => {
       if (t < GETUP_LEAD) return { input: pose(w, { tumbling: true, onGround: false }) };
       const e = t - GETUP_LEAD;

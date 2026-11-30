@@ -76,10 +76,11 @@ export class GetUpPanel {
     panel.hidden = i < 0 || !live[i];
     const g = live[i];
     if (!g) return;
-    const total = live.reduce((s, x) => s + Math.max(0, x.weight), 0);
+    const total = live.reduce((s, x) => s + (x.for === g.for ? Math.max(0, x.weight) : 0), 0);
     const chance = total > 0 ? Math.round((Math.max(0, g.weight) / total) * 100) : 0;
+    const target = g.for === "hit" ? "aim for 1-1.5 s" : "aim for about 0.5 s";
     document.getElementById("getUpInfo")!.textContent =
-      `${g.clip}, lying on the ${g.from}. Keeps you down ${getUpSeconds(i).toFixed(2)} s; picked by ${chance}% of landed tumbles.`;
+      `${g.clip}, from ${g.from}. Keeps you down ${getUpSeconds(i).toFixed(2)} s (${target}); picked by ${chance}% of ${g.for === "hit" ? "knock-downs by others" : "your own tumbles"}.`;
     ROWS.forEach((row, n) => { this.inputs[n].range.value = this.inputs[n].num.value = String(g[row.key]); });
   }
 

@@ -1152,6 +1152,47 @@ describe("duels: two players (vertical slice netcode groundwork)", () => {
     expect(sim.players[1].vel.x).toBeGreaterThan(1); // pushed away along the shot
   });
 
+  it("a hard hit from someone else knocks you down: a tumble, then a short 'hit' get-up; a pistol shot does not", () => {
+    const sim = duel();
+    faceOff(sim, 10);
+    let ev = both(sim, 1 / 120, { firePressed: true }); // Pea Pistol: 2.5 m/s, a nudge
+    expect(ev.some((e) => e.type === "knockedDown")).toBe(false);
+    expect(sim.players[1].tumbling).toBe(0);
+    both(sim, 0.3, { select: 2 }); // Spin Doctor: 16 m/s
+    faceOff(sim, 10); // the pistol's recoil twist and push moved them: line up again
+    for (const pl of sim.players) { pl.vel = vec(0, 0, 0); pl.spin = 0; pl.pitch = 0; }
+    sim.players[1].hp = 999; // survives the hit (a knockout tumbles anyway, with no get-up)
+    ev = both(sim, 1 / 120, { firePressed: true });
+    const down = ev.find((e) => e.type === "knockedDown");
+    expect(down).toMatchObject({ by: 0, p: 1 });
+    expect(ev.some((e) => e.type === "tumble" && e.p === 1)).toBe(true);
+    expect(sim.players[1].tumbleCause).toBe("hit");
+    expect(sim.players[0].tumbling).toBe(0); // the shooter stays up
+    // it lands in a "hit" get-up of 1-1.5 s
+    let picked = -1;
+    for (let i = 0; i < 900 && picked < 0; i++) {
+      const e = both(sim, sim.t.step).find((x) => x.type === "getUp" && x.p === 1);
+      if (e?.type === "getUp") picked = e.id;
+    }
+    expect(picked).toBeGreaterThanOrEqual(0);
+    expect(GET_UPS[picked].for).toBe("hit");
+    expect(getUpSeconds(picked)).toBeGreaterThanOrEqual(0.95);
+    expect(getUpSeconds(picked)).toBeLessThanOrEqual(1.55);
+  });
+
+  it("your own run-and-gun tumble ends in a quick 'self' get-up", () => {
+    const sim = newSim();
+    parkDummies(sim);
+    sim.startTumble([]);
+    let picked = -1;
+    for (let i = 0; i < 900 && picked < 0; i++) {
+      const e = run(sim, TUNING.step).find((x) => x.type === "getUp");
+      if (e?.type === "getUp") picked = e.id;
+    }
+    expect(GET_UPS[picked].for).toBe("self");
+    expect(getUpSeconds(picked)).toBeLessThanOrEqual(0.6);
+  });
+
   it("enough hits knock the other player out: a KO for the shooter, then they respawn on their spot", () => {
     const sim = duel();
     faceOff(sim, 8);

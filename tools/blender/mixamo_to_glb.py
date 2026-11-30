@@ -7,8 +7,9 @@
 # Usage   : "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
 #             --python tools/blender/mixamo_to_glb.py -- <fbx folder> <out.glb>
 #           e.g. -- assets_src/mixamo ../animations/mixamo_clips.glb   (the lab lists every .glb in ../animations)
-# Notes   : Each FBX becomes one clip named after its file ("Pistol Idle - Idle With Aimed Pistol.fbx" -> that
-#           name). The first file's armature is kept; every later file's action is moved onto it and its own
+# Notes   : Each FBX becomes one clip named after its file ("Pistol Run.fbx" -> "Pistol Run"); files in subfolders
+#           (an unzipped pack: _packs/Pro Rifle Pack/run left.fbx) are named "<folder> / <file>" ("Pro Rifle Pack /
+#           run left"), so packs with the same file names do not clash. Files with no animation (X Bot) are skipped. The first file's armature is kept; every later file's action is moved onto it and its own
 #           armature deleted (all Mixamo downloads share the bone names). Meshes are removed (a With Skin file
 #           works too). The skeleton is exported with a one-triangle mesh skinned to every bone so the glTF has a
 #           skin: three.js only makes Bones for a skin's joints, and the game's retarget looks for Bones.
@@ -82,7 +83,7 @@ def add_skin_carrier(arm: bpy.types.Object) -> None:
 
 def main() -> None:
     src, out = args()
-    files = sorted(src.glob("*.fbx"), key=lambda p: p.name.lower())
+    files = sorted(src.rglob("*.fbx"), key=lambda p: str(p.relative_to(src)).lower())
     if not files:
         print(f"no .fbx files in {src}")
         bc.end_process(bpy, 1)
@@ -92,13 +93,10 @@ def main() -> None:
     for f in files:
         arm, action = import_fbx(f)
         if action is None:
-            print(f"[WARN] {f.name}: no animation, skipped")
-            if base is not None:
-                bpy.data.objects.remove(arm, do_unlink=True)
-            else:
-                base = arm
+            print(f"[skip] {f.name}: no animation")
+            bpy.data.objects.remove(arm, do_unlink=True)
             continue
-        action.name = f.stem
+        action.name = f.stem if f.parent == src else f"{f.parent.name} / {f.stem}"
         action.use_fake_user = True
         actions.append(action)
         if base is None:

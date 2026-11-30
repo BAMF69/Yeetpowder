@@ -30,7 +30,7 @@
 // ---------------------------------------------------------------------------
 import { moveBody, rayArena, rayBox } from "./arena";
 import type { Level } from "./levels";
-import { getUpSeconds, pickGetUp } from "./operatorMoves";
+import { getUpSeconds, pickGetUp, type TumbleCause } from "./operatorMoves";
 import { GUNBLADES, type Tuning, type WeaponId, type WeaponTuning } from "./tuning";
 import { addScaled, aimDir, copy, len, lenXZ, normalize, spreadDir, vec, type Vec3 } from "./vec";
 import type { ExplosiveKind } from "./arena";
@@ -104,6 +104,8 @@ export type YeetEvent =
   | { type: "playerRespawn" }
   | { type: "tumble" }
   | { type: "recover" }
+  /** Thrown off your feet by someone else's hit or blast (TUNING.tumble.knockedBy): a tumble, then a "hit" get-up. */
+  | { type: "knockedDown"; by: number }
   /** A tumble landed: lying in get-up `id`'s start pose, then getting up (operatorMoves.ts GET_UPS). */
   | { type: "getUp"; id: number }
   | { type: "pickup"; weapon: WeaponId }
@@ -186,6 +188,8 @@ export interface PlayerState {
   getUp: number;
   /** Which get-up (index into GET_UPS) is playing; -1 when none. Picked when the tumble lands. */
   getUpId: number;
+  /** Why the current tumble started: "hit" (thrown by someone else: a longer get-up) or "self" (run-and-gun). */
+  tumbleCause: TumbleCause;
   /** Seconds of sprint left, and whether you are sprinting this step. */
   stamina: number;
   sprinting: boolean;
@@ -296,6 +300,8 @@ export class YeetSim {
   readonly kos: number[];
   /** The player being stepped right now; between steps, the local player. Most rules read `this.player`. */
   private cur = 0;
+  /** How hard each player was thrown by others this step (m/s, summed over hits and blasts): TUNING.tumble.knockedBy. */
+  private knocked: { speed: number; by: number }[] = [];
   /** Which player is "you" on this screen (online: your slot). `sim.player` and `look()` mean them between steps. */
   localIndex = 0;
   readonly dummies: DummyState[];
@@ -374,7 +380,7 @@ export class YeetSim {
       healthUses: 0, healing: 0, healCooldown: 0,
       pos: sp.pos, vel: vec(), yaw: sp.yaw, pitch: 0, spin: 0, onGround: true, stun: 0,
       weapon: level.startWeapons[0], owned: [...level.startWeapons], cooldown: 0, heat: 0, crashing: false,
-      overheated: false, yeeted: false, hp: t.player.hp, dead: 0, tumbling: 0, tumbleAge: 0, tumbleRoll: 0, getUp: 0, getUpId: -1,
+      overheated: false, yeeted: false, hp: t.player.hp, dead: 0, tumbling: 0, tumbleAge: 0, tumbleRoll: 0, getUp: 0, getUpId: -1, tumbleCause: "self",
       stamina: t.sprint.stamina, sprinting: false, winded: false, sprintRest: 0,
       mag: this.fullMags(), reloading: 0,
       lastShotAt: -99, lastHitBy: -1, lastHitAt: -99, grenadeCd: 0, axeGrenades: t.axe.grenadeMag, axeGrenadeReload: 0, slashCd: 0, slashRecover: 0, combo: 0, lastSlashAt: -99,
@@ -444,6 +450,7 @@ export class YeetSim {
     // Establish each defender's aim before any attacker is stepped (no slot-order advantage).
     this.players.forEach((p, i) => { p.shielding = p.weapon === "shield" && !!inputs[i]?.aiming && p.dead === 0 && p.healing === 0; });
     this.time += dt;
+    this.knocked = this.players.map(() => ({ speed: 0, by: -1 }));
     for (const p of this.pickups) if (p.taken && p.respawn !== undefined) {
       p.respawn = Math.max(0, p.respawn - dt); if (p.respawn === 0) p.taken = false;
     }
@@ -460,7 +467,27 @@ export class YeetSim {
     for (const ex of tickWrecks(this.explosives, this.arena, dt, (box, top) => this.someoneIn(box, top), this.t)) {
       ev.push({ type: "explosiveBack", index: this.explosives.indexOf(ex) });
     }
+    this.knockDowns(ev);
     return ev;
+  }
+
+  /**
+   * Anyone thrown hard enough by someone else this step goes down: a tumble with cause "hit", so it ends in a
+   * "hit" get-up (operatorMoves.ts). Your own blasts (rocket jumps) and run-and-gun never count here.
+   */
+  private knockDowns(ev: TaggedEvent[]): void {
+    const tt = this.t.tumble;
+    this.knocked.forEach((k, j) => {
+      const v = this.players[j];
+      if (!v || k.speed < tt.knockedBy || v.dead > 0 || v.sharkT > 0 || v.tumbling > 0) return;
+      const keepVel = copy(v.vel); // the hit's throw stands: the tumble adds its spin and roll, not its hop
+      const keepSpin = v.spin;
+      this.startTumble([], "hit", v);
+      v.vel = keepVel;
+      v.spin = keepSpin - tt.spin;
+      ev.push({ type: "knockedDown", by: k.by, p: j });
+      ev.push({ type: "tumble", p: j });
+    });
   }
 
   // ---- hazards: explosives and water (hazards.ts) -------------------------------------
@@ -515,6 +542,10 @@ export class YeetSim {
       const guarded = this.guarded(v, normalize(copy(r.push)));
       const thrown = mine ? 1 : this.ringOutScale(v, r.damage * (guarded ? (v.shielding ? this.t.shield.aimedBlastScale : this.t.shield.hipBlastScale) : 1));
       addScaled(v.vel, r.push, (mine && self ? self.force : 1) * (guarded ? this.t.shield.forceScale : 1) * thrown);
+      if (!mine && this.knocked[j]) {
+        this.knocked[j].speed += len(r.push) * (guarded ? this.t.shield.forceScale : 1) * thrown;
+        this.knocked[j].by = by;
+      }
       v.onGround = false;
       if (!this.level.infiniteHp) v.hp -= r.damage * (mine && self ? self.damage : 1) *
         (guarded ? (v.shielding ? this.t.shield.aimedBlastScale : this.t.shield.hipBlastScale) : 1);
@@ -768,6 +799,10 @@ export class YeetSim {
     const thrown = this.ringOutScale(v, damage);
     addScaled(v.vel, dir, knockback * thrown);
     v.vel.y += (upward + lift) * thrown;
+    if (j !== this.cur && this.knocked[j]) {
+      this.knocked[j].speed += Math.hypot(knockback * thrown, (upward + lift) * thrown);
+      this.knocked[j].by = this.cur;
+    }
     v.onGround = false;
     if (!this.level.infiniteHp) v.hp -= damage;
     ev.push({ type: "pvpHit", by: this.cur, target: j, damage, at });
@@ -902,7 +937,8 @@ export class YeetSim {
       pl.tumbling = 0;
       pl.tumbleAge = 0;
       pl.tumbleRoll = 0;
-      const id = landed && t.tumble.getUp ? pickGetUp(Math.round(this.time * 1000) * 31 + this.cur * 7919 + this.seed) : -1;
+      const id = landed && t.tumble.getUp
+        ? pickGetUp(Math.round(this.time * 1000) * 31 + this.cur * 7919 + this.seed, pl.tumbleCause ?? "self") : -1;
       if (id >= 0) {
         pl.getUpId = id;
         pl.getUp = getUpSeconds(id);
@@ -1499,10 +1535,13 @@ export class YeetSim {
     return Math.min(0.95, c * (aimed ? tt.aimed : 1) * (sprinting ? this.t.sprint.tumbleMult : 1));
   }
 
-  /** Knocks the player into a tumble now (run-and-gun; also the ?tumble debug hook). */
-  startTumble(ev: YeetEvent[]): void {
+  /** Knocks the player into a tumble now (run-and-gun; also the ?tumble debug hook; cause "hit" for ?tumble=hit). */
+  startTumble(ev: YeetEvent[], cause: TumbleCause = "self", who: PlayerState = this.player): void {
     const tt = this.t.tumble;
-    const pl = this.player;
+    const pl = who;
+    pl.tumbleCause = cause;
+    pl.getUp = 0;
+    pl.getUpId = -1;
     pl.tumbling = tt.duration;
     pl.tumbleAge = 1e-6;
     pl.tumbleRoll = tt.roll;

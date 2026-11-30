@@ -1,17 +1,22 @@
 {
-  "_about": "Operator body clips the game plays (src/core/yeet/operatorMoves.ts reads this; the Animation Lab tunes it; tools/bake_operator_moves.mjs bakes the clips into public/assets/models/meshy/operator-moves.glb). Every operator shares them. source: the Meshy export in Yeetpowder/animations the clips come from (kept local, docs/ASSET_LOG.md A-0013). locomotion: the leg clips under the code's per-gun upper body; speed = the ground speed (m/s) the clip's stride matches at 1x. getUps: what a tumble can end in. 'from' is the lying pose the clip starts in (back, front, side, sit, kneel); start/end trim the clip (s); speed plays it faster; weight is how often the sim picks it (0 = off).",
-  "source": "Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation (1).glb",
+  "_about": "Operator body clips the game plays (src/core/yeet/operatorMoves.ts reads this; the Animation Lab tunes it; tools/bake_operator_moves.mjs bakes them into public/assets/models/meshy/). Every operator shares them. sources: the local exports in Yeetpowder/animations each clip comes from (src; meshy unless named) and the baked file each becomes; a clip is retargeted from its own source's rig. locomotion: the leg clips under the code's per-gun upper body; speed = the ground speed (m/s) the stride matches at 1x. getUps: what a tumble can end in. for: 'hit' (thrown by someone else: aim for 1-1.5 s) or 'self' (your own run-and-gun tumble: aim for 0.5 s). 'from' is the pose the clip starts in (back, front, side, sit, kneel, crouch); start/end trim the clip (s); speed plays it faster; weight is how often the sim picks it among its kind (0 = off).",
+  "sources": {
+    "meshy": { "file": "Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation (1).glb", "out": "operator-moves.glb" },
+    "mixamo": { "file": "mixamo_clips.glb", "out": "operator-moves-mixamo.glb" }
+  },
   "locomotion": {
     "walk": { "clip": "Walking", "speed": 1.6 },
     "run": { "clip": "Running", "speed": 4.2 }
   },
   "getUps": [
-    { "id": "back-situp", "clip": "Stand_Up1", "from": "back", "start": 1.8, "end": 6.2, "speed": 2, "weight": 1 },
-    { "id": "front-pushup", "clip": "Stand_Up8", "from": "front", "start": 0.35, "end": 1.6, "speed": 1, "weight": 1 },
-    { "id": "front-slow", "clip": "Stand_Up5", "from": "front", "start": 3.4, "end": 7.2, "speed": 2.2, "weight": 1 },
-    { "id": "side-roll", "clip": "Stand_Up4", "from": "side", "start": 0.15, "end": 1.6, "speed": 1, "weight": 1 },
-    { "id": "sit-hop", "clip": "Stand_Up9", "from": "sit", "start": 0.9, "end": 2.0, "speed": 1, "weight": 1 },
-    { "id": "kneel-rise", "clip": "Stand_Up2", "from": "kneel", "start": 0.4, "end": 1.4, "speed": 1, "weight": 0 },
-    { "id": "kneel-slow", "clip": "Stand_Up10", "from": "kneel", "start": 2.2, "end": 4.3, "speed": 1.5, "weight": 0 }
+    { "id": "back-situp", "for": "hit", "clip": "Stand_Up1", "from": "back", "start": 1.8, "end": 6.2, "speed": 3, "weight": 1 },
+    { "id": "front-pushup", "for": "hit", "clip": "Stand_Up8", "from": "front", "start": 0.35, "end": 1.6, "speed": 1, "weight": 1 },
+    { "id": "front-slow", "for": "hit", "clip": "Stand_Up5", "from": "front", "start": 3.4, "end": 7.2, "speed": 2.8, "weight": 1 },
+    { "id": "side-roll", "for": "hit", "clip": "Stand_Up4", "from": "side", "start": 0.15, "end": 1.6, "speed": 1.1, "weight": 1 },
+    { "id": "sit-hop", "for": "hit", "clip": "Stand_Up9", "from": "sit", "start": 0.9, "end": 2.0, "speed": 1, "weight": 1 },
+    { "id": "kneel-pop", "for": "self", "clip": "Stand_Up2", "from": "kneel", "start": 0.4, "end": 1.4, "speed": 2, "weight": 1 },
+    { "id": "kneel-spring", "for": "self", "clip": "Stand_Up10", "from": "kneel", "start": 2.5, "end": 3.5, "speed": 2, "weight": 1 },
+    { "id": "sit-pop", "for": "self", "clip": "Stand_Up9", "from": "sit", "start": 1.0, "end": 2.0, "speed": 2, "weight": 1 },
+    { "id": "crouch-rise", "for": "self", "src": "mixamo", "clip": "Pro Melee Axe Pack / crouch to standing idle", "from": "crouch", "start": 0, "end": 0.63, "speed": 1.25, "weight": 1 }
   ]
 }

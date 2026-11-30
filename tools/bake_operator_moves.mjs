@@ -2,12 +2,14 @@
 // ---------------------------------------------------------------------------
 // bake_operator_moves.mjs
 // Purpose : Copies the operator clips the game plays (data/operator_moves.json: the leg clips and the get-ups) out of
-//           the Meshy export in Yeetpowder/animations into one small file the game ships:
-//           public/assets/models/meshy/operator-moves.glb. No mesh, no textures: the 24-bone skeleton (kept as a
-//           skin with no mesh, so GLTFLoader still makes Bones) and the clips.
+//           the local exports in Yeetpowder/animations into small files the game ships, one per source (sources:
+//           the Meshy export -> operator-moves.glb, the Mixamo clips from tools/blender/mixamo_to_glb.py ->
+//           operator-moves-mixamo.glb) in public/assets/models/meshy/. No mesh, no textures: the source's skeleton
+//           (kept as a skin with no mesh, so GLTFLoader still makes Bones; Mixamo's keeps its finger bones) and
+//           the clips that source gives.
 // Usage   : node tools/bake_operator_moves.mjs            # write the file
 //           node tools/bake_operator_moves.mjs --check    # exit 1 if the file is missing or stale (skips, exit 0,
-//                                                           when the source export is not on this computer)
+//                                                           for a source export not on this computer)
 // Notes   : Get-ups are trimmed to their start..end (one key either side kept, times unchanged, so the game samples
 //           them at the same clip times as the lab). Scale channels and every translation but the hips' are dropped:
 //           they never move in these exports (their bones' rest values stand in). Standard library only.
@@ -21,7 +23,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MOVES = JSON.parse(readFileSync(join(ROOT, "data", "operator_moves.json"), "utf8"));
 const SRC_DIR = resolve(process.env.YEET_LAB_ANIMATIONS ?? join(ROOT, "..", "animations"));
-const OUT = join(ROOT, "public", "assets", "models", "meshy", "operator-moves.glb");
+const OUT_DIR = join(ROOT, "public", "assets", "models", "meshy");
+const srcOf = (x) => x.src ?? "meshy";
 const COMP = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
 function readGlb(path) {
@@ -45,19 +48,20 @@ function readAccessor(glb, i) {
   return { data: out, comp, type: a.type };
 }
 
-/** Which clips to keep and the time range of each ([0, Infinity] = whole). */
-function wanted() {
+/** Which clips of source `src` to keep and the time range of each ([0, Infinity] = whole). */
+function wanted(src) {
   const ranges = new Map();
-  for (const l of Object.values(MOVES.locomotion)) ranges.set(l.clip, [0, Infinity]);
+  for (const l of Object.values(MOVES.locomotion)) if (srcOf(l) === src) ranges.set(l.clip, [0, Infinity]);
   for (const g of MOVES.getUps) {
+    if (srcOf(g) !== src) continue;
     const r = ranges.get(g.clip);
     ranges.set(g.clip, r ? [Math.min(r[0], g.start), Math.max(r[1], g.end)] : [g.start, g.end]);
   }
   return ranges;
 }
 
-function bake() {
-  const srcPath = join(SRC_DIR, MOVES.source);
+function bake(name) {
+  const srcPath = join(SRC_DIR, MOVES.sources[name].file);
   if (!existsSync(srcPath)) return null;
   const src = readGlb(srcPath);
   const J = src.json;
@@ -96,11 +100,11 @@ function bake() {
     return accessors.length - 1;
   };
 
-  const ranges = wanted();
+  const ranges = wanted(name);
   const animations = [];
-  for (const [name, [from, to]] of ranges) {
-    const a = J.animations.find((x) => x.name === name);
-    if (!a) throw new Error(`clip ${name} is not in ${MOVES.source}`);
+  for (const [clipName, [from, to]] of ranges) {
+    const a = J.animations.find((x) => x.name === clipName);
+    if (!a) throw new Error(`clip ${clipName} is not in ${MOVES.sources[name].file}`);
     const channels = [], samplers = [];
     for (const ch of a.channels) {
       const path = ch.target.path;
@@ -118,11 +122,11 @@ function bake() {
       samplers.push({ input: addAccessor(times, "SCALAR", true), output: addAccessor(values, v.type), interpolation: s.interpolation ?? "LINEAR" });
       channels.push({ sampler: samplers.length - 1, target: { node: nodeMap.get(ch.target.node), path } });
     }
-    animations.push({ name, channels, samplers });
+    animations.push({ name: clipName, channels, samplers });
   }
 
   const json = {
-    asset: { version: "2.0", generator: "Yeetpowder tools/bake_operator_moves.mjs", copyright: "Clips from the Meshy export of A-0013 (docs/ASSET_LOG.md)" },
+    asset: { version: "2.0", generator: "Yeetpowder tools/bake_operator_moves.mjs", copyright: `Clips from ${MOVES.sources[name].file} (docs/ASSET_LOG.md)` },
     scene: 0,
     scenes: [{ name: "operator-moves", nodes: J.scenes[J.scene ?? 0].nodes.map((r) => nodeMap.get(r)) }],
     nodes,
@@ -146,19 +150,23 @@ function writeGlb(json, bin) {
   return Buffer.concat([header, jh, j, bh, b]);
 }
 
-const out = bake();
-if (!out) {
-  console.log(`[SKIP] ${MOVES.source} is not in ${SRC_DIR}: nothing to bake or check here`);
-  process.exit(0);
+let failed = false;
+for (const name of Object.keys(MOVES.sources)) {
+  if (!wanted(name).size) continue;
+  const out = bake(name);
+  const OUT = join(OUT_DIR, MOVES.sources[name].out);
+  const rel = OUT.slice(ROOT.length + 1).replace(/\\/g, "/");
+  if (!out) { console.log(`[SKIP] ${MOVES.sources[name].file} is not in ${SRC_DIR}: ${rel} not baked or checked here`); continue; }
+  if (process.argv.includes("--check")) {
+    const same = existsSync(OUT) && readFileSync(OUT).equals(out);
+    console.log(same ? `[ OK ] ${rel} matches data/operator_moves.json` : `[FAIL] ${rel} is stale: run node tools/bake_operator_moves.mjs`);
+    failed ||= !same;
+    continue;
+  }
+  writeFileSync(OUT, out);
+  console.log(`wrote ${rel} (${(out.length / 1024).toFixed(0)} KB, ${wanted(name).size} clips)`);
 }
-const rel = OUT.slice(ROOT.length + 1).replace(/\\/g, "/");
-if (process.argv.includes("--check")) {
-  const same = existsSync(OUT) && readFileSync(OUT).equals(out);
-  console.log(same ? `[ OK ] ${rel} matches data/operator_moves.json` : `[FAIL] ${rel} is stale: run node tools/bake_operator_moves.mjs`);
-  process.exit(same ? 0 : 1);
-}
-writeFileSync(OUT, out);
-console.log(`wrote ${rel} (${(out.length / 1024).toFixed(0)} KB, ${wanted().size} clips)`);
+process.exit(failed ? 1 : 0);
 
 // ---------------------------------------------------------------------------
 // End of bake_operator_moves.mjs
