@@ -570,6 +570,9 @@ export class Shell {
 
   private focusLost(): void {
     if (this.drive) return; // a headless run must not pause itself
+    // A grip editor (passive dummies, no match) keeps running: in the dev workspace (workspace.html) every click on
+    // its tab bar takes focus from the editor's frame, and a pause menu on each return is just in the way.
+    if (this.params.has("grip-editor")) return;
     if (this.top?.gameplay) this.pauseGame();
   }
 

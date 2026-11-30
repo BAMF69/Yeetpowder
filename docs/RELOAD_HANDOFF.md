@@ -117,7 +117,7 @@ in.
 - **First person:**
   - `viewmodel.ts` places the gun.
   - The arms come from the chosen operator's own model, two-bone IK onto the code gloves (`firstPersonSkin.ts`).
-  - First-person grips are edited at `/?art-preview=approved&grip-editor=first-person`. They are saved only in browser
+  - First-person grips are edited at `/?play&art-preview=approved&grip-editor=first-person`. They are saved only in browser
     localStorage under `yeetpowder.first-person-grips.v1`; there is no repo file yet.
 - **Third person:**
   - The hidden code figure (`operative.ts`, poses in `operativePose.ts`) holds the gun using
