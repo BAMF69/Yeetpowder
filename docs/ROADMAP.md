@@ -30,6 +30,10 @@
 - [ ] 
 
 ## Parking lot (ideas, no commitment)
+- Community level builder (side track, planned 2026-11-29): spec in docs/LEVEL_BUILDER_PLAN.md, agent prompt in docs/LEVEL_BUILDER_HANDOFF_PROMPT.md
+- Mods workshop, data-only content: upload operators, skins, guns (GLB + stats JSON) and animations, validated against size/triangle/texture limits and a schema, gun stats clamped
+- Mods workshop, play modes: start as a rule-config format (scoring, lives, timer, weapon pool, zones); scripted modes only with a sandboxed runtime, an ADR and a security review (user code must never run unsandboxed)
+- Mods workshop, hosting: upload storage, accounts, reports/takedowns moderation, licence/ownership confirmation per upload; Steam Workshop once on Steam
 - Gatling Copter at x2 thrust climbs ~100 m in 5 s when aimed straight down: maybe a height falloff or more drag if it stops feeling like hovering
 - Limited reserve ammo and ammo pickups (magazines are in; reserve is infinite for now)
 - Fight Back win condition (knock them all out within a time? waves?) and dummies that move
