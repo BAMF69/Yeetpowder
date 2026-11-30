@@ -1,4 +1,4 @@
-# Community Level Builder: plan (draft, 2026-11-29)
+# Community Level Builder: plan (draft, 2026-11-29; re-checked against origin/main 2085dac)
 
 > Status: planned, not started. This is a Vertical-slice side track that Elaina asked for while the slice playtests wait.
 > The tier stays Vertical slice. Workshop/upload/sharing (items 2 to 4 of the original idea) are in the ROADMAP Parking lot.
@@ -14,7 +14,14 @@ inside the room handshake.
   decor, scenery, recommendedPlayers, infiniteHp, seed). `levelById(id)` builds a level from a hard-coded function, then
   adds scenery collision and post-processes pickups (it strips shotgun/health, adds a shield, rare supplies, and so on).
 - `src/core/yeet/arena.ts`: `Box {min,max,kind,drawTop?,prop?,paint?}`, `moveBody`, `rayArena`. All collision is AABBs.
-- `src/core/yeet/scenery.ts`: `SceneryPlacement {art,pos,scale,quarter,solid}` plus `sceneryBox()`.
+- `src/core/yeet/scenery.ts`: `SCENERY_ART` entries carry per-model `ColliderSpec`s; `place()`/`decor()` build a
+  `SceneryPlacement`, `sceneryBoxes(p)` returns its colliders (several per model), `sceneryTop(p)` its standing height.
+  Per-map placements live in `sceneryIndustrial/Junkyard/Island.ts`; `sceneryFor(id)` is now in `levels.ts`.
+- `Level.designedSupplies` (2026-11-26 level pass): the map declares exactly one grenade, health pack and shield;
+  `levelById` validates them (on clear ground, grenade/health > `RARE_SPAWN_CLEARANCE` from spawns) and throws
+  otherwise. Older maps still get auto-placed supplies. Party maps (8 players) always get a weapon near each spawn.
+- `Level.nav` + `botNav.ts` (`nextWaypoint`): authored ground waypoints bots route through; `botFooting.ts` checks
+  solid ground for bots. Bots on custom maps need nav points.
 - `LevelId` is a closed string union. Rooms send only `options.level` (a string id) in the `joined` message:
   `server/main.ts`, `src/game/net/peerLink.ts`, `duelLink.ts`. The client and server each rebuild the level from that id.
 - `ArenaWorld.ts` / `YeetWorld.ts` draw a `Level` (room.ts painter, props.ts, scenery batches).
@@ -42,15 +49,18 @@ LevelDoc {
   water?: { y }, infiniteHp?: bool,
   pieces: [{ kind: PieceKind, x, y, z, quarter: 0..3, size?: {x,y,z}, paint? }],
   spawns: [{ x, y, z, yaw }],                // 2..8
-  pickups: [{ weapon: WeaponId | "health", x, y, z }],
+  pickups: [{ weapon: WeaponId | "health", x, y, z }],   // must include 1 grenade, 1 health, 1 shield
+  nav: [{ x, y, z }],                        // optional bot waypoints (doorways, lane mouths), <= 24
   startWeapons: WeaponId[]
 }
 PIECE_CATALOG: kind -> { footprint/size limits, toBoxes(piece): Box[], toScenery?/toDecor?, solid }
 ```
 `docToLevel(doc): Level` is a pure function: catalog -> boxes, plus generated floor/walls from bounds, spawns ->
 spawns/spawnYaws, `id: "custom"` (extend `LevelId`), deterministic `seed` from a hash of the doc.
-Decide whether `levelById`'s pickup post-processing applies to custom levels (proposal: no, the builder places exactly
-what the author placed. Keep the shared shield-near-spawn rule only if Elaina wants it).
+Custom levels set `designedSupplies: true`: the author must place exactly one grenade, one health pack and one
+shield, and the validator enforces the same rules as `levelById` (reuse `RARE_SPAWN_CLEARANCE` and the same clear-ground
+test: extract that check from `levelById` into a shared exported function, don't copy it). Note `recommendedPlayers: 8`
+triggers the per-spawn weapon auto-fill; decide whether custom levels opt out.
 
 ## Validator (`src/core/yeet/levelDoc.ts`, unit tested)
 ```
@@ -87,6 +97,8 @@ Files to keep small: `editorWorld.ts`, `editorCamera.ts`, `editorTools.ts` (plac
 - i18n strings in `data/i18n/en.json` and `fr.json`.
 
 ## Build order (each step ends with check + test passing)
+0. Note the ROADMAP Parking-lot line "Level designer: browser editor, test-as-you-build, share by link, featured levels
+   join Quick Play": this plan is its first part (sharing/featuring stay parked).
 1. `levelDoc.ts`: types, catalog, `validateLevelDoc`, `docToLevel`, `docFromLevel`. Tests: round-trip every built-in
    level through docFromLevel -> docToLevel and compare the collision boxes; there is a golden invalid-doc list.
 2. `editorHistory` (pure) + tests.
@@ -98,8 +110,9 @@ Files to keep small: `editorWorld.ts`, `editorCamera.ts`, `editorTools.ts` (plac
 
 ## Risks / open questions for Elaina
 - Ramps: a stepped-box staircase now, or real slopes (needs slope collision in moveBody)? Proposal: steps now.
-- Should custom levels get the automatic shield/rare-supply pickups? Proposal: no.
-- Bots on custom maps: bot.ts navigation may assume the known layouts. It needs a check. Fallback: bots allowed only
-  when validator reachability passes.
+- Automatic supplies: resolved by upstream `designedSupplies` (author places them, validator checks). Open: opt custom
+  8-player levels out of the per-spawn weapon auto-fill?
+- Bots on custom maps: route with `Level.nav` + `botNav.ts`. The editor gets a nav-point tool; optionally auto-suggest
+  points at doorways. Allow bots only when reachability passes.
 - Performance: the box count limit needs measuring on the target GPU (only software rendering is verified so far).
 - Touch editing: out of scope for the prototype.

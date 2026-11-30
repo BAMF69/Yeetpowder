@@ -15,7 +15,7 @@ Context:
 
 Your task, in order:
 1. Before writing code, confirm the four open questions at the bottom of the plan with Elaina (ramps as steps,
-   no automatic pickups on custom maps, bots only when reachability passes, no touch editing). Use her answers.
+   per-spawn weapon auto-fill on 8-player custom maps, bots only when reachability passes, no touch editing). Use her answers.
 2. Build step 1 of the plan: `src/core/yeet/levelDoc.ts` (types, piece catalog, `validateLevelDoc`, `docToLevel`,
    `docFromLevel`) with Vitest tests, including a round-trip of every built-in level's collision boxes.
 3. Build step 2 (pure undo/redo history plus tests) and step 3 (EditorWorld skeleton: fly camera, grid, place/delete
