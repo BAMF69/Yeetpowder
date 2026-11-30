@@ -85,6 +85,8 @@ docs/concept/*.zip
 
 # Raw Mixamo downloads (license: use in the game, no redistribution of the files; docs/ANIMATION_GRID.md)
 assets_src/mixamo/
+# ...and anything baked from them (data/operator_moves.json sources marked local)
+public/assets/models/meshy/operator-moves-mixamo.glb
 
 # Reload comparison trial files (Arsenal 128 parts may not be redistributed as files; cut prototypes)
 assets_src/reload-trial/

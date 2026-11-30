@@ -4,6 +4,7 @@
 //           times, the data file names real clips in the baked file, and the move-direction angle the leg clips use.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-29
 // ---------------------------------------------------------------------------
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GET_UPS, getUpClipTime, getUpSeconds, LOCOMOTION, MOVE_SOURCES, pickGetUp, sourceOf, type GetUp } from "../src/core/yeet/operatorMoves";
@@ -50,6 +51,18 @@ describe("operator moves", () => {
     expect(getUpClipTime(0, 0, list)).toBe(1);
     expect(getUpClipTime(0, 0.5, list)).toBeCloseTo(2);
     expect(getUpClipTime(0, 9, list)).toBe(3);
+  });
+
+  it("local sources (Mixamo: no redistribution, public repo) are gitignored, untracked and unused by the game", () => {
+    const local = Object.entries(MOVE_SOURCES).filter(([, s]) => s.local).map(([name]) => name);
+    expect(local).toContain("mixamo");
+    const used = new Set([sourceOf(LOCOMOTION.walk), sourceOf(LOCOMOTION.run), ...GET_UPS.map(sourceOf)]);
+    for (const name of local) {
+      const file = `public/assets/models/meshy/${MOVE_SOURCES[name].out}`;
+      expect(used.has(name), `${name} clips are in play`).toBe(false);
+      expect(execFileSync("git", ["check-ignore", "-q", file]).length, `${file} is gitignored`).toBe(0);
+      expect(execFileSync("git", ["ls-files", file]).toString().trim(), `${file} is committed`).toBe("");
+    }
   });
 
   it("every get-up and leg clip in data/operator_moves.json is in its source's baked file, trimmed sensibly", () => {

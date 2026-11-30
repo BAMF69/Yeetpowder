@@ -30,7 +30,12 @@ export interface GetUp {
 }
 
 export interface LocoClip { clip: string; speed: number; src?: string }
-export interface MoveSource { file: string; out: string }
+export interface MoveSource {
+  file: string;
+  out: string;
+  /** Its baked file is gitignored, never committed (Mixamo's license; the repo is public): lab only for now. */
+  local?: boolean;
+}
 
 export const MOVE_SOURCES: Readonly<Record<string, MoveSource>> = moves.sources;
 export const DEFAULT_SOURCE = "meshy";

@@ -4,7 +4,7 @@
 // Purpose : Copies the operator clips the game plays (data/operator_moves.json: the leg clips and the get-ups) out of
 //           the local exports in Yeetpowder/animations into small files the game ships, one per source (sources:
 //           the Meshy export -> operator-moves.glb, the Mixamo clips from tools/blender/mixamo_to_glb.py ->
-//           operator-moves-mixamo.glb) in public/assets/models/meshy/. No mesh, no textures: the source's skeleton
+//           operator-moves-mixamo.glb, gitignored: never commit it) in public/assets/models/meshy/. No mesh, no textures: the source's skeleton
 //           (kept as a skin with no mesh, so GLTFLoader still makes Bones; Mixamo's keeps its finger bones) and
 //           the clips that source gives.
 // Usage   : node tools/bake_operator_moves.mjs            # write the file

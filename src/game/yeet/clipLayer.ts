@@ -14,7 +14,7 @@
 //           each frame, after skin.update():  layer.update(input, dt)
 //           layer.bodyWeight: how much of the whole body the get-up has (operative.ts hides the gun above 0.3)
 // Notes   : The clips load once per page per source (data/operator_moves.json sources: the Meshy clips in
-//           assets/models/meshy/operator-moves.glb, the Mixamo ones in operator-moves-mixamo.glb; baked by
+//           assets/models/meshy/operator-moves.glb, Mixamo ones (lab only, never committed) in operator-moves-mixamo.glb; baked by
 //           tools/bake_operator_moves.mjs). Each source has its own rig, so each gets its own hidden skeleton, mixer
 //           and retarget onto the skin. Until a source loads, or if it fails, its clips do nothing and the code pose
 //           shows. Clip times are set by

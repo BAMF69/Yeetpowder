@@ -90,9 +90,9 @@
 
 - Fonts under the SIL Open Font License 1.1 (see src/shell/fonts/OFL-*.txt) (license: SIL Open Font License 1.1; source: Google Fonts (fonts.gstatic.com), licence texts from github.com/google/fonts ofl/<name>/OFL.txt, fetched 2026-11-28)
 
-## Mixamo body clips (crouch to standing)
+## Mixamo body clips (RETIRED 2026-11-29: removed from the repo and its history; the license forbids redistributing the files and the repo is public)
 
-- none required (license: Adobe General Terms of Use and the Mixamo FAQ: royalty-free use of characters and animations in personal and commercial projects including games; the animation files themselves may not be redistributed or sold on their own; source: https://www.mixamo.com (Pro Melee Axe Pack, downloaded by Elaina 2026-11-29); modified)
+- none required (license: Adobe General Terms of Use and the Mixamo FAQ: royalty-free use in games when embedded in the product; no free distribution of raw or modified character or animation files; source: https://www.mixamo.com (Pro Melee Axe Pack, downloaded by Elaina 2026-11-29); modified)
 
 ## Operator body clips (walk, run, 7 get-ups)
 

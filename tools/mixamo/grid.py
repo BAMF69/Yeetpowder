@@ -190,8 +190,10 @@ def render_doc(grid: dict, events: set[str]) -> str:
         "",
         "Mixamo's license lets you use the animations in a game, including a commercial one. It does not let you",
         "redistribute the raw files on their own, and this repo is public and GPL-3.0. So the plan is to keep the",
-        "FBX files local and ship the clips only baked into the game's own model files, with the Mixamo clips",
-        "listed in `docs/ASSET_LOG.md` and excluded from the GPL like the other third-party art.",
+        "FBX files local and never commit anything made from them, not even a trimmed bake (retargeted or",
+        "trimmed clips still count as Mixamo files). The Animation Lab previews them from the local export;",
+        "the game uses none until a local-only release build can pack them in, with Meshy clips as the",
+        "fallback for builds made from the public repo.",
         "",
     ]
     return "\n".join(L)

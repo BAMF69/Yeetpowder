@@ -4,7 +4,7 @@
 
 ## Assets by license
 
-- **Adobe General Terms of Use and the Mixamo FAQ: royalty-free use of characters and animations in personal and commercial projects including games; the animation files themselves may not be redistributed or sold on their own**: A-0029 (public/assets/models/meshy/operator-moves-mixamo.glb (raw FBX downloads kept local in Yeetpowder/animations/mixamo, converted to Yeetpowder/animations/mixamo_clips.glb by tools/blender/mixamo_to_glb.py))
+- **Adobe General Terms of Use and the Mixamo FAQ: royalty-free use in games when embedded in the product; no free distribution of raw or modified character or animation files**: A-0029 (none (was public/assets/models/meshy/operator-moves-mixamo.glb; now gitignored. Raw FBX downloads kept local in Yeetpowder/animations/mixamo))
 - **AI-generated reference; no third-party model license granted or assumed**: A-0003 (assets_src/experiments/operative_01/front-v1.png)
 - **CC BY 4.0; docs/licenses/vinish-CC-BY-4.0.txt**: A-0016 (public/assets/vfx/vinish/), A-0017 (public/assets/audio/sfx/vinish/), A-0019 (public/assets/models/scenery/vinish/)
 - **CC0 1.0 (13 models; docs/licenses/CC0-1.0.txt); CC BY 4.0 for the container (docs/licenses/vinish-CC-BY-4.0.txt)**: A-0026 (public/assets/models/scenery/community/; originals assets_src/approved-art/scenery/)
