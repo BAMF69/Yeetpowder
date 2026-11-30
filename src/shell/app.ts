@@ -174,6 +174,11 @@ export class Shell {
   plantedCrash = false;
   /** Set by a game with touch controls: opens its touch options (Settings > Controls shows a row for it). */
   touchSettings: (() => void) | null = null;
+  /**
+   * The landing page's warm start (src/game/warmStart.ts, set by main.ts: the shell imports no three): loads and
+   * watches a Quick Play match behind the title; the title's first press drops in. Null: the title opens the menu.
+   */
+  warm: { start(): void; canDropIn(): boolean; dropIn(waiting: () => void, fallback: () => void): void; cancel(): void } | null = null;
   readonly checks = { screens: 0, labels: 0, failures: [] as string[] };
   /** The open settings screen's Display staging (#308): pending changes and the keep-or-revert confirm. */
   staging: DisplayStaging | null = null;
@@ -263,16 +268,21 @@ export class Shell {
     ready.then(() => {
       this.reset(screens.title(this));
       Log.info("core", `BOOT_OK ${GAME_NAME}`);
+      if (!this.drive) this.warm?.start(); // deep links and drives are refused inside (warmStart.ts warmWanted)
       if (this.drive) {
         runDrive(this, this.drive).catch((err: unknown) => Log.error("drive", `DRIVE_ABORT ${this.drive}: ${err instanceof Error ? err.message : String(err)}`));
       } else if (this.params.has("quick")) {
-        this.push(screens.partyScreen(this, "quick"));
+        this.push(screens.iconMenus.quickScreen(this));
       } else if (this.params.has("online") && this.params.has("room")) {
-        this.push(screens.partyScreen(this, this.params.has("spectate") ? "spectate" : "join"));
+        this.push(screens.iconMenus.joinScreen(this, this.params.has("spectate")));
+      } else if (this.params.has("pad") || (this.params.has("tv") && this.params.has("o"))) {
+        this.startGame("main"); // a phone joining a TV (?pad=CODE), or a cast TV page (?tv&o=...): ADR 0010
+      } else if (this.params.has("tv")) {
+        this.push(screens.iconMenus.roomSetup(this, "tv")); // a TV or laptop browser: set up the room with the remote
       } else if (this.params.has("couch") && !this.params.has("play")) {
-        this.push(screens.partyScreen(this, "couch"));
+        this.push(screens.iconMenus.couchHub(this));
       } else if (this.params.has("make-room")) {
-        this.push(screens.partyScreen(this, "create"));
+        this.push(screens.iconMenus.roomSetup(this, "create"));
       } else if (this.params.has("play")) {
         this.startGame("main"); // ?play: straight into the play world (quick iteration, smoke screenshots of play)
       }

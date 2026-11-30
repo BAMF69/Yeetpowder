@@ -6,7 +6,7 @@
 //           volume sliders; and the match music (data/music.json, tools/audio/yeet_music.py) through the kit's
 //           MusicPlayer on the music bus, so the music slider and dialogue ducking apply to it.
 // Usage   : const snd = new YeetSound(); await snd.load(progress) in the world's load(); snd.resume() from a click;
-//           snd.play("boom"); each frame snd.update(shell.settings.audio); snd.dispose() when the world closes.
+//           snd.play("boom") (also plays its layers from data/audio_layers.json); each frame snd.update(shell.settings.audio); snd.dispose() when the world closes.
 //           The music starts with the first resume() (a click) and loops.
 // Notes   : Browsers keep audio suspended until a click or key press, so nothing plays before the first click
 //           (plays while suspended are dropped, not queued: they would all fire at once on the click).
@@ -15,9 +15,11 @@
 //           the player is given the context's rate: bar points come from the tempo and are right at any rate.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { inBatches, withRetry } from "./assetFetch";
 import eventsJson from "../../../data/audio_events.json";
 import type { AudioSliders } from "../../core/audioAccess";
 import { Log } from "../../core/log";
+import layersJson from "../../../data/audio_layers.json";
 import musicJson from "../../../data/music.json";
 import type { MusicFile } from "../../core/musicDirector";
 import { AudioPlayer, type EventsFile } from "../../shell/audioPlayer";
@@ -26,7 +28,48 @@ import { shell } from "../../shell/app";
 
 const EVENTS = eventsJson as unknown as EventsFile;
 const MUSIC = musicJson as unknown as MusicFile;
+/** Events that play together (data/audio_layers.json): the real gunshots under the cartoon shots (A-0027). */
+const LAYERS: Record<string, readonly string[]> = layersJson.layers;
 const AUDIO_ROOT = "assets/audio/"; // relative: works under itch.io and GitHub Pages subfolders
+
+/** Every file decoded once per page (AudioBuffers are not tied to a context): the landing page's warm start
+ *  (warmStart.ts) decodes them before any world exists, and each world's own AudioContext reuses them. */
+let decoded: Promise<Record<string, AudioBuffer>> | null = null;
+/** Fetches and decodes every sound file once (a suspended context decodes before any key press). */
+export function preloadSounds(progress: (v: number) => void = () => {}): Promise<Record<string, AudioBuffer>> {
+  if (decoded) { void decoded.then(() => progress(1), () => {}); return decoded; }
+  const musicFiles = Object.values(MUSIC.tracks).flatMap((t) => Object.values(t.stems));
+  const files = [...new Set([...Object.values(EVENTS.events).flatMap((e) => e.files), ...musicFiles])];
+  const work = (async () => {
+    const decoder = new AudioContext({ latencyHint: 0 });
+    void decoder.suspend().catch(() => {}); // it never plays: only decodes
+    const buffers: Record<string, AudioBuffer> = {};
+    let done = 0;
+    try {
+      // six at a time, three tries each; a sound that still fails is silence, not a crash (playtest 2026-11-29:
+      // downloads failed on a phone over GitHub Pages and one missing file stopped the whole game)
+      await inBatches(files, 6, async (f) => {
+        try {
+          buffers[f] = await withRetry(async () => {
+            const res = await fetch(AUDIO_ROOT + f);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return decoder.decodeAudioData(await res.arrayBuffer());
+          });
+        } catch (err) {
+          Log.warn("audio", `sound ${AUDIO_ROOT + f} did not load, it stays silent (${String(err)})`);
+          buffers[f] = decoder.createBuffer(1, Math.max(1, Math.round(decoder.sampleRate * 0.05)), decoder.sampleRate);
+        }
+        progress(++done / files.length);
+      });
+    } finally {
+      void decoder.close().catch(() => {});
+    }
+    return buffers;
+  })();
+  decoded = work;
+  work.catch(() => { if (decoded === work) decoded = null; }); // a failed load is tried again by the next world
+  return work;
+}
 /** A sound's caption ("[BOOM]") shows at most this often (s): a Gatling burst would flood the bar otherwise. */
 const CAPTION_EVERY = 1.2;
 
@@ -48,19 +91,11 @@ export class YeetSound {
       return;
     }
     const ctx = this.ctx;
-    const musicFiles = Object.values(MUSIC.tracks).flatMap((t) => Object.values(t.stems));
-    const files = [...new Set([...Object.values(EVENTS.events).flatMap((e) => e.files), ...musicFiles])];
-    const buffers: Record<string, AudioBuffer> = {};
-    let done = 0;
-    await Promise.all(files.map(async (f) => {
-      const res = await fetch(AUDIO_ROOT + f);
-      if (!res.ok) throw new Error(`sound ${AUDIO_ROOT + f}: HTTP ${res.status}`);
-      buffers[f] = await ctx.decodeAudioData(await res.arrayBuffer());
-      progress(++done / files.length);
-    }));
+    const buffers = await preloadSounds(progress);
+    if (this.ctx !== ctx) return; // disposed while loading
     this.player = new AudioPlayer(ctx, EVENTS, buffers);
     this.music = new MusicPlayer(ctx, { ...MUSIC, sample_rate: ctx.sampleRate }, buffers, this.player.bus("music"));
-    Log.info("audio", `${files.length} sound files loaded, ${Object.keys(EVENTS.events).length} events`);
+    Log.info("audio", `${Object.keys(buffers).length} sound files loaded, ${Object.keys(EVENTS.events).length} events`);
   }
 
   /** Call from a click or key press: browsers only start audio after one. */
@@ -86,6 +121,7 @@ export class YeetSound {
   play(name: string): void {
     if (!this.player || this.ctx?.state !== "running") return;
     this.player.play(name);
+    for (const layer of LAYERS[name] ?? []) this.player.play(layer); // no caption: the key's caption covers it
     // sound captions (Settings: access.captions_sfx, off by default; SOP-20), throttled per sound
     const now = performance.now();
     if (now - (this.captionAt.get(name) ?? -1e9) >= CAPTION_EVERY * 1000) {

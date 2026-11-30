@@ -8,15 +8,44 @@ import { quickOptions, type RoomOptions } from "../../net/roomOptions";
 import { TUNING } from "../../core/yeet/tuning";
 import { shell } from "../../shell/app";
 import { localProfile } from "../playerProfile";
+import { Log } from "../../core/log";
+import type { PlayerProfile } from "../../net/profile";
 
 export class PartySession {
   round = 1;
+  /** Opened by the landing page's warm start: the spectator world shows the join screen (respawnScreen.ts). */
+  dropIn = false;
   private keepForReload = false;
   latest: Snapshot | null = null;
   private listener: ((message: ServerMsg) => void) | null = null;
-  constructor(readonly transport: Transport, readonly slot: number, readonly code: string,
+  /** A claim is on its way (the drop-in's SPAWN): the answer is "joined" with a seat, or "error". */
+  private claiming: ((ok: boolean, reason: string) => void) | null = null;
+  constructor(readonly transport: Transport, public slot: number, readonly code: string,
     public options: RoomOptions, readonly offline = false) {}
+  /** Watching without a seat (slot -1): the landing page's drop-in, or Spectate a Room. */
+  get watching(): boolean { return this.slot < 0; }
+  /**
+   * A watcher takes a seat in the room it watches. On "joined" the session reloads the world as a player (YeetWorld,
+   * the same hand-over as a new round); `done(false, reason)` when the room refuses (full).
+   */
+  claim(profile: PlayerProfile, done: (ok: boolean, reason: string) => void): void {
+    if (!this.watching || this.claiming) return;
+    this.claiming = done;
+    this.transport.send({ t: "claim", profile });
+    Log.info("net", `CLAIM_SENT ${this.code}`);
+  }
   receive(message: ServerMsg): void {
+    if (this.claiming && (message.t === "joined" || message.t === "error")) {
+      const done = this.claiming;
+      this.claiming = null;
+      if (message.t === "error" || message.slot < 0) { done(false, message.t === "error" ? message.reason : "No seat"); return; }
+      this.slot = message.slot;
+      if (message.options) this.options = { ...message.options };
+      Log.info("net", `CLAIMED ${this.code} slot=${this.slot}`);
+      done(true, "");
+      if (this.listener) { this.keepForReload = true; prepareParty(this); shell.worldOption = this.options.level; shell.startGame("main"); }
+      return;
+    }
     if (message.t === "round") {
       this.round = message.round;
       this.options = { ...message.options }; this.latest = null;
@@ -47,14 +76,14 @@ class LocalParty implements Transport {
   rtt = 0;
   failReason = "";
   readonly room: Room;
-  readonly slot: number;
   private readonly timer: number;
   private last = performance.now();
   private accumulator = 0;
   private announcedRound = 1;
   onMessage: (message: ServerMsg) => void = () => {};
-  constructor(options = quickOptions()) {
-    this.room = new Room("LOCAL", options); this.slot = this.room.join(localProfile());
+  slot: number;
+  constructor(options = quickOptions(), spectate = false) {
+    this.room = new Room("LOCAL", options); this.slot = spectate ? -1 : this.room.join(localProfile());
     this.timer = window.setInterval(() => {
       const now = performance.now();
       this.accumulator = Math.min(0.25, this.accumulator + (now - this.last) / 1000); this.last = now;
@@ -66,14 +95,23 @@ class LocalParty implements Transport {
       }
     }, 8);
   }
-  send(msg: ClientMsg): void { if (msg.t === "rematch") this.room.restart(this.slot); if (msg.t === "next") this.room.nextRound(this.slot); }
-  queue(input: NetInput): void { this.room.push(this.slot, [input]); }
+  send(msg: ClientMsg): void {
+    if (msg.t === "rematch") this.room.restart(this.slot);
+    if (msg.t === "next") this.room.nextRound(this.slot);
+    if (msg.t === "profile") this.room.setProfile(this.slot, msg.profile);
+    if (msg.t === "claim" && this.slot < 0) {
+      this.slot = this.room.join(msg.profile ?? localProfile());
+      this.onMessage(this.slot < 0 ? { t: "error", reason: "That room is full." }
+        : { t: "joined", code: "LOCAL", slot: this.slot, level: this.room.options.level, options: { ...this.room.options } });
+    }
+  }
+  queue(input: NetInput): void { if (this.slot >= 0) this.room.push(this.slot, [input]); }
   flush(): void {}
   close(): void { window.clearInterval(this.timer); }
 }
 
-export function localParty(options = quickOptions()): PartySession {
-  const transport = new LocalParty(options);
+export function localParty(options = quickOptions(), spectate = false): PartySession {
+  const transport = new LocalParty(options, spectate);
   const session = new PartySession(transport, transport.slot, "LOCAL", transport.room.options, true);
   transport.onMessage = (m) => session.receive(m);
   session.receive(transport.room.snapshot(false));
@@ -118,6 +156,32 @@ function connect(factory: (receive: (message: ServerMsg) => void) => Transport,
   });
 }
 
+/** The room this browser hosts for PLAY when no match server answers: Quick Play's own rules, joined by code or QR. */
+export function quickHostRequest(profile?: PlayerProfile, spectate = false): ClientMsg {
+  return { t: "create", options: quickOptions(), ...(profile ? { profile } : {}), ...(spectate ? { spectate } : {}) };
+}
+
+/**
+ * Watch a Quick Play match without a seat (the landing page's warm start, warmStart.ts): the match server's Quick
+ * Play when one answers, else a Quick Play room this browser hosts and watches (friends can still join it by code),
+ * else an offline one. claim() seats you later.
+ */
+export async function watchQuick(signal: AbortSignal, offline = false): Promise<PartySession> {
+  if (offline) return localParty(quickOptions(), true);
+  try {
+    return await connect((receive) => new NetClient(partySocketUrl(), 0, receive), { t: "quick", spectate: true }, signal, 5000);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    try {
+      return await connect((receive) => new PeerHost(receive), quickHostRequest(localProfile(), true), signal, 12000);
+    } catch (hostError) {
+      if (signal.aborted) throw hostError;
+      Log.warn("net", `WATCH_HOST_FAILED ${hostError instanceof Error ? hostError.message : String(hostError)}: offline room`);
+      return localParty(quickOptions(), true);
+    }
+  }
+}
+
 export async function connectParty(request: ClientMsg, signal: AbortSignal, offline = false): Promise<PartySession> {
   if (request.t === "create" || request.t === "quick" || request.t === "join") request = { ...request, profile: localProfile() };
   if (offline && request.t === "quick") return localParty();
@@ -126,7 +190,18 @@ export async function connectParty(request: ClientMsg, signal: AbortSignal, offl
       request.t === "quick" ? 5000 : 15000);
   } catch (error) {
     if (signal.aborted) throw error;
-    if (request.t === "quick") return localParty();
+    // No match server (a static build, e.g. GitHub Pages): PLAY still goes online. This browser hosts a Quick Play
+    // room (eight seats, bots fill, maps rotate) that friends join by its code or QR; offline only if that fails too.
+    // Tablet playtest 2026-11-28: "it should be online and have a join code and qr".
+    if (request.t === "quick") {
+      try {
+        return await connect((receive) => new PeerHost(receive), quickHostRequest(request.profile), signal, 12000);
+      } catch (hostError) {
+        if (signal.aborted) throw hostError;
+        Log.warn("net", `QUICK_HOST_FAILED ${hostError instanceof Error ? hostError.message : String(hostError)}: offline room`);
+        return localParty();
+      }
+    }
     if (error instanceof RoomResponseError && !(request.t === "join" && error.message.startsWith("No room"))) throw error;
     // Invite-only rooms also retain the existing browser-hosted connection when no room server is available.
     if (request.t === "create" && request.options?.visibility !== "public")

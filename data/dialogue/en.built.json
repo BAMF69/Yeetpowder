@@ -599,6 +599,12 @@
    "min_s": 1.0,
    "directional": false
   },
+  "heal_done": {
+   "text": "[healed]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
   "kaboom": {
    "text": "[KABOOM]",
    "priority": 30,
@@ -618,6 +624,30 @@
    "directional": false
   },
   "loaded": {
+   "text": "[reloaded]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "loaded_copter": {
+   "text": "[reloaded]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "loaded_revolver": {
+   "text": "[reloaded]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "loaded_shotgun": {
+   "text": "[reloaded]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "loaded_sniper": {
    "text": "[reloaded]",
    "priority": 30,
    "min_s": 1.0,
@@ -654,6 +684,30 @@
    "directional": false
   },
   "reload": {
+   "text": "[reloading]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "reload_copter": {
+   "text": "[reloading]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "reload_revolver": {
+   "text": "[reloading]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "reload_shotgun": {
+   "text": "[reloading]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "reload_sniper": {
    "text": "[reloading]",
    "priority": 30,
    "min_s": 1.0,

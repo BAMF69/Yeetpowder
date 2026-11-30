@@ -2,7 +2,7 @@
 // meshyArt.ts
 // Purpose : Approved Meshy weapons and equipment in release and development builds, plus the original Tactical
 //           operative. The sniper scythe is Reaper's Kick and the katana
-//           gunblade as the Six-Shot Sakura, the Rocket Axe (first person and third person), and the rigged tactical character as the operative (your body in third person, duel
+//           gunblade as the Six-Shot Sakura, the Kaboomerax (first person and third person), and the rigged tactical character as the operative (your body in third person, duel
 //           opponents and bots; operativeSkin.ts drives its bones from the code figure's poses). Loaded during the world's loading screen; until then, or if a file fails, the code-built
 //           models stay (gunModels.ts), so nothing depends on the art being there.
 // Usage   : await loadMeshyArt(progress)   in a world's load(); then vm.rebuildGun("reaper") for guns already built
@@ -157,9 +157,20 @@ function previewShotgun(candidate: string): WeaponArt {
   return { url: "assets_src/runtime-preview/weapons/" + candidate + ".glb", fit: 0.58, grip: [0.38, -0.035, 0], fore: [-0.26, 0.075, 0], muzzle: [-1, 0.16, 0] };
 }
 
+/** One load per page and setting: the landing page's warm start (warmStart.ts) and every world share it. */
+let artLoad: { key: string; done: Promise<void> } | null = null;
+
 /** Loads the art and registers it with gunModels (a failure logs a warning: the code models stay). */
-export async function loadMeshyArt(progress: (v: number) => void = () => {}, skip = false, preview: string | null = null): Promise<void> {
+export function loadMeshyArt(progress: (v: number) => void = () => {}, skip = false, preview: string | null = null): Promise<void> {
   enableOperatorArt(!skip);
+  const key = `${skip}|${preview ?? ""}`;
+  if (artLoad?.key === key) { void artLoad.done.then(() => progress(1)); return artLoad.done; }
+  const done = loadArtOnce(progress, skip, preview);
+  artLoad = { key, done };
+  return done;
+}
+
+async function loadArtOnce(progress: (v: number) => void, skip: boolean, preview: string | null): Promise<void> {
   if (skip) {
     Log.info("art", "?noart: code-built models");
     progress(1);
@@ -194,7 +205,7 @@ export async function loadMeshyArt(progress: (v: number) => void = () => {}, ski
     try {
       rocketPreview = (await loader.loadAsync(RUNTIME_WEAPON_ROOT + "at-2x-rocket.glb")).scene;
       rocketPreview.rotation.y = -Math.PI / 2;
-      rocketPreview.scale.setScalar(0.5);
+      rocketPreview.scale.setScalar(0.8); // playtest 2026-11-29: at 0.5 the exhaust hid it (1.1 m long now)
     } catch (err) {
       Log.warn("art", `AT-2X rocket did not load, the code-built one stays (${String(err)})`);
     }

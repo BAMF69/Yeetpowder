@@ -22,9 +22,15 @@ import { YeetWorld } from "./game/YeetWorld";
 import { JuiceWorld } from "./game/JuiceWorld";
 import { ThreeHost } from "./game/threeHost";
 import { ArenaWorld } from "./game/ArenaWorld";
-import { takeCouch } from "./game/couchSetup";
+import { takeCouch, takeTv } from "./game/couchSetup";
+import { PadWorld, hasPad, takePad } from "./game/PadWorld";
+import { decodeTvOptions } from "./net/tvCouch";
 import { peekParty, takeParty } from "./game/net/partySession";
 import { roomOptions } from "./net/roomOptions";
+import { AdaptiveScale, pickQuality, renderBudget } from "./core/quality";
+import { Log } from "./core/log";
+import { mountFullscreenButton } from "./game/fullscreen";
+import { cancelWarm, canDropIn, dropIn, startWarm } from "./game/warmStart";
 
 // ?shadercheck=1 (python tools/dev.py smoke --shaders): render every kit shader recipe for the golden-image check
 if (new URLSearchParams(location.search).has("shadercheck")) {
@@ -32,16 +38,23 @@ if (new URLSearchParams(location.search).has("shadercheck")) {
 }
 
 const host = document.getElementById("game")!;
+// How hard to work the GPU (core/quality.ts): tablets and small machines start Low; ?quality=high|low overrides
+// (tablet playtest 2026-11-28: "slow and choppy" on an old tablet).
+const nav = navigator as Navigator & { deviceMemory?: number };
+const quality = pickQuality({ dpr: window.devicePixelRatio || 1, cores: nav.hardwareConcurrency || 4, memoryGb: nav.deviceMemory,
+  touch: matchMedia("(pointer: coarse)").matches }, new URLSearchParams(location.search).get("quality"));
+renderBudget.tier = quality.tier; renderBudget.lowDetail = quality.tier === "low";
+Log.info("render", `QUALITY ${quality.tier} ratio=${quality.pixelRatio} antialias=${quality.antialias} shadows=${quality.shadows}`);
 let renderer: THREE.WebGLRenderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer = new THREE.WebGLRenderer({ antialias: quality.antialias });
 } catch (err) {
   host.textContent = "This game needs WebGL, which this browser or machine does not provide.";
   throw new Error(`WebGL renderer could not start: ${String(err)}`);
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(host.clientWidth, host.clientHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = quality.shadows;
 host.appendChild(renderer.domElement);
 
 const aspect = host.clientWidth / Math.max(host.clientHeight, 1);
@@ -51,6 +64,10 @@ export const game = new ThreeHost(
   { main: (a) => {
     const couch = takeCouch();
     if (couch) return new ArenaWorld(a, couch);
+    const tv = takeTv();
+    if (tv) return new ArenaWorld(a, tv);
+    if (hasPad()) return new PadWorld(takePad()); // a phone as a TV controller (?pad=CODE, ADR 0010)
+    if (shell.params.has("tv") && shell.params.has("o")) return new ArenaWorld(a, { tv: true, options: decodeTvOptions(shell.params.get("o")) });
     if (peekParty()?.slot === -1) return new ArenaWorld(a, takeParty()!);
     if (shell.params.has("couch")) return new ArenaWorld(a, { options: roomOptions({ level: "coliseum" }),
       players: Math.max(2, Math.min(4, Number(shell.params.get("couch")) || 2)), keyboard: true });
@@ -58,7 +75,12 @@ export const game = new ThreeHost(
   }, juice: (a) => new JuiceWorld(a) },
   (err) => shell.crash(err),
 );
+// adaptive resolution while playing; never under Playwright (smoke screenshots compare at fixed sizes)
+if (!navigator.webdriver) game.scaler = new AdaptiveScale(quality.pixelRatio);
 window.addEventListener("resize", () => game.resize(host.clientWidth, host.clientHeight));
 // smoke (an automated browser) loads every Dotwork manifest first: a missing image or broken asset fails the boot
-game.onFirstFrame = () => void dotworkCheck().finally(() => shell.start(game));
+// the landing page's warm start: load and watch a Quick Play match behind the title (src/game/warmStart.ts)
+mountFullscreenButton(() => !!shell.top?.gameplay, shell.params.has("touch"));
+shell.warm = { start: () => startWarm(shell), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
+game.onFirstFrame = () => void dotworkCheck().finally(() => { shell.start(game); document.body.classList.add("yp-started"); });
 game.run();

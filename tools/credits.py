@@ -178,7 +178,9 @@ def licenses_md(rows, root):
         lines.append(f"- **{lic}**: {ids}")
     lines.append("")
     folder = root / LICENSES
-    texts = sorted(p for p in folder.rglob("*") if p.is_file()) if folder.is_dir() else []
+    # case-blind order on every OS: Windows paths sort that way and POSIX ones do not, so a file written on Windows
+    # failed the Linux CI's --check (CC0-1.0.txt moved ahead of art-preview-NOTICE.txt)
+    texts = sorted((p for p in folder.rglob("*") if p.is_file()), key=lambda p: p.relative_to(folder).as_posix().lower()) if folder.is_dir() else []
     if texts:
         lines += ["## License texts", ""]
         for p in texts:

@@ -65,6 +65,9 @@ damage. Aiming holsters the pistol and uses both hands/viewport, preventing all 
 still halved. Rear damage is unprotected. Keyboard V, touch HEAL and gamepad D-pad Up use a health charge.
 Grenades have an 8 m blast radius, longer aimed throws and a trajectory/blast guide; shotgun spread is 0.15 rad.
 Sharks visibly approach for 2 s before consuming a victim. Respawns are seeded, varied and avoid occupied points.
+After a knockout the respawn screen lets you choose when to come back: SPAWN unlocks after 10 s and you return
+automatically at 30 s; meanwhile you can switch operator and rename (any time, online too). Menus are icon-first,
+six choices at most per screen (ADR 0008, Elaina 2026-11-26).
 
 The Yeet Coliseum adds an open-air circular arena, 104 m across, with three concentric raised perimeter rings,
 four stairways, eight spawns and distributed weapon pickups. Couch Mode supports 2–4 local split-screen players,
@@ -97,7 +100,7 @@ Make a Room selects map, 2–8 combatants, public/private visibility and bot fil
 | Run-and-gun tumble | A shot fired while moving may knock you into a tumble (no control; the camera pops out to third person to watch). Chance grows with speed and recoil, halves when aimed; the copter never tumbles you (Elaina's call) *(playtest 3)* | yes |
 | Levels | Shark Island, Industrial Yard and Junkyard (first builds 2026-11-24, placeholder props: water knockouts, exploding vehicles, car stacks); Sandbox (the open test room, every gun), Fight Back (dummies shoot back; start with Pea Pistol + Boomstick; Spin Doctor on the ground; Gatling Copter on an 11 m tower only a Boomstick launch reaches) *(playtest 3)* and the Duel room (30 x 30 m, two spawns, Gatling and gunblade pickups) | yes |
 | Wall bonk | Impact above a speed threshold stuns ~0.5 s with a splat; no damage unless "Hard Walls" | yes |
-| Weapons | Per-gun recoil force, spin, damage, fire mode; map pickups, spawn with pistol; explosives since 2026-11-24: Rocket Launcher, Grenades and the Rocket Axe gunblade (projectiles, blasts, rocket jumps) | 3 standard guns + the Gatling Copter as one rare pickup (Elaina) |
+| Weapons | Per-gun recoil force, spin, damage, fire mode; map pickups, spawn with pistol; explosives since 2026-11-24: Rocket Launcher, Grenades and the Kaboomerax gunblade (projectiles, blasts, rocket jumps) | 3 standard guns + the Gatling Copter as one rare pickup (Elaina) |
 | Hit knockback | Being shot pushes you too | yes |
 | Health and damage | Cartoon damage, respawn | yes |
 | Ragdoll-lite | Tumble/flail animation over a physics capsule; full ragdoll only on death (client-side) | yes |

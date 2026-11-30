@@ -100,8 +100,14 @@ export const TUNING = {
     spinDamping: 3.2,
     maxPitch: 1.55,
     hp: 100,
-    /** Seconds from being knocked out to respawning (Fight Back). */
+    /** Seconds the knockout tumble lasts (the third-person camera watches you fly). */
     respawnDelay: 2.2,
+    /** Seconds after a knockout before the respawn screen's SPAWN works (Elaina, 2026-11-26). Bots spawn then. */
+    respawnUnlock: 10,
+    /** Seconds after a knockout before move left/right switches operator on the respawn screen. */
+    respawnOpGrace: 1.5,
+    /** Seconds after a knockout when you respawn anyway, if you never pressed SPAWN. */
+    respawnAuto: 30,
   },
 
   bonk: {
@@ -110,6 +116,13 @@ export const TUNING = {
     stun: 0.5,
     /** Fraction of the into-wall speed kept as a bounce. */
     bounce: 0.25,
+    /**
+     * A bonk hurts (tablet playtest 2026-11-28): `damage` hp, plus `damagePerSpeed` per m/s of impact above `speed`,
+     * at most `damageMax`. A knockout from a bonk goes to whoever launched you lately (the water's credit window).
+     */
+    damage: 7, // playtest 2026-11-29: all three -30 % (10, 1.5, 40)
+    damagePerSpeed: 1.05,
+    damageMax: 28,
     trauma: 0.6,
   },
 
@@ -227,7 +240,7 @@ export const TUNING = {
     // the third gunblade (TUNING.axe): from the hip the nozzle points at your feet (the rocket launches you up);
     // aimed it is held like a bazooka (the rocket goes forward, the kick throws you back like the Boomstick)
     axe: {
-      name: "Rocket Axe", auto: false, cooldown: 0.8, recoil: 28, airRecoil: 2, airTwist: 2, airLiftCap: 999,
+      name: "Kaboomerax", auto: false, cooldown: 0.8, recoil: 28, airRecoil: 2, airTwist: 2, airLiftCap: 999,
       // the rocket: reload after each shot; its grenade launcher is TUNING.axe.grenadeMag
       mag: 1, reload: 1.6, twist: 0, aimedTwist: 0, hop: 0, damage: 0, pellets: 0,
       spread: 0, knockback: 0, range: 0, trauma: 0.45, projectile: "rocket",
@@ -250,7 +263,7 @@ export const TUNING = {
   },
 
   /**
-   * Rocket Axe (Elaina, playtest 2026-11-24): hip fire points the nozzle at your feet: the rocket goes straight down
+   * Kaboomerax (Elaina, playtest 2026-11-24): hip fire points the nozzle at your feet: the rocket goes straight down
    * and you get `hipRecoil` m/s up (x the weapon's airRecoil in the air) on top of its blast; aimed, the rocket goes
    * forward and the weapon's `recoil` throws you back. F is a heavy cleave. Hold F and fire for the grenade slash: a
    * cleave, a leap forward (`leap` m/s, `leapUp` up) in a front flip, a grenade fired out behind you at
@@ -323,6 +336,11 @@ export const TUNING = {
   supplies: { weaponRespawn: 6, grenadeRespawn: 45, healthRespawn: 60, healthUses: 3, applyTime: 3, healCooldown: 10 },
   shield: { hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0 },
   shark: { approach: 2 },
+  /**
+   * Ring Out (infinite hp, Elaina 2026-11-27): damage you take adds up as a percentage instead, and every hit and
+   * blast throws you `perDamage` x that much harder (100% = twice the knockback). Back to 0 when you are knocked out.
+   */
+  ringOut: { perDamage: 0.01 },
 
   /** Right-click aim: field of view per gun (degrees; hip fire is 75) and how fast the zoom moves (s). */
   aim: {
@@ -330,7 +348,8 @@ export const TUNING = {
     /** Screens narrower than this (width / height) widen the view so the sides stay in sight (view.ts). 4:3 keeps
      *  every landscape phone and tablet as it was; a phone held upright sees what a 4:3 screen sees. */
     minAspect: 4 / 3,
-    fov: { pistol: 55, shotgun: 60, sniper: 18, copter: 62, reaper: 30, sakura: 60, rocket: 55, grenade: 62, axe: 60, shield: 65 } satisfies Record<WeaponId, number>,
+    fov: { pistol: 55, shotgun: 60, sniper: 18, copter: 62, reaper: 30, sakura: 60, rocket: 24, grenade: 62, axe: 60, shield: 65 } satisfies Record<WeaponId, number>,
+    // rocket 55 -> 24 (playtest 2026-11-29): aimed, the launcher looks through a zoomed digital sight
     time: 0.12,
     /**
      * Aimed fire (playtest 3: physics, not a weaker gun): the gun is centred, so the kick goes straight back
@@ -356,7 +375,7 @@ export const TUNING = {
    */
   touch: {
     stickRadius: 64, deadzone: 0.15, sprintAt: 0.92, lookScale: 2.6,
-    recoil: { wobble: 0.35, copterTurn: 0.6 },
+    recoil: { wobble: 0.2, copterTurn: 0.35 }, // tablet playtest 2026-11-28: 0.35 / 0.6 -> 0.2 / 0.35 (less Gatling twist and wobble on touch)
     assist: { cone: 0.16, range: 45, friction: 0.45, pull: 0.9 },
     gyro: 1,
     /**
@@ -372,11 +391,13 @@ export const TUNING = {
      *   slashToFire s from a Sakura shake slash to its lunge shot; ultraHold s of dash before letting go (ULTRASLASH)
      */
     shake: {
-      threshold: 13, reverse: 0.5, window: 0.3, dominance: 1.5, cooldown: 0.6, quiet: 0.35,
+      threshold: 8.7, reverse: 0.5, window: 0.3, dominance: 1.5, cooldown: 0.6, quiet: 0.35, // tablet playtest 2026-11-28: threshold 13 -> 8.7 (the old 1.5x is the new normal; Shake strength 2 = 2x that)
       strafe: 0.22, dipPitch: -0.62, dipTime: 0.06, flipToSlash: 0.06,
       lockOn: 1.2, lockRate: 9,
       homeTime: 0.1, homeRate: 16, homeCone: 2.4, homeRange: 25,
       slashToFire: 0.1, ultraHold: 0.12,
+      /** m past the hook's range where a Reaper shake still dashes in for the YEETREAP (playtest 2026-11-29). */
+      reapReach: 3,
     },
     /** Touch Gatling: bullets bend onto an enemy within `cone` rad of the crosshair and `range` m (the aim, and so
      *  the flight, is left alone: Elaina, "if it autoaims at players its harder to control the movement"). */
@@ -391,12 +412,21 @@ export const TUNING = {
    */
   explosive: {
     drum: { hp: 25, radius: 4.5, force: 16, lift: 8, damage: 35, wreck: 0.3 },
-    truck: { hp: 120, radius: 7, force: 22, lift: 10, damage: 60, wreck: 1.3 },
+    // a box truck's fuel tank: the yard's biggest bang (Elaina, 2026-11-27: "a massive explosion")
+    truck: { hp: 120, radius: 11, force: 30, lift: 16, damage: 75, wreck: 1.3 },
+    // air compressors and industrial mixers: a pressure-vessel pop that leaves a low pile of scrap
+    machine: { hp: 60, radius: 6, force: 20, lift: 10, damage: 45, wreck: 0.6 },
     tank: { hp: 220, radius: 9, force: 28, lift: 13, damage: 90, wreck: 1.6 },
     respawn: 25,
   },
   /** Shark Island: who falls below the water is eaten (a knockout, credited to whoever hit them within `credit` s). */
   water: { credit: 8, sink: 3 },
+  /**
+   * Swimming (Elaina, 2026-11-27): in the water you float with your head out (`float` m from feet to surface),
+   * paddle at `speed` m/s, and water drag bleeds faster motion (`drag` per s) so a recoil launch still carries you
+   * out. The shark eats whoever has been in for TUNING.shark.approach s; climbing out resets the count.
+   */
+  swim: { float: 1.2, speed: 3, accel: 12, drag: 1.6 },
 
   /**
    * Bots (src/core/yeet/bot.ts): full players driven by a brain that only presses what a player can press. Each
@@ -416,6 +446,8 @@ export const TUNING = {
     decideEvery: 0.1, // s between decisions (aim and steering run every step)
     sightRange: 60, // m
     eyeMemory: 3, // s it keeps hunting where it last saw you
+    gatlingRange: 35, // m: goes for the Gatling pickup only from this close (tablet playtest 2026-11-28: from anywhere,
+    //                   it pulled every bot into the Industrial warehouse)
     probe: 1.6, // m: wall check ahead when steering
     ranges: { shotgun: 8, pistol: 22 }, // m: the Boomstick inside 8, the Pea Pistol to 22, the Spin Doctor past that
     hold: { shotgun: 5, pistol: 12, sniper: 24, copter: 10 }, // m it tries to keep from its target, per gun

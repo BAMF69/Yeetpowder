@@ -101,7 +101,7 @@ export interface MoveStep {
 }
 
 export interface ShakeMove {
-  name: "cartwheel" | "flip-reap" | "backflip-reap" | "yeetreap" | "slash-lunge" | "dash-ultraslash";
+  name: "cartwheel" | "flip-reap" | "backflip-reap" | "yeetreap" | "slash-lunge" | "dash-ultraslash" | "grenade-flip";
   steps: MoveStep[];
   /** Look goal for every step that has none of its own. */
   look?: LookGoal;
@@ -113,6 +113,9 @@ export interface ShakeMove {
 export interface ShakeContext {
   /** An enemy is close and in sight enough for the scythe's hook (TUNING.reaper.hook.range). */
   reapInRange: boolean;
+  /** Seconds to sprint at the enemy first when it is past hook range but within the touch reach
+   *  (TUNING.touch.shake.reapReach; playtest 2026-11-29: the yeetreap seldom caught on a phone). 0 = already close. */
+  reapDash?: number;
 }
 
 /** The move a shake makes with this gun, or null (guns without shake moves). */
@@ -126,6 +129,7 @@ export function planShakeMove(weapon: WeaponId, dir: ShakeDir, ctx: ShakeContext
         look: { kind: "home" },
         lockOn: 0,
         steps: [
+          ...(ctx.reapDash ? [{ hold: { moveZ: 1, moveX: 0, sprint: true }, min: ctx.reapDash }] : []),
           { press: { slash: true }, hold: { slashHeld: true }, min: step, until: "hooked", max: t.reaper.hook.holdTime + 0.35 },
           { press: { firePressed: true }, hold: { slashHeld: true }, min: step },
         ],
@@ -172,6 +176,20 @@ export function planShakeMove(weapon: WeaponId, dir: ShakeDir, ctx: ShakeContext
         { press: { slash: true }, hold: { slashHeld: true }, min: step, until: "stance", max: t.sakura.dash.holdTime + 0.3 },
         { press: { firePressed: true }, hold: { slashHeld: true }, min: s.ultraHold },
         // then the script ends: slash is let go, and the stance leaves with the ULTRASLASH
+      ],
+    };
+  }
+  if (weapon === "axe") {
+    // Kaboomerax (Rocket Axe): any shake is the grenade flip, the grenade slash (F held + Fire): a cleave, a front flip
+    // forward and a grenade fired out behind you. Tablet playtest 2026-11-28.
+    return {
+      name: "grenade-flip",
+      // turn onto the nearest opponent first (playtest 2026-11-29: "it should auto aim towards an opponent")
+      look: { kind: "home" },
+      lockOn: s.lockOn,
+      steps: [
+        { hold: { slashHeld: true }, min: s.homeTime },
+        { press: { firePressed: true }, hold: { slashHeld: true }, min: step },
       ],
     };
   }

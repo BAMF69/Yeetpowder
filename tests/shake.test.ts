@@ -91,6 +91,8 @@ describe("shake moves (planned)", () => {
     expect(plan("reaper", "left", true)?.name).toBe("yeetreap"); // in hook range, any shake reaps
     expect(plan("sakura", "right")?.name).toBe("slash-lunge");
     expect(plan("sakura", "down")?.name).toBe("dash-ultraslash");
+    expect(plan("axe", "up")?.name).toBe("grenade-flip");
+    expect(plan("axe", "left")?.name).toBe("grenade-flip");
     for (const w of ["pistol", "shotgun", "sniper", "copter"] as WeaponId[]) expect(plan(w, "left")).toBeNull();
   });
 
@@ -109,6 +111,15 @@ describe("shake moves (planned)", () => {
 });
 
 describe("shake moves (played in the sim)", () => {
+  it("Kaboomerax: a shake is the grenade flip (front flip forward, grenade out behind)", () => {
+    const sim = newSim();
+    parkDummies(sim);
+    arm(sim, "axe");
+    const ev = play(sim, planShakeMove("axe", "up", { reapInRange: false }, TUNING)!);
+    expect(ev.some((e) => e.type === "grenadeSlash")).toBe(true);
+    expect(ev.find((e) => e.type === "flip")).toMatchObject({ kind: "frontflip" });
+  });
+
   for (const [dir, side] of [["right", 1], ["left", -1]] as const) {
     it(`Reaper's Kick: a ${dir} shake cartwheels ${dir}`, () => {
       const sim = newSim();
@@ -178,5 +189,18 @@ describe("touch Gatling bullet bend", () => {
     };
     expect(hits(true)).toBeGreaterThan(0);
     expect(hits(false)).toBe(0);
+  });
+});
+
+describe("touch assists (playtest 2026-11-29)", () => {
+  it("a Reaper shake just past hook range sprints in before the hook", () => {
+    const m = planShakeMove("reaper", "up", { reapInRange: true, reapDash: 0.2 }, TUNING)!;
+    expect(m.name).toBe("yeetreap");
+    expect(m.steps[0].hold).toMatchObject({ moveZ: 1, sprint: true });
+    expect(m.steps[0].min).toBe(0.2);
+    expect(planShakeMove("reaper", "up", { reapInRange: true }, TUNING)!.steps[0].until).toBe("hooked");
+  });
+  it("the Kaboomerax grenade flip homes onto an opponent", () => {
+    expect(planShakeMove("axe", "left", { reapInRange: false }, TUNING)!.look).toEqual({ kind: "home" });
   });
 });
