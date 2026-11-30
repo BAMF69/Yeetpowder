@@ -2,7 +2,7 @@
 // view.ts
 // Purpose : The camera's field of view on any screen shape. Three.js keeps the vertical angle fixed, so a tall,
 //           narrow screen (a phone held upright, an iPhone home-screen app) sees a sliver: it looked "too zoomed in"
-//           and the gun, hung off the camera to the right, left the screen (Elaina, 2026-11-24).
+//           and the gun, hung off the camera to the right, left the screen (BAMF69, 2026-11-24).
 // Usage   : camera.fov = fovForAspect(designFov, camera.aspect)
 // Notes   : No three import (Vitest runs it). Screens at least TUNING.aim.minAspect wide are unchanged; narrower
 //           ones widen the vertical angle so the horizontal view stays what minAspect would show.

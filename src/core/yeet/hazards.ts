@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // hazards.ts
-// Purpose : The new levels' hazards as rules (Elaina, 2026-11-24): explosive trucks, tanks and fuel drums that
+// Purpose : The new levels' hazards as rules (BAMF69, 2026-11-24): explosive trucks, tanks and fuel drums that
 //           shots wear down until they blow up, launching everyone nearby and leaving a wreck for cover; and the
 //           water round Shark Island. The sim (sim.ts) owns the bodies and calls these.
 // Usage   : const ex = makeExplosives(arena, TUNING)   (one per box with an explosive prop)

@@ -30,7 +30,7 @@
 
 ```
 A-0027: Snake's Authentic Gun Sounds packs (SnakeF8 / F8 Studios)
-Checked: 2026-11-29 by Claude for Elaina the Great (pages fetched directly; packs uploaded by Elaina).
+Checked: 2026-11-29 by Claude for BAMF69 (pages fetched directly; packs uploaded by BAMF69).
 
 Sources
 - Snake's Authentic Gun Sounds (And More), "Name your own price" (downloaded free):
@@ -327,7 +327,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -344,7 +344,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -361,7 +361,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -378,7 +378,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -395,7 +395,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -412,7 +412,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -429,7 +429,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -446,7 +446,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -463,7 +463,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -480,7 +480,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -497,7 +497,7 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
     "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
@@ -1840,7 +1840,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": "https://www.meshy.ai/posts/019d4448-3c8b-7b72-933a-80dddd856d44",
     "notes": "Source listing recorded in docs/ASSET_SHOPPING.md.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1854,7 +1854,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": "https://www.meshy.ai/posts/019d6a6f-a0bd-7c52-bbcf-8f385dc7964f",
     "notes": "Source listing recorded in docs/ASSET_SHOPPING.md.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1868,7 +1868,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": "https://www.meshy.ai/posts/019bb5aa-afb4-71de-9342-fd1942198191",
     "notes": "Source listing recorded in docs/ASSET_SHOPPING.md.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1882,7 +1882,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1896,7 +1896,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1910,7 +1910,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1924,7 +1924,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1938,7 +1938,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1952,7 +1952,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."

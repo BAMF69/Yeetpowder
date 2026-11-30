@@ -74,7 +74,7 @@ export function title(shell: Shell): Screen {
   const s = built("title", "", (root) => {
     // Yeetpowder: the logo art is the title screen, full bleed (the logo sits in the middle, so a crop at the edges
     // only loses riveted metal); the game's name is the screen's aria-label for screen readers.
-    // Art: public/assets/ui/title_metal.webp (docs/ASSET_LOG.md A-0023, chosen by Elaina 2026-11-27).
+    // Art: public/assets/ui/title_metal.webp (docs/ASSET_LOG.md A-0023, chosen by BAMF69 2026-11-27).
     root.style.background = "#0e0c0a url(assets/ui/title_metal.webp) center / cover no-repeat";
     root.classList.add("yp-title");
     root.style.alignItems = "flex-end";
@@ -102,7 +102,7 @@ export function title(shell: Shell): Screen {
       go();
       return true;
     },
-    // No first-run "help improve the game" prompt (Elaina, 2026-11-29): undecided means nothing is recorded, and
+    // No first-run "help improve the game" prompt (BAMF69, 2026-11-29): undecided means nothing is recorded, and
     // the choice stays in Settings for anyone who wants to opt in.
   });
   return s;
@@ -179,7 +179,7 @@ export function loading(shell: Shell, key: GameKey): Screen {
   let loaded = 0;
   let started = false;
   let created = false;
-  // gameplay tips, a random one every LOADING_TIPS.every s, never the same twice in a row (Elaina, 2026-11-29)
+  // gameplay tips, a random one every LOADING_TIPS.every s, never the same twice in a row (BAMF69, 2026-11-29)
   let tip: HTMLElement | null = null;
   let tipT = 0, tipAt = -1;
   const nextTip = () => {
@@ -203,7 +203,7 @@ export function loading(shell: Shell, key: GameKey): Screen {
     tip = el("span", "yp-tiptext");
     tipBox.append(tip);
     nextTip();
-    root.append(p, tipBox); // the tip sits at the top of the screen, clear of the loading art (Elaina, 2026-11-29)
+    root.append(p, tipBox); // the tip sits at the top of the screen, clear of the loading art (BAMF69, 2026-11-29)
   }, {
     enter: () => {
       const host = shell.host;

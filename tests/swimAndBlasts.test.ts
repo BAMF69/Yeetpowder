@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // swimAndBlasts.test.ts
-// Purpose : The 2026-11-27 hazard changes (Elaina): swimming on Shark Island with a 2 s shark timer and a recoil
+// Purpose : The 2026-11-27 hazard changes (BAMF69): swimming on Shark Island with a 2 s shark timer and a recoil
 //           way out, solid sea stacks you can stand on, the bigger truck blast, and exploding compressors and
 //           mixers that leave low scrap.
 // Usage   : python tools/dev.py test

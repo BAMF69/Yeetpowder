@@ -10,14 +10,14 @@ The GDD plus this brief gives it the context to build the one thing you want to 
 
 ## Fill this in
 > Drafted by Claude from `docs/GDD.md` ("Vertical slice" tier = the design doc's "Duel" stage) and agreed with
-> Elaina on 2026-11-21 (Decisions below).
+> BAMF69 on 2026-11-21 (Decisions below).
 
 - **Slice name:** Duel: two players, one room, one link.
 - **Assumptions it tests (copy from GDD):**
   - Recoil movement is fun on its own, and stays fun against a real opponent (not just dummies).
   - The Spin Doctor's spin is funny, not nauseating (now with another human watching you spin).
   - The art style works: players read who is who mid-air at a glance.
-  - *(added by Elaina, 2026-11-21)* The gunblades are the skill showcase: recoil-powered melee moves (Reaper's Kick
+  - *(added by BAMF69, 2026-11-21)* The gunblades are the skill showcase: recoil-powered melee moves (Reaper's Kick
     flips, Six-Shot Sakura lunge combos) feel learnable, readable to the opponent, and make highlight moments.
   - *(added by the tier itself)* Big recoil launches stay smooth online: phone vs. laptop over normal Wi-Fi, with
     client prediction and the server owning the truth.
@@ -33,7 +33,7 @@ The GDD plus this brief gives it the context to build the one thing you want to 
   - Phone controls good enough to play the duel (virtual stick, drag to aim, fire / jump / aim / slash buttons).
   - The Gatling Copter as one rare pickup in the duel room.
   - Three duel modes to try: first to 5 knockouts, a timed round, and Ring Out; a rematch button.
-  - **The two gunblades (Elaina, 2026-11-21)**, as rare pickups in the duel room, melee on F (right click is aim):
+  - **The two gunblades (BAMF69, 2026-11-21)**, as rare pickups in the duel room, melee on F (right click is aim):
     - *Reaper's Kick* (scythe + sniper): fire decides the flip (shoot down = high backflip, shoot behind = front-flip
       forward into a slash, shoot sideways = cartwheel dodge); Slash is a wide 180 degree sweep; a slash within 0.3 s
       of a shot does double damage ("Reap"). Look: weathered farm scythe, wood, rust, bone charms (never red-and-black
@@ -56,7 +56,7 @@ The GDD plus this brief gives it the context to build the one thing you want to 
   phone player have a fair chance; does the art read mid-air; does prediction hide the network.
 - **When it is done:** run `/next-tier`. It checks the evidence and, on a yes, starts production (`docs/PRODUCTION.md`).
 
-### Decisions (Elaina, 2026-11-21)
+### Decisions (BAMF69, 2026-11-21)
 1. Phone: minimal touch controls in the slice (virtual stick, drag to aim, fire / jump / aim / slash buttons).
 2. Server: on this PC, over the home network (phone and laptop on the same Wi-Fi). No cloud server yet.
 3. Modes: try all three: first to 5 knockouts, a timed round, and Ring Out (no damage; knock them off the map).

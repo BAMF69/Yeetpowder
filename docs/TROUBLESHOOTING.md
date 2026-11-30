@@ -17,7 +17,7 @@
 
 ## Entries
 ### A guest on home Wi-Fi is stuck at "Joining room" (works on mobile data)
-- First seen: 2026-11-24 (Elaina's iPhone, Pages build; her tablet on the same Wi-Fi joined, and earlier the tablet
+- First seen: 2026-11-24 (BAMF69's iPhone, Pages build; her tablet on the same Wi-Fi joined, and earlier the tablet
   could not reach the laptop's dev server at all: ERR_ADDRESS_UNREACHABLE)
 - Environment: browser-hosted duel (ADR 0004), both devices on one home Wi-Fi
 - Symptom: "Joining room ABCD..." forever; with Wi-Fi off on the iPhone it joined at once
@@ -31,7 +31,7 @@
 - Related: ADR 0004
 
 ### Crash when YEETREAPing the bot (or a player)
-- First seen: 2026-11-22 (Elaina: "it crashed after I hooked the bot and tried to ultrareap")
+- First seen: 2026-11-22 (BAMF69: "it crashed after I hooked the bot and tried to ultrareap")
 - Environment: Windows 11, three r186, dev build, Duel vs bot
 - Symptom: the crash screen; `uncaught: Cannot set properties of undefined (setting 'lastWeapon')`
 - Root cause: the YEETREAP event's target is a target code (a dummy index, or PLAYER_CODE + a player index). The
@@ -45,7 +45,7 @@
 - Lesson: an event field holding "a dummy or a player" must be checked before it indexes a dummy list.
 
 ### Online duel: player 2's landings, pickups and bonks shown to player 1; the scythe hook would not drag
-- First seen: 2026-11-22 (Elaina, laptop + tablet duel)
+- First seen: 2026-11-22 (BAMF69, laptop + tablet duel)
 - Symptom: player 1 gets HERO LANDING with the camera kick, pickup and bonk messages when player 2 does them; a
   hooked player is not dragged along (they jitter back to where they stood).
 - Root cause: each client's prediction sim steps every player, and stepped the other one with no input. (1) Its

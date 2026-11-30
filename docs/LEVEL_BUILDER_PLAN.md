@@ -1,6 +1,6 @@
 # Community Level Builder: plan (draft, 2026-11-29; re-checked against origin/main 2085dac)
 
-> Status: planned, not started. This is a Vertical-slice side track that Elaina asked for while the slice playtests wait.
+> Status: planned, not started. This is a Vertical-slice side track that BAMF69 asked for while the slice playtests wait.
 > The tier stays Vertical slice. Workshop/upload/sharing (items 2 to 4 of the original idea) are in the ROADMAP Parking lot.
 > Phase: **prototype first**. Ugly but working editor, then refine.
 
@@ -26,7 +26,7 @@ inside the room handshake.
   `server/main.ts`, `src/game/net/peerLink.ts`, `duelLink.ts`. The client and server each rebuild the level from that id.
 - `ArenaWorld.ts` / `YeetWorld.ts` draw a `Level` (room.ts painter, props.ts, scenery batches).
 
-## Design decisions (proposed: confirm with Elaina before step 3)
+## Design decisions (proposed: confirm with BAMF69 before step 3)
 1. **A LevelDoc is pure JSON data**, never code. It is converted into the existing `Level`, so the sim, bots, renderer and
    netcode stay unchanged.
 2. **Pieces come from a fixed palette** of the existing building blocks (box with paint, ramp as stepped boxes for now,
@@ -108,7 +108,7 @@ Files to keep small: `editorWorld.ts`, `editorCamera.ts`, `editorTools.ts` (plac
 6. Private online rooms with the doc in the handshake + a socket test (extend tools/test_quick_rotation.mjs style).
 7. Docs: ARCHITECTURE.md (editor + LevelDoc), ADR "LevelDoc format and handshake transfer", ROADMAP, HANDOFF.
 
-## Risks / open questions for Elaina
+## Risks / open questions for BAMF69
 - Ramps: a stepped-box staircase now, or real slopes (needs slope collision in moveBody)? Proposal: steps now.
 - Automatic supplies: resolved by upstream `designedSupplies` (author places them, validator checks). Open: opt custom
   8-player levels out of the per-spawn weapon auto-fill?

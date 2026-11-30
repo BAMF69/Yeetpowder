@@ -4,7 +4,7 @@
 // Purpose : The installed app's icons (manifest.webmanifest, apple-touch-icon): a navy tile, a hot-pink yeetpowder
 //           burst (GDD Lore) and a hazard-yellow Y, drawn as SVG here and rendered to PNG by the Playwright
 //           Chromium that smoke already uses. Android only offers "Install app" (fullscreen) with 192 and 512 px
-//           icons; without them it made a shortcut that opened in a browser tab (Elaina, 2026-11-24).
+//           icons; without them it made a shortcut that opened in a browser tab (BAMF69, 2026-11-24).
 // Usage   : node tools/make_icons.mjs        (writes public/icons/*.png; ASSET_LOG, our own work)
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------

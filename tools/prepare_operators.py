@@ -13,7 +13,7 @@ def main():
             "sourceSha256": hashlib.sha256(b).hexdigest(), "runtimeSha256": hashlib.sha256(target.read_bytes()).hexdigest(),
             "sourceBytes": len(b), "runtimeBytes": target.stat().st_size, "joints": len(j["skins"][0]["joints"]),
             "sourceCommit": "8a1f632", "license": "CC0-1.0", "releaseEnabled": True,
-            "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+            "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
             "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
             "aiAssisted": "pre-generated", "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."})
     (ROOT / "docs/licenses/operator-sources.json").write_text(json.dumps(rows, indent=2)+"\n", encoding="utf-8")

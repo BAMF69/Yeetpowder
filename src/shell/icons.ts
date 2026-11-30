@@ -6,7 +6,7 @@
 // Notes   : Original shapes made for Yeetpowder (no icon font, no downloaded asset, nothing to licence). They
 //           paint with currentColor, so CSS sets their colour; a few cut-outs use the menu ink (--mk-ink).
 //           Icons carry aria-hidden: the tile's one-word label (tl()) is what screen readers and the
-//           pseudo-locale check read. Approved in docs/mockups/menu-redesign.html (Elaina, 2026-11-26).
+//           pseudo-locale check read. Approved in docs/mockups/menu-redesign.html (BAMF69, 2026-11-26).
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-26
 // ---------------------------------------------------------------------------
 import type { LevelId } from "../core/yeet/levels";

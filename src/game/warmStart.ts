@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // warmStart.ts
-// Purpose : The landing page's warm start (Elaina 2026-11-28): while the title screen waits for a key, the game
+// Purpose : The landing page's warm start (BAMF69 2026-11-28): while the title screen waits for a key, the game
 //           loads its shared art, sounds and textures and joins a Quick Play match as a SPECTATOR (no seat, so no
 //           idle player in anyone's match). The first key or tap drops you into that match, watching, with the
 //           join screen (the respawn screen's join mode, respawnScreen.ts); SPAWN there takes a real seat

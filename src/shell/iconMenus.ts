@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // iconMenus.ts
-// Purpose : The icon-first front end (approved mockup docs/mockups/menu-redesign.html, Elaina 2026-11-26): the
+// Purpose : The icon-first front end (approved mockup docs/mockups/menu-redesign.html, BAMF69 2026-11-26): the
 //           six-choice home screen and its submenus. Home: PLAY · Party · Solo · Couch · Settings · Operator.
 //           Party: Make · Join · Watch. Solo: Bots · Duel · Fight Back · Sandbox. Couch: 2 · 3 · 4 players · TV · Join
 //           (phones join a TV by QR code, ADR 0010).
@@ -67,7 +67,7 @@ function uiArt(file: string): string { return `url("${new URL(`assets/ui/${file}
 function mkScreen(id: string, build: Build, extra: Partial<Screen> = {}): Screen {
   const root = el("section", "screen mk");
   root.dataset.screen = id;
-  // Blast Zone (Elaina, 2026-11-28): the hot pink burst behind every screen (ASSET_LOG A-0023), darkened by the CSS.
+  // Blast Zone (BAMF69, 2026-11-28): the hot pink burst behind every screen (ASSET_LOG A-0023), darkened by the CSS.
   // Set from code because Vite rewrites url() inside the stylesheet, and as absolute URLs because a url() in a custom
   // property resolves against the stylesheet that uses it (dist/assets/), not the page: uiArt() keeps subfolders working.
   root.style.setProperty("--mk-art", uiArt("title_burst.webp"));

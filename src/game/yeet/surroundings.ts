@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // surroundings.ts
-// Purpose : The ground beyond an outdoor level's edge (Elaina, 2026-11-27: flying the Gatling Copter high showed an
+// Purpose : The ground beyond an outdoor level's edge (BAMF69, 2026-11-27: flying the Gatling Copter high showed an
 //           empty void past the map). A wide textured plane just under the floor, fading into the haze, so a
 //           high view always looks down on land. Shark Island needs none: its sea already runs to the horizon.
 // Usage   : const s = buildSurroundings(level); scene.add(s.group); ... s.dispose()

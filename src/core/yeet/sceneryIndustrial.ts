@@ -19,7 +19,7 @@ const explosive = (art: SceneryId, kind: ExplosiveKind, x: number, z: number, sc
   ({ ...place(art, x, 0, z, scale, quarter), prop: kind });
 export const truck = (x: number, z: number, quarter = 0) => explosive("boxTruck", "truck", x, z, SCALE.truck, quarter);
 export const fuelDrum = (x: number, z: number) => explosive("fuelDrum", "drum", x, z, SCALE.drum);
-/** Air compressors and mixers blow up too (Elaina, 2026-11-27), leaving a low scrap pile (TUNING.explosive.machine). */
+/** Air compressors and mixers blow up too (BAMF69, 2026-11-27), leaving a low scrap pile (TUNING.explosive.machine). */
 const compressor = (x: number, z: number, quarter = 1) => explosive("compressor", "machine", x, z, 1, quarter);
 const mixer = (x: number, z: number) => explosive("mixer", "machine", x, z, 1);
 const crate = (x: number, z: number, high = 1, y = 0) => place("crate", x, y, z, SCALE.crate, 0, true, high);
