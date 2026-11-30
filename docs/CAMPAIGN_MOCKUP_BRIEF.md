@@ -5,13 +5,13 @@
 ---
 
 You are designing **mockups only** for Yeetpowder's story/tutorial campaign: bosses, enemies and level
-layouts. Do not change game code in `src/`. The goal is a set of clickable pages Elaina can review,
+layouts. Do not change game code in `src/`. The goal is a set of clickable pages BAMF69 can review,
 mark up and approve before anything gets built.
 
 ## Read first
 1. `CLAUDE.md`, `docs/HANDOFF.md` (top entries), `docs/GDD.md` (pillars, weapons, lore).
 2. **`docs/STORY_CAMPAIGN.md`**. This is the design you are mocking up. Treat it as the source of truth.
-3. Past mockups Elaina approved, for format and tone: `docs/mockups/menu-redesign.html`,
+3. Past mockups BAMF69 approved, for format and tone: `docs/mockups/menu-redesign.html`,
    `docs/mockups/hud/index.html`, `docs/mockups/grunge-styles.html`.
 4. Weapon behaviour so attacks and counters stay true to the game: `src/core/yeet/tuning.ts`
    (Pea Pistol, Boomstick, Spin Doctor, Gatling Copter, grenades, Yeet Shield, healing, and the gunblades
@@ -39,7 +39,7 @@ mark up and approve before anything gets built.
 - **Biomes** must be reusable later as arena maps (ice rink, cavern, jungle ruins, volcano crater).
 
 ## Deliverables (in `docs/mockups/campaign/`)
-1. **`index.html`**: a hub linking every page, with a status chip on each one (draft / needs Elaina / approved).
+1. **`index.html`**: a hub linking every page, with a status chip on each one (draft / needs BAMF69 / approved).
 2. **Biome boards**, one per chapter: palette as swatches with hex codes, materials, 6–10 signature
    props and hazards, a mood sketch (SVG or CSS shapes are fine), and an "as an arena later" note.
    Check colour contrast with `python tools/access/colour_check.py pairs`.
@@ -60,15 +60,15 @@ mark up and approve before anything gets built.
 ## Rules
 - Original designs only, never another game's characters, maps or art.
 - **Placeholders on purpose:** shapes, SVG, CSS, labelled boxes. Don't generate, buy or download art
-  or audio unless Elaina asks after you've told her the mockups are deliberately crude. Log anything
+  or audio unless BAMF69 asks after you've told her the mockups are deliberately crude. Log anything
   that enters the repo in `docs/ASSET_LOG.md`.
 - Mockups must work at phone width (no sideways scrolling) and in both light and dark.
 - Gameplay ideas that go beyond the doc go in a clearly marked "Ideas, not yet approved" section, not
   silently into the designs. Armour is a new system and needs an ADR before it gets built.
 - Commit and push to your working branch in small commits (`docs/sop/SOP-05-git.md`). Don't push to `main`.
 - **Stop for review** after the biome boards and Chapter 1 (enemies, mini boss, boss and room
-  layouts). Show Elaina, take her notes, then do Chapters 2–4.
-- End with a short note in `docs/HANDOFF.md`: what you made, what Elaina approved, and what's open.
+  layouts). Show BAMF69, take her notes, then do Chapters 2–4.
+- End with a short note in `docs/HANDOFF.md`: what you made, what BAMF69 approved, and what's open.
 
-Open questions to raise with Elaina: does the narrator need a name or voice, how scary can raiders
+Open questions to raise with BAMF69: does the narrator need a name or voice, how scary can raiders
 get, and is armour campaign-only or in Party mode too?

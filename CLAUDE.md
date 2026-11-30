@@ -5,7 +5,7 @@
 
 ## What this is
 One paragraph pitch lives in `docs/GDD.md`. Read that before any design-affecting work.
-Developer: Elaina the Great. Solo dev, Claude is the pair programmer.
+Developer: BAMF69. Solo dev, Claude is the pair programmer.
 
 ## Read first, every session
 @docs/HANDOFF.md
@@ -25,7 +25,7 @@ A change is not done until `check` and `test` pass,
 and `smoke` passes if you touched startup, scenes/levels, or anything loaded at boot. A project with no tests yet
 gets "nothing ran" from `test`: write the first test, or record the gap in `docs/HANDOFF.md` (`SOP-09`).
 
-## Working style (how Elaina the Great wants Claude to behave)
+## Working style (how BAMF69 wants Claude to behave)
 - **Pseudocode first.** For anything non-trivial: high-level pseudocode plus a short why, then wait for a nod or just proceed if the task was clearly specified.
 - **Prototype first, refine later.** Get the ugly version running, then iterate. Say which phase you are in.
 - **Modular.** Small functions and small files over monoliths. One responsibility each.
@@ -37,7 +37,7 @@ gets "nothing ran" from `test`: write the first test, or record the gap in `docs
 - **Explain the why.** Short, direct answers. Give the high-level reason for a choice; skip basics unless asked.
 
 ## Guardrails
-- Commit and push finished work to the session's working branch without asking (Elaina's call, 2026-11-28; the cloud
+- Commit and push finished work to the session's working branch without asking (BAMF69's call, 2026-11-28; the cloud
   session's stop hook also asks for it): small commits, check and test first, follow `docs/sop/SOP-05-git.md`.
   Never push to `main`, force-push, rewrite shared history or tag unless asked. Never commit secrets or gitignored files.
 - Never read or write `.env`, `secrets/`, signing keys (`*.pem`, `*.key`, `*.keystore`, `*.jks`, `*.p12`, `*.pfx`, `*.p8`), engine credential files, or store credentials, by any route (file tools, shell, git). Deny rules block the common routes, not every one.
@@ -97,11 +97,11 @@ Subagents: `code-reviewer` `build-doctor` `design-critic` `playtest-analyst` `re
 Never import an asset with an unknown license.
 
 ## Before the first build: crude on purpose
-Before you start building the toy (and again before a vertical slice), tell Elaina the Great in a warning of its own: the first
+Before you start building the toy (and again before a vertical slice), tell BAMF69 in a warning of its own: the first
 version uses crude placeholder art on purpose, because the first question is whether the mechanics are fun;
 art, animation and audio come after the game proves itself, since polishing art for a game that does not work wastes
 time, usage and money (mechanics before art: F4 in `docs/EVIDENCE.md`). Then build with placeholders, and do not
-generate or buy art or audio for the toy unless Elaina the Great asks after hearing this.
+generate or buy art or audio for the toy unless BAMF69 asks after hearing this.
 **The first-art floor (2D):** characters and key objects are real pixel-art sprites drawn in code with
 `tools/art/pixel_sprite.py`, never dots, circles or plain boxes: a 32x32 figure with head, body, arms and legs, 2 or 3
 shades per material, an outline, and frames for its walk and its main action. **Every character is this game's own,
@@ -115,7 +115,7 @@ this game's character. `pixel_sprite.py check` must pass on every character and 
 
 ## While building: short updates, screenshots at milestones
 Watching a wall of text is no fun. While you build, give one short line per step of your plan; details only when
-something went wrong or Elaina the Great asks. After each step that changes what is on screen, and before the hand-off below:
+something went wrong or BAMF69 asks. After each step that changes what is on screen, and before the hand-off below:
 1. Capture it: `python tools/dev.py smoke --screenshot captures/progress/<NN>-<what>.png` (numbered, e.g.
    `03-costume-picker.png`). If `python tools/dev.py smoke -h` lists no `--screenshot`, this engine cannot capture
    yet: say so once and skip the pictures.
@@ -135,7 +135,7 @@ engine can (`python tools/dev.py smoke --record captures/frames-<NN>` into a new
 are not cleared, with a query that plays it if the game has one; then
 `python tools/art/frames_to_gif.py captures/frames-<NN> captures/progress/<NN>-playable.gif`; it needs Pillow: ask before
 installing it, skip the GIF if the answer is no), post its link, and end your
-message by handing the game to Elaina the Great, in your own words, roughly:
+message by handing the game to BAMF69, in your own words, roughly:
 "It's playable. Now the most important part is yours: play it for a few minutes (say 'run the game'; on Unity and Unreal that opens the editor: press Play there). Write down what
 you like and what you don't, in plain words ('the jump is floaty', 'I love the sound'). Paste your notes back here and
 we start iterating: fix what bugs you, keep what works, play again, until it's fun."

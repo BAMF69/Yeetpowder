@@ -114,7 +114,7 @@ remesh. Provenance: `docs/ASSET_LOG.md` A-0019 and A-0026, `docs/licenses/scener
 - Performance on the target GPU and phones: software rendering proves loading only. Per map 9-22 distinct
   models; static props are instanced (one draw call per model part).
 
-## Hazard pass (2026-11-27, Elaina's requests)
+## Hazard pass (2026-11-27, BAMF69's requests)
 - **Swimming (Shark Island):** falling in no longer freezes you. You float head-up (`TUNING.swim`), paddle at 3 m/s
   and cannot jump; a gun's kick is the way out (a Boomstick blast at the water from just off the beach lands you on
   the sand). The shark eats whoever has been in for `TUNING.shark.approach` (2 s); standing on land resets the

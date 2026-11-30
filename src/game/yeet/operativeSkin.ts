@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // operativeSkin.ts
-// Purpose : Puts a rigged model (Elaina's Meshy operative, Mixamo bone names) on the code-built operative: the
+// Purpose : Puts a rigged model (BAMF69's Meshy operative, Mixamo bone names) on the code-built operative: the
 //           code figure keeps computing every pose (aim, the two-hand gun hold, flips, slashes, the hero landing;
 //           operativePose.ts) and holding the gun, invisibly, and each frame its joints' rotations are copied onto
 //           the matching bones. The Meshy file's own clips (Running, Walking) cannot aim or hold a gun, so they

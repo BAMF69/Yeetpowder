@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // levelsOutdoor.ts
-// Purpose : The three new levels (Elaina, 2026-11-24), first build with placeholder shapes:
+// Purpose : The three new levels (BAMF69, 2026-11-24), first build with placeholder shapes:
 //             island      Shark Island: a sandy island, a rock hill, four rock platforms out over the water; fall in
 //                         and a shark eats you (a knockout for whoever knocked you in). Made for knocking people off.
 //             industrial  Industrial Yard: a factory hall (catwalk, crates, cover) whose doorway opens onto a yard

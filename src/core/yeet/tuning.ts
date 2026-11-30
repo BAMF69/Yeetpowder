@@ -102,7 +102,7 @@ export const TUNING = {
     hp: 100,
     /** Seconds the knockout tumble lasts (the third-person camera watches you fly). */
     respawnDelay: 2.2,
-    /** Seconds after a knockout before the respawn screen's SPAWN works (Elaina, 2026-11-26). Bots spawn then. */
+    /** Seconds after a knockout before the respawn screen's SPAWN works (BAMF69, 2026-11-26). Bots spawn then. */
     respawnUnlock: 10,
     /** Seconds after a knockout before move left/right switches operator on the respawn screen. */
     respawnOpGrace: 1.5,
@@ -224,7 +224,7 @@ export const TUNING = {
       mag: 6, reload: 1.2, twist: 0.8, aimedTwist: 0.15, hop: 0, damage: 15, pellets: 1, // reload = the spin-reload
       spread: 0, knockback: 3, range: 40, trauma: 0.18,
     },
-    // ---- explosives (Elaina, 2026-11-24): projectiles that blow up (TUNING.projectile); your own blast launches you ----
+    // ---- explosives (BAMF69, 2026-11-24): projectiles that blow up (TUNING.projectile); your own blast launches you ----
     rocket: {
       name: "Rocket Launcher", auto: false, cooldown: 0.85, recoil: 28, airRecoil: 2, airTwist: 2, airLiftCap: 999,
       // one rocket, reload after each shot (playtest 2026-11-24); the blast does the damage
@@ -248,7 +248,7 @@ export const TUNING = {
   } satisfies Record<WeaponId, WeaponTuning>,
 
   /**
-   * Projectiles (sim.ts stepProjectiles; Elaina 2026-11-24): rockets fly straight at `speed` m/s and blow up on the
+   * Projectiles (sim.ts stepProjectiles; BAMF69 2026-11-24): rockets fly straight at `speed` m/s and blow up on the
    * first thing they touch (or after `life` s); grenades are thrown at `speed` plus `up` m/s, fall at `gravity` x the
    * world's, bounce keeping `bounce` of their speed, and blow up after `fuse` s or on touching someone. The blast is
    * hazards.ts's (push away and up, damage, both falling off to nothing at the radius). In your own blast you take
@@ -263,7 +263,7 @@ export const TUNING = {
   },
 
   /**
-   * Kaboomerax (Elaina, playtest 2026-11-24): hip fire points the nozzle at your feet: the rocket goes straight down
+   * Kaboomerax (BAMF69, playtest 2026-11-24): hip fire points the nozzle at your feet: the rocket goes straight down
    * and you get `hipRecoil` m/s up (x the weapon's airRecoil in the air) on top of its blast; aimed, the rocket goes
    * forward and the weapon's `recoil` throws you back. F is a heavy cleave. Hold F and fire for the grenade slash: a
    * cleave, a leap forward (`leap` m/s, `leapUp` up) in a front flip, a grenade fired out behind you at
@@ -337,7 +337,7 @@ export const TUNING = {
   shield: { hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0 },
   shark: { approach: 2 },
   /**
-   * Ring Out (infinite hp, Elaina 2026-11-27): damage you take adds up as a percentage instead, and every hit and
+   * Ring Out (infinite hp, BAMF69 2026-11-27): damage you take adds up as a percentage instead, and every hit and
    * blast throws you `perDamage` x that much harder (100% = twice the knockback). Back to 0 when you are knocked out.
    */
   ringOut: { perDamage: 0.01 },
@@ -379,7 +379,7 @@ export const TUNING = {
     assist: { cone: 0.16, range: 45, friction: 0.45, pull: 0.9 },
     gyro: 1,
     /**
-     * Shake moves (src/core/yeet/shake.ts; Elaina 2026-11-24: touch should be silly and able to beat PC players).
+     * Shake moves (src/core/yeet/shake.ts; BAMF69 2026-11-24: touch should be silly and able to beat PC players).
      * A jolt along the screen's left/right or up/down axis (m/s2, gravity removed) above `threshold` (divided by the
      * player's Shake strength setting), reversed within `window` s by at least `reverse` of it, `dominance` x the
      * other axis, at most one per `cooldown` s. The gyro's aiming pauses for `quiet` s after a jolt.
@@ -400,19 +400,19 @@ export const TUNING = {
       reapReach: 3,
     },
     /** Touch Gatling: bullets bend onto an enemy within `cone` rad of the crosshair and `range` m (the aim, and so
-     *  the flight, is left alone: Elaina, "if it autoaims at players its harder to control the movement"). */
+     *  the flight, is left alone: BAMF69, "if it autoaims at players its harder to control the movement"). */
     copterBend: { cone: 0.1, range: 60 },
   },
 
   /**
-   * Explosive vehicles and drums (hazards.ts; the Industrial yard, Elaina 2026-11-24): shots wear down `hp`; at 0
+   * Explosive vehicles and drums (hazards.ts; the Industrial yard, BAMF69 2026-11-24): shots wear down `hp`; at 0
    * the blast pushes everyone within `radius` m away and up (`force` and `lift` m/s at the centre, falling to 0 at
    * the edge) and hurts them (`damage` hp at the centre), sets off other explosives in reach, and leaves a wreck
    * `wreck` m tall that stays as cover; it is whole again after `respawn` s (once nobody stands in it).
    */
   explosive: {
     drum: { hp: 25, radius: 4.5, force: 16, lift: 8, damage: 35, wreck: 0.3 },
-    // a box truck's fuel tank: the yard's biggest bang (Elaina, 2026-11-27: "a massive explosion")
+    // a box truck's fuel tank: the yard's biggest bang (BAMF69, 2026-11-27: "a massive explosion")
     truck: { hp: 120, radius: 11, force: 30, lift: 16, damage: 75, wreck: 1.3 },
     // air compressors and industrial mixers: a pressure-vessel pop that leaves a low pile of scrap
     machine: { hp: 60, radius: 6, force: 20, lift: 10, damage: 45, wreck: 0.6 },
@@ -422,7 +422,7 @@ export const TUNING = {
   /** Shark Island: who falls below the water is eaten (a knockout, credited to whoever hit them within `credit` s). */
   water: { credit: 8, sink: 3 },
   /**
-   * Swimming (Elaina, 2026-11-27): in the water you float with your head out (`float` m from feet to surface),
+   * Swimming (BAMF69, 2026-11-27): in the water you float with your head out (`float` m from feet to surface),
    * paddle at `speed` m/s, and water drag bleeds faster motion (`drag` per s) so a recoil launch still carries you
    * out. The shark eats whoever has been in for TUNING.shark.approach s; climbing out resets the count.
    */

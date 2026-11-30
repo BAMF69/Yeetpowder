@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // shake.ts
-// Purpose : Shake moves for touch players (Elaina, 2026-11-24: "make the touchscreen experience more fun ... a silly
+// Purpose : Shake moves for touch players (BAMF69, 2026-11-24: "make the touchscreen experience more fun ... a silly
 //           party game", and touch players should be able to beat PC players). Shaking the phone or tablet left/right
 //           or up/down plays a short script of the same controls a player could press by hand, so every move follows
 //           the sim's own rules:

@@ -1,6 +1,6 @@
 # 0008: Icon-first menus and a respawn you choose
 
-Accepted by Elaina, 2026-11-26, from the clickable mockup `docs/mockups/menu-redesign.html`.
+Accepted by BAMF69, 2026-11-26, from the clickable mockup `docs/mockups/menu-redesign.html`.
 
 ## Menus
 
@@ -54,12 +54,12 @@ which sanitises it like a join. Every roster follows within a snapshot. This hol
 
 ## Addendum 2026-11-27: grunge look, new art, operator icons
 
-Elaina supplied new title and menu art (ASSET_LOG A-0023) and asked for a grungier, less cartoony look:
+BAMF69 supplied new title and menu art (ASSET_LOG A-0023) and asked for a grungier, less cartoony look:
 
-- The title screen is `title_metal.webp` (Elaina's pick: the riveted metal logo with the pink fuse), full bleed.
+- The title screen is `title_metal.webp` (BAMF69's pick: the riveted metal logo with the pink fuse), full bleed.
   Menus sit on the worn-metal art, darkened: `bg_metal` on home, `bg_plate` elsewhere. Loading screens take turns
   between `load_flames`, `title_burst` and `load_barrel`, and the PLAY tile shows a logo-free crop of the flames.
-  The art was made by Elaina with Codex image generation.
+  The art was made by BAMF69 with Codex image generation.
 - Plates are gunmetal with grain, scratches and cut corners; type is cream and italic, like the logo; focus and
   picks use the art's hot pink rim light. The drawn map pictures and operator icons are graded and grained toward
   the same look.
@@ -67,11 +67,11 @@ Elaina supplied new title and menu art (ASSET_LOG A-0023) and asked for a grungi
   the built stylesheet in `dist/assets/` and 404s; the smoke drives caught this.
 - Every operator has a flat head-and-shoulders icon drawn from its real model (`operatorIcons.ts`). Four operators
   are renamed: Viking, Samurai, Black Ops, Black Widow. Their ids are unchanged.
-- `load_barrel` is kept as a deliberate 007 homage (Elaina, 2026-11-27); see A-0023 for the pre-release note.
+- `load_barrel` is kept as a deliberate 007 homage (BAMF69, 2026-11-27); see A-0023 for the pre-release note.
 
 ## Addendum 2026-11-28: Blast Zone with the worn-edge stencil
 
-Elaina found the first grunge pass too clean and picked the "Blast Zone" direction from `docs/mockups/grunge-styles.html`:
+BAMF69 found the first grunge pass too clean and picked the "Blast Zone" direction from `docs/mockups/grunge-styles.html`:
 the hot pink burst behind every icon screen, chipped plates, starbursts and bullet holes (drawn in code, behind the
 tiles so they never cover a label). For the lettering she chose the worn-edge stencil: Saira Stencil One in cream with a
 pink spray shadow and a light nibble at the edges, with Teko for small labels.

@@ -1,11 +1,11 @@
 # Story & Tutorial Campaign: "Brace Before You Blast"
 
-> Design draft, revised 2026-11-28 (twice) after Elaina's notes: each mini boss wields and drops its chapter's gunblade, the chapter boss needs it; purpose-built linear scenario maps (platformer
+> Design draft, revised 2026-11-28 (twice) after BAMF69's notes: each mini boss wields and drops its chapter's gunblade, the chapter boss needs it; purpose-built linear scenario maps (platformer
 > style, skill jumps, gated by mastery), not the arena maps; regular mini bosses that show off the
 > gunblades and combine the chapter's techniques; 4 chapters. Not yet scheduled (tier: Vertical slice):
 > it sits in the ROADMAP Parking lot. Revised 2026-11-30: narrator only, post-apocalyptic steampunk,
 > climb from an ice dungeon through lava mines and jungle to a volcano summit; biomes double as future arenas. Story revised 2026-11-28: years after the invention, the player is the
-> kidnapped inventor of the gunblades escaping the Stuffer gang, salvaging their guns, recovering the blueprints. Lore names are *proposals* for Elaina to keep, change or cut.
+> kidnapped inventor of the gunblades escaping the Stuffer gang, salvaging their guns, recovering the blueprints. Lore names are *proposals* for BAMF69 to keep, change or cut.
 
 ## The story (narrator only, simple, mostly a tutorial)
 **Rules:** no dialogue and no talking characters. One calm, slightly dry **narrator** speaks one short
@@ -163,7 +163,7 @@ triggers) in data files, a boss pattern script runner, ~25 narrator lines, poste
 **Prototype first:** Chapter 1 rooms 1-3, Raider Rin, room 1-6 and Wrecking Rex (one full blade arc), in gray box, then playtest
 before building the rest.
 
-## Open questions for Elaina
+## Open questions for BAMF69
 1. Name and look for the inventor? (Silent, or a few funny lines?)
 2. Should the Stuffers stay clumsy and funny, or be a bit more threatening?
 3. Narrator: real voice, or captions only (smaller download)?

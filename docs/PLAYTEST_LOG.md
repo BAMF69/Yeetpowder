@@ -4,7 +4,7 @@
 > Playtest = anyone who is not you playing, or you playing with a specific question.
 
 ## Phone and tablet playtest 2
-### 2026-11-29  Build ce27fc2 (main after PR #16)  Tester: self (Elaina), iPhone and old tablet  Duration: not provided
+### 2026-11-29  Build ce27fc2 (main after PR #16)  Tester: self (BAMF69), iPhone and old tablet  Duration: not provided
 Question being tested: Is it fun yet, and do the phone fixes from PR #16 hold up?
 What happened (observations, not opinions):
 - The room card is still too big on the phone.
@@ -50,7 +50,7 @@ Outcomes (2026-11-29, branch menu-remaster):
   art in 3 s later. Done; music and VFX still load before play.
 
 ## Tablet playtest
-### 2026-11-28  Build addbe63 (main after PR #10)  Tester: self (Elaina), old tablet  Duration: not provided
+### 2026-11-28  Build addbe63 (main after PR #10)  Tester: self (BAMF69), old tablet  Duration: not provided
 Question being tested: Is it fun yet, and does the new menu remaster hold up on a tablet?
 What happened (observations, not opinions):
 - PLAY from the menu put her in an offline match, with no join code or QR.
@@ -140,7 +140,7 @@ Tasks created (ROADMAP):
 ```
 
 ## Entries
-### 2026-11-22  Build art pass 3 (feat/reload 789127b)  Tester: self (Elaina the Great)
+### 2026-11-22  Build art pass 3 (feat/reload 789127b)  Tester: self (BAMF69)
 Quotes (exact words):
 - "when the gatling gun zooms in just move it to the center but keep it low, so it doesn't move up into where the crosshair would be. currently it blocks view of what you're shooting at"
 - "for the reaper kick cartwheel to the right (D) the camera should spin clockwise"
@@ -148,8 +148,8 @@ Quotes (exact words):
 Decisions / tuning changes:
 - Gatling aimed: slides to the middle at hip height and straightens (HOLD.copter.aim in viewmodel.ts) instead of rising to put the barrel under the crosshair
 - Cartwheel camera roll follows the strafe: the flip event carries side (+1 right, -1 left); right spins clockwise (test added)
-- Hero landing pop: it worked in a test run (?hero), but the C toggle and aiming could cancel it; hero landings now ignore both (reduce motion still stops it). Ask Elaina whether C was off.
-### 2026-11-22  Build art pass 2 review (feat/reload f8f686a)  Tester: self (Elaina the Great)
+- Hero landing pop: it worked in a test run (?hero), but the C toggle and aiming could cancel it; hero landings now ignore both (reduce motion still stops it). Ask BAMF69 whether C was off.
+### 2026-11-22  Build art pass 2 review (feat/reload f8f686a)  Tester: self (BAMF69)
 Question being tested: do the first-person arms and weapons match the concept art?
 Quotes (exact words):
 - "the gatling gun and reaper's scythe are too small"
@@ -162,8 +162,8 @@ Decisions / tuning changes:
 - Fingerless gloves with skin showing (the keyframes' operative)
 - Launch camera kick-out only for launches of 18 m/s or more (YEET fires at 13), cooldown 2 -> 6 s (KICK in YeetWorld.ts)
 Tasks created (ROADMAP):
-- Elaina plays it and checks the new looks and the camera pop rate
-### 2026-11-22  Build art pass 2 rework (uncommitted, on f8f686a)  Tester: self (Elaina the Great)
+- BAMF69 plays it and checks the new looks and the camera pop rate
+### 2026-11-22  Build art pass 2 rework (uncommitted, on f8f686a)  Tester: self (BAMF69)
 Quotes (exact words):
 - "when firing the pea shooter zoomed in the wrist should still kick back/up"
 - "on the boomstick knockback I want to see the players legs in first person"
@@ -175,16 +175,16 @@ Decisions / tuning changes:
 - Boomstick launches never pop the camera out, and the legs swing into view in full even on aimed shots
 - Gatling: right hand on the rear D-handle (out of view), left hand on the top carry handle, gun angled in so the barrels show past the arm
 - Hero landing pops the camera out for the whole kneel (startKick with a hold), and your body sinks into the kneel
-### 2026-11-21  Build duel netcode first build (feat/reload bede7bb)  Tester: self (Elaina the Great)
+### 2026-11-21  Build duel netcode first build (feat/reload bede7bb)  Tester: self (BAMF69)
 Question being tested: (requests; multiplayer not tested yet: "I can't test multiplayer right now")
 Quotes (exact words):
 - "when you land after a reaper's kick backflip your character does a hero landing on one knee that takes a moment to stand up from"
 - "make it so sakura dash firing allows you to travel upwards if you are looking up"
 Decisions / tuning changes:
 - Hero landing after a Reaper backflip: eye drops 0.7 m, no moving or jumping for 0.6 s; shooting and slashing still work
-- Sakura dash-fire follows your aim upward (level when looking down). Side effect: it climbs to ~19 m, so the Sakura can reach Fight Back's Gatling tower (asked Elaina whether to keep it Boomstick-only)
+- Sakura dash-fire follows your aim upward (level when looking down). Side effect: it climbs to ~19 m, so the Sakura can reach Fight Back's Gatling tower (asked BAMF69 whether to keep it Boomstick-only)
 
-### 2026-11-21  Build gunblade hold moves (feat/reload, uncommitted)  Tester: self (Elaina the Great)
+### 2026-11-21  Build gunblade hold moves (feat/reload, uncommitted)  Tester: self (BAMF69)
 Question being tested: Do the hold-F moves work?
 Quotes (exact words):
 - "the dash stance with the sakura has the blade bouncing around all crazy, not in a static hold position"
@@ -196,7 +196,7 @@ Decisions / tuning changes:
 - Bug fixed: the stance added its blade turn every frame instead of setting it (the bouncing blade)
 - ULTRASLASH only after a dash-fire and while faster than 12 m/s (above a sprint); it rapid-fires every round left (one wide cut per round, 0.07 s apart, the last knocks hard), then the spin-reload
 
-### 2026-11-21  Build gunblades first pass (feat/reload, uncommitted)  Tester: self (Elaina the Great)
+### 2026-11-21  Build gunblades first pass (feat/reload, uncommitted)  Tester: self (BAMF69)
 Question being tested: Do the gunblades feel like the skill showcase?
 Quotes (exact words):
 - "the sakura rush is super satisfying"
@@ -212,7 +212,7 @@ Decisions / tuning changes:
 - Reaper hold F: hook the nearest dummy in front (3 m), pinned on the scythe; Fire = YEETREAP (heavy damage, launch); release = drop
 - Sakura hold F: blade reversed (dash stance); each Fire propels you forward; release with a round left = ULTRASLASH (spends it)
 
-### 2026-11-21  Build 8d10b5d + playtest-5 changes (feat/reload, uncommitted)  Tester: self (Elaina the Great)
+### 2026-11-21  Build 8d10b5d + playtest-5 changes (feat/reload, uncommitted)  Tester: self (BAMF69)
 Question being tested: (requests, not a play session)
 Quotes (exact words):
 - "if you fire the pea shooter or sniper while airborne the knockback and twist should double"
@@ -225,7 +225,7 @@ Decisions / tuning changes:
 - Magazines: 9 / 2 / 5 / 200, infinite reserve; reload 1.0 / 1.4 / 1.8 / 3 s; reloads on its own after the last
   round or on an empty trigger; R reloads early; switching guns cancels a reload. Respawn moved from R to Backspace
 
-### 2026-11-21  Build playtest-3 changes (uncommitted)  Tester: self (Elaina the Great)  Duration: a few minutes
+### 2026-11-21  Build playtest-3 changes (uncommitted)  Tester: self (BAMF69)  Duration: a few minutes
 Question being tested: Do the new aiming rules, tumbles and Fight Back work?
 Quotes (exact words):
 - "if you're holding right click you can zoom back in after the recoil animation without having to click it again"
@@ -246,7 +246,7 @@ Decisions / tuning changes:
 - Spin Doctor aimed twist 0.15 -> 0.7 of hip
 - Late sounds: files start within 1 ms and play the same frame as the shot; requested the lowest audio latency and log it; fixed clicks lost on frames with no sim step (monitors over 120 Hz). Not verified by ear
 
-### 2026-11-21  Build 9d0186c (feat/toy)  Tester: self (Elaina the Great)  Duration: a few minutes
+### 2026-11-21  Build 9d0186c (feat/toy)  Tester: self (BAMF69)  Duration: a few minutes
 Question being tested: Do aiming, the visible kicks and the new sounds work?
 What happened (observations, not opinions):
 - A second arm appeared to stick out of the guns (bug: the right sleeve was always 1 m long).
@@ -273,7 +273,7 @@ Decisions / tuning changes:
 Tasks created (ROADMAP):
 - Replay both levels after these changes
 
-### 2026-11-21  Build toy + playtest-1 changes (uncommitted)  Tester: self (Elaina the Great)  Duration: a few minutes
+### 2026-11-21  Build toy + playtest-1 changes (uncommitted)  Tester: self (BAMF69)  Duration: a few minutes
 Question being tested: Do the stronger recoil and the visible arms and legs sell the launches?
 What happened (observations, not opinions):
 - The Boomstick launch with arms and legs flung into view landed.
@@ -301,7 +301,7 @@ Decisions / tuning changes:
 Tasks created (ROADMAP):
 - Replay after these changes
 
-### 2026-11-21  Build toy (uncommitted, after 3c229d3)  Tester: self (Elaina the Great)  Duration: a few minutes
+### 2026-11-21  Build toy (uncommitted, after 3c229d3)  Tester: self (BAMF69)  Duration: a few minutes
 Question being tested: Does launching yourself with recoil feel hilarious within 30 seconds?
 What happened (observations, not opinions):
 - Played the gray-box room with all four guns.

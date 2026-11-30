@@ -76,7 +76,7 @@ const WEAPONS: Partial<Record<WeaponId, WeaponArt>> = {
   // one-handed just behind the guard (as the code Sakura), shots leave in front of the cylinder; 1.4 long as before
   sakura: { url: "assets/models/meshy/sakura_katana.glb", fit: 0.74, grip: [0.7, 0, 0], fore: null, muzzle: [0.27, 0, 0] },
   // haft along x (centre y +0.02), the blade hanging under its middle (x -0.5..+0.3), the block with its flared
-  // nozzle at the +x end, the knobbed handle butt at -x, where the rockets leave (Elaina, playtest 2026-11-24): in
+  // nozzle at the +x end, the knobbed handle butt at -x, where the rockets leave (BAMF69, playtest 2026-11-24): in
   // gun space the butt points forward with the blade on top (the over-the-shoulder hold, aimed); from the hip the
   // view tilts it butt-down at your feet, the blade forward and the block up (viewmodel.ts HOLD.axe, operativePose.ts)
   axe: { url: "assets/models/meshy/rocket_axe.glb", fit: 0.7, orient: "x-blade-down", grip: [0.35, 0.02, 0], fore: [-0.25, 0.02, 0], muzzle: [-0.98, 0.06, 0] },

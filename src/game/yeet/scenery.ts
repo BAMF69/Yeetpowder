@@ -4,7 +4,7 @@
 //           as one InstancedMesh per model part (forty crates cost a handful of draw calls), animated props
 //           (crabs, turtles, the cement mixer) as their own clones with a mixer, and the explosive trucks and fuel
 //           drums, compressors and mixers as clones that follow hazards.ts (a truck becomes the Burned Out Truck,
-//           a machine a pile of scrap, a live drum is red and is crushed back to its own colour; Elaina 2026-11-27). ?noart and failed loads draw each collider as a plain box so play stays readable.
+//           a machine a pile of scrap, a live drum is red and is crushed back to its own colour; BAMF69 2026-11-27). ?noart and failed loads draw each collider as a plain box so play stays readable.
 // Usage   : const s = new SceneryViews(level, sim.explosives, props); scene.add(s.group); await s.load(noart);
 //           each frame s.update(dt); s.dispose() when the world goes
 // Notes   : Per-world ownership: sources are loaded per world and released with it, so materials, animations and

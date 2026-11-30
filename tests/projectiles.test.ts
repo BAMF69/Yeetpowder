@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // projectiles.test.ts
-// Purpose : The Rocket Launcher, Grenades and the Kaboomerax (Elaina, 2026-11-24): rockets fly straight and blow up
+// Purpose : The Rocket Launcher, Grenades and the Kaboomerax (BAMF69, 2026-11-24): rockets fly straight and blow up
 //           on what they hit, a rocket at your feet is a rocket jump that hurts only a little, grenades arc, bounce
 //           and go off on their fuse (or on touching someone), the axe's rocket throws you FORWARD, its slash throws
 //           a grenade behind you and flips you in the air, and a rocket knockout scores for whoever fired it.
