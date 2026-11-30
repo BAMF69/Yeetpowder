@@ -189,6 +189,29 @@ export class Retargeter {
     }
   }
 
+  /** The target bone a canonical name drives, if both rigs have it. */
+  bone(name: CanonBone): THREE.Bone | undefined { return this.links.find((l) => l.name === name)?.dst; }
+
+  /**
+   * The rotation the clip asks of target bone `name` now, in the target root's space (call after the source's
+   * mixer ran and its matrices are current). false when either rig lacks the bone.
+   */
+  wanted(name: CanonBone, out: THREE.Quaternion): boolean {
+    const l = this.links.find((x) => x.name === name);
+    if (!l) return false;
+    charSpace(this.source, l.src, out);
+    out.multiply(l.srcRestInv).multiply(l.dstRestCorr);
+    return true;
+  }
+
+  /** The source hips' height above their rest, scaled to the target (m, target root space). */
+  hipsRise(): number {
+    const l = this.links.find((x) => x.name === "hips");
+    if (!l) return 0;
+    charSpace(this.source, l.src, undefined, tvB);
+    return (tvB.y - this.srcHipsRest.y) * this.hipScale;
+  }
+
   /**
    * Blends the source's current pose over what the target's bones hold now (the code pose): each bone turns
    * `weight(bone)` of the way (0 = untouched, 1 = the clip's). `legYaw` (rad, + = toward the figure's left)
