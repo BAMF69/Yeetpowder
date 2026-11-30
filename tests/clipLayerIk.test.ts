@@ -44,3 +44,27 @@ describe("clip layer arm solve", () => {
     expect(wp(a.hand).distanceTo(target)).toBeLessThan(1e-3);
   });
 });
+
+describe("clip rig fingers", () => {
+  it("finds finger bones under Mixamo and plain names, and drives them when both rigs have them", async () => {
+    const { canonicalBones, Retargeter } = await import("../src/game/yeet/clipRig");
+    const rig = (prefix: string) => {
+      const root = new THREE.Group();
+      const hips = new THREE.Bone(); hips.name = `${prefix}Hips`; root.add(hips);
+      const hand = new THREE.Bone(); hand.name = `${prefix}LeftHand`; hand.position.set(0.5, 1, 0); hips.add(hand);
+      let parent: THREE.Bone = hand;
+      const chain: THREE.Bone[] = [];
+      for (const k of [1, 2, 3, 4]) { const b = new THREE.Bone(); b.name = `${prefix}LeftHandIndex${k}`; b.position.set(0.03, 0, 0); parent.add(b); chain.push(b); parent = b; }
+      root.updateMatrixWorld(true);
+      return { root, chain };
+    };
+    const src = rig("mixamorig"), dst = rig("");
+    expect(canonicalBones(src.root).has("lefthandindex1")).toBe(true);
+    expect(canonicalBones(dst.root).has("lefthandindex4")).toBe(true);
+    const r = new Retargeter(src.root, dst.root);
+    src.chain[0].rotation.z = 0.8; // curl the source index finger
+    src.root.updateMatrixWorld(true);
+    r.apply({ inPlace: true });
+    expect(dst.chain[0].quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(0.8, 3);
+  });
+});

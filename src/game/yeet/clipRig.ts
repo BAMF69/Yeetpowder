@@ -27,6 +27,9 @@ export const CANON = [
   "rightshoulder", "rightarm", "rightforearm", "righthand",
   "leftupleg", "leftleg", "leftfoot", "lefttoebase",
   "rightupleg", "rightleg", "rightfoot", "righttoebase",
+  // fingers (Mixamo's full rig): matched only when both rigs have them; the operators have none yet
+  ...(["left", "right"] as const).flatMap((side) => (["thumb", "index", "middle", "ring", "pinky"] as const)
+    .flatMap((f) => ([1, 2, 3, 4] as const).map((k) => `${side}hand${f}${k}` as const))),
 ] as const;
 export type CanonBone = (typeof CANON)[number];
 
@@ -62,9 +65,16 @@ const AIM: Partial<Record<CanonBone, CanonBone>> = {
   leftupleg: "leftleg", leftleg: "leftfoot", leftfoot: "lefttoebase",
   rightupleg: "rightleg", rightleg: "rightfoot", rightfoot: "righttoebase",
 };
+// each finger joint aims at the next; the tip (4) takes its parent's correction
+for (const side of ["left", "right"] as const) for (const f of ["thumb", "index", "middle", "ring", "pinky"] as const) {
+  for (const k of [1, 2, 3] as const) AIM[`${side}hand${f}${k}`] = `${side}hand${f}${k + 1}` as CanonBone;
+}
 const PARENT: Partial<Record<CanonBone, CanonBone>> = {
   head_end: "head", lefthand: "leftforearm", righthand: "rightforearm", lefttoebase: "leftfoot", righttoebase: "rightfoot",
 };
+for (const side of ["left", "right"] as const) for (const f of ["thumb", "index", "middle", "ring", "pinky"] as const) {
+  PARENT[`${side}hand${f}4`] = `${side}hand${f}3` as CanonBone;
+}
 
 /** Rest data for one rig, in its root's space. */
 export interface RigRest {
