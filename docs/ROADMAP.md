@@ -40,7 +40,7 @@
 
 ## Parking lot (ideas, no commitment)
 - TV couch: local gamepads on the TV page alongside phones; a relay (TURN) for networks that block direct WebRTC (shared with Duel netcode)
-- Story + tutorial campaign "Brace Before You Blast" (4 chapters of purpose-built linear platformer rooms, gunblade mini bosses): draft in `docs/STORY_CAMPAIGN.md` (rev. 2026-11-28). Each mini boss drops the chapter gunblade (Sakura, Reaper, Kaboomerax; ch. 4 armour). Prototype Chapter 1 first.
+- Story + tutorial campaign "Brace Before You Blast": narrator only, post-apocalyptic steampunk climb from an ice dungeon through lava mines and jungle ruins to a volcano summit; each mini boss drops a gunblade (Sakura, Reaper, Kaboomerax), ch. 4 armour; biomes reusable as arenas. Draft `docs/STORY_CAMPAIGN.md` (rev. 2026-11-30).
 - Gatling Copter at x2 thrust climbs ~100 m in 5 s when aimed straight down: maybe a height falloff or more drag if it stops feeling like hovering
 - Limited reserve ammo and ammo pickups (magazines are in; reserve is infinite for now)
 - Fight Back win condition (knock them all out within a time? waves?) and dummies that move
