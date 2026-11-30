@@ -105,8 +105,8 @@ AWM, M134 and RPG-7 are already extracted to `assets_src/reload-trial/models/lod
 - Each part pivots at its own origin.
 - Sockets: `Socket_Grip`, `Socket_Muzzle`, `Socket_Eject`, `Socket_Handguard`.
 - `<id>_Ammo_Visible` rides in the magazine.
-- `ARSENAL_128_MANIFEST.json` in the zip lists every gun's parts and its `reload_archetype`.
-- The license (`LICENSE.txt`) allows the files only embedded inside a game, never redistributed as files.
+- the manifest JSON at the top of the zip lists every gun's parts and its `reload_archetype`.
+- The license (its license text, at the top of the zip) allows the files only embedded inside a game, never redistributed as files.
 
 **Recommendation:** define a game-side part contract (`slide`, `magazine`, `bolt`, `barrels`, `cylinder`, `lever`,
 `ammo_box`, `warhead`, plus grip and muzzle points) and map both B and C names onto it. A future custom model then drops
