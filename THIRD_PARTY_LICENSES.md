@@ -331,7 +331,7 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "camo-soldier",
@@ -348,14 +348,14 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "field-survivor-4000",
     "source": "assets_src/approved-art/operators/rigged/field-survivor-4000.glb",
     "runtime": "public/assets/models/operators/field-survivor-4000.glb",
     "sourceSha256": "710c726ce11091408d6d0489c980bfe08a27ca587994eff1121766cdd7478e37",
-    "runtimeSha256": "cff207ed728c6978ad6715babaf2dd25c7b0c8889f4f8e6320886ec3e8b1a083",
+    "runtimeSha256": "152a4c8f90aefa49c15c0b93daa53b914f94266089ab0a8b61c4dfbc16d5d2d1",
     "sourceBytes": 9307840,
     "runtimeBytes": 1067512,
     "joints": 24,
@@ -365,7 +365,7 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "ninja",
@@ -382,7 +382,7 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "samurai-titan",
@@ -399,7 +399,7 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "samurai-warrior",
@@ -416,14 +416,14 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "shadow-vanguard",
     "source": "assets_src/approved-art/operators/rigged/shadow-vanguard.glb",
     "runtime": "public/assets/models/operators/shadow-vanguard.glb",
     "sourceSha256": "4cb457da70ddb261aaa85dcefc999fac7fd955e8ad4585391f59240e694c21c6",
-    "runtimeSha256": "16d57a494e770d30c53e6bc5745b5721355492fd1c05561a8fe689c99a2ea3b6",
+    "runtimeSha256": "1d3f2ae082d3afe3e9244621fda39ce8937bf9085b172193908783d2af4f411b",
     "sourceBytes": 10051732,
     "runtimeBytes": 832056,
     "joints": 24,
@@ -433,7 +433,7 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "soldier",
@@ -450,7 +450,7 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "t-pose-robot",
@@ -467,7 +467,7 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "tactical-operator",
@@ -484,7 +484,7 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "tactical-shadow-4000",
@@ -501,7 +501,7 @@ express Statement of Purpose.
     "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   }
 ]
 ```
