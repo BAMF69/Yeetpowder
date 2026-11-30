@@ -57,6 +57,7 @@ import { HUD_TUNING, hitBearing } from "./yeet/hudLayout";
 import { localProfile, saveProfile } from "./playerProfile";
 import { CouchRespawnBadge, RespawnScreen, readAuto, writeAuto, type ScoreRow } from "./respawnScreen";
 import { ArenaOverlay } from "./arenaOverlay";
+import { pickVariant } from "../core/announcerCues";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
 
 /** A TV couch game (ADR 0010): this screen hosts the room; phones join it as controllers. */
@@ -104,6 +105,7 @@ export class ArenaWorld implements World {
   private match: MatchStatus;
   private active: boolean[];
   private replay: ReplayClip | null = null;
+  private lastPhase: "waiting" | "playing" | "finished" = "waiting";
   private acc = 0;
   private seq: number[];
   private pending: CouchFrame[] = [];
@@ -516,18 +518,35 @@ export class ArenaWorld implements World {
   }
 
   private matchChanged(): void {
+    if (this.match.phase === "playing" && this.lastPhase === "waiting") this.voice("fight");
+    this.lastPhase = this.match.phase;
     if (this.match.phase === "finished" && !this.finished) {
-      this.finished = true; this.showBar(); if (this.replay) this.playReplay();
+      // the shared screen names the winner by seat: "Player three wins!" (couch and TV results)
+      const w = this.match.winners;
+      this.voice(w.length === 1 ? `player_wins_${w[0] + 1}` : "draw");
+      this.finished = true; this.showBar(); if (this.replay) this.playReplay(1.8);
     } else if (this.match.phase !== "finished" && this.finished) { this.finished = false; this.replay = null; this.showBar(); }
     if (this.session?.transport.status === "closed") this.overlay.barTitle("Room closed · All players left.");
   }
 
-  private playReplay(): void {
+  /** The announcer on the shared screen (results and match-flow lines only: ANNOUNCER_SCRIPT.md wiring notes). */
+  private voice(id: string, delay = 0): void {
+    const pick = pickVariant(id, (v) => this.sound.has(`vo_${v}`), Math.random());
+    if (!pick) return;
+    const say = () => { this.sound.play(`vo_${pick}`); shell.subtitles.say(`announcer.${pick}`, { typewriter: false }); };
+    if (delay > 0) window.setTimeout(say, delay * 1000); else say();
+  }
+
+  private playReplay(voiceDelay = 0): void {
     if (!this.replay) return;
+    this.voice(Math.random() < 1 / 3 ? "yotm_alt" : "yotm", voiceDelay);
     shell.resumeGame(); this.overlay.showBar(false); this.hudLayer.style.display = "none"; this.overlay.join(null);
     if (document.pointerLockElement) void document.exitPointerLock();
     for (const view of this.views) view.gun.root.visible = false;
-    this.cinema.play(this.replay, () => { this.overlay.showBar(true); this.hudLayer.style.display = "block"; this.resize(window.innerWidth / window.innerHeight); });
+    this.cinema.play(this.replay, () => {
+      this.overlay.showBar(true); this.hudLayer.style.display = "block"; this.resize(window.innerWidth / window.innerHeight);
+      this.voice("yotm_outro");
+    });
   }
 
   /** The bar's live line: map, mode and clock (TV: also the room code). */

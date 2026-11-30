@@ -48,13 +48,34 @@ DELIVERY_TAGS = {
     "DRAWL": "[drawn out]",
     "DEADPAN": "[deadpan]",
     "OVERYEATED": "[deadpan] Over... [shouting]",   # the script: DEADPAN then PUNCH
-    "STATEMENT": "[confident] [quickly]",   # flat, fast, a fact not a question (the "!" becomes ".")
+    "STATEMENT": "[confident] [quickly]",
+    "PLAIN": "[excited]",                   # tags come mid-line from SPOKEN
+    "DRY": "[deadpan] [flat]",              # dry, unimpressed, quiet   # flat, fast, a fact not a question (the "!" becomes ".")
 }
-# Delivery per dialogue.json id (from the script's tables; ids not in the script get HYPE)
+# Delivery per dialogue.json id (from the script's tables; ids not listed get HYPE)
 DELIVERY = {
-    "big_air": "HYPE", "bonked": "PUNCH", "hero_landing": "STATEMENT",  # BAMF69 2026-11-30: faster, a statement "yeetreap": "HYPE",
-    "finisher": "HYPE", "knockout": "HYPE", "wipeout": "HYPE", "gatling_copter": "HYPE",
+    "big_air": "HYPE", "hero_landing": "STATEMENT",  # BAMF69 2026-11-30: faster, a statement
+    "bonked": "DRY",                                  # BAMF69 2026-11-30: a flat, dry "bonk."
+    "yeetreap": "HYPE", "finisher": "HYPE", "knockout": "HYPE", "wipeout": "HYPE", "gatling_copter": "HYPE",
     "overyeated": "OVERYEATED",
+    # section 1: title and menus
+    "welcome": "PLAIN", "title_alt": "DRAWL", "tagline": "PUNCH", "menu_play_a": "HYPE", "menu_play_b": "HYPE",
+    "loading_a": "SMUG", "loading_b": "SMUG",
+    # section 3: match flow
+    "fight_a": "HYPE", "fight_b": "HYPE", "respawn_ready_a": "PUNCH", "respawn_ready_b": "PUNCH",
+    "one_minute": "HYPE", "ten_seconds": "HYPE", "last_life": "SMUG", "match_point": "HYPE", "time": "PUNCH",
+    # section 4: results and yeet of the match
+    "you_win_a": "HYPE", "you_win_b": "HYPE", "you_lose_a": "DEADPAN", "you_lose_b": "SMUG", "draw": "DEADPAN",
+    "flawless": "HYPE", "yotm": "HYPE", "yotm_alt": "DRAWL", "yotm_outro_a": "SMUG", "yotm_outro_b": "SMUG",
+    "rematch_a": "HYPE", "rematch_b": "HYPE", "new_map": "PUNCH",
+}
+# What the voice is given instead of the subtitle text: spelling for pronunciation, or tags mid-line
+SPOKEN = {
+    "yeetreap": "YEET... REAP!",   # BAMF69 2026-11-30: "yeet-reap", not "yee-treep"
+    "welcome": "Welcome to... [shouting] [excited] YEETPOWDER!",
+    "title_alt": "Yeeeet... [shouting] POWDER!",
+    "tagline": "Recoil. [pause] Launch. [pause] Repeat.",
+    "yotm_alt": "And now... [shouting] [excited] the YEET of the MATCH!",
 }
 
 
@@ -77,6 +98,7 @@ def lines():
 
 def prompt(lid, text):
     style = DELIVERY.get(lid, "HYPE")
+    text = SPOKEN.get(lid, text)
     if style == "OVERYEATED":
         return f"{DELIVERY_TAGS[style]} YEATED!"
     if style == "STATEMENT":

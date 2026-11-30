@@ -76,6 +76,7 @@ import { RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { ScoreOverlay } from "./yeet/scoreOverlay";
 import { falloffDb } from "../core/soundFalloff";
+import { matchCues, pickVariant, type CueMatch } from "../core/announcerCues";
 
 // ---- Tunables (presentation only; gameplay numbers are in tuning.ts) ----------
 const SUITS: Array<[string, string]> = [
@@ -130,6 +131,8 @@ const KICK_KEY = "yeetpowder.launchCamera";
 /** Crowd reactions: seconds of airtime that earn an "ooooh" (a Boomstick floor launch is about 1.5 s up and down). */
 // oohAir: seconds airborne before the crowd's "ooooh"; bigAirHeight: metres above the take-off point before the
 // announcer's "Look at that air!" (playtest 2026-11-30: at 1.1 s it fired constantly and stepped on "Hero landing")
+/** Seconds of silence between lines said in a row. */
+const ANNOUNCE_GAP = 0.25;
 const CROWD = { oohAir: 1.1, bigAirHeight: 12 };
 /** ?showcase camera: in front of you, a little to your right, close and at chest height. */
 const SHOWCASE = { side: Math.PI - 0.6, distance: 1.9, up: 0.1 };
@@ -290,6 +293,13 @@ export class YeetWorld implements World {
   private kickReady = 0;
   /** Seconds in the air this flight, and whether the crowd has ooh'd at it yet. */
   private airT = 0;
+  /** Announcer lines waiting their turn, and when the voice is next free (performance.now ms). */
+  private readonly voiceQueue: string[] = [];
+  private voiceFreeAt = 0;
+  private lastMatch: CueMatch | null = null;
+  private lastKos = 0;
+  /** SPAWN was locked last frame (for "Back in!" the moment it unlocks). */
+  private spawnLocked = false;
   /** Height the current flight started from, and whether it already earned "Look at that air!". */
   private takeoffY = 0;
   private bigAired = false;
@@ -328,10 +338,15 @@ export class YeetWorld implements World {
     this.camera.rotation.order = "YXZ";
     this.grenadeGuide = new GrenadeGuide(this.scene, TUNING.projectile.grenade.blast.radius);
     this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
+    if (this.link) this.link.onVoice = (id) => this.announce(id);
     if (this.link) this.link.onReplay = () => {
       if (!this.link?.replay) return;
       shell.resumeGame(); this.link.setReplayPlaying(true);
-      this.cinema.play(this.link.replay, () => { this.link?.setReplayPlaying(false); this.hud.setVisible(true); this.applyFov(); });
+      this.announceSeq([Math.random() < 1 / 3 ? "yotm_alt" : "yotm"]);
+      this.cinema.play(this.link.replay, () => {
+        this.link?.setReplayPlaying(false); this.hud.setVisible(true); this.applyFov();
+        this.announceSeq(["yotm_outro"]);
+      });
     };
     this.scene.add(this.camera);
     this.camera.add(this.vm.root);
@@ -538,6 +553,8 @@ export class YeetWorld implements World {
       for (const view of this.views) view.fig.root.visible = false;
       this.hud.setVisible(false); this.cinema.update(realDt); return;
     }
+    this.announceQueue();
+    this.matchVoice();
     if (shell.plantedCrash) {
       shell.plantedCrash = false;
       throw new Error("planted crash (dev.py smoke --drive crash)"); // proves the crash hook end to end
@@ -827,6 +844,9 @@ export class YeetWorld implements World {
     if (!this.respawn) return false;
     const pl = this.sim.player;
     const down = !this.autoplay && pl.dead > 0 && pl.dead <= TUNING.player.respawnAuto && pl.sharkT === 0;
+    const locked = down && downFor(pl, TUNING) < TUNING.player.respawnUnlock;
+    if (this.spawnLocked && down && !locked) this.announce("respawn_ready"); // SPAWN just unlocked
+    this.spawnLocked = locked;
     const wasOpen = this.respawn.visible;
     const me = this.link?.slot ?? 0;
     const party = this.link?.party?.options;
@@ -1454,10 +1474,37 @@ export class YeetWorld implements World {
    * The announcer: plays voice event "vo_<id>" with its subtitle (data/dialogue.json "announcer.<id>"). Until the
    * voice files exist it stays silent and shows nothing, so it never doubles the HUD's own pops.
    */
-  private announce(id: string): void {
-    if (!this.sound.has(`vo_${id}`)) return;
-    this.sound.play(`vo_${id}`);
-    shell.subtitles.say(`announcer.${id}`, { typewriter: false });
+  /** Plays a line now (a variant picked at random); returns how long it lasts in seconds (0: no such line). */
+  private announce(id: string): number {
+    const pick = pickVariant(id, (v) => this.sound.has(`vo_${v}`), Math.random()); // "fight" -> fight_a / fight_b
+    if (!pick) return 0;
+    this.sound.play(`vo_${pick}`);
+    shell.subtitles.say(`announcer.${pick}`, { typewriter: false });
+    return this.sound.duration(`vo_${pick}`);
+  }
+
+  /** Lines in order, each after the last has finished ("TIME!" then "YOU WIN!"); stepped by announceQueue(). */
+  private announceSeq(ids: string[]): void {
+    this.voiceQueue.push(...ids);
+  }
+
+  private announceQueue(): void {
+    const now = performance.now();
+    if (!this.voiceQueue.length || now < this.voiceFreeAt) return;
+    this.voiceFreeAt = now + (this.announce(this.voiceQueue.shift()!) + ANNOUNCE_GAP) * 1000;
+  }
+
+  /** Match-flow and result lines from the room's match status (src/core/announcerCues.ts). */
+  private matchVoice(): void {
+    const link = this.link, party = link?.party?.options;
+    if (!link || !party || !link.match) return;
+    const m = link.match;
+    const next: CueMatch = { phase: m.phase, remaining: m.remaining, lives: [...m.lives], winners: [...m.winners] };
+    const kos = this.sim.kos[link.slot] ?? 0;
+    const cues = matchCues(this.lastMatch, next, { me: link.slot, mode: party.mode, scoreLimit: party.scoreLimit,
+      startLives: party.lives, minutes: party.minutes, kosBefore: this.lastKos, kosNow: kos });
+    this.lastMatch = next; this.lastKos = kos;
+    if (cues.length) this.announceSeq(cues);
   }
 
   /** The crowd's "ooooh": once per flight, when you have been in the air long enough to impress (GDD SFX). */

@@ -2,7 +2,7 @@
 
 > Voice lines for the Yeetpowder announcer. Recording script for a voice actor or a TTS tool (`/gen-brief` writes the
 > prompt; log takes in `docs/ASSET_LOG.md` and `docs/BRIEFS.md` Prompt Library).
-> Status: script only (2026-11-30). Nothing recorded, nothing wired. Lines marked **NOW** match something already in
+> Status (2026-11-30): voiced with ElevenLabs (Rex Thunder, tools/audio/announcer_tts.py) and wired: section 1 (title card says "Welcome to... YEETPOWDER!"), section 3 and 4 except the countdown, sudden death and the generic bank; see data/dialogue.json for the ids. Lines marked **NOW** match something already in
 > the game (a stamp, a screen); **LATER** lines are for features we may add.
 
 ## Voice brief

@@ -78,6 +78,7 @@ export class YeetSound {
   private player: AudioPlayer | null = null;
   private music: MusicPlayer | null = null;
   private musicStarted = false;
+  private buffers: Record<string, AudioBuffer> = {};
   /** When each event last showed its caption (performance.now ms). */
   private readonly captionAt = new Map<string, number>();
 
@@ -93,17 +94,18 @@ export class YeetSound {
     const ctx = this.ctx;
     const buffers = await preloadSounds(progress);
     if (this.ctx !== ctx) return; // disposed while loading
+    this.buffers = buffers;
     this.player = new AudioPlayer(ctx, EVENTS, buffers);
     this.music = new MusicPlayer(ctx, { ...MUSIC, sample_rate: ctx.sampleRate }, buffers, this.player.bus("music"));
     Log.info("audio", `${Object.keys(buffers).length} sound files loaded, ${Object.keys(EVENTS.events).length} events`);
   }
 
   /** Call from a click or key press: browsers only start audio after one. */
-  resume(): void {
+  resume(music = true): void {
     if (this.ctx && this.ctx.state !== "running") {
       const ctx = this.ctx;
       void ctx.resume().then(() => {
-        this.startMusic();
+        if (music) this.startMusic();
         const out = (ctx as AudioContext & { outputLatency?: number }).outputLatency ?? 0;
         Log.info("audio", `latency: base ${(ctx.baseLatency * 1000).toFixed(1)} ms, output ${(out * 1000).toFixed(1)} ms`);
       });
@@ -129,6 +131,17 @@ export class YeetSound {
       this.captionAt.set(name, now);
       shell.subtitles.caption(name);
     }
+  }
+
+  /** Seconds the event's first file lasts (0 if unknown): voice lines said in a row wait for each other. */
+  duration(name: string): number {
+    const f = EVENTS.events[name]?.files[0];
+    return f ? this.buffers[f]?.duration ?? 0 : 0;
+  }
+
+  /** True once the browser lets this context play (after a click or key press). */
+  isRunning(): boolean {
+    return this.ctx?.state === "running";
   }
 
   /** True if the events file has this sound (voice lines exist only once they are recorded or generated). */
