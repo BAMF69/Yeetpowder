@@ -6,8 +6,9 @@
 #           its magazine base (the bottom of the grip). The cap faces take a stretched bit of the texture.
 # Usage   : blender -b --factory-startup --python tools/blender/split_gun.py -- <in.glb> <out.glb> \
 #             slide:y>0.29 magazine:y<-0.55
-#           Each cut is "<part>:<axis><op><value>" in the model's own glTF axes (y up); cuts apply in order, each taking
-#           its piece from what is left; the rest is the "frame".
+#           Each cut is "<part>:<axis><op><value>[&<axis><op><value>...]" in the model's own glTF axes (y up): a part
+#           is what meets every condition (a box), capped on each cut face. Cuts apply in order, each taking its piece
+#           from what is left; the rest is the "frame".
 # Notes   : A prototype for comparing reload options; the cut lines are by eye from the mesh's height profile. Meshy
 #           meshes are one fused surface, so a flat cut slices through whatever crosses it (the trigger guard, the
 #           grip texture), which is the trade-off this option shows. Prints SPLIT_GUN <part>=<tris> ...
@@ -28,9 +29,21 @@ AXIS = {"x": (Vector((1, 0, 0)), 1), "y": (Vector((0, 0, 1)), 1), "z": (Vector((
 
 
 def parse(cut: str):
-    name, rule = cut.split(":")
-    axis, op, value = rule[0], rule[1], float(rule[2:])
-    return name, axis, op, value
+    name, rules = cut.split(":")
+    return name, [(r[0], r[1], float(r[2:])) for r in rules.split("&")]
+
+
+def join_into(target, other):
+    """Adds other's geometry to target (same materials) and deletes other."""
+    bm = bmesh.new()
+    bm.from_mesh(target.data)
+    other_mesh = other.data.copy()
+    other_mesh.transform(target.matrix_world.inverted() @ other.matrix_world)
+    bm.from_mesh(other_mesh)
+    bm.to_mesh(target.data)
+    bm.free()
+    bpy.data.objects.remove(other, do_unlink=True)
+    bpy.data.meshes.remove(other_mesh)
 
 
 def split(obj, axis: str, op: str, value: float):
@@ -68,10 +81,14 @@ def main() -> None:
     body.name = "frame"
     parts = {}
     for c in cuts:
-        name, axis, op, value = parse(c)
-        p = split(body, axis, op, value)
-        p.name = name
-        parts[name] = p
+        name, rules = parse(c)
+        piece = split(body, *rules[0])   # piece: meets the first condition; body: the rest
+        for rule in rules[1:]:
+            sub = split(piece, *rule)    # sub: meets this one too; what does not goes back to the body
+            join_into(body, piece)
+            piece = sub
+        piece.name = name
+        parts[name] = piece
     root = bpy.data.objects.new("gun", None)
     bpy.context.scene.collection.objects.link(root)
     for o in [body, *parts.values()]:

@@ -14,7 +14,7 @@
       .label b { display: block; font-size: 15px; }
       .label span { color: var(--dim); font-size: 12px; }
       #bar { position: fixed; left: 16px; top: 16px; display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-      button { font: inherit; color: inherit; background: #262b36; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+      button, select { font: inherit; color: inherit; background: #262b36; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
       button.on { background: var(--pink); color: #111; border-color: transparent; }
       #phase { color: var(--dim); min-width: 13em; }
       #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); }
@@ -27,7 +27,8 @@
       <button id="play" class="on">Pause</button>
       <button id="slow">Slow motion</button>
       <button id="side" class="on">All three</button>
-      <button data-focus="0">A</button><button data-focus="1">B</button><button data-focus="2">C</button>
+      <button data-focus="0">B</button><button data-focus="1">C</button>
+      <select id="gun" aria-label="Gun"></select>
       <span id="phase"></span>
     </div>
     <div id="labels"></div>
