@@ -33,7 +33,7 @@ OUT = ROOT / "assets_src" / "voice" / "announcer"
 ENV_FILE = ROOT / ".env"
 
 # Tunables (BRIEFS.md: lock the voice once, reuse for every line)
-VOICE_ID = "JBFqnCBsd6RMkjVDRZzb"   # George, pre-made (works on the free plan); swap once a voice is locked
+VOICE_ID = "mtrellq69YZsNwzUSyXh"   # Rex Thunder - Deep N Tough (voice library; BAMF69's pick 2026-11-30)
 MODEL_ID = "eleven_v4"
 PCM_RATE = 24000                    # pcm_24000 works on Starter; pcm_44100 and wav_* need Pro
 OUTPUT_FORMAT = f"pcm_{PCM_RATE}"
