@@ -18,7 +18,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 /// <reference types="node" />
-import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -102,6 +102,42 @@ function labAnimations(): Plugin {
   };
 }
 
+/**
+ * The Scope Editor's save (scope-editor.html, dev server only): POST /__scope-mounts with the whole mounts object
+ * writes data/yeet/scope-mounts.json (src/game/yeet/scopeMount.ts reads it). Only that one file, only well-formed
+ * mounts ({ id: { position: [x,y,z], rotation: [x,y,z] } }), written to a temp file and renamed into place.
+ */
+function scopeMounts(): Plugin {
+  const file = fileURLToPath(new URL("./data/yeet/scope-mounts.json", import.meta.url));
+  const v3 = (a: unknown) => Array.isArray(a) && a.length === 3 && a.every((n) => typeof n === "number" && Number.isFinite(n));
+  return {
+    name: "scope-mounts",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/__scope-mounts", (req, res, next) => {
+        if (req.method !== "POST") return next();
+        let body = "";
+        req.on("data", (c) => { body += c; if (body.length > 100_000) req.destroy(); });
+        req.on("end", () => {
+          try {
+            const data = JSON.parse(body) as Record<string, { position?: unknown; rotation?: unknown }>;
+            const ok = data && typeof data === "object" && !Array.isArray(data) && Object.entries(data).every(
+              ([id, m]) => /^[a-z]+$/.test(id) && !!m && v3(m.position) && v3(m.rotation));
+            if (!ok) throw new Error("expected { id: { position: [x,y,z], rotation: [x,y,z] } }");
+            writeFileSync(file + ".tmp", JSON.stringify(data, null, 2) + "\n");
+            renameSync(file + ".tmp", file);
+            server.config.logger.info(`scope-mounts: saved ${Object.keys(data).join(", ")}`);
+            res.end("saved");
+          } catch (err) {
+            res.statusCode = 400;
+            res.end(String(err));
+          }
+        });
+      });
+    },
+  };
+}
+
 /** This computer's private IPv4 addresses (home network), for the TV page's join QR; none in a production build. */
 function lanHosts(): Plugin {
   const ID = "virtual:lan-hosts", resolved = "\0" + ID;
@@ -119,7 +155,7 @@ function lanHosts(): Plugin {
 
 export default defineConfig({
   base: "./",
-  plugins: [uiAssets(), dotworkManifests(), labAnimations(), lanHosts(), ...(HTTPS ? [basicSsl({ name: "yeetpowder-duel" })] : [])],
+  plugins: [uiAssets(), dotworkManifests(), labAnimations(), scopeMounts(), lanHosts(), ...(HTTPS ? [basicSsl({ name: "yeetpowder-duel" })] : [])],
   build: {
     outDir: "dist",
     assetsInlineLimit: 0, // keep game assets as files (easier to cache and to audit)
