@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import sys
+import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,7 +35,8 @@ ENV_FILE = ROOT / ".env"
 # Tunables (BRIEFS.md: lock the voice once, reuse for every line)
 VOICE_ID = "JBFqnCBsd6RMkjVDRZzb"   # George, pre-made (works on the free plan); swap once a voice is locked
 MODEL_ID = "eleven_v4"
-OUTPUT_FORMAT = "wav_44100"
+PCM_RATE = 24000                    # pcm_24000 works on Starter; pcm_44100 and wav_* need Pro
+OUTPUT_FORMAT = f"pcm_{PCM_RATE}"
 STABILITY = 0.3                     # low = wilder, more "unhinged arena host"
 SIMILARITY = 0.75
 
@@ -80,7 +82,9 @@ def main():
     ap.add_argument("--only", nargs="+", metavar="ID", help="generate just these line ids")
     ap.add_argument("--force", action="store_true", help="regenerate lines that already have a file")
     ap.add_argument("--voice", default=VOICE_ID, help=f"ElevenLabs voice id (default {VOICE_ID})")
+    ap.add_argument("--out", type=Path, default=OUT, help="output folder (e.g. scratch/voices/<name> to audition)")
     args = ap.parse_args()
+    out = args.out
 
     todo = lines()
     if args.only:
@@ -91,7 +95,7 @@ def main():
 
     if args.list:
         for lid, text in todo:
-            mark = "[x]" if (OUT / f"{lid}.wav").exists() else "[ ]"
+            mark = "[x]" if (out / f"{lid}.wav").exists() else "[ ]"
             print(f"  {mark} {lid:14} {prompt(lid, text)}")
         return 0
 
@@ -105,10 +109,10 @@ def main():
         sys.exit("[FAIL] the ElevenLabs SDK is missing: pip install elevenlabs")
 
     client = ElevenLabs()
-    OUT.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     made, failed = 0, []
     for lid, text in todo:
-        dest = OUT / f"{lid}.wav"
+        dest = out / f"{lid}.wav"
         if dest.exists() and not args.force:
             print(f"[keep] {lid}: {dest.name} exists (--force to redo)")
             continue
@@ -116,14 +120,17 @@ def main():
             audio = client.text_to_speech.convert(
                 text=prompt(lid, text), voice_id=args.voice, model_id=MODEL_ID, output_format=OUTPUT_FORMAT,
                 voice_settings=VoiceSettings(stability=STABILITY, similarity_boost=SIMILARITY))
-            with open(dest, "wb") as f:
-                for chunk in audio:
-                    f.write(chunk)
-        except Exception as exc:  # API errors (401 key, 402 plan, 429 rate) are reported, the rest still run
-            failed.append(f"{lid}: {exc}")
+            pcm = b"".join(audio)  # whole clip first: a failed request leaves no empty file behind
+        except Exception as exc:  # API errors (401 key, 402/403 plan, 429 rate) are reported, the rest still run
+            failed.append(f"{lid}: {getattr(exc, 'body', None) or exc}")
             continue
+        with wave.open(str(dest), "wb") as w:  # raw 16-bit mono PCM -> WAV (wav_* formats need the Pro tier)
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(PCM_RATE)
+            w.writeframes(pcm)
         made += 1
-        print(f"[ OK ] {lid}: {dest.relative_to(ROOT)}")
+        print(f"[ OK ] {lid}: {dest}")
     for f in failed:
         print(f"[FAIL] {f}")
     print(f"{made} generated. Next: python tools/audio/announcer.py --pa --echo")
