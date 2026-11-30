@@ -39,6 +39,10 @@
 - [ ] 
 
 ## Parking lot (ideas, no commitment)
+- Community level builder (side track, planned 2026-11-29): spec in docs/LEVEL_BUILDER_PLAN.md, agent prompt in docs/LEVEL_BUILDER_HANDOFF_PROMPT.md
+- Mods workshop, data-only content: upload operators, skins, guns (GLB + stats JSON) and animations, validated against size/triangle/texture limits and a schema, gun stats clamped
+- Mods workshop, play modes: start as a rule-config format (scoring, lives, timer, weapon pool, zones); scripted modes only with a sandboxed runtime, an ADR and a security review (user code must never run unsandboxed)
+- Mods workshop, hosting: upload storage, accounts, reports/takedowns moderation, licence/ownership confirmation per upload; Steam Workshop once on Steam
 - TV couch: local gamepads on the TV page alongside phones; a relay (TURN) for networks that block direct WebRTC (shared with Duel netcode)
 - Story + tutorial campaign "Brace Before You Blast": narrator only, post-apocalyptic steampunk climb from an ice dungeon through lava mines and jungle ruins to a volcano summit; each mini boss drops a gunblade (Sakura, Reaper, Kaboomerax), ch. 4 armour; biomes reusable as arenas. Draft `docs/STORY_CAMPAIGN.md` (rev. 2026-11-30).
 - Gatling Copter at x2 thrust climbs ~100 m in 5 s when aimed straight down: maybe a height falloff or more drag if it stops feeling like hovering
