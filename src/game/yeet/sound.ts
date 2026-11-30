@@ -118,10 +118,11 @@ export class YeetSound {
     Log.info("audio", `music: ${MUSIC.start}`);
   }
 
-  play(name: string): void {
-    if (!this.player || this.ctx?.state !== "running") return;
-    this.player.play(name);
-    for (const layer of LAYERS[name] ?? []) this.player.play(layer); // no caption: the key's caption covers it
+  /** offsetDb: extra gain (e.g. falloffDb(distance) for a sound far from the listener); -Infinity skips it. */
+  play(name: string, offsetDb = 0): void {
+    if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return;
+    this.player.play(name, undefined, offsetDb);
+    for (const layer of LAYERS[name] ?? []) this.player.play(layer, undefined, offsetDb); // no caption: the key's covers it
     // sound captions (Settings: access.captions_sfx, off by default; SOP-20), throttled per sound
     const now = performance.now();
     if (now - (this.captionAt.get(name) ?? -1e9) >= CAPTION_EVERY * 1000) {

@@ -75,6 +75,7 @@ import { OPERATORS, type PlayerProfile } from "../net/profile";
 import { RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { ScoreOverlay } from "./yeet/scoreOverlay";
+import { falloffDb } from "../core/soundFalloff";
 
 // ---- Tunables (presentation only; gameplay numbers are in tuning.ts) ----------
 const SUITS: Array<[string, string]> = [
@@ -127,7 +128,9 @@ const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45, hideBody: 2 }; // third
 const KICK = { out: 0.15, hold: 0.3, back: 0.25, cooldown: 6, minSpeed: 18, side: 1.15, distance: 4, up: 0.8, maxAim: 0.3 };
 const KICK_KEY = "yeetpowder.launchCamera";
 /** Crowd reactions: seconds of airtime that earn an "ooooh" (a Boomstick floor launch is about 1.5 s up and down). */
-const CROWD = { oohAir: 1.1 };
+// oohAir: seconds airborne before the crowd's "ooooh"; bigAirHeight: metres above the take-off point before the
+// announcer's "Look at that air!" (playtest 2026-11-30: at 1.1 s it fired constantly and stepped on "Hero landing")
+const CROWD = { oohAir: 1.1, bigAirHeight: 12 };
 /** ?showcase camera: in front of you, a little to your right, close and at chest height. */
 const SHOWCASE = { side: Math.PI - 0.6, distance: 1.9, up: 0.1 };
 const AIM_KNOCK = 0.45; // s out of zoom after a shot (the recoil animation), then back in if right click is held // third-person camera: metres behind and above, seconds to swing out
@@ -287,6 +290,9 @@ export class YeetWorld implements World {
   private kickReady = 0;
   /** Seconds in the air this flight, and whether the crowd has ooh'd at it yet. */
   private airT = 0;
+  /** Height the current flight started from, and whether it already earned "Look at that air!". */
+  private takeoffY = 0;
+  private bigAired = false;
   private oohed = false;
   private kickHold: number = KICK.hold;
   private kickOn = YeetWorld.loadKickSetting();
@@ -1131,6 +1137,7 @@ export class YeetWorld implements World {
         break;
       case "overheat":
         this.hud.pop("OVERYEATED!", true);
+        this.announce("overyeated");
         this.sound.play("sputter");
         break;
       case "crash":
@@ -1157,14 +1164,16 @@ export class YeetWorld implements World {
         this.vm.show(pl.weapon);
         this.hud.feedNote(`PICKED UP · ${TUNING.weapons[e.weapon].name}`);
         this.sound.play("pickup");
-        if (e.weapon === "copter") this.announce("copter_yeat");
+        if (e.weapon === "copter") this.announce("gatling_copter");
         break;
       case "dummyAim":
         this.sound.play("alert");
         break;
-      case "dummyFire":
-        this.sound.play("lob");
+      case "dummyFire": {
+        const d = this.sim.dummies[e.dummy]?.pos;
+        this.sound.play("lob", d ? falloffDb(this.camera.position.distanceTo(this.tmpA.set(d.x, d.y, d.z))) : 0);
         break;
+      }
       case "ballPop":
         this.sound.play("splat");
         this.fx.puff(this.tmpA.set(e.at.x, e.at.y, e.at.z));
@@ -1452,16 +1461,21 @@ export class YeetWorld implements World {
   }
 
   /** The crowd's "ooooh": once per flight, when you have been in the air long enough to impress (GDD SFX). */
-  private crowdAirtime(pl: { onGround: boolean; dead: number }, dt: number): void {
+  private crowdAirtime(pl: { onGround: boolean; dead: number; pos: { y: number } }, dt: number): void {
     if (pl.onGround || pl.dead > 0) {
       this.airT = 0;
       this.oohed = false;
+      this.bigAired = false;
+      this.takeoffY = pl.pos.y;
       return;
     }
     this.airT += dt;
     if (!this.oohed && this.airT >= CROWD.oohAir) {
       this.oohed = true;
       this.sound.play("crowd_ooh");
+    }
+    if (!this.bigAired && pl.pos.y - this.takeoffY >= CROWD.bigAirHeight) {
+      this.bigAired = true;
       this.announce("big_air");
     }
   }
@@ -1743,6 +1757,8 @@ export class YeetWorld implements World {
         this.hud.feedLine(verb, this.playerName(e.target));
         // the authoritative YEETREAP (the predicted hook can miss online): its own stamp
         this.hud.pop(e.how === "yeetreap" ? "YEETREAP!" : "KNOCKOUT!", true);
+        // bots and players: the announcer only knew dummy knockouts (playtest 2026-11-30); YEETREAP has its own line
+        if (e.how !== "yeetreap") this.announce("knockout");
         this.sound.play("ko");
         this.sound.play("crowd_cheer");
       } else {
@@ -1762,15 +1778,19 @@ export class YeetWorld implements World {
     }
     if (anim && (e.type === "slash" || e.type === "ultraslash")) anim.slashT = start;
     switch (e.type) {
-      case "fire":
-        this.sound.play(FIRE_SOUND[e.weapon]);
+      case "fire": {
+        // their shot is quieter the farther away it is (playtest 2026-11-30: "always loud, even far away")
+        const shooter = this.others[e.p]?.root.position;
+        const db = shooter ? falloffDb(shooter.distanceTo(this.camera.position)) : 0;
+        this.sound.play(FIRE_SOUND[e.weapon], db);
         this.others[e.p]?.fire(e.weapon);
-        this.sound.play("fizz");
+        this.sound.play("fizz", db);
         for (const t of e.tracers) {
           this.fx.tracer(this.tmpA.set(t.from.x, t.from.y - 0.2, t.from.z), this.tmpB.set(t.to.x, t.to.y, t.to.z), t.hit);
           this.fx.puff(this.tmpB);
         }
         break;
+      }
       case "slash":
       case "ultraslash":
         if (this.others[e.p]) this.slashTrail(false, this.others[e.p].root);

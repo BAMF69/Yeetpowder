@@ -89,6 +89,7 @@
   "vo_finisher": {"bus": "dialogue", "files": ["vo/announcer_finisher.wav"], "max_voices": 1, "cooldown_ms": 1200},
   "vo_knockout": {"bus": "dialogue", "files": ["vo/announcer_knockout.wav"], "max_voices": 1, "cooldown_ms": 1200},
   "vo_wipeout": {"bus": "dialogue", "files": ["vo/announcer_wipeout.wav"], "max_voices": 1, "cooldown_ms": 1200},
-  "vo_copter_yeat": {"bus": "dialogue", "files": ["vo/announcer_copter_yeat.wav"], "max_voices": 1, "cooldown_ms": 1200}
+  "vo_gatling_copter": {"bus": "dialogue", "files": ["vo/announcer_gatling_copter.wav"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_overyeated": {"bus": "dialogue", "files": ["vo/announcer_overyeated.wav"], "max_voices": 1, "cooldown_ms": 1200}
  }
 }

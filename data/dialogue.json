@@ -11,7 +11,8 @@
   {"id": "announcer.finisher", "speaker": "announcer", "text": "Finisher!", "kind": "line", "priority": 70, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_finisher.wav"},
   {"id": "announcer.knockout", "speaker": "announcer", "text": "Knockout!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_knockout.wav"},
   {"id": "announcer.wipeout", "speaker": "announcer", "text": "Wipeout!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_wipeout.wav"},
-  {"id": "announcer.copter_yeat", "speaker": "announcer", "text": "Copter YEAT!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 8, "audio": "vo/announcer_copter_yeat.wav"}
+  {"id": "announcer.gatling_copter", "speaker": "announcer", "text": "GATLING COPTER!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 8, "audio": "vo/announcer_gatling_copter.wav"},
+  {"id": "announcer.overyeated", "speaker": "announcer", "text": "Over-YEATED!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_overyeated.wav"}
  ],
  "sequences": {}
 }

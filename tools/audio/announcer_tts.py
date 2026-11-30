@@ -47,12 +47,14 @@ DELIVERY_TAGS = {
     "SMUG": "[sarcastic]",
     "DRAWL": "[drawn out]",
     "DEADPAN": "[deadpan]",
+    "OVERYEATED": "[deadpan] Over... [shouting]",   # the script: DEADPAN then PUNCH
     "STATEMENT": "[confident] [quickly]",   # flat, fast, a fact not a question (the "!" becomes ".")
 }
 # Delivery per dialogue.json id (from the script's tables; ids not in the script get HYPE)
 DELIVERY = {
     "big_air": "HYPE", "bonked": "PUNCH", "hero_landing": "STATEMENT",  # BAMF69 2026-11-30: faster, a statement "yeetreap": "HYPE",
-    "finisher": "HYPE", "knockout": "HYPE", "wipeout": "HYPE", "copter_yeat": "HYPE",
+    "finisher": "HYPE", "knockout": "HYPE", "wipeout": "HYPE", "gatling_copter": "HYPE",
+    "overyeated": "OVERYEATED",
 }
 
 
@@ -75,6 +77,8 @@ def lines():
 
 def prompt(lid, text):
     style = DELIVERY.get(lid, "HYPE")
+    if style == "OVERYEATED":
+        return f"{DELIVERY_TAGS[style]} YEATED!"
     if style == "STATEMENT":
         text = text.rstrip("!") + "."
     return f"{DELIVERY_TAGS[style]} {text}"
