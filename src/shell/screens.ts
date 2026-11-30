@@ -77,7 +77,7 @@ export function title(shell: Shell): Screen {
     // Art: public/assets/ui/title_metal.webp (docs/ASSET_LOG.md A-0023, chosen by BAMF69 2026-11-27).
     root.style.background = "#0e0c0a url(assets/ui/title_metal.webp) center / cover no-repeat";
     root.classList.add("yp-title");
-    shell.voice("title_card"); // "Welcome to YEETPOWDER!" then "Recoil. Launch. Repeat." (menuVoice.ts)
+    shell.voice("title_card"); // "Welcome to YEETPOWDER!" (menuVoice.ts)
     root.style.alignItems = "flex-end";
     const col = el("div", "");
     col.style.textAlign = "center";

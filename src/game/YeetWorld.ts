@@ -72,7 +72,7 @@ import { SceneryViews } from "./yeet/scenery";
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
-import { RespawnScreen } from "./respawnScreen";
+import { readAuto, RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { ScoreOverlay } from "./yeet/scoreOverlay";
 import { falloffDb } from "../core/soundFalloff";
@@ -300,6 +300,8 @@ export class YeetWorld implements World {
   private lastKos = 0;
   /** SPAWN was locked last frame (for "Back in!" the moment it unlocks). */
   private spawnLocked = false;
+  /** You were knocked out last frame (for the knocked-out and spawn-in lines). */
+  private wasDown = false;
   /** Height the current flight started from, and whether it already earned "Look at that air!". */
   private takeoffY = 0;
   private bigAired = false;
@@ -679,6 +681,7 @@ export class YeetWorld implements World {
     if (!stepped) this.carry = first; // nothing simulated this frame: keep its clicks for the next one
     if (endLock) this.shakeRun.cancelLock();
     this.crowdAirtime(pl, dt);
+    this.downVoice(pl);
     // ?tumble: trip a tumble 1 s in and mark it 0.4 s later (stills of the third-person camera)
     if (this.debugTumble && this.sim.time >= 1 && !this.tumbled) {
       this.tumbled = true;
@@ -845,7 +848,8 @@ export class YeetWorld implements World {
     const pl = this.sim.player;
     const down = !this.autoplay && pl.dead > 0 && pl.dead <= TUNING.player.respawnAuto && pl.sharkT === 0;
     const locked = down && downFor(pl, TUNING) < TUNING.player.respawnUnlock;
-    if (this.spawnLocked && down && !locked) this.announce("respawn_ready"); // SPAWN just unlocked
+    // SPAWN just unlocked; with auto-spawn on you come back without pressing, so "ready" would only be noise
+    if (this.spawnLocked && down && !locked && !readAuto()) this.announce("respawn_ready");
     this.spawnLocked = locked;
     const wasOpen = this.respawn.visible;
     const me = this.link?.slot ?? 0;
@@ -1208,8 +1212,7 @@ export class YeetWorld implements World {
         this.killerOp = undefined;
         this.hud.feedLine("WAS KNOCKED OUT BY", this.killer);
         this.sound.play("ko");
-        this.sound.play("crowd_aww");
-        this.announce("wipeout");
+        this.sound.play("crowd_aww"); // the "you got knocked out" line comes from downVoice (every mode)
         break;
       case "playerRespawn":
         this.vm.setHold("none"); // respawning ends any hold move
@@ -1492,6 +1495,13 @@ export class YeetWorld implements World {
     const now = performance.now();
     if (!this.voiceQueue.length || now < this.voiceFreeAt) return;
     this.voiceFreeAt = now + (this.announce(this.voiceQueue.shift()!) + ANNOUNCE_GAP) * 1000;
+  }
+
+  /** "Taken down!" when you are knocked out, "Respawn!" when you are back (solo, bots and rooms alike). */
+  private downVoice(pl: { dead: number }): void {
+    const down = pl.dead > 0;
+    if (down !== this.wasDown && !this.autoplay) this.announce(down ? "got_ko" : "spawn_in");
+    this.wasDown = down;
   }
 
   /** Match-flow and result lines from the room's match status (src/core/announcerCues.ts). */

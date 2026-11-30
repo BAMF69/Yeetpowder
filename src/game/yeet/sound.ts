@@ -72,6 +72,8 @@ export function preloadSounds(progress: (v: number) => void = () => {}): Promise
 }
 /** A sound's caption ("[BOOM]") shows at most this often (s): a Gatling burst would flood the bar otherwise. */
 const CAPTION_EVERY = 1.2;
+/** Seconds the match sound takes to fade in when audio starts (playtest 2026-11-30: gunfire stepped on the welcome). */
+const FADE_IN = 2;
 
 export class YeetSound {
   private ctx: AudioContext | null = null;
@@ -79,6 +81,14 @@ export class YeetSound {
   private music: MusicPlayer | null = null;
   private musicStarted = false;
   private buffers: Record<string, AudioBuffer> = {};
+  /** When the match sound started fading in (performance.now ms); see FADE_IN. */
+  private fadeFrom = -1e9;
+
+  /** Gain in dB for the match fade-in: -40 dB rising to 0 over FADE_IN s (equal steps in dB sound even). */
+  private fadeDb(): number {
+    const k = (performance.now() - this.fadeFrom) / (FADE_IN * 1000);
+    return k >= 1 ? 0 : -40 * (1 - Math.max(0, k));
+  }
   /** When each event last showed its caption (performance.now ms). */
   private readonly captionAt = new Map<string, number>();
 
@@ -106,6 +116,7 @@ export class YeetSound {
       const ctx = this.ctx;
       void ctx.resume().then(() => {
         if (music) this.startMusic();
+        this.fadeFrom = performance.now(); // fade the match in, so it does not step on the announcer's welcome
         const out = (ctx as AudioContext & { outputLatency?: number }).outputLatency ?? 0;
         Log.info("audio", `latency: base ${(ctx.baseLatency * 1000).toFixed(1)} ms, output ${(out * 1000).toFixed(1)} ms`);
       });
@@ -123,6 +134,7 @@ export class YeetSound {
   /** offsetDb: extra gain (e.g. falloffDb(distance) for a sound far from the listener); -Infinity skips it. */
   play(name: string, offsetDb = 0): void {
     if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return;
+    if (!name.startsWith("vo_")) offsetDb += this.fadeDb(); // the match fades in; the announcer never does
     this.player.play(name, undefined, offsetDb);
     for (const layer of LAYERS[name] ?? []) this.player.play(layer, undefined, offsetDb); // no caption: the key's covers it
     // sound captions (Settings: access.captions_sfx, off by default; SOP-20), throttled per sound
