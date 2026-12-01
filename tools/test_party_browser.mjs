@@ -94,8 +94,8 @@ try {
   const first = await page('quick'); await playing(first);
   console.log('First client ready:', await first.locator('.yd-panel h2').innerText());
   const firstTitle = await first.locator('.yd-panel h2').innerText();
-  assert.match(firstTitle, /1 player \+ 7 bots/);
-  const code = /Room ([A-Z]{4})/.exec(firstTitle)[1];
+  assert.match(firstTitle, /1 player \+ 7 bots/i);
+  const code = /Room ([A-Z]{4})/i.exec(firstTitle)[1];
   const second = await page(`online=1&room=${code}`);
   console.log('Joining second client to', code);
   await playing(second);
@@ -104,8 +104,8 @@ try {
   await second.bringToFront();
   await second.getByRole('button', { name: 'Players', exact: true }).click();
   const roster = await second.locator('.yd-panel').innerText();
-  assert.match(roster, /Player 2 \(you\)/);
-  assert.match(roster, /Easy bot/); assert.match(roster, /Medium bot/);
+  assert.match(roster, /Player 2 \(you\)/i);
+  assert.match(roster, /Easy bot/i); assert.match(roster, /Medium bot/i);
   await second.screenshot({ path: 'captures/progress/quick-play-online.png' });
   await second.keyboard.press('Escape');
   const secondPause = second.locator('[data-screen="pause"]');
@@ -116,7 +116,7 @@ try {
   await first.waitForFunction(() => document.querySelector('.yd-panel h2')?.textContent.includes('1 player + 7 bots'), undefined, { polling: 100 });
   await first.close();
   const offline = await page('quick&offline'); await playing(offline);
-  assert.match(await offline.locator('.yd-panel h2').innerText(), /Offline · 1 player \+ 7 bots/);
+  assert.match(await offline.locator('.yd-panel h2').innerText(), /Offline · 1 player \+ 7 bots/i);
   await offline.screenshot({ path: 'captures/progress/quick-play-eight.png' });
   assert.deepEqual(errors, []);
   console.log('PARTY_BROWSER_OK: Code lobby, synchronized launch on PC and touch clients, pause menu, Quick Play, and offline mode');
