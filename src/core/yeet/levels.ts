@@ -53,6 +53,8 @@ export interface Level {
   seed: number;
   /** Open sky above (no ceiling over at least part of it): the renderer draws a sky and sunlight. */
   outdoor?: boolean;
+  /** Radial player collision above an open arena wall. */
+  playerBoundaryRadius?: number;
   /** Water at this height: falling below it is a knockout (Shark Island; hazards.ts, the sim's eaten rule). */
   water?: { y: number };
   /** Scenery that is drawn but not collided with (palms, a crane): props.ts. */

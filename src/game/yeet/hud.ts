@@ -23,8 +23,9 @@ export interface HudState {
   /** 0..1: how strong the speed lines are. */
   rush: number;
   reduceMotion: boolean;
-  /** The Spin Doctor's scope covers the view. */
-  scoped: boolean;
+  scoped: "sniper" | "reaper" | null;
+  tips: string;
+  tipsEnabled: boolean;
   /** Which guns you own (slots of the others are greyed out). */
   owned: boolean[];
   /** 0..1 health, or null when nothing can hurt you (Sandbox). */
@@ -108,11 +109,18 @@ const CSS = `
 .yh-rush { position: absolute; inset: 0; opacity: 0;
   background: repeating-conic-gradient(from 0deg, rgba(255,255,255,0.55) 0deg 1.2deg, transparent 1.2deg 9deg);
   -webkit-mask: radial-gradient(circle, transparent 38%, #000 75%); mask: radial-gradient(circle, transparent 38%, #000 75%); }
-.yh-scope { position: absolute; inset: 0; display: none;
-  background: radial-gradient(circle at 50% 50%, transparent 0, transparent 33vh, #000 33.4vh); }
-.yh-scope::before, .yh-scope::after { content: ""; position: absolute; background: rgba(0, 0, 0, 0.85); }
-.yh-scope::before { left: 50%; top: 17vh; width: 2px; height: 66vh; transform: translateX(-1px); }
-.yh-scope::after { top: 50%; left: calc(50% - 33vh); height: 2px; width: 66vh; transform: translateY(-1px); }
+.yh-scope { position: absolute; inset: 0; display: none; --cx: 50%; --cy: 50%; --angle: 0deg;
+  --radius: min(33vh, 36vw);
+  background: radial-gradient(circle at var(--cx) var(--cy), transparent var(--radius), #000 calc(var(--radius) + 3px)); }
+.yh-scope.reaper { --cx: 38%; --cy: 38%; --angle: 45deg; }
+.yh-scope::before, .yh-scope::after { content: ""; position: absolute; background: #000d;
+  left: var(--cx); top: var(--cy); width: calc(2 * var(--radius)); height: 5px; transform-origin: center; }
+.yh-scope::before { transform: translate(-50%, -50%) rotate(var(--angle)); }
+.yh-scope::after { transform: translate(-50%, -50%) rotate(calc(var(--angle) + 90deg)); }
+.yh-onboarding { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%);
+  padding: 7px 14px; background: #151925e8; border: 1px solid #fff5; border-radius: 8px;
+  text-align: center; font-weight: 700; max-width: 80%; }
+.yh-onboarding[hidden] { display: none; }
 .yh-slot.locked { opacity: 0.35; filter: grayscale(1); }
 .yh-hp { position: absolute; left: 18px; bottom: 128px; width: 220px; display: none; }
 .yh.touch .yh-speed { bottom:18px; } .yh.touch .yh-hp { bottom:62px; }
@@ -185,6 +193,8 @@ export class YeetHud {
   private readonly cross: HTMLDivElement;
   private readonly hp: HTMLDivElement;
   private readonly hpFill: HTMLDivElement;
+  private readonly hpLabel: HTMLDivElement;
+  private readonly onboarding: HTMLDivElement;
   private readonly hurt: HTMLDivElement;
   private readonly banner: HTMLDivElement;
   private readonly level: HTMLDivElement;
@@ -241,6 +251,9 @@ export class YeetHud {
     this.tip.innerHTML = "Plant your feet to avoid getting blown off balance by <em>YEETPOWDER</em>";
     this.hp = el("yh-hp", this.root);
     this.hpFill = el("fill", el("bar", this.hp));
+    this.hpLabel = el("label", this.hp);
+    this.onboarding = el("yh-onboarding", this.root);
+    this.onboarding.hidden = true;
     // playtest (tablet duel): the full list took too much screen, so it starts as a chip and H opens it
     this.hint = el("yh-hint", this.root);
     el("chip", this.hint, "H · controls");
@@ -324,8 +337,11 @@ export class YeetHud {
     this.hurt.classList.toggle("on", this.hurtT > 0);
     this.hp.style.display = s.hp === null ? "none" : "block";
     if (s.hp !== null) {
-      this.hpFill.style.width = `${Math.round(s.hp * 100)}%`;
-      this.hp.classList.toggle("low", s.hp < 0.35);
+      const percent = Math.ceil(Math.min(1, Math.max(0, s.hp)) * 100);
+      this.hpFill.style.width = `${percent}%`;
+      const label = `${percent}% HP`;
+      if (this.hpLabel.textContent !== label) this.hpLabel.textContent = label;
+      this.hp.classList.toggle("low", s.hp <= 0.5);
     }
     const ammoHtml = s.reload > 0 ? "RELOADING" : `${s.ammo}<small>/ ${s.magSize}</small>`;
     if (this.ammoText.innerHTML !== ammoHtml) this.ammoText.innerHTML = ammoHtml;
@@ -336,7 +352,9 @@ export class YeetHud {
     this.stamFill.style.width = `${Math.round(s.stamina * 100)}%`;
     this.stam.classList.toggle("winded", s.winded);
     this.stam.style.opacity = s.stamina >= 0.999 && !s.winded ? "0" : "1";
-    this.tip.style.display = s.tumbling ? "block" : "none";
+    this.tip.style.display = s.tumbling && s.tipsEnabled ? "block" : "none";
+    this.onboarding.hidden = !s.tips || !s.locked || !!s.scoped || s.tumbling;
+    if (this.onboarding.textContent !== s.tips) this.onboarding.textContent = s.tips;
     this.banner.style.display = s.banner ? "block" : "none";
     if (this.banner.textContent !== s.banner) this.banner.textContent = s.banner;
     const lvl = s.kos === null ? s.level : `${s.level} · Dummies knocked out: ${s.kos}`;
@@ -349,6 +367,7 @@ export class YeetHud {
     this.rush.style.opacity = s.reduceMotion ? "0" : String(Math.min(0.85, s.rush));
     this.click.style.display = s.locked || s.autoplay ? "none" : "block";
     this.scope.style.display = s.scoped ? "block" : "none";
+    this.scope.classList.toggle("reaper", s.scoped === "reaper");
     this.cross.style.display = s.scoped ? "none" : "block";
     this.stars.style.display = s.stunned ? "block" : "none";
     if (s.stunned) {

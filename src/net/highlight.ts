@@ -5,6 +5,14 @@ import type { WeaponId } from "../core/yeet/tuning";
 export interface ReplayActor { x: number; y: number; z: number; yaw: number; pitch: number; speed: number; weapon: WeaponId; dead: boolean; ground: boolean; hidden?: boolean }
 export interface ReplayFrame { time: number; actors: (ReplayActor | null)[] }
 export interface ReplayClip { slot: number; speed: number; peak: number; frames: ReplayFrame[]; killAt?: number; name?: string; operator?: OperatorId; winner?: { slot: number; name: string; score: number }; intro?: ReplayFrame }
+export function captureReplayFrame(time: number, players: PlayerState[], active: boolean[]): ReplayFrame {
+  return { time, actors: players.map((p, slot) => active[slot] ? {
+    x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch,
+    speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon,
+    dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed,
+  } : null) };
+}
+
 export const HIGHLIGHT = { interval: 0.1, before: 3, after: 2, minSpeed: 0.1 };
 export class HighlightRecorder {
   private history: ReplayFrame[] = [];
@@ -12,10 +20,7 @@ export class HighlightRecorder {
   private next = 0;
   private recent: ReplayFrame[] = [];
   record(time: number, players: PlayerState[], active: boolean[], events: TaggedEvent[] = []): void {
-    const frame: ReplayFrame = { time, actors: players.map((p, s) => active[s] ? {
-      x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch,
-      speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon, dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed,
-    } : null) };
+    const frame = captureReplayFrame(time, players, active);
     this.recent.push(frame); this.recent = this.recent.filter((f) => time - f.time <= HIGHLIGHT.after);
     const sampled = time >= this.next;
     if (sampled) { this.next = time + HIGHLIGHT.interval; this.history.push(frame); }

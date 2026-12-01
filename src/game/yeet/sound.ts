@@ -66,7 +66,9 @@ export class YeetSound {
 
   /** Call from a click or key press: browsers only start audio after one. */
   resume(): void {
-    if (this.ctx && this.ctx.state !== "running") {
+    if (this.ctx?.state === "running") {
+      this.startMusic();
+    } else if (this.ctx) {
       const ctx = this.ctx;
       void ctx.resume().then(() => {
         this.startMusic();

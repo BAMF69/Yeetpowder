@@ -5,8 +5,8 @@
   "wave": "triangle",
   "freq": 940.0,
   "attack": 0.006,
-  "sustain": 0.09,
-  "decay": 0.06,
-  "volume": 0.35
+  "sustain": 0.13,
+  "decay": 0.08,
+  "volume": 0.72
  }
 }

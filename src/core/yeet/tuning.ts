@@ -330,7 +330,7 @@ export const TUNING = {
     /** Screens narrower than this (width / height) widen the view so the sides stay in sight (view.ts). 4:3 keeps
      *  every landscape phone and tablet as it was; a phone held upright sees what a 4:3 screen sees. */
     minAspect: 4 / 3,
-    fov: { pistol: 55, shotgun: 60, sniper: 18, copter: 62, reaper: 30, sakura: 60, rocket: 55, grenade: 62, axe: 60, shield: 65 } satisfies Record<WeaponId, number>,
+    fov: { pistol: 55, shotgun: 60, sniper: 18, copter: 62, reaper: 18, sakura: 60, rocket: 55, grenade: 62, axe: 60, shield: 65 } satisfies Record<WeaponId, number>,
     time: 0.12,
     /**
      * Aimed fire (playtest 3: physics, not a weaker gun): the gun is centred, so the kick goes straight back

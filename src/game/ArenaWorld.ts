@@ -28,6 +28,7 @@ import { YeetSound } from "./yeet/sound";
 import { loadVinishVfx, disposeVinishVfx } from "./yeet/vinishVfx";
 import { loadTerrainTextures } from "./yeet/terrainMaterials";
 import { loadMeshyArt, operativeArt, ART_WEAPONS } from "./yeet/meshyArt";
+import { captureReplayFrame } from "../net/highlight";
 import { MatchReplay, followCamera } from "./yeet/matchReplay";
 import { RemoteBuffer, INTERP_MS } from "./net/remote";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
@@ -190,8 +191,8 @@ export class ArenaWorld implements World {
       op.setPose(inputFromPlayer(p, this.sim.time, 0, 0)); op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp); op.update(dt, this.camera);
     });
     this.pickups.update(dt, this.sim.pickups); this.props.update(dt); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
-    if (this.room) this.sound.warnLowHealth(dt, this.sim.players.some((p, i) =>
-      i < this.count && this.active[i] && p.dead === 0 && p.hp > 0 && p.hp <= TUNING.player.hp * 0.25));
+    if (this.room && !this.sim.level.infiniteHp) this.sound.warnLowHealth(dt, this.sim.players.some((p, i) =>
+      i < this.count && this.active[i] && p.dead === 0 && p.hp > 0 && p.hp <= TUNING.player.hp * 0.5));
     if (this.room) this.cameras.forEach((c, i) => {
       const p = this.sim.players[i]; c.position.set(p.pos.x, p.pos.y + TUNING.player.eyeHeight, p.pos.z); c.rotation.set(p.pitch, p.yaw, 0);
       if (p.sharkT > 0 || p.swallowed) followCamera(c, this.sim.arena, new THREE.Vector3(p.pos.x, p.pos.y + 1, p.pos.z), new THREE.Vector3(8, 4, 8));
@@ -260,16 +261,19 @@ export class ArenaWorld implements World {
   }
   private matchChanged(): void {
     if (this.match.phase === "finished" && !this.finished) {
-      this.finished = true; this.showToolbar(); if (this.replay) this.playReplay();
+      this.finished = true; this.showToolbar(); this.playReplay();
     } else if (this.match.phase !== "finished" && this.finished) { this.finished = false; this.replay = null; this.showToolbar(); }
     if (this.session?.transport.status === "closed" && this.toolbarTitle) this.toolbarTitle.textContent = "Room closed · All players left.";
   }
   private playReplay(): void {
-    if (!this.replay) return;
     shell.resumeGame(); this.toolbar.style.display = this.hud.style.display = "none";
     if (document.pointerLockElement) void document.exitPointerLock();
     this.guns.forEach((g) => g.root.visible = false);
-    this.cinema.play(this.replay, () => { this.toolbar.style.display = this.hud.style.display = "block"; this.resize(window.innerWidth / window.innerHeight); }, this.match.winners);
+    const done = () => { this.toolbar.style.display = this.hud.style.display = "block"; this.resize(window.innerWidth / window.innerHeight); };
+    const winners = this.match.winners;
+    if (this.replay) this.cinema.play(this.replay, done, winners);
+    else this.cinema.showResult(captureReplayFrame(this.sim.time, this.sim.players, this.active),
+      this.profile(winners[0] ?? 0).name, winners, done);
   }
   private showToolbar(): void {
     this.toolbar.replaceChildren();

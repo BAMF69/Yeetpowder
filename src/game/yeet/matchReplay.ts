@@ -1,6 +1,6 @@
 // Presentation-only highlight playback; recorded transforms never feed the live simulation.
 import * as THREE from "three";
-import { replayFrame, type ReplayClip } from "../../net/highlight";
+import { replayFrame, type ReplayClip, type ReplayFrame } from "../../net/highlight";
 import { makeOperative, type Operative } from "./operative";
 import { PIVOT } from "./figures";
 import { operativeArt } from "./meshyArt";
@@ -31,11 +31,17 @@ export class MatchReplay {
     document.body.append(this.overlay);
   }
   get playing(): boolean { return !!this.clip; }
+  showResult(frame: ReplayFrame, name: string, winners: readonly number[], done: () => void, localSlot?: number): void {
+    const slot = winners[0] ?? Math.max(0, frame.actors.findIndex(Boolean));
+    this.play({ slot, speed: 0, peak: frame.time, frames: [], intro: frame, name }, done, winners, localSlot);
+  }
+
   play(clip: ReplayClip, done: () => void, winners?: readonly number[], localSlot?: number): void {
-    if (!clip.frames.length) return;
-    this.clip = clip; this.done = done; this.time = clip.frames[0].time;
+    const firstFrame = clip.intro ?? clip.frames[0];
+    if (!firstFrame) return;
+    this.clip = clip; this.done = done; this.time = clip.frames[0]?.time ?? firstFrame.time;
     this.introTime = 0;
-    while (this.actors.length < clip.frames[0].actors.length) {
+    while (this.actors.length < firstFrame.actors.length) {
       const op = makeOperative(["#1e88e5", "#fb8c00", "#e53935", "#43a047"][this.actors.length % 4]);
       const skin = operativeArt(); if (skin) op.useSkin(skin);
       this.root.add(op.root); this.actors.push(op);
@@ -43,18 +49,22 @@ export class MatchReplay {
     this.root.visible = true; this.overlay.style.display = "block";
     this.actors[clip.slot]?.setOperator(clip.operator ?? "navy");
     this.overlay.replaceChildren();
+    const flames = document.createElement("div");
+    flames.className = shell.settings.access.reduce_motion ? "yeet-result-flames still" : "yeet-result-flames";
+    flames.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 4; i++) flames.append(document.createElement("div"));
     const title = document.createElement("div");
     this.title = title;
     title.style.cssText = "margin:20px auto;padding:12px;background:#141822dd;border:2px solid #ffd84a;border-radius:12px;max-width:650px";
     const winnerName = clip.winner?.name ?? clip.name ?? "Player " + (clip.slot + 1);
     const draw = winners !== undefined && winners.length !== 1;
     title.textContent = draw ? "DRAW" : `${winnerName} WINS`;
-    title.className = shell.settings.access.reduce_motion ? "" : "yeet-winner-stamp";
+    title.className = shell.settings.access.reduce_motion ? "yeet-winner-stamp still" : "yeet-winner-stamp";
     this.announce(draw ? "It's a draw!" : localSlot === undefined ? `${winnerName} wins!`
       : (winners?.[0] ?? clip.winner?.slot ?? clip.slot) === localSlot ? "You won!" : "You lost!");
-    const skip = document.createElement("button"); skip.textContent = "Skip replay";
+    const skip = document.createElement("button"); skip.textContent = clip.frames.length ? "Skip replay" : "Continue";
     skip.style.cssText = "pointer-events:auto;font:inherit;padding:10px;position:absolute;bottom:25px;left:50%;transform:translateX(-50%)";
-    skip.onclick = () => this.stop(); this.overlay.append(title, skip);
+    skip.onclick = () => this.stop(); this.overlay.append(flames, title, skip);
   }
   update(dt: number): void {
     const clip = this.clip; if (!clip) return;
@@ -63,6 +73,8 @@ export class MatchReplay {
     this.introTime += dt;
     const intro = this.introTime < WINNER_SECONDS;
     if (wasIntro && !intro) {
+      if (clip.frames.length === 0) { this.stop(); return; }
+      this.overlay.querySelector(".yeet-result-flames")?.remove();
       this.announce("Yeet of the match!");
       if (this.title) {
         this.title.className = "";
@@ -71,8 +83,10 @@ export class MatchReplay {
     }
     if (!intro) this.time += dt * (Math.abs(this.time - clip.peak) < 0.6 ? 0.45 : 1);
     const frame = intro ? clip.intro ?? clip.frames.at(-1)! : replayFrame(clip, this.time);
-    frame.actors.forEach((p, i) => {
-      const op = this.actors[i]; op.root.visible = !!p && !p.hidden;
+    this.actors.forEach((op, i) => {
+      const p = frame.actors[i];
+      const focus = clip.winner?.slot ?? clip.slot;
+      op.root.visible = !!p && (intro ? i === focus : !p.hidden);
       if (!p) return;
       op.root.position.set(p.x, p.y + PIVOT, p.z); op.root.rotation.set(0, p.yaw + Math.PI, 0);
       op.setPose({ weapon: p.weapon, speed: p.speed, onGround: p.ground, aim: 0, pitch: p.pitch, fling: p.ground ? 0 : 1, tumbling: false, dead: p.dead, kneel: 0 });

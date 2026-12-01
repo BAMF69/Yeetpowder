@@ -85,7 +85,7 @@ const FLING = { arm: 0.22, leg: 2.0, rise: 0.09, hold: 0.32, back: 3.2, wiggle: 
 const AIM_Z = -0.42;
 const AIM_BELOW = 0.1;
 /** Above this much aim the Spin Doctor's scope covers the view and the gun hides. */
-const SCOPE_AT = 0.85;
+export const SCOPE_AT = 0.85;
 /** Gunblade slash swing: seconds of the cut, how far the arm sweeps (rad), and how far the blade tilts flat. */
 const SWING = { time: 0.2, back: 0.14, reaper: 1.5, sakura: 1.1, axe: 1.7, tilt: 1.0 };
 /** A grenade throw (playtest: "should look like a throw"): s winding the arm up overhead, swinging it through, and
@@ -405,7 +405,7 @@ export class Viewmodel {
       this.armR.rotation.y += this.swingDir * sweep * this.swingAmp * 0.6;
       this.mount.rotation.z += this.swingDir * SWING.tilt * Math.sin(Math.PI * Math.min(1, this.swingT / (SWING.time + SWING.back)));
     }
-    this.scoped = this.current === "sniper" && this.aim > SCOPE_AT;
+    this.scoped = (this.current === "sniper" || this.current === "reaper") && this.aim > SCOPE_AT;
     this.armR.visible = !this.scoped;
 
     // left hand: on the foregrip, flung loose by the Boomstick; hidden for the one-handed pistol

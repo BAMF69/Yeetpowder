@@ -30,6 +30,17 @@ describe("open coliseum", () => {
     for (let i = 0; i < 90; i++) sim.step(Array(8).fill(NO_INPUT));
     sim.players.forEach((p, i) => { expect(p.onGround).toBe(true); expect(p.pos).toEqual(level.spawns![i]); });
   });
+  it("redirects a launch above the Coliseum wall back into the arena", () => {
+    const level = levelById("coliseum");
+    const sim = new YeetSim(TUNING, level);
+    sim.player.pos = { x: 51, y: 24, z: 0 };
+    sim.player.vel = { x: 60, y: 15, z: 0 };
+    const events = Array.from({ length: 4 }, () => sim.step(NO_INPUT)).flat();
+    expect(events).toContainEqual(expect.objectContaining({ type: "bonk", who: "player" }));
+    expect(sim.player.pos.x).toBeLessThan(level.playerBoundaryRadius!);
+    expect(sim.player.pos.y).toBeGreaterThan(24);
+    expect(sim.player.vel.x).toBeLessThan(0);
+  });
   it("keeps every pickup on its advertised surface and accepts the map in matchmaking", () => {
     const level = levelById("coliseum");
     for (const pickup of level.pickups) {

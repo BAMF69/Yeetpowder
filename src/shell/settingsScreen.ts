@@ -199,7 +199,7 @@ function section(c: Ctx, tab: (typeof TABS)[number]): void {
       boolRow(c, "access.subtitles", (s) => a(s).subtitles, (s, v) => (a(s).subtitles = v));
       choiceRow(c, "access.subtitle_size", SUB_SIZES, (s) => a(s).subtitle_size, (s, v) => (a(s).subtitle_size = v), (v) => `opt.sub.${v}`);
       numRow(c, "access.subtitle_background", (s) => a(s).subtitle_background, (s, v) => (a(s).subtitle_background = v), 0, 1, 0.1, pct);
-      for (const k of ["speaker_names", "subtitle_barks", "captions_sfx"] as const) boolRow(c, `access.${k}`, (s) => a(s)[k], (s, v) => (a(s)[k] = v));
+      for (const k of ["speaker_names", "subtitle_barks", "captions_sfx", "gameplay_tips"] as const) boolRow(c, `access.${k}`, (s) => a(s)[k], (s, v) => (a(s)[k] = v));
       choiceRow(c, "access.colorblind", COLORBLIND, (s) => a(s).colorblind, (s, v) => (a(s).colorblind = v), (v) => `opt.cb.${v}`);
       boolRow(c, "access.reduce_motion", (s) => a(s).reduce_motion, (s, v) => (a(s).reduce_motion = v));
       numRow(c, "access.shake_scale", (s) => a(s).shake_scale, (s, v) => (a(s).shake_scale = v), 0, 1, 0.1, pct);

@@ -61,12 +61,13 @@ import { YeetHud } from "./yeet/hud";
 import { PickupViews } from "./yeet/pickups";
 import { YeetSound } from "./yeet/sound";
 import { buildRoom } from "./yeet/room";
-import { Viewmodel } from "./yeet/viewmodel";
+import { SCOPE_AT, Viewmodel } from "./yeet/viewmodel";
 import { fovForAspect } from "../core/yeet/view";
 import { ART_WEAPONS, healthPackPreviewArt, isArtPreview, loadGripOperators, loadMeshyArt, operativeArt, shieldPreviewArt } from "./yeet/meshyArt";
 import { firearmId } from "../core/yeet/tuning";
 import { equipmentStatus } from "../core/yeet/equipment";
 import { SceneryViews } from "./yeet/scenery";
+import { captureReplayFrame } from "../net/highlight";
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
 import { OPERATORS } from "../net/profile";
@@ -215,6 +216,8 @@ export class YeetWorld implements World {
   /** 0 (hip) .. 1 (aimed), eased toward the right mouse button. */
   private aim = 0;
   /** The zoom's fov (degrees) before the screen-shape widening (view.ts); hip fire is TUNING.aim.hipFov. */
+  private scopeOffset = false;
+  private tipTime = 0;
   private aimFov: number = TUNING.aim.hipFov;
   /** Touch shake moves (shake.ts): the move playing, then its lock-on. */
   private readonly shakeRun = new ShakeRunner();
@@ -295,11 +298,14 @@ export class YeetWorld implements World {
     this.grenadeGuide = new GrenadeGuide(this.scene, TUNING.projectile.grenade.blast.radius);
     this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
     if (this.link) this.link.onReplay = () => {
-      if (!this.link?.replay) return;
-      shell.resumeGame(); this.link.setReplayPlaying(true);
-      const winners = this.link.match?.winners;
-      this.cinema.play(this.link.replay, () => { this.link?.setReplayPlaying(false); this.hud.setVisible(true); this.applyFov(); },
-        winners, this.link.slot);
+      const link = this.link;
+      if (!link?.match) return;
+      shell.resumeGame(); link.setReplayPlaying(true);
+      const done = () => { link.setReplayPlaying(false); this.hud.setVisible(true); this.applyFov(); };
+      const winners = link.match.winners;
+      if (link.replay) this.cinema.play(link.replay, done, winners, link.slot);
+      else this.cinema.showResult(captureReplayFrame(this.sim.time, this.sim.players, link.active),
+        link.name(winners[0] ?? 0), winners, done, link.slot);
     };
     this.scene.add(this.camera);
     this.camera.add(this.vm.root);
@@ -465,6 +471,13 @@ export class YeetWorld implements World {
   private applyFov(): void {
     this.camera.fov = fovForAspect(this.aimFov, this.camera.aspect);
     this.camera.updateProjectionMatrix();
+    if (this.scopeOffset) {
+      // Move the projected aim ray with the Reaper's scope opening.
+      const projection = this.camera.projectionMatrix;
+      projection.elements[8] += 0.24;
+      projection.elements[9] -= 0.24;
+      this.camera.projectionMatrixInverse.copy(projection).invert();
+    }
   }
 
   update(realDt: number): void {
@@ -643,7 +656,7 @@ export class YeetWorld implements World {
       pl.mag.copter > 0 && pl.reloading === 0;
     if (copterFiring) this.sound.play("wup"); // its cooldown in the events file sets the chop rate
     this.sound.update(shell.settings.audio);
-    this.sound.warnLowHealth(realDt, pl.dead === 0 && pl.hp > 0 && pl.hp <= TUNING.player.hp * 0.25);
+    this.sound.warnLowHealth(realDt, !this.sim.level.infiniteHp && pl.dead === 0 && pl.hp > 0 && pl.hp <= TUNING.player.hp * 0.5);
     this.vm.setReload(pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0);
     this.vm.setTreatment(pl.healing > 0);
     this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, pl.hp >= TUNING.player.hp);
@@ -655,6 +668,8 @@ export class YeetWorld implements World {
     const duel = this.link;
     const other = duel ? (duel.slot === 0 ? 1 : 0) : 0;
     const vsBot = this.botSkill;
+    const tipsEnabled = shell.settings.access.gameplay_tips && !this.autoplay && !this.artPreview;
+    if (tipsEnabled && (this.fps.locked || this.touch)) this.tipTime += realDt;
     this.hud.update(dt, {
       weapon: this.equipment ? -1 : TUNING.weaponOrder.indexOf(pl.weapon),
       heat: pl.heat / TUNING.copter.heatMax,
@@ -666,7 +681,9 @@ export class YeetWorld implements World {
       autoplay: this.autoplay,
       rush: this.third > 0.5 ? 0 : Math.max(0, (speed - 10) / 14),
       reduceMotion: shell.settings.access.reduce_motion,
-      scoped: !this.editingGrips && this.vm.scoped,
+      scoped: !this.editingGrips && this.vm.scoped ? (pl.weapon === "reaper" ? "reaper" : "sniper") : null,
+      tipsEnabled,
+      tips: tipsEnabled ? this.gameplayTip(pl) : "",
       owned: TUNING.weaponOrder.map((w) => pl.owned.includes(w)),
       hp: this.sim.level.infiniteHp ? null : fight || duel || vsBot ? pl.hp / TUNING.player.hp : null,
       banner: pl.sharkT > 0 ? "SHARK INCOMING!" : pl.dead > 0 ? `KNOCKED OUT by ${this.killer}` : "",
@@ -742,13 +759,26 @@ export class YeetWorld implements World {
     }
   }
 
+  private gameplayTip(pl: PlayerState): string {
+    if (pl.dead > 0) return "";
+    if (pl.hp <= TUNING.player.hp * 0.5 && pl.healthUses > 0) {
+      return this.touch ? "Tap Heal to use a health pack" : "Press V to use a health pack";
+    }
+    if (this.tipTime < 7) return this.touch ? "Drag the left side to move and the right side to look" : "WASD to move · Mouse to look";
+    if (this.tipTime < 14) return this.touch ? "Tap Aim to brace for a shot" : "Hold right click to aim and brace";
+    if (this.tipTime < 21) return "Aim at the floor and fire to launch yourself";
+    return "";
+  }
+
   // ---- aiming ----------------------------------------------------------------
   private updateAim(held: boolean, dt: number): void {
     const step = dt / TUNING.aim.time;
     this.aim = held ? Math.min(1, this.aim + step) : Math.max(0, this.aim - step);
     const target = this.editingGrips ? TUNING.aim.hipFov : TUNING.aim.fov[this.sim.player.weapon];
     const fov = TUNING.aim.hipFov + (target - TUNING.aim.hipFov) * this.aim;
-    if (Math.abs(fov - this.aimFov) > 0.01) {
+    const offset = !this.editingGrips && this.sim.player.weapon === "reaper" && this.aim > SCOPE_AT;
+    if (Math.abs(fov - this.aimFov) > 0.01 || offset !== this.scopeOffset) {
+      this.scopeOffset = offset;
       this.aimFov = fov;
       this.applyFov();
     }

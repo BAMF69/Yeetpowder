@@ -238,7 +238,7 @@ export class DuelLink {
     this.owner = s.owner ?? 0;
     if (this.party) {
       this.showParty();
-      if (!wasFinished && this.match?.phase === "finished" && this.replay) this.onReplay?.();
+      if (!wasFinished && this.match?.phase === "finished") this.onReplay?.();
       return;
     }
     if (this.full !== wasFull) {

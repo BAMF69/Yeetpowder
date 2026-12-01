@@ -85,6 +85,7 @@ try {
   await world('const r=w.partySession.transport.room, ev=[]; r.sim.cur=0; r.sim.hitTarget(1001,{x:0,y:0,z:-1},1000,4,r.sim.players[1].pos,ev); r.recorder.record(r.sim.time,r.sim.players,r.active,ev); r.sim.kos[0]=5; return true;');
   await page.getByRole('button', { name: 'Skip replay', exact: true }).waitFor();
   await page.getByText('Elaina WINS', { exact: true }).waitFor();
+  assert(await page.locator('.yeet-result-flames').isVisible());
   const introTime = await world('return w.sim.time;');
   await page.waitForTimeout(500); assert.equal(await world('return w.sim.time;'), introTime);
   await page.screenshot({ path: 'captures/progress/winner-introduction.png' });
@@ -105,6 +106,9 @@ try {
   await world('const r=w.partySession.transport.room; r.sim.kos[0]=r.options.scoreLimit; return true;');
   await until('return w.partySession.transport.room.match.phase === "finished";');
   assert.equal(await world('return w.partySession.transport.room.snapshot(false).replay;'), null);
+  await page.getByText('Elaina WINS', { exact: true }).waitFor();
+  assert(await page.locator('.yeet-result-flames').isVisible());
+  assert(await page.getByRole('button', { name: 'Continue', exact: true }).isVisible());
   await world('w.partySession.transport.room.tick += 3600; return true;');
   await until('return w.partySession?.round === 3;'); await ready();
   console.log('QUICK_ROTATION_REPLAY_OK: kill-qualified clip, frozen five-second winner introduction and announcements, new-map button, automatic countdown, retained profile, no-kill replay rejection');
