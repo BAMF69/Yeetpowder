@@ -30,11 +30,13 @@ let host;
 try {
   if (!process.argv.includes('--quick-only')) {
   await page.goto(`${base}?data-dir=couch-qa&couch&noart`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  // the icon menus: Couch hub -> 2 players -> setup (bots off) -> GO
+  // the icon menus: Couch hub -> 2 players -> setup (bots 0) -> GO
   const item = (id) => page.locator(`.screen:not(.hidden) [data-item="${id}"]`).last();
   await item('couch-2').click();
-  await item('botfill').click();
-  assert.equal(await item('botfill').getAttribute('aria-pressed'), 'false');
+  // couch setup has a Bots count stepper (it was a bot-fill switch before the TV couch work, ADR 0010): step it to 0
+  const botCount = () => item('bots').locator('.mk-num').innerText();
+  for (let n = 0; n < 10 && (await botCount()) !== '0'; n++) await item('bots').locator('[data-dir="left"]').click();
+  assert.equal(await botCount(), '0', 'couch setup: bots should step down to 0');
   await item('go').click();
   await page.locator('[data-screen="loading"]').waitFor({ state: 'detached' });
   await page.locator('[data-player="2"]').waitFor();
@@ -59,7 +61,7 @@ try {
   await page.getByRole('button', { name: 'Skip replay', exact: true }).waitFor();
   await page.getByText(/Yeet of the match · Player 2/).waitFor();
   await page.screenshot({ path: 'captures/progress/yeet-of-the-match.png' });
-  assert.match(await page.locator('body').innerText(), /Yeet of the match · Player 2/);
+  assert.match(await page.locator('body').innerText(), /Yeet of the match · Player 2/i); // innerText follows the title's uppercase style
   await page.getByRole('button', { name: 'Skip replay', exact: true }).click();
   await page.getByRole('button', { name: 'Rematch', exact: true }).click();
   console.log('Fastest-player replay and skip passed');
@@ -80,7 +82,12 @@ try {
   }
   await page.goto(`${base}?data-dir=couch-qa&quick&offline&noart`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.locator('[data-screen="loading"]').waitFor({ state: 'detached' });
-  await page.locator('.yd-panel h2').waitFor();
+  // in play the room card is one chip ("Offline" or the code) since the 2026-11-29 phone playtest; its heading only
+  // shows once the chip is opened, so wait for the chip, then check the card still opens with the offline room's line
+  await page.locator('.yd .yd-chip', { hasText: 'Offline' }).waitFor();
+  await page.locator('.yd .yd-chip').click();
+  await page.locator('.yd-panel h2', { hasText: /Offline · 1 player \+ \d+ bots/ }).waitFor();
+  await page.locator('.yd .yd-chip').click(); // close it again: the replay and results below own the screen
   await ready();
   await world('const r=world.partySession.transport.room; r.restart(0); r.options.scoreLimit=100; r.sim.players[0].hp=10000; r.sim.players[0].vel={x:0,y:90,z:0}; return true;');
   await page.waitForTimeout(300);
@@ -102,8 +109,15 @@ try {
   await page.locator('[data-screen="loading"]').waitFor({ state: 'detached' });
   assert.equal(await world('return world.session.slot;'), -1);
   assert.equal(await world('return world.session.latest.present.filter(Boolean).length;'), 1);
+  const watchedBefore = await world('return world.target;');
   await page.getByRole('button', { name: 'Next player', exact: true }).click();
-  assert.match(await page.locator('body').innerText(), /Spectating .*Player 2/);
+  // the compact spectator bar (2026-12-01) reads "Watching <code> · <name>"; the room is bot-filled, so the name is
+  // whoever Next moved to (a bot such as "Medium Bot 2"), read from the world rather than assumed
+  const watched = await world('return { target: world.target, name: world.profile(world.target).name, code: world.session.code };');
+  assert.notEqual(watched.target, watchedBefore, 'Next player did not move to another player');
+  const barTitle = await page.locator('.ya-bar .ya-title').innerText();
+  assert.match(barTitle, new RegExp(`Watching ${watched.code}`, 'i'));
+  assert.ok(barTitle.toLowerCase().includes(watched.name.toLowerCase()), `bar shows "${barTitle}", not ${watched.name}`);
   await page.getByRole('button', { name: 'Arena overview', exact: true }).click();
   await page.screenshot({ path: 'captures/progress/coliseum-spectator.png' });
   assert.deepEqual(errors, []);
