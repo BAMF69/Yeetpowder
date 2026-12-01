@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // matchSetup.test.ts
-// Purpose : The new levels' opponent choice (src/core/yeet/matchSetup.ts; Elaina 2026-11-24): still dummies,
+// Purpose : The new levels' opponent choice (src/core/yeet/matchSetup.ts; BAMF69 2026-11-24): still dummies,
 //           dummies that fight back, or an easy/medium/hard bot, from the menu's world option or the URL; the old
 //           options mean what they meant.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)

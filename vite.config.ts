@@ -13,11 +13,14 @@
 //           (@vitejs/plugin-basic-ssl; browsers only give the gyro to secure pages), and /duel-ws passes the duel's
 //           WebSocket through to the duel server on DUEL_PORT (a secure page may not open a plain ws:// socket).
 //           Every other run (dev.py run, smoke, build) stays plain http, as before.
+//           The "lan-hosts" plugin gives the dev server's private network addresses as `virtual:lan-hosts`
+//           (empty in a build), so a TV page opened at localhost puts a reachable address in its join QR (ADR 0010).
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 /// <reference types="node" />
-import { existsSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { createReadStream, existsSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { networkInterfaces } from "node:os";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import { defineConfig, type Plugin } from "vite";
@@ -67,9 +70,92 @@ function dotworkManifests(): Plugin {
   };
 }
 
+/**
+ * Animation Lab (animation-lab.html, dev server only): serves the animation .glb files from a folder outside the
+ * repo, so new Mixamo exports show up in the lab without being copied in. YEET_LAB_ANIMATIONS picks the folder
+ * (default: ../animations, next to this checkout). GET /lab-animations/index.json lists them; GET
+ * /lab-animations/<file>.glb sends one (only names from that listing: no paths).
+ */
+function labAnimations(): Plugin {
+  const dir = resolve(process.env.YEET_LAB_ANIMATIONS ?? fileURLToPath(new URL("../animations/", import.meta.url)));
+  const list = () => existsSync(dir)
+    ? readdirSync(dir).filter((f) => f.toLowerCase().endsWith(".glb")).sort()
+      .map((f) => ({ file: f, size: statSync(join(dir, f)).size, modified: statSync(join(dir, f)).mtimeMs }))
+    : [];
+  return {
+    name: "lab-animations",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/lab-animations/", (req, res, next) => {
+        const name = decodeURIComponent((req.url ?? "").split("?")[0].replace(/^\/+/, ""));
+        if (name === "index.json") {
+          res.setHeader("Content-Type", "application/json");
+          res.setHeader("Cache-Control", "no-store");
+          res.end(JSON.stringify({ folder: dir, files: list() }));
+          return;
+        }
+        if (!list().some((f) => f.file === name)) return next();
+        res.setHeader("Content-Type", "model/gltf-binary");
+        createReadStream(join(dir, name)).pipe(res);
+      });
+    },
+  };
+}
+
+/**
+ * The Scope Editor's save (scope-editor.html, dev server only): POST /__scope-mounts with the whole mounts object
+ * writes data/yeet/scope-mounts.json (src/game/yeet/scopeMount.ts reads it). Only that one file, only well-formed
+ * mounts ({ id: { position: [x,y,z], rotation: [x,y,z] } }), written to a temp file and renamed into place.
+ */
+function scopeMounts(): Plugin {
+  const file = fileURLToPath(new URL("./data/yeet/scope-mounts.json", import.meta.url));
+  const v3 = (a: unknown) => Array.isArray(a) && a.length === 3 && a.every((n) => typeof n === "number" && Number.isFinite(n));
+  return {
+    name: "scope-mounts",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/__scope-mounts", (req, res, next) => {
+        if (req.method !== "POST") return next();
+        let body = "";
+        req.on("data", (c) => { body += c; if (body.length > 100_000) req.destroy(); });
+        req.on("end", () => {
+          try {
+            const data = JSON.parse(body) as Record<string, { position?: unknown; rotation?: unknown }>;
+            const ok = data && typeof data === "object" && !Array.isArray(data) && Object.entries(data).every(
+              ([id, m]) => /^[a-z]+$/.test(id) && !!m && v3(m.position) && v3(m.rotation));
+            if (!ok) throw new Error("expected { id: { position: [x,y,z], rotation: [x,y,z] } }");
+            writeFileSync(file + ".tmp", JSON.stringify(data, null, 2) + "\n");
+            renameSync(file + ".tmp", file);
+            server.config.logger.info(`scope-mounts: saved ${Object.keys(data).join(", ")}`);
+            res.end("saved");
+          } catch (err) {
+            res.statusCode = 400;
+            res.end(String(err));
+          }
+        });
+      });
+    },
+  };
+}
+
+/** This computer's private IPv4 addresses (home network), for the TV page's join QR; none in a production build. */
+function lanHosts(): Plugin {
+  const ID = "virtual:lan-hosts", resolved = "\0" + ID;
+  let serving = false;
+  const list = () => Object.values(networkInterfaces()).flat()
+    .filter((a) => !!a && a.family === "IPv4" && !a.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address))
+    .map((a) => a!.address);
+  return {
+    name: "lan-hosts",
+    configResolved: (c) => { serving = c.command === "serve"; },
+    resolveId: (id) => (id === ID ? resolved : null),
+    load: (id) => (id === resolved ? `export default ${JSON.stringify(serving ? list() : [])};` : null),
+  };
+}
+
 export default defineConfig({
   base: "./",
-  plugins: [uiAssets(), dotworkManifests(), ...(HTTPS ? [basicSsl({ name: "yeetpowder-duel" })] : [])],
+  plugins: [uiAssets(), dotworkManifests(), labAnimations(), scopeMounts(), lanHosts(), ...(HTTPS ? [basicSsl({ name: "yeetpowder-duel" })] : [])],
   build: {
     outDir: "dist",
     assetsInlineLimit: 0, // keep game assets as files (easier to cache and to audit)

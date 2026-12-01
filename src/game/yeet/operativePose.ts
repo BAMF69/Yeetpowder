@@ -15,6 +15,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import type { PlayerState } from "../../core/yeet/sim";
+import { getUpSeconds } from "../../core/yeet/operatorMoves";
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
 
 export interface PoseInput {
@@ -41,6 +42,10 @@ export interface PoseInput {
   healing?: boolean;
   /** Six-Shot Sakura's reversed hold in the grip preview. */
   stance?: boolean;
+  /** Which way you move, relative to where you face (rad, 0 = forward, + = to your left): the leg clips. */
+  moveAngle?: number;
+  /** Getting up after a tumble: which get-up (operatorMoves.ts GET_UPS) and how long into it (s). */
+  getUp?: { id: number; elapsed: number };
 }
 
 export type V3 = [number, number, number];
@@ -68,8 +73,8 @@ export const POSE = {
   runRate: 1.9, // stride radians per metre travelled
   runFull: 6, // m/s that counts as a full run
   ready: { pos: [-0.16, 0.2, 0.3] as V3, pitch: -0.35 }, // gun at the hip, barrel down
-  axeReady: { pos: [-0.16, 0.42, 0.3] as V3 }, // the Rocket Axe from the hip: held up at chest height (playtest)
-  axeAimed: { pos: [-0.22, 0.66, 0.12] as V3 }, // the Rocket Axe aimed: up above the right shoulder (right is -x)
+  axeReady: { pos: [-0.16, 0.42, 0.3] as V3 }, // the Kaboomerax from the hip: held up at chest height (playtest)
+  axeAimed: { pos: [-0.22, 0.66, 0.12] as V3 }, // the Kaboomerax aimed: up above the right shoulder (right is -x)
   aimed: { pos: [-0.12, 0.38, 0.36] as V3 }, // gun at the shoulder, barrel along the look
   copter: { pos: [-0.17, -0.02, 0.06] as V3, pitch: 0.04 }, // Gatling: rear handle by the hip
   blade: { pos: [-0.2, 0.16, 0.28] as V3, pitch: 0.55 }, // Sakura: blade up and forward
@@ -115,7 +120,7 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
   // the gun: ready at the hip, raised to the shoulder when aiming; the Gatling low; the Sakura up
   let gunPos: V3 = POSE.ready.pos;
   let pitch = lerp(POSE.ready.pitch, p.pitch, p.aim);
-  // Rocket Axe: from the hip the butt points down at the feet (the blade forward); aimed, level over the shoulder
+  // Kaboomerax: from the hip the butt points down at the feet (the blade forward); aimed, level over the shoulder
   if (p.weapon === "axe") pitch = lerp(-1.45, p.pitch, p.aim);
   if (p.weapon === "copter") {
     gunPos = POSE.copter.pos;
@@ -216,7 +221,7 @@ const FLING_TIME = { rise: 0.08, hold: 0.3, fall: 0.35 };
 export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, kneel: number): PoseInput {
   const since = simTime - pl.lastShotAt;
   let fling = 0;
-  // the Boomstick, the Rocket Launcher and the Rocket Axe launch you: the legs swing up in front
+  // the Boomstick, the Rocket Launcher and the Kaboomerax launch you: the legs swing up in front
   if ((pl.weapon === "shotgun" || pl.weapon === "rocket" || pl.weapon === "axe") && since >= 0) { // lastShotAt starts at -99
     const { rise, hold, fall } = FLING_TIME;
     fling = since < rise ? since / rise : since < rise + hold ? 1 : Math.max(0, 1 - (since - rise - hold) / fall);
@@ -237,5 +242,16 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     dead: pl.dead > 0,
     kneel,
     hook: pl.weapon === "reaper" && pl.hook >= 0,
+    moveAngle: moveAngle(pl.vel.x, pl.vel.z, pl.yaw),
+    // getUp/getUpId are missing from a state sent by an older build: no get-up then
+    getUp: (pl.getUp ?? 0) > 0 && (pl.getUpId ?? -1) >= 0 ? { id: pl.getUpId, elapsed: getUpSeconds(pl.getUpId) - pl.getUp } : undefined,
   };
+}
+
+/** The direction of a ground velocity relative to a yaw (rad, 0 = forward, + = to the left). Forward is
+ * (-sin yaw, -cos yaw) on x/z (the sim's aim), left is (-cos yaw, sin yaw). */
+export function moveAngle(vx: number, vz: number, yaw: number): number {
+  const fwd = -Math.sin(yaw) * vx - Math.cos(yaw) * vz;
+  const left = -Math.cos(yaw) * vx + Math.sin(yaw) * vz;
+  return Math.hypot(fwd, left) < 1e-6 ? 0 : Math.atan2(left, fwd);
 }

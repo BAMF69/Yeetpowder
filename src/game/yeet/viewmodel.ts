@@ -18,16 +18,22 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // Updated : 2026-11-21 with Claude (Opus 5.5, claude-opus-5-5): arms, legs and per-gun recoil poses (playtest)
 //           2026-11-22 with Claude (Opus 5.5, claude-opus-5-5): art pass 2 (navy sleeves, gloves, gun models)
+//           2026-11-28 with Claude (Opus 5.5, claude-opus-5-5): setOperator: the chosen operator's own arms and legs
+//           (firstPersonSkin.ts) over the code-built ones, which still carry the poses
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
 
 const TUNING_ORDER = TUNING.weaponOrder;
 import { buildGlove } from "./glove";
+import type { GripAdjustment, HandAdjustment } from "./gripEditor";
 import { buildWeapon, hasWeaponArt } from "./gunModels";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { buildHealthPack } from "./healthPack";
+import { FirstPersonSkin } from "./firstPersonSkin";
+import { loadOperatorArt, operatorArtEnabled } from "./operatorArt";
+import { OPERATOR_MODELS, OPERATORS, type OperatorId } from "../../net/profile";
 
 // ---- Tunables (presentation) --------------------------------------------------
 /** Sleeve radius at the wrist and at the shoulder (a tapered six-sided tube: the GDD's faceted N64 look). */
@@ -51,7 +57,7 @@ const HOLD: Partial<Record<WeaponId, Hold>> = {
     aim: { hand: new THREE.Vector3(0, -0.43, -0.3), tilt: new THREE.Euler(0.08, 0, 0) },
   },
   reaper: { hand: new THREE.Vector3(0.02, -0.05, 0.06), tilt: new THREE.Euler(0.12, -0.22, 0) },
-  // Rocket Axe (playtests 2026-11-24): from the hip the knobbed butt points down at your feet, the blade forward and
+  // Kaboomerax (playtests 2026-11-24): from the hip the knobbed butt points down at your feet, the blade forward and
   // the block up by your hand; aimed it is up above your right shoulder, butt forward, blade on top
   axe: {
     hand: new THREE.Vector3(-0.04, 0.1, -0.14), // held up high, a little in and out from the eye (playtest: "should be up higher")
@@ -91,7 +97,7 @@ const SWING = { time: 0.2, back: 0.14, reaper: 1.5, sakura: 1.1, axe: 1.7, tilt:
 /** A grenade throw (playtest: "should look like a throw"): s winding the arm up overhead, swinging it through, and
  *  settling back; the arm's turn at the top of the wind-up and at the end of the swing (rad, + raises it). */
 const THROW = { wind: 0.12, swing: 0.1, settle: 0.28, up: 1.3, through: -0.6 };
-/** Rocket Axe with F held: raised this much (m) and turned 20 degrees clockwise as you see it. */
+/** Kaboomerax with F held: raised this much (m) and turned 20 degrees clockwise as you see it. */
 const RAISE = { up: 0.14, roll: -(20 * Math.PI) / 180 };
 /** Reaper's Kick hooking: the gunblade rolls this far counter-clockwise (as you look down it), blade to the left. */
 const HOOK_ROLL = Math.PI / 2;
@@ -163,7 +169,7 @@ export class Viewmodel {
   private stancePose = 0;
   private hookPose = 0;
   private holdKind: "none" | "stance" | "hook" | "raise" = "none";
-  /** 0..1: the Rocket Axe raised with F held. */
+  /** 0..1: the Kaboomerax raised with F held. */
   private raisePose = 0;
   /** s since a grenade throw (99 = none). */
   private throwT = 99;
@@ -175,6 +181,15 @@ export class Viewmodel {
   private readonly tmp2 = new THREE.Vector3();
   private readonly qRest = new THREE.Quaternion();
   private readonly qAim = new THREE.Quaternion();
+  private editorGrip: GripAdjustment | null = null;
+  private readonly editorRotation = new THREE.Quaternion();
+  private readonly editorEuler = new THREE.Euler();
+  private readonly editorWrist = new THREE.Vector3();
+  /** The operator whose arms and legs show (setOperator), the one whose art was last asked for, and its skin. */
+  private operator: OperatorId | null = null;
+  private requestedOperator: OperatorId | null = null;
+  private skin: FirstPersonSkin | null = null;
+  private disposed = false;
 
   constructor() {
     const suit = this.bank.paint("navy");
@@ -335,6 +350,67 @@ export class Viewmodel {
     this.aim = Math.max(0, Math.min(1, a));
   }
 
+  /** A grip editor's fit for the current gun; null goes back to the game's own hold (the Animation Lab toggles it). */
+  setEditorGrip(grip: GripAdjustment | null): void {
+    this.editorGrip = grip;
+  }
+
+  setEditorOperator(id: string): void {
+    const suit = id === "soldier" ? this.bank.plain("#555c45")
+      : id === "robot" ? this.bank.plain("#687681") : this.bank.paint("navy");
+    this.sleeveR.material = this.sleeveL.material = suit;
+    for (const leg of this.legs) (leg.children[0] as THREE.Mesh).material = suit;
+    for (const glove of [this.gloveR, this.pistolGlove, this.gloveL]) {
+      (glove.children[glove.children.length - 1] as THREE.Mesh).material = suit;
+    }
+  }
+
+  /**
+   * Wear this operator's arms and legs (its model, loaded once and shared with the third-person body). The colour
+   * operators wear the default model tinted, as in third person. Without art (?noart) the code arms stay.
+   */
+  setOperator(id: OperatorId): void {
+    this.operator = id;
+    this.requestSkin();
+  }
+
+  private requestSkin(): void {
+    const id = this.operator;
+    if (!id || this.requestedOperator === id || !operatorArtEnabled()) return;
+    this.requestedOperator = id;
+    void loadOperatorArt(id).then((source) => {
+      if (this.disposed || this.operator !== id) return;
+      const tint = OPERATOR_MODELS[id] ? null : new THREE.Color(OPERATORS[id].color);
+      const skin = source ? new FirstPersonSkin(source, tint) : null;
+      this.useSkin(skin?.ok ? skin : null);
+      if (skin && !skin.ok) skin.dispose();
+    });
+  }
+
+  private useSkin(skin: FirstPersonSkin | null): void {
+    this.skin?.dispose();
+    this.skin = skin;
+    if (skin) this.root.add(skin.root);
+    // the code meshes hide, their groups stay: they still carry the poses the skin follows
+    const show = !skin;
+    this.sleeveR.visible = this.sleeveL.visible = show;
+    for (const glove of [this.gloveR, this.pistolGlove, this.gloveL]) for (const m of glove.children) m.visible = show;
+    for (const leg of this.legs) for (const m of leg.children) m.visible = show;
+  }
+
+  resetEditorMotion(): void {
+    this.kickAmt = this.flashT = 0;
+    this.blowT = this.flingT = this.throwT = this.swingT = 99;
+  }
+
+  private applyEditorRotation(object: THREE.Object3D, adjustment: HandAdjustment | undefined): void {
+    if (!adjustment) return;
+    const [x, y, z] = adjustment.rotation;
+    const radians = Math.PI / 180;
+    this.editorEuler.set(x * radians, y * radians, z * radians);
+    object.quaternion.multiply(this.editorRotation.setFromEuler(this.editorEuler));
+  }
+
   /** The gun hand's aimed position for the current gun (centred so the barrel sits under the crosshair). */
   private aimHand(out: THREE.Vector3): THREE.Vector3 {
     const g = this.guns.get(this.current === "shield" ? "pistol" : this.current)!;
@@ -380,6 +456,19 @@ export class Viewmodel {
     hand.z -= up * 0.05;
     this.placeHand(hand);
     this.tiltGun(aimNow);
+    if (this.editorGrip) {
+      const id = this.current;
+      const pivot = this.guns.get(id)!.pivot;
+      const adjust = this.editorGrip.gun;
+      pivot.position.set(0, 0, 0);
+      if (adjust) pivot.position.fromArray(adjust.position);
+      if (!HOLD[id]?.aim) {
+        const tilt = id === "shield" ? undefined : HOLD[id]?.tilt;
+        if (tilt) pivot.rotation.copy(tilt);
+        else pivot.rotation.set(0, 0, 0);
+      }
+      this.applyEditorRotation(pivot, adjust);
+    }
     // reloading: the gun dips down and rolls over, then comes back up (a placeholder reload)
     const dip = this.reloadP > 0 ? Math.sin(Math.PI * this.reloadP) : 0;
     this.armR.rotation.x -= dip * 0.55;
@@ -396,7 +485,7 @@ export class Viewmodel {
     this.armR.rotation.x += this.hookPose * 0.35;
     this.armR.rotation.y += this.hookPose * 0.45;
     this.mount.rotation.z += this.hookPose * HOOK_ROLL; // + about the view axis (toward you) turns it counter-clockwise
-    this.mount.rotation.z += this.raisePose * RAISE.roll; // the Rocket Axe with F held: clockwise
+    this.mount.rotation.z += this.raisePose * RAISE.roll; // the Kaboomerax with F held: clockwise
     // a slash: sweep from right to left (or back), the blade laid flat for the cut, then settle
     this.swingT += dt;
     if (this.swingT < SWING.time + SWING.back) {
@@ -405,7 +494,7 @@ export class Viewmodel {
       this.armR.rotation.y += this.swingDir * sweep * this.swingAmp * 0.6;
       this.mount.rotation.z += this.swingDir * SWING.tilt * Math.sin(Math.PI * Math.min(1, this.swingT / (SWING.time + SWING.back)));
     }
-    this.scoped = (this.current === "sniper" || this.current === "reaper") && this.aim > SCOPE_AT;
+    this.scoped = this.editorGrip === null && (this.current === "sniper" || this.current === "rocket" || this.current === "reaper") && this.aim > SCOPE_AT;
     this.armR.visible = !this.scoped;
 
     // left hand: on the foregrip, flung loose by the Boomstick; hidden for the one-handed pistol
@@ -465,12 +554,45 @@ export class Viewmodel {
       }
     } else this.shieldRoot.visible = false;
     if (this.current === "shield") this.shieldRoot.visible = !this.treating;
+    if (this.editorGrip) {
+      const right = this.editorGrip.right;
+      for (const glove of [this.gloveR, this.pistolGlove]) {
+        glove.position.set(0, 0, 0);
+        if (right) glove.position.fromArray(right.position);
+        glove.rotation.copy(GLOVE_R_TILT);
+        this.applyEditorRotation(glove, right);
+      }
+      if (right) {
+        this.editorWrist.fromArray(right.position).applyQuaternion(this.mount.quaternion).add(this.hand);
+        this.sleeveR.scale.z = this.editorWrist.length();
+        this.sleeveR.quaternion.setFromUnitVectors(Z_AXIS, this.editorWrist.normalize());
+      }
+      const left = this.editorGrip.left;
+      if (left && this.gloveL.visible) {
+        this.gloveL.position.add(this.editorWrist.fromArray(left.position));
+        this.sleeveL.scale.z = this.editorWrist.copy(this.gloveL.position).sub(SHOULDER_L).length();
+        this.armL.lookAt(this.root.localToWorld(this.editorWrist.copy(this.gloveL.position)));
+        this.gloveL.quaternion.copy(this.armL.quaternion);
+        this.applyEditorRotation(this.gloveL, left);
+      }
+    }
     if (this.treating) { this.armR.visible = this.armL.visible = this.gloveL.visible = false; this.flash.visible = false; }
     this.medkit.visible = this.treating;
     this.medkit.rotation.z = this.treating ? Math.sin(this.time * 5) * 0.03 : 0;
+    this.requestSkin(); // art switched on after setOperator (the world loads it after making the view)
+    if (this.skin) {
+      const right = this.pistolGlove.visible ? this.pistolGlove : this.gloveR;
+      this.skin.update({
+        right: { visible: this.armR.visible && (this.gloveR.visible || this.pistolGlove.visible), shoulder: this.armR, glove: right },
+        left: { visible: this.armL.visible && this.gloveL.visible, shoulder: this.armL, glove: this.gloveL },
+        legs: { visible: this.hips.visible, hips: this.hips, legs: this.legs },
+      });
+    }
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.skin?.dispose();
     this.bank.dispose();
     for (const m of this.flashMats) m.dispose();
   }

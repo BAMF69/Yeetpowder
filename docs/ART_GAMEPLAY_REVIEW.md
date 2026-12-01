@@ -1,13 +1,13 @@
 # Art/gameplay continuation review
 
-## Continuation implemented after Shane's rules reply
+## Continuation implemented after BAMF69's rules reply
 
 The gameplay checkout was confirmed as the shared repository on main at 6983335. Its equipment and existing
 placements were reviewed and integrated into this isolated worktree without committing. The only merge conflict
 was the props import list; both accepted projectile art and static batching were retained. Shared checkout files,
 its untracked source notes/Meshy directory, accepted weapon choices and Tactical operative were preserved.
 
-Shane confirmed 50% hip frontal blast resistance and 100% braced resistance, shared hip pistol use, frontal bullet
+BAMF69 confirmed 50% hip frontal blast resistance and 100% braced resistance, shared hip pistol use, frontal bullet
 blocking, 50% frontal knockback, three full-heal charges, a 3 s application, 10 s cooldown after completion,
 starter inventory after death, no drops and timed/refill pickups. These rules are implemented in the deterministic
 sim, HUD, keyboard/touch/couch controls and multiplayer snapshots. See ADR 0007 for exact semantics.
@@ -16,7 +16,7 @@ Eight verified Vinish originals are now staged for release and placed with share
 their source bytes and clips are unchanged. The remaining Meshy art has not been cleared for release. Ten local
 preview exports shrink texture payload from 78,885,652 to 5,310,428 bytes, retaining geometry, anchors and metadata.
 The baked shield viewport is opened at runtime and aligned to the crosshair. Human scenery/combat review and
-Shane's third-person grip-editor JSON remain outstanding. Final test results are recorded in HANDOFF.md.
+BAMF69's third-person grip-editor JSON remain outstanding. Final test results are recorded in HANDOFF.md.
 
 ## Previous baseline review (historical; decisions below were pending at that time)
 
@@ -27,9 +27,9 @@ Isolated checkout: `build/art-integration` under the shared Yeetpowder checkout.
 
 The shared checkout stays on main; its untracked approved-art handoff, shopping notes and Meshy directory were not changed. The pre-existing approved-art worktree was inspected without edits. No separate checkout named gameplay was found in the registered worktrees or the available Codex/Claude project folders. Its path has been requested before reconciling preview changes.
 
-At this exact starting commit, approved weapon previews exist in meshyArt.ts. Shield and Health Pack gameplay/preview slots and a scenery preview module are absent. Main has later gameplay changes, including earlier shield/healing behavior, but those have not been merged into this branch or treated as agreed rules. Review Shane's gameplay checkout first to avoid replacing or duplicating its work.
+At this exact starting commit, approved weapon previews exist in meshyArt.ts. Shield and Health Pack gameplay/preview slots and a scenery preview module are absent. Main has later gameplay changes, including earlier shield/healing behavior, but those have not been merged into this branch or treated as agreed rules. Review BAMF69's gameplay checkout first to avoid replacing or duplicating its work.
 
-## Decisions requested from Shane
+## Decisions requested from BAMF69
 
 - Shield: selectable held item versus protection while another gun is equipped; active aim guard; frontal damage and knockback protection; durability.
 - Health: immediate pickup healing versus carried consumable; interruption on damage.

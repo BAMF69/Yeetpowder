@@ -80,22 +80,24 @@ describe("authoritative Yeet of the match", () => {
   it("selects total three-dimensional speed, ignores inactive/dead players, retains the peak and lead-in", () => {
     const sim = new YeetSim(TUNING, levelById("duel"), 2), recorder = new HighlightRecorder();
     for (let i = 0; i < 70; i++) {
-      sim.players[0].vel = { x: i === 30 ? 3 : 1, y: i === 30 ? 4 : 0, z: 0 };
-      sim.players[1].vel = { x: 1000, y: 0, z: 0 };
-      recorder.record(i / 10, sim.players, [true, false], i === 32 ? [{ type: "pvpDown", by: 0, target: 1 }] : []);
+      // the victim (1) is launched; the shooter's (0) own speed does not count (playtest 2026-11-29)
+      sim.players[1].vel = { x: i === 30 ? 3 : 1, y: i === 30 ? 4 : 0, z: 0 };
+      sim.players[0].vel = { x: 1000, y: 0, z: 0 };
+      recorder.record(i / 10, sim.players, [true, true], i === 32 ? [{ type: "pvpDown", by: 0, target: 1 }] : []);
     }
-    const clip = recorder.clip()!; expect(clip.slot).toBe(0); expect(clip.speed).toBe(5); expect(clip.peak).toBe(3);
+    const clip = recorder.clip()!; expect(clip.slot).toBe(1); expect(clip.shooter).toBe(0); expect(clip.speed).toBe(5); expect(clip.peak).toBe(3);
     expect(clip.frames[0].time).toBeLessThanOrEqual(0.2); expect(clip.frames.at(-1)!.time).toBeCloseTo(5, 0);
     expect(clip.frames.some((f) => f.time === 3)).toBe(true);
     const frozen = structuredClone(clip); sim.players[0].pos.x = 999; expect(recorder.clip()).toEqual(frozen);
     sim.players[1].dead = 1; recorder.record(7.1, sim.players, [true, true]); expect(recorder.clip()!.speed).toBe(5);
   });
   it("keeps a bounded clip even when velocity sets a new record every physics step", () => {
-    const sim = new YeetSim(TUNING, levelById("duel")), recorder = new HighlightRecorder();
-    for (let i = 0; i < 2400; i++) { sim.player.vel.x = i; recorder.record(i / 120, sim.players, [true]); }
+    const sim = new YeetSim(TUNING, levelById("duel"), 2), recorder = new HighlightRecorder();
+    for (let i = 0; i < 2400; i++) { sim.players[1].vel.x = i; recorder.record(i / 120, sim.players, [true, true]); }
     expect(recorder.clip()).toBeNull();
-    recorder.record(20, sim.players, [true], [{ type: "down", dummy: 0, p: 0 }]);
-    expect(recorder.clip()!.frames.length).toBeLessThan(40);
+    recorder.record(20, sim.players, [true, true], [{ type: "pvpDown", by: 0, target: 1 }]);
+    for (let i = 1; i < 400; i++) { sim.players[1].vel.x = 2400 + i; recorder.record(20 + i / 120, sim.players, [true, true]); }
+    expect(recorder.clip()!.frames.length).toBeLessThan(60); // 3 s before + 2 s of flight at 10 Hz
   });
   it("interpolates the short way around yaw and resets the clip on rematch", () => {
     const room = new Room("TEST", { level: "duel", capacity: 2, botFill: false, scoreLimit: 1 });

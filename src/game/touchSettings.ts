@@ -18,7 +18,7 @@ export interface TouchSettings {
   gyro: boolean;
   /** x TUNING.touch.gyro. */
   gyroSpeed: number;
-  /** Shake the device for moves (shake.ts): Reaper cartwheels and flip reaps, Sakura combos. */
+  /** Shake the device for moves (shake.ts): Reaper cartwheels and flip reaps, Sakura combos, Kaboomerax grenade flips. */
   shake: boolean;
   /** x how easily a shake counts (the detector's threshold is divided by it). */
   shakeStrength: number;

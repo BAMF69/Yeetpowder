@@ -1,0 +1,88 @@
+// ---------------------------------------------------------------------------
+// quality.ts
+// Purpose : How hard the renderer works (tablet playtest 2026-11-28: "slow and choppy" on an old tablet). Picks a
+//           starting quality from the device, then adapts the render resolution to the frame time while playing.
+// Usage   : const q = pickQuality({ dpr, cores, memoryGb, touch }, params.get("quality"))
+//           new WebGLRenderer({ antialias: q.antialias }); renderer.shadowMap.enabled = q.shadows
+//           const scaler = new AdaptiveScale(q.pixelRatio); each frame: const r = scaler.frame(dt); if (r) setPixelRatio(r)
+// Notes   : No DOM, no three (tests/quality.test.ts). Antialias is fixed when the renderer is made, so it is decided
+//           once. Debug: the chosen tier is logged at startup (QUALITY ...), every resolution step too.
+// Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-28
+// ---------------------------------------------------------------------------
+
+export type QualityTier = "high" | "low";
+export interface DeviceInfo { dpr: number; cores: number; memoryGb?: number; touch: boolean }
+export interface Quality { tier: QualityTier; pixelRatio: number; antialias: boolean; shadows: boolean }
+
+export const QUALITY = {
+  /** High: the sharpest the screen allows, capped (4x the pixels of 1x is already a lot). */
+  highMaxRatio: 2,
+  /** Low: one render pixel per CSS pixel, no antialiasing, no shadow map. */
+  lowRatio: 1,
+  /** Devices this small start Low: touch screens, or at most this many cores / this much memory (GB). */
+  weakCores: 4,
+  weakMemoryGb: 4,
+  /** Adaptive resolution: average frame time (s) above `slow` steps down, below `fast` steps back up. */
+  slow: 1 / 25,
+  fast: 1 / 50,
+  /** Seconds of frames averaged before a step; the step size; the lowest ratio it goes to. */
+  window: 2,
+  step: 0.15,
+  floor: 0.6,
+} as const;
+
+/** The starting quality. `override` is the ?quality= address flag ("high" or "low"); anything else means auto. */
+export function pickQuality(d: DeviceInfo, override?: string | null): Quality {
+  const weak = d.touch || d.cores <= QUALITY.weakCores || (d.memoryGb !== undefined && d.memoryGb <= QUALITY.weakMemoryGb);
+  const tier: QualityTier = override === "high" || override === "low" ? override : weak ? "low" : "high";
+  return tier === "high"
+    ? { tier, pixelRatio: Math.min(d.dpr, QUALITY.highMaxRatio), antialias: true, shadows: true }
+    : { tier, pixelRatio: Math.min(d.dpr, QUALITY.lowRatio), antialias: false, shadows: false };
+}
+
+/**
+ * Split screen draws the scene once per view, so a 2-4 view TV game asks the GPU for 2-4 times the work (TV couch
+ * test 2026-11-29: a Fire TV struggled on every map but Shark Island with four views). Each view is also smaller on
+ * screen, so it can render at a lower resolution than the screen without looking worse from the couch.
+ * The factor the pixel ratio is multiplied by for this many views on this tier.
+ */
+export const SPLIT_SCALE = { high: [1, 1, 0.9, 0.8, 0.8], low: [1, 1, 0.85, 0.7, 0.7] } as const;
+export function splitScale(views: number, tier: QualityTier): number {
+  const t = SPLIT_SCALE[tier];
+  return t[Math.max(0, Math.min(t.length - 1, Math.round(views)))];
+}
+
+/**
+ * Shared render settings (no DOM): main.ts sets `tier` and `lowDetail` from pickQuality; a split-screen world sets
+ * `split` (splitScale); the frame loop multiplies the adaptive ratio by `split`. lowDetail: terrain draws with its
+ * colour map only (no normal or roughness maps, a cheaper lit material): weak GPUs pay per pixel for those.
+ */
+export const renderBudget: { tier: QualityTier; split: number; lowDetail: boolean } = { tier: "high", split: 1, lowDetail: false };
+
+/**
+ * Adaptive resolution: averages frame times over QUALITY.window seconds, then steps the pixel ratio down when frames
+ * are slow (never below QUALITY.floor) or back up toward the starting ratio when there is headroom.
+ */
+export class AdaptiveScale {
+  ratio: number;
+  private sum = 0;
+  private frames = 0;
+  constructor(readonly start: number) { this.ratio = start; }
+
+  /** Feed one frame's dt (s). Returns the new pixel ratio when it changes, else null. */
+  frame(dt: number): number | null {
+    this.sum += dt; this.frames++;
+    if (this.sum < QUALITY.window) return null;
+    const avg = this.sum / this.frames;
+    this.sum = 0; this.frames = 0;
+    const before = this.ratio;
+    if (avg > QUALITY.slow) this.ratio = Math.max(QUALITY.floor, this.ratio - QUALITY.step);
+    else if (avg < QUALITY.fast) this.ratio = Math.min(this.start, this.ratio + QUALITY.step);
+    this.ratio = Math.round(this.ratio * 100) / 100;
+    return this.ratio !== before ? this.ratio : null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// End of quality.ts
+// ---------------------------------------------------------------------------

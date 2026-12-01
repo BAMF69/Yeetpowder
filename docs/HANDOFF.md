@@ -3,13 +3,150 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-11-25
-**Branch / commit:** codex/art-integration at 9284a6c, with an uncommitted integration of main 6983335 and the continuation below
+**Last updated:** 2026-11-28 (TV couch)
+**Branch / commit:** claude/friendly-davinci-0fe9nl (cloud session); built on main 34e65a1
 **Engine version:** see `docs/ENGINE.md`
 
-## Current art/gameplay continuation
-- Work in `C:/Users/shane/Documents/Claude/Yeetpowder/build/art-integration`. Shane confirmed the parent checkout as his gameplay checkout; its tracked files and untracked art/shopping work are preserved. The main merge is prepared without a commit; props.ts import conflict was resolved keeping projectile previews and static batching. Do not reset this worktree to clear the pending merge.
-- ADR 0007 records Shane's confirmed rules: slot 0 left-hand shield + shared hip Pea Pistol, frontal bullet block, half frontal knockback and hip blast damage, aimed two-handed viewport/holstered pistol and no frontal blast damage. V / touch HEAL / D-pad Up spends one of three carried health uses, 3 s full recovery, 10 s cooldown afterward; damage/movement do not interrupt, death cancels and resets to starter gear with no drops. Map pickups retain 6 s weapon / 12 s health timers and refill without stacking. Shared HUD, prediction, snapshots and bots use the same state.
+## 2026-11-29: real gun sounds (A-0027), branch claude/inspiring-brown-k5lu51
+- SnakeF8's two free gun packs: 19 trimmed OGGs in public/assets/audio/sfx/snake (tools/audio/prepare_snake.py
+  --src <unzipped packs>; packs not in the repo). Real shots play UNDER the cartoon shots via data/audio_layers.json
+  (sound.ts); per-gun reload/reloaded sounds (RELOAD_SOUND / LOADED_SOUND in YeetWorld); pistol dry fire; heal now
+  plays "heal_done" (the old loaded.wav). Verified: check, 720 tests, smoke play&autoplay (73 files decode).
+- Next: BAMF69 listens in play: is the real/cartoon balance right? Tune gun_* volume_db in data/audio_events.json.
+- Still open: free FPS SFX / music listings on itch.io sit behind a bot check; BAMF69 pastes picks to vet.
+
+## 2026-11-29: TV couch field test (Fire TV + iPhones + tablet): phones never connected
+- Phones sat on "Joining TV" forever. The TV had registered its code, so the broker worked; the direct WebRTC link to
+  the TV most likely never opened (same symptom as the 2026-11-24 iPhone-on-Wi-Fi report that worked on mobile data).
+- Added evidence: the phone shows each join stage and gives up after 20 s with advice and Try again
+  (joinStatus.ts); the TV's join card says "A phone is connecting (link: ...)" or why it failed (TvHost.linkNote).
+- Retest result: Wi-Fi "could not reach the TV", mobile data joined. Then: ~2 s lag that cleared after a lock
+  (input backlog), a ghost P1 after closing the tab, rejoin as P2. Fixed (ADR 0010 addendum): TV seats fold inputs
+  past 0.1 s, silent phones are dropped after 6 s, seat tokens reclaim a seat, phones reconnect on return.
+- Second test: 2.4 GHz was a guest network; on 5 GHz phones join directly. Then built (ADR 0010 addendum 2): bot count
+  and difficulty for TV and couch, Small/Large for 2-player couch, the captain's MENU (switch map/rules without
+  dropping phones), shake moves on phones, Couch -> Join with code or camera Scan (jsQR 1.4.0). 717 tests; TV browser
+  test covers shake, captain switch, silent drop and reload; smoke and pseudo menu drive pass.
+- Third test fixes (ADR 0010 addendum 3): scanner pinch zooms the camera (not the page), Join loads a fresh page (no
+  iOS "Undo Typing" on shake), split views render at lower resolution and low-tier terrain is cheaper (Fire TV
+  frame rate: drawing, 1.5 M tris on Industrial/Junkyard with 4 views), loading tips at the top, auto-spawn toggle
+  on phones and couch seats (X / R). `?fps` on the TV shows FPS, triangles and scale.
+- Next: BAMF69 retests the Fire TV with `?tv&fps` on Industrial and Coliseum and reports the FPS numbers.
+
+## 2026-11-28: TV couch, phones as controllers (ADR 0010), branch claude/friendly-davinci-0fe9nl
+- BAMF69 asked for couch on mobile: put the game on a TV, join by QR code, and split 2/3/4 views automatically as
+  players join. She chose controller-only phones, with the TV page hosting the room.
+- Built: Couch -> TV tile -> room setup. A desktop or TV browser becomes the TV (big join QR, orbiting arena). A phone
+  casts `?tv&o=` where the browser has the Presentation API, otherwise it shows "open <host>/?tv on the TV". Phones
+  (`?pad=CODE`) are touch controllers with their own HUD, a seat card and START/REMATCH/SPAWN buttons. The captain is
+  the first seat (`Room.begin`). At most 4 phones; views re-split as phones join or leave. Split views (local couch
+  too) now carry the Blast Zone HUD with per-view stamps, hit marker, damage wedge, aim zoom and name chips.
+- Verified: check; 679 tests (tests/tvCouch.test.ts new); smoke boot and the TV page; `node tools/test_tv_browser.mjs`
+  passes (TV plus 5 phone pages over ?local-link: lobby, 1/2/3/4 views, START, input isolation, hits per view,
+  full TV, leave and re-split, SPAWN). `tools/test_couch_browser.mjs` local couch sections pass (its spectator part
+  needs `npm run duel`). Stills: captures/progress/tv-01..06, pad-01..03.
+- Not verified: real phones, a real TV or Chromecast (casting is feature-detected only), PeerJS from the container
+  (the broker is blocked here, so tests use ?local-link), Wi-Fi latency, TV-browser frame rate with 4 views.
+
+## This session: icon menus and the respawn screen (ADR 0008)
+- BAMF69 approved the clickable mockup `docs/mockups/menu-redesign.html`, then set the rules: SPAWN unlocks 10 s
+  after a knockout, auto-respawn at 30 s, name and operator changeable any time (online too), one word per icon.
+- Menus: `src/shell/iconMenus.ts` (Home: Play, Party, Solo, Couch, Settings, Operator; no screen over six choices),
+  `menuKit.ts` (GridMenu + spatial d-pad nav), `icons.ts`, `roomSetup.ts` rules, `launch.ts`. Old dropdown form and
+  profile form deleted; deep links (?quick, ?online&room, ?couch, ?make-room) open the new screens.
+- Respawn: `TUNING.player.respawnUnlock/respawnAuto`, `YeetInput.spawn`, `{t:"profile"}` -> `Room.setProfile`;
+  overlay `src/game/respawnScreen.ts` (YeetWorld) and per-player couch badges (ArenaWorld).
+- Verified: check (types + 11 shaders); 573/574 tests; smoke boot and drives menus, content, display, pseudo
+  (--locale pseudo --timeout 120: 35 screens, nothing truncated); pseudo-plant fails only on its planted label (as
+  designed). Browser helpers updated and passing: operator, couch, solo playtest; party passed 2 of 4 runs.
+  Own checks: phone-landscape/portrait stills of every menu, a full respawn flow (early press ignored, operator
+  change reaches the room roster, spawn after unlock, no pause) and couch pad flow (RB operator, A spawn).
+- Known failing: `tests/soloPlaytest.test.ts` island-edge bot test. The bot already walked into the water before this
+  session; the old 2.2 s respawn hid it. A separate task was suggested for the bot fix.
+- Intermittent: `tools/test_party_browser.mjs`. Suspected: a bot knocks out the joining client and the respawn screen
+  hides the room card's Players button (by design while down). Not confirmed.
+- Not verified: feel with humans (is 10 s too long?), real phone touch on the new menus and the respawn screen, real
+  gamepads, GPU frame time. Map tiles are drawn SVG stand-ins, not renders of the maps.
+- Cloud container notes: Git LFS assets needed `git lfs pull`; Playwright wanted browser build 1248, linked to the
+  installed 1243 under /opt/pw-browsers (container only, nothing in the repo).
+
+## 2026-11-27 follow-up
+- Merged the Shark Island bot fix (claude/nifty-carson-za2ptt); the island test now starts on the shore. 588/588 tests.
+- Operator icons (`src/shell/operatorIcons.ts`) and renames (Viking, Samurai, Black Ops, Black Widow).
+- Grunge pass with BAMF69's new art (A-0023): title_burst title, metal menu backdrops, flames/barrel loading screens.
+  Verified: check, 588 tests, smoke boot plus the menus and pseudo drives on the production build. Stills:
+  captures/progress/mk-00-title, mk-01-home, mk-03-make, mk-06-bots, mk-11-loading-1, rs-02-ready.
+- Title is title_metal (BAMF69's pick); title_burst joined the loading rotation. Art made with Codex imagegen (A-0023).
+  load_barrel stays as a 007 homage (BAMF69's call). Map tiles are still drawn stand-ins.
+
+## 2026-11-28: Blast Zone
+- Menus, respawn and loading now use Blast Zone with the worn-edge stencil (ADR 0008 addendum). Riveted diamond plate
+  and engraved gunmetal lettering are kept behind ?menu-type= (src/shell/menuType.ts). Fonts OFL, bundled (A-0024).
+  Stills: captures/progress/mk-01-home, mk-03-make, rs-02-ready, mk-11-loading-0, mk-type-riveted, mk-type-engraved.
+
+## 2026-11-28: Blast Zone HUD (ADR 0009)
+- BAMF69 approved the HUD concept (docs/mockups/hud/index.html v2, real captures behind sample values) with changes:
+  cascading stamps, bullet-hole touch buttons, phone weapon chip -> picker plus a swipeable bottom-right strip.
+- Built: src/game/yeet/hud.ts (rewritten, two layers), hudLayout.ts, weaponIcons.ts, bulletHole.ts; touchControls.ts
+  restyled (same controls); YeetWorld routes messages: stamps, feed (pickups, knockouts), notices. Fixed: the scope
+  mask hid the touch buttons (it now sits below them). Level name and score moved to the notice line and Tab.
+- Verified: check, 607 tests (tests/hudLook.test.ts new), smoke (play&touch&level=fightback), node
+  tools/test_hud_browser.mjs (scope under buttons, picker and strip switching, small phone landscape and portrait,
+  150 % text). Stills: captures/progress/hud-01..06 and hud-qa-*.
+- Not verified: a real phone (touch feel, the strip swipe vs look drag), real GPU frame time, ArenaWorld (couch and
+  spectators keep their old overlay). Commit and push now happen without asking (CLAUDE.md, BAMF69's call).
+
+## 2026-11-28: tablet playtest follow-up (PLAYTEST_LOG "Tablet playtest", outcomes listed there)
+- Done on menu-remaster: online PLAY fallback, auto quality and adaptive resolution, grenade first-landing guide,
+  Spin Doctor leaves aim, softer touch Gatling, FIRE pressed state, easier shakes, Kaboomerax grenade flip, bonk
+  damage, Industrial bots outdoors, Blast Zone panels, respawn operator picker. 602 tests; smoke and pseudo pass.
+- Merged main (PR #11/#12: Blast Zone HUD, scenery, machine blasts, swimming, Kaboomerax) into menu-remaster.
+  Earlier screenshots on this branch predate that merge (old HUD and props); retaken with real art afterwards.
+  Fixed after merging: scenery wrecks never swapped in room matches (stale explosive objects). 681 tests; smoke
+  menus and pseudo drives pass. Run `git lfs pull` after checkout: the new scenery models are LFS.
+- Waiting on BAMF69: Junkyard glitch recheck, PLAY code/QR on real internet, whether the tablet runs smoothly.
+
+## 2026-12-01: couch/spectator polish and PC fullscreen (ADR 0009 addendum)
+- Split HUD plates smaller, seat tags restrained (stripe chips), spectator bar compact with icon chips.
+- PC fullscreen: a chip beside "Esc · Pause" in play (that prompt now in the Blast Zone look) and a pause menu item.
+- Verified: check, 757 tests, couch 2/4 and spectator stills (captures/couch/), fullscreen chip enters and leaves
+  fullscreen in Chromium, pause item present. Not verified: a real TV across the room, real browsers' fullscreen prompts.
+
+## Next step (specific, first action)
+- BAMF69 plays the new menus on a phone and a laptop and dies a few times: is the respawn wait right, are any
+  icons unclear? Then `/playtest-report` and tune `TUNING.player.respawnUnlock` / the icons one change at a time.
+
+## Next step (specific, first action)
+- TV couch: BAMF69 opens `?tv` on a laptop plugged into the TV (or casts from Chrome on Android), scans with 2+ phones
+  and plays a match. Notes: does joining work first time, which view is whose, input lag, is the phone HUD enough.
+- BAMF69 plays on her phone and laptop: does the HUD read at a glance, do the strip and picker switch guns reliably,
+  are the stamps too many or too few? Also the earlier menu question: is the respawn wait right, are any icons unclear? Then `/playtest-report` and tune `TUNING.player.respawnUnlock` / the icons one change at a time.
+
+**Last updated:** 2026-11-26
+**Branch / commit:** codex/level-design (worktree build/level-design) from origin/main 862f84e; work uncommitted
+**Engine version:** see `docs/ENGINE.md`
+
+## Current: scenery and level-design pass (2026-11-26)
+- All 31 approved scenic models ship and are placed on Industrial Yard, Junkyard and Shark Island, duel and Party
+  (design record: `docs/LEVEL_DESIGN.md`). 17 vinish.dev originals unchanged (A-0019); 14 community remeshes
+  (A-0026) verified first: each Meshy listing's JSON-LD licence is CC0 with a named creator, download names match,
+  11 face counts match exactly; the container retry carries the vinish.dev credit. `python tools/prepare_scenery.py
+  [--check]` stages/verifies (1024 px base colour, 512 px other maps; originals kept in assets_src).
+- Core: `scenery.ts` catalog with multi-box colliders; layouts in `scenery{Industrial,Junkyard,Island}.ts`;
+  levels declare their grenade/health/shield (`designedSupplies`, validated loudly in `levelById`); Party maps still
+  get one weapon by each spawn. Concrete stairs to the catwalks, closed 1 m wall slots, model-height car stacks,
+  boulder stairs, Gatling back on the ground in the Industrial duel. Bots: hop probe at the real jump peak,
+  waypoint routing (`botNav.ts`, level `nav`), near-vertical ledge launch, 12 s Gatling patience.
+- Renderer: `game/yeet/scenery.ts` instances static models, clones animated/explosive ones (Box Truck burns into the
+  Burned Out Truck), hides props.ts stand-ins, ?noart draws colliders.
+- Verified: see the latest entry in the session report (check, test, build, prepare_* --check, production art test,
+  `node tools/test_level_design_browser.mjs`). Captures: captures/progress/level-*.png.
+- Needs a human: route feel at speed, perch sightlines, eight-player crowding, bot behaviour in real matches,
+  target-GPU/phone performance (Industrial Party ~330k scenery triangles; software rendering proves loading only).
+
+## Previous art/gameplay continuation (historical)
+- Work in `<your checkout>/build/art-integration`. BAMF69 confirmed the parent checkout as his gameplay checkout; its tracked files and untracked art/shopping work are preserved. The main merge is prepared without a commit; props.ts import conflict was resolved keeping projectile previews and static batching. Do not reset this worktree to clear the pending merge.
+- ADR 0007 records BAMF69's confirmed rules: slot 0 left-hand shield + shared hip Pea Pistol, frontal bullet block, half frontal knockback and hip blast damage, aimed two-handed viewport/holstered pistol and no frontal blast damage. V / touch HEAL / D-pad Up spends one of three carried health uses, 3 s full recovery, 10 s cooldown afterward; damage/movement do not interrupt, death cancels and resets to starter gear with no drops. Map pickups retain 6 s weapon / 12 s health timers and refill without stacking. Shared HUD, prediction, snapshots and bots use the same state.
 - The accepted weapons/Tactical operative and first-person fits are retained. Source GLBs are preserved. Ten DEV-only texture exports total 5,310,428 bytes instead of 78,885,652, with mesh/node/accessor/material/metadata identity tests. Shield's baked opaque viewport has a runtime cutout aligned to its existing window; health uses the reviewed preview in development and a procedural fallback in release/noart. No grip-editor JSON has arrived: final third-person grip application remains pending.
 - A-0019 enables eight verified original Vinish props (2,173,944 bytes total), with embedded metadata/clips retained, hashes and visible credits. Industrial: mixer/conveyor/toilet/skip. Junkyard: skip, jumpable crate step, drums. Island: nonblocking wildlife. Layout/collision data is shared by client/server; primary lanes, spawns, supplies, launch platforms and current shark are preserved. Scenery batches load only needed files. Unmatched Meshy scenery/equipment source chains remain release-blocked and DEV-only (A-0020); no paid generation or new dependency.
 - Verified so far: 530 tests / 52 files, types and 11 shader recipes. Real keyboard/touch healing and shield controls; all three rendered scenery batches; noart collision; two real WebSocket clients agree on shield/pistol/health/cooldown. Junkyard step was lowered after its initial height slightly exceeded the actual jump peak, and the grounded-approach jump/recoil route now passes. Production Industrial smoke with an art-preview URL flag passed without fetching gated source art (16,103 KB build before the final crate-scale adjustment); final recheck recorded below.
@@ -26,22 +163,22 @@ The toy is playable (Toy tier, nothing committed yet for it). One gray-box room:
 - Built the toy: engine-free sim in `src/core/yeet/` (tuning, arena, sim, autoplay) with 16 tests; the play world `src/game/YeetWorld.ts` plus `src/game/yeet/` visuals and `src/game/fpsInput.ts`; `?play` in `src/shell/app.ts`; removed the kit's `src/game/Game.ts` prototype.
 
 ## Current task
-- Duel netcode first build is in (ROADMAP Now): `npm run duel`, then two windows on `?play&level=duel`. Next: Elaina plays it laptop-vs-laptop, then with the phone (touch controls are still a Next item); then the three duel modes.
-- 2026-11-21: moved to the Vertical slice tier ("Move on anyway", no recorded 2-minute playtest). Slice brief agreed (docs/VERTICAL_SLICE.md Decisions). Gunblades first build is in (keys 5/6, F slash; Sandbox has both, Fight Back has them as pickups on the flanks). Hold-F moves added (TUNING.reaper.hook/yeetreap, TUNING.sakura.dash/ultra). Next: Elaina plays them; poses (reversed blade, hook) are not yet checked in a still.
+- Duel netcode first build is in (ROADMAP Now): `npm run duel`, then two windows on `?play&level=duel`. Next: BAMF69 plays it laptop-vs-laptop, then with the phone (touch controls are still a Next item); then the three duel modes.
+- 2026-11-21: moved to the Vertical slice tier ("Move on anyway", no recorded 2-minute playtest). Slice brief agreed (docs/VERTICAL_SLICE.md Decisions). Gunblades first build is in (keys 5/6, F slash; Sandbox has both, Fight Back has them as pickups on the flanks). Hold-F moves added (TUNING.reaper.hook/yeetreap, TUNING.sakura.dash/ultra). Next: BAMF69 plays them; poses (reversed blade, hook) are not yet checked in a still.
 - ROADMAP Now: playtest and tune the toy.
 
-## Next step (specific, first action)
-- Elaina plays it (`python tools/dev.py run`, click to lock the mouse) and pastes notes; run `/playtest-report`, then tune `src/core/yeet/tuning.ts` one change at a time.
+## Earlier next step (historical)
+- BAMF69 plays it (`python tools/dev.py run`, click to lock the mouse) and pastes notes; run `/playtest-report`, then tune `src/core/yeet/tuning.ts` one change at a time.
 
 ## Open questions / decisions pending
 - Copter now climbs ~100 m in 5 s at full thrust: watch whether hovering still works in play.
 - Twist amounts, tumble chances and AI timing are Claude's picks (TUNING.weapons.*.twist, TUNING.tumble, TUNING.ai): confirm in play.
-- Decided (Elaina, 2026-11-21): the Gatling Copter never tumbles you when fired on the run.
+- Decided (BAMF69, 2026-11-21): the Gatling Copter never tumbles you when fired on the run.
 - Playtest 5 on branch feat/reload (from main 8d10b5d): airborne x2 kick/twist, COPTER YEAT, magazines + reload.
 - The ?operative art experiment (Quaternius SWAT model, Meshy trials) lives on its own branch, feat/operative-art,
   built on feat/reload. The raw 265 MB "Modular Men" pack stays local and is gitignored (CC0, re-downloadable).
-- "Gunshots seem late" (playtest 4): files and scheduling are immediate; asked for the lowest latency and log it ("audio latency: ..." after the first click, ?debug not needed). Ask Elaina if it is better; if not, check the logged output latency.
-- Placeholder sounds are in (Elaina asked): balance by ear in play; tune recipes in tools/audio/yeet_sounds.py and rerun it.
+- "Gunshots seem late" (playtest 4): files and scheduling are immediate; asked for the lowest latency and log it ("audio latency: ..." after the first click, ?debug not needed). Ask BAMF69 if it is better; if not, check the logged output latency.
+- Placeholder sounds are in (BAMF69 asked): balance by ear in play; tune recipes in tools/audio/yeet_sounds.py and rerun it.
 - Pointer lock, mouse look and the feel on a real GPU are not verified by a test (headless smoke cannot click-lock); first human run checks them.
 
 ## Known broken or flaky
@@ -61,7 +198,7 @@ python tools/dev.py smoke --query "play&autoplay" --until YEET_AUTOPLAY_DONE --t
 - Original designs only: GoldenEye-style feel, never its assets, characters or maps.
 - Feel numbers: `src/core/yeet/tuning.ts`. Debug hooks: `docs/ARCHITECTURE.md` "Debug tooling".
 
-- 2026-11-24: Vinish asset intake: four VFX atlases with runtime pink remapping, seven OGG combat sounds, rebuilt captions and visible credits (A-0016/A-0017). Re-download with `python tools/fetch_vinish.py`. New logic/provenance tests in `tests/vinishVfx.test.ts`. Verified: check (types + 11 shader recipes), 467 unit tests, gameplay muzzle capture and impact/explosion/slash browser smoke captures without errors. Build about 13 MB. Sound mix still needs Elaina to judge in play.
+- 2026-11-24: Vinish asset intake: four VFX atlases with runtime pink remapping, seven OGG combat sounds, rebuilt captions and visible credits (A-0016/A-0017). Re-download with `python tools/fetch_vinish.py`. New logic/provenance tests in `tests/vinishVfx.test.ts`. Verified: check (types + 11 shader recipes), 467 unit tests, gameplay muzzle capture and impact/explosion/slash browser smoke captures without errors. Build about 13 MB. Sound mix still needs BAMF69 to judge in play.
 
 - 2026-11-24: Level aesthetics/Party layouts: CC0 Poly Haven sand, rock, asphalt, corrugated iron and concrete (15 optimised 512 px PBR maps, A-0018). Original duel geometry retained; `island-party`, `industrial-party`, `junkyard-party` selectable in Arenas, eight spawns each, 3.79–3.85x ground footprint. Static rooms/cars batched; lane markings and overview/cutaway via `?mapview`. Verified check (types + 11 shaders), 479 tests, browser smoke of all three Party levels and original Shark Island, credits current. Build 13,904 KB. Next: traversal/sightline playtest. Preview captures: captures/progress/{island,industrial,junkyard}-party-overview.png.
 

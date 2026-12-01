@@ -2,9 +2,9 @@
 
 > Markdown export of the living design doc (last updated 2026-11-21). Newer than `Yeetpowder Game Design Doc.pdf`
 > beside it: adds the Lore and Future systems sections and the hot-pink muzzle-flash direction.
-> Updated 2026-11-22 where the game had moved on (Elaina approved): the art direction now follows the keyframes,
+> Updated 2026-11-22 where the game had moved on (BAMF69 approved): the art direction now follows the keyframes,
 > the controls match the game (right click aims, F slashes, 1-6 switch), and the triangle budgets were raised.
-> Author: Elaina the Great
+> Author: BAMF69
 
 ## Overview
 

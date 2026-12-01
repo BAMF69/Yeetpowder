@@ -22,12 +22,12 @@ import { makeCode, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } f
 import { Room } from "../../net/room";
 import type { NetStatus, Transport } from "./transport";
 
-const PREFIX = "yeetpowder-v1-";
-const CONNECT = { reliable: true, serialization: "raw" } as const;
+export const PREFIX = "yeetpowder-v1-";
+export const CONNECT = { reliable: true, serialization: "raw" } as const;
 const STEP_MS = TUNING.step * 1000;
 const MAX_STEPS_PER_TICK = 30; // after a long stall, catch up this much and drop the rest (as the server does)
 
-const parse = (raw: unknown): ClientMsg | ServerMsg | null => {
+export const parse = (raw: unknown): ClientMsg | ServerMsg | null => {
   try {
     return JSON.parse(String(raw)) as ClientMsg | ServerMsg;
   } catch {
@@ -36,7 +36,7 @@ const parse = (raw: unknown): ClientMsg | ServerMsg | null => {
 };
 
 /** Words for a PeerJS error a player might see. */
-function reasonFor(type: string): string {
+export function reasonFor(type: string): string {
   if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed") {
     return "Could not reach the matchmaking service (check the internet connection).";
   }
@@ -121,9 +121,18 @@ export class PeerHost implements Transport {
     if (msg.t === "ready") { this.room?.ready(this.hostSlot); return; }
     if (msg.t === "next") { this.room?.nextRound(this.hostSlot); return; }
     if (msg.t === "rematch") { this.room?.restart(this.hostSlot); return; }
+    if (msg.t === "profile") { this.room?.setProfile(this.hostSlot, msg.profile); return; }
+    if (msg.t === "claim") {
+      // the host stops watching its own room and takes a seat (the warm start's drop-in)
+      if (!this.room || this.hostSlot >= 0) return;
+      this.hostSlot = this.room.join(msg.profile);
+      this.onMsg(this.hostSlot < 0 ? { t: "error", reason: "That room is full." }
+        : { t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options });
+      return;
+    }
     if (msg.t !== "create" || this.room) return; // the host only ever makes its own room
     this.room = new Room(this.code, msg.options);
-    this.hostSlot = this.room.join(msg.profile);
+    this.hostSlot = msg.spectate ? -1 : this.room.join(msg.profile); // spectate: watch your own room until "claim"
     this.onMsg({ t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options });
     this.last = performance.now();
     this.stopClock = tickWorker(() => this.tick());
@@ -131,7 +140,7 @@ export class PeerHost implements Transport {
   }
 
   queue(input: NetInput): void {
-    this.room?.push(this.hostSlot, [input]); // no network between you and your own room
+    if (this.hostSlot >= 0) this.room?.push(this.hostSlot, [input]); // no network between you and your own room
   }
 
   flush(): void {}
@@ -152,6 +161,7 @@ export class PeerHost implements Transport {
       const msg = parse(raw) as ClientMsg | null;
       if (!msg || !this.room) return;
       if (msg.t === "ping") conn.send(JSON.stringify({ t: "pong", at: msg.at } satisfies ServerMsg));
+      else if (msg.t === "profile" && slot >= 0) this.room.setProfile(slot, msg.profile);
       else if (msg.t === "in" && slot >= 0 && Array.isArray(msg.inputs)) this.room.push(slot, msg.inputs);
       else if (msg.t === "next" && slot >= 0) this.room.nextRound(slot);
       else if (msg.t === "rematch" && slot >= 0) this.room.restart(slot);

@@ -30,6 +30,7 @@
 // ---------------------------------------------------------------------------
 import { moveBody, rayArena, rayBox } from "./arena";
 import type { Level } from "./levels";
+import { getUpSeconds, pickGetUp, type TumbleCause } from "./operatorMoves";
 import { GUNBLADES, type Tuning, type WeaponId, type WeaponTuning } from "./tuning";
 import { addScaled, aimDir, copy, len, lenXZ, normalize, spreadDir, vec, type Vec3 } from "./vec";
 import type { ExplosiveKind } from "./arena";
@@ -56,6 +57,11 @@ export interface YeetInput {
   reload: boolean;
   /** Use one charge of a carried health pack (one-shot press). */
   heal?: boolean;
+  /**
+   * Knocked out: come back now (the respawn screen's SPAWN, one-shot press). Ignored until
+   * TUNING.player.respawnUnlock seconds after the knockout; at respawnAuto you come back anyway.
+   */
+  spawn?: boolean;
   /** Slash with a gunblade (F pressed this step). */
   slash: boolean;
   /** F held: past a moment it becomes the hold move (scythe hook, katana dash stance). */
@@ -67,6 +73,11 @@ export interface YeetInput {
 export const NO_INPUT: YeetInput = {
   moveX: 0, moveZ: 0, jump: false, firePressed: false, fireHeld: false, select: -1, reset: false, aiming: false, sprint: false, reload: false, slash: false, slashHeld: false,
 };
+
+/** Seconds a knocked-out player has been down (meaningful while dead is counting down from respawnAuto). */
+export function downFor(p: PlayerState, t: Tuning): number { return t.player.respawnAuto - p.dead; }
+/** True once a knocked-out player may press SPAWN (the respawn screen's button unlocks). */
+export function canSpawn(p: PlayerState, t: Tuning): boolean { return p.dead > 0 && p.dead <= t.player.respawnAuto && downFor(p, t) >= t.player.respawnUnlock; }
 
 export type FlipKind = "backflip" | "frontflip" | "cartwheel";
 
@@ -93,6 +104,10 @@ export type YeetEvent =
   | { type: "playerRespawn" }
   | { type: "tumble" }
   | { type: "recover" }
+  /** Thrown off your feet by someone else's hit or blast (TUNING.tumble.knockedBy): a tumble, then a "hit" get-up. */
+  | { type: "knockedDown"; by: number }
+  /** A tumble landed: lying in get-up `id`'s start pose, then getting up (operatorMoves.ts GET_UPS). */
+  | { type: "getUp"; id: number }
   | { type: "pickup"; weapon: WeaponId }
   | { type: "heal"; amount: number }
   | { type: "healthPack" }
@@ -118,7 +133,8 @@ export type YeetEvent =
   | { type: "dash" }
   | { type: "ultraslash"; hits: number; round: number; last: boolean }
   | { type: "pvpHit"; by: number; target: number; damage: number; at: Vec3 }
-  | { type: "pvpDown"; by: number; target: number }
+  /** A player knocked out another. `how`: the weapon, or "yeetreap", "blast", "bonk", "shark" (the kill feed's verb). */
+  | { type: "pvpDown"; by: number; target: number; how?: string }
   | { type: "heroLanding" }
   | { type: "explode"; index: number; kind: ExplosiveKind; at: Vec3 }
   | { type: "blast"; kind: "rocket" | "grenade"; at: Vec3; radius: number }
@@ -132,6 +148,10 @@ export type TaggedEvent = YeetEvent & { p?: number };
 
 export interface PlayerState {
   sharkT: number;
+  /** s spent in the water this time in (TUNING.swim): the shark bites at TUNING.shark.approach; 0 once back on land. */
+  swimT: number;
+  /** Ring Out damage (%, TUNING.ringOut): raises the knockback you take; 0 again after a knockout. */
+  damage: number;
   sharkBy: number;
   swallowed: boolean;
   shielding: boolean;
@@ -164,6 +184,12 @@ export interface PlayerState {
   tumbleAge: number;
   /** Head-over-heels rate (rad/s) for the third-person body while tumbling. */
   tumbleRoll: number;
+  /** > 0 while getting up after a tumble landed: seconds of no control left (operatorMoves.ts). */
+  getUp: number;
+  /** Which get-up (index into GET_UPS) is playing; -1 when none. Picked when the tumble lands. */
+  getUpId: number;
+  /** Why the current tumble started: "hit" (thrown by someone else: a longer get-up) or "self" (run-and-gun). */
+  tumbleCause: TumbleCause;
   /** Seconds of sprint left, and whether you are sprinting this step. */
   stamina: number;
   sprinting: boolean;
@@ -177,9 +203,9 @@ export interface PlayerState {
   /** Gunblades: sim time of the last gun shot (Reap window), slash cooldown, the Sakura's swing recovery (a revolver
    * shot during it cancels it and lunges), the combo count and when the last slash landed. */
   lastShotAt: number;
-  /** s until the Rocket Axe's grenade slash can be used again. */
+  /** s until the Kaboomerax's grenade slash can be used again. */
   grenadeCd: number;
-  /** The Rocket Axe's grenade launcher: grenades left, and s until its reload is done (0 = not reloading). */
+  /** The Kaboomerax's grenade launcher: grenades left, and s until its reload is done (0 = not reloading). */
   axeGrenades: number;
   axeGrenadeReload: number;
   /** The player who last hurt this one (-1 = none) and when (s): a knockout by water or blast credits them. */
@@ -274,6 +300,8 @@ export class YeetSim {
   readonly kos: number[];
   /** The player being stepped right now; between steps, the local player. Most rules read `this.player`. */
   private cur = 0;
+  /** How hard each player was thrown by others this step (m/s, summed over hits and blasts): TUNING.tumble.knockedBy. */
+  private knocked: { speed: number; by: number }[] = [];
   /** Which player is "you" on this screen (online: your slot). `sim.player` and `look()` mean them between steps. */
   localIndex = 0;
   readonly dummies: DummyState[];
@@ -348,11 +376,11 @@ export class YeetSim {
     const level = this.level;
     const sp = this.spawnOf(i);
     return {
-      sharkT: 0, sharkBy: -1, swallowed: false, shielding: false,
+      sharkT: 0, swimT: 0, damage: 0, sharkBy: -1, swallowed: false, shielding: false,
       healthUses: 0, healing: 0, healCooldown: 0,
       pos: sp.pos, vel: vec(), yaw: sp.yaw, pitch: 0, spin: 0, onGround: true, stun: 0,
       weapon: level.startWeapons[0], owned: [...level.startWeapons], cooldown: 0, heat: 0, crashing: false,
-      overheated: false, yeeted: false, hp: t.player.hp, dead: 0, tumbling: 0, tumbleAge: 0, tumbleRoll: 0,
+      overheated: false, yeeted: false, hp: t.player.hp, dead: 0, tumbling: 0, tumbleAge: 0, tumbleRoll: 0, getUp: 0, getUpId: -1, tumbleCause: "self",
       stamina: t.sprint.stamina, sprinting: false, winded: false, sprintRest: 0,
       mag: this.fullMags(), reloading: 0,
       lastShotAt: -99, lastHitBy: -1, lastHitAt: -99, grenadeCd: 0, axeGrenades: t.axe.grenadeMag, axeGrenadeReload: 0, slashCd: 0, slashRecover: 0, combo: 0, lastSlashAt: -99,
@@ -394,10 +422,10 @@ export class YeetSim {
     return this.t.weapons[this.player.weapon === "shield" ? "pistol" : this.player.weapon];
   }
 
-  /** No control right now (stunned, tumbling or knocked out). */
+  /** No control right now (stunned, tumbling, getting up or knocked out). */
   get helpless(): boolean {
     const pl = this.player;
-    return pl.stun > 0 || pl.tumbling > 0 || pl.dead > 0;
+    return pl.stun > 0 || pl.tumbling > 0 || pl.getUp > 0 || pl.dead > 0;
   }
 
   eye(): Vec3 {
@@ -422,6 +450,7 @@ export class YeetSim {
     // Establish each defender's aim before any attacker is stepped (no slot-order advantage).
     this.players.forEach((p, i) => { p.shielding = p.weapon === "shield" && !!inputs[i]?.aiming && p.dead === 0 && p.healing === 0; });
     this.time += dt;
+    this.knocked = this.players.map(() => ({ speed: 0, by: -1 }));
     for (const p of this.pickups) if (p.taken && p.respawn !== undefined) {
       p.respawn = Math.max(0, p.respawn - dt); if (p.respawn === 0) p.taken = false;
     }
@@ -438,7 +467,27 @@ export class YeetSim {
     for (const ex of tickWrecks(this.explosives, this.arena, dt, (box, top) => this.someoneIn(box, top), this.t)) {
       ev.push({ type: "explosiveBack", index: this.explosives.indexOf(ex) });
     }
+    this.knockDowns(ev);
     return ev;
+  }
+
+  /**
+   * Anyone thrown hard enough by someone else this step goes down: a tumble with cause "hit", so it ends in a
+   * "hit" get-up (operatorMoves.ts). Your own blasts (rocket jumps) and run-and-gun never count here.
+   */
+  private knockDowns(ev: TaggedEvent[]): void {
+    const tt = this.t.tumble;
+    this.knocked.forEach((k, j) => {
+      const v = this.players[j];
+      if (!v || k.speed < tt.knockedBy || v.dead > 0 || v.sharkT > 0 || v.tumbling > 0) return;
+      const keepVel = copy(v.vel); // the hit's throw stands: the tumble adds its spin and roll, not its hop
+      const keepSpin = v.spin;
+      this.startTumble([], "hit", v);
+      v.vel = keepVel;
+      v.spin = keepSpin - tt.spin;
+      ev.push({ type: "knockedDown", by: k.by, p: j });
+      ev.push({ type: "tumble", p: j });
+    });
   }
 
   // ---- hazards: explosives and water (hazards.ts) -------------------------------------
@@ -491,7 +540,12 @@ export class YeetSim {
       if (r.damage <= 0) return;
       const mine = j === by;
       const guarded = this.guarded(v, normalize(copy(r.push)));
-      addScaled(v.vel, r.push, (mine && self ? self.force : 1) * (guarded ? this.t.shield.forceScale : 1));
+      const thrown = mine ? 1 : this.ringOutScale(v, r.damage * (guarded ? (v.shielding ? this.t.shield.aimedBlastScale : this.t.shield.hipBlastScale) : 1));
+      addScaled(v.vel, r.push, (mine && self ? self.force : 1) * (guarded ? this.t.shield.forceScale : 1) * thrown);
+      if (!mine && this.knocked[j]) {
+        this.knocked[j].speed += len(r.push) * (guarded ? this.t.shield.forceScale : 1) * thrown;
+        this.knocked[j].by = by;
+      }
       v.onGround = false;
       if (!this.level.infiniteHp) v.hp -= r.damage * (mine && self ? self.damage : 1) *
         (guarded ? (v.shielding ? this.t.shield.aimedBlastScale : this.t.shield.hipBlastScale) : 1);
@@ -503,7 +557,7 @@ export class YeetSim {
         this.knockOut(v);
         if (!mine && by >= 0) {
           this.kos[by]++;
-          ev.push({ type: "pvpDown", by, target: j });
+          ev.push({ type: "pvpDown", by, target: j, how: "blast" });
         }
       }
     });
@@ -602,19 +656,78 @@ export class YeetSim {
       this.dummies.some((d) => d.down === 0 && near(d.pos));
   }
 
-  /** In the water: eaten (a knockout, credited to whoever hit you lately), and held under until you respawn. */
-  private waterPlayer(pl: PlayerState, ev: YeetEvent[]): void {
+  /** A wall bonk hurts, more the harder you hit; a bonk knockout goes to whoever launched you lately (TUNING.bonk). */
+  private bonkDamage(pl: PlayerState, impact: number, ev: YeetEvent[]): void {
+    const b = this.t.bonk;
+    if (this.level.infiniteHp || pl.dead > 0 || pl.sharkT > 0) return;
+    pl.hp -= Math.min(b.damageMax, b.damage + b.damagePerSpeed * Math.max(0, impact - b.speed));
+    if (pl.hp > 0) return;
+    const recent = this.time - pl.lastHitAt <= this.t.water.credit;
+    const by = pl.lastHitBy >= 0 && pl.lastHitBy !== this.cur && recent ? pl.lastHitBy : -1;
+    this.knockOut(pl);
+    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "bonk" }); }
+  }
+
+  /** Feet below the surface while alive: paddling (swim) instead of running and jumping. */
+  private swimming(pl: PlayerState): boolean {
     const w = this.level.water;
-    if (!w || pl.pos.y >= w.y) return;
-    if (pl.dead === 0) {
+    return !!w && pl.dead === 0 && pl.pos.y < w.y - 0.05;
+  }
+
+  /**
+   * Paddling: WASD steers toward a slow swim speed, water drag bleeds anything faster (a recoil launch still carries
+   * you), and there is no jump: the way out is a gun's kick (BAMF69, 2026-11-27).
+   */
+  private swim(input: YeetInput, dt: number): void {
+    const s = this.t.swim, pl = this.player;
+    const fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw);
+    let wx = fx * input.moveZ + -fz * input.moveX, wz = fz * input.moveZ + fx * input.moveX;
+    const wl = Math.hypot(wx, wz);
+    if (wl > 1) { wx /= wl; wz /= wl; }
+    const drag = Math.exp(-s.drag * dt);
+    if (lenXZ(pl.vel) > s.speed) { pl.vel.x *= drag; pl.vel.z *= drag; }
+    if (pl.vel.y < 0) pl.vel.y *= drag;
+    const dx = wx * s.speed - pl.vel.x, dz = wz * s.speed - pl.vel.z, dl = Math.hypot(dx, dz);
+    if (lenXZ(pl.vel) <= s.speed + 0.01 && dl > 1e-6) {
+      const k = Math.min(1, (s.accel * dt) / dl);
+      pl.vel.x += dx * k; pl.vel.z += dz * k;
+    }
+  }
+
+  /**
+   * The water: you float with your head out and can swim or recoil back out, but the shark eats you once you have
+   * been in for TUNING.shark.approach s (a knockout, credited to whoever hit you lately). Standing on land again
+   * resets the count; a hop out over the water does not. The knocked-out are held under until they respawn.
+   */
+  private waterPlayer(pl: PlayerState, dt: number, ev: YeetEvent[]): void {
+    const w = this.level.water;
+    if (!w) return;
+    if (pl.dead > 0) {
+      if (pl.pos.y < w.y) { pl.pos.y = w.y - this.t.water.sink; pl.vel = vec(); }
+      return;
+    }
+    if (pl.pos.y >= w.y) {
+      if (pl.onGround) pl.swimT = 0;
+      return;
+    }
+    if (pl.swimT === 0) {
       const recent = this.time - pl.lastHitAt <= this.t.water.credit;
-      const by = pl.lastHitBy >= 0 && pl.lastHitBy !== this.cur && recent ? pl.lastHitBy : -1;
-      pl.sharkT = this.t.shark.approach; pl.sharkBy = by;
+      pl.sharkBy = pl.lastHitBy >= 0 && pl.lastHitBy !== this.cur && recent ? pl.lastHitBy : -1;
       ev.push({ type: "sharkApproach", at: vec(pl.pos.x, w.y, pl.pos.z) });
     }
-    pl.pos.y = pl.dead > 0 ? w.y - this.t.water.sink : w.y + 0.05;
-    pl.vel = vec();
+    pl.swimT += dt;
     pl.tumbling = 0;
+    pl.getUp = 0;
+    pl.getUpId = -1;
+    const floatAt = w.y - this.t.swim.float;
+    if (pl.pos.y < floatAt) { pl.pos.y = floatAt; if (pl.vel.y < 0) pl.vel.y = 0; }
+    if (pl.swimT < this.t.shark.approach) return;
+    const by = pl.sharkBy;
+    pl.swimT = 0;
+    ev.push({ type: "eaten", who: "player", by, at: copy(pl.pos) });
+    this.knockOut(pl); pl.swallowed = true;
+    pl.pos.y = w.y - this.t.water.sink; pl.vel = vec();
+    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "shark" }); }
   }
 
   private waterDummy(d: DummyState, i: number, ev: YeetEvent[]): void {
@@ -666,6 +779,9 @@ export class YeetSim {
     d.aiming = 0;
   }
 
+  /** Set around a hit that is a named move (the YEETREAP), for the kill feed. */
+  private hitHow: string | null = null;
+
   /** Damage and knock a target (a dummy, or another player in a duel). lift adds upward speed after the knock. */
   private hitTarget(code: number, dir: Vec3, damage: number, knockback: number, at: Vec3, ev: YeetEvent[], lift = 0, bullet = false): void {
     if (code < PLAYER_CODE) {
@@ -680,23 +796,39 @@ export class YeetSim {
     if (this.guarded(v, dir) && bullet) { damage = 0; knockback *= this.t.shield.forceScale; lift *= this.t.shield.forceScale; upward *= this.t.shield.forceScale; }
     v.lastHitBy = this.cur;
     v.lastHitAt = this.time;
-    addScaled(v.vel, dir, knockback);
-    v.vel.y += upward + lift;
+    const thrown = this.ringOutScale(v, damage);
+    addScaled(v.vel, dir, knockback * thrown);
+    v.vel.y += (upward + lift) * thrown;
+    if (j !== this.cur && this.knocked[j]) {
+      this.knocked[j].speed += Math.hypot(knockback * thrown, (upward + lift) * thrown);
+      this.knocked[j].by = this.cur;
+    }
     v.onGround = false;
     if (!this.level.infiniteHp) v.hp -= damage;
     ev.push({ type: "pvpHit", by: this.cur, target: j, damage, at });
     if (v.hp <= 0) {
       this.knockOut(v);
       this.kos[this.cur]++;
-      ev.push({ type: "pvpDown", by: this.cur, target: j });
+      ev.push({ type: "pvpDown", by: this.cur, target: j, how: this.hitHow ?? this.players[this.cur].weapon });
     }
   }
 
   /** A player at 0 hp: knocked out, flying off in a tumble the third-person camera can watch, respawn later. */
+  /**
+   * Ring Out: adds the hit's damage to the target's percentage and returns how much harder it throws them
+   * (1 elsewhere, where damage comes off hp as usual).
+   */
+  private ringOutScale(v: PlayerState, damage: number): number {
+    if (!this.level.infiniteHp) return 1;
+    v.damage += Math.max(0, damage);
+    return 1 + v.damage * this.t.ringOut.perDamage;
+  }
+
   private knockOut(v: PlayerState): void {
     v.hp = 0;
+    v.damage = 0;
     v.healing = 0; v.shielding = false;
-    v.dead = this.t.player.respawnDelay;
+    v.dead = this.t.player.respawnAuto; // counts down; SPAWN works once respawnUnlock has passed
     v.crashing = false;
     v.tumbling = this.t.player.respawnDelay;
     v.tumbleAge = 1e-6;
@@ -721,7 +853,7 @@ export class YeetSim {
         const by = pl.sharkBy;
         ev.push({ type: "eaten", who: "player", by, at: copy(pl.pos) });
         this.knockOut(pl); pl.swallowed = true;
-        if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur }); }
+        if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "shark" }); }
       }
       return;
     }
@@ -732,7 +864,7 @@ export class YeetSim {
     }
     if (pl.dead > 0) {
       pl.dead -= dt;
-      if (pl.dead <= 0) {
+      if (pl.dead <= 0 || (input.spawn && canSpawn(pl, t))) {
         this.respawnPlayer(true);
         ev.push({ type: "playerRespawn" });
         return;
@@ -743,6 +875,10 @@ export class YeetSim {
       pl.tumbling = Math.max(0, pl.tumbling - dt);
       pl.tumbleAge += dt;
       pl.tumbleRoll *= Math.exp(-0.8 * dt);
+    }
+    if (pl.getUp > 0) {
+      pl.getUp = Math.max(0, pl.getUp - dt);
+      if (pl.getUp === 0) { pl.getUpId = -1; ev.push({ type: "recover" }); }
     }
     const control = !this.helpless;
 
@@ -764,7 +900,7 @@ export class YeetSim {
     // a hero landing: no moving, sprinting or jumping until you are back up (shooting and slashing still work)
     const legs = control && pl.heroLand === 0 ? input : NO_INPUT;
     this.updateSprint(legs, dt);
-    this.runAndJump(legs, dt);
+    if (this.swimming(pl)) this.swim(legs, dt); else this.runAndJump(legs, dt);
     this.fireWeapons(control && pl.healing === 0 ? input : NO_INPUT, speedBefore, dt, ev);
     this.melee(control && pl.healing === 0 ? input : NO_INPUT, dt, ev);
 
@@ -807,16 +943,29 @@ export class YeetSim {
       pl.stun = Math.max(pl.stun, t.bonk.stun);
       addScaled(pl.vel, res.wallNormal, res.wallImpact * t.bonk.bounce);
       ev.push({ type: "bonk", who: "player", at: copy(pl.pos), speed: res.wallImpact });
+      this.bonkDamage(pl, res.wallImpact, ev);
     }
 
     if (pl.crashing && pl.onGround) this.crashLand(ev);
 
-    // a tumble ends once its time is up and you are back on your feet (or it has gone on too long)
+    // a tumble ends once its time is up and you have landed: you lie where you fell and get up (a get-up picked
+    // here, operatorMoves.ts), then "recover"; one that goes on too long in the air recovers straight away
     if (pl.tumbleAge > 0 && pl.dead === 0 && ((pl.tumbling === 0 && pl.onGround) || pl.tumbleAge >= t.tumble.maxDuration)) {
+      const landed = pl.tumbling === 0 && pl.onGround;
       pl.tumbling = 0;
       pl.tumbleAge = 0;
       pl.tumbleRoll = 0;
-      ev.push({ type: "recover" });
+      const id = landed && t.tumble.getUp
+        ? pickGetUp(Math.round(this.time * 1000) * 31 + this.cur * 7919 + this.seed, pl.tumbleCause ?? "self") : -1;
+      if (id >= 0) {
+        pl.getUpId = id;
+        pl.getUp = getUpSeconds(id);
+        pl.vel.x *= 0.3; // the body hits the ground and stops
+        pl.vel.z *= 0.3;
+        ev.push({ type: "getUp", id });
+      } else {
+        ev.push({ type: "recover" });
+      }
     }
 
     const speed = len(pl.vel);
@@ -828,7 +977,7 @@ export class YeetSim {
     }
 
     if (pl.dead === 0) this.checkPickups(ev);
-    this.waterPlayer(pl, ev);
+    this.waterPlayer(pl, dt, ev);
 
     if (pl.pos.y < -30) {
       this.respawnPlayer(false);
@@ -998,7 +1147,7 @@ export class YeetSim {
     const dash = pl.weapon === "sakura" && pl.stance;
     const lunge = pl.weapon === "sakura" && pl.slashRecover > 0 && !dash;
     const kick = addScaled(vec(), aim, lunge || dash ? 0 : -w.recoil * (aimed ? b.recoil : 1) * (grounded ? 1 : w.airRecoil));
-    // Rocket Axe from the hip: the nozzle points at your feet, so the kick is straight up (aimed: as any gun, back)
+    // Kaboomerax from the hip: the nozzle points at your feet, so the kick is straight up (aimed: as any gun, back)
     if (pl.weapon === "axe" && !aimed) {
       kick.x = 0;
       kick.z = 0;
@@ -1152,7 +1301,7 @@ export class YeetSim {
   }
 
   /**
-   * Rocket Axe, F held + Fire: the grenade slash. A cleave, a leap forward in a front flip, and a grenade fired out
+   * Kaboomerax, F held + Fire: the grenade slash. A cleave, a leap forward in a front flip, and a grenade fired out
    * of the back of the blade behind you (TUNING.axe).
    */
   private grenadeSlash(ev: YeetEvent[]): void {
@@ -1246,7 +1395,8 @@ export class YeetSim {
     if (!body || !body.alive) return;
     const f = aimDir(pl.yaw, 0);
     const at = vec(body.pos.x, body.pos.y + 1, body.pos.z);
-    this.hitTarget(code, vec(f.x, 0.25, f.z), y.damage, y.knockback, at, ev, y.lift);
+    this.hitHow = "yeetreap";
+    try { this.hitTarget(code, vec(f.x, 0.25, f.z), y.damage, y.knockback, at, ev, y.lift); } finally { this.hitHow = null; }
     ev.push({ type: "yeetreap", dummy: code });
   }
 
@@ -1403,10 +1553,13 @@ export class YeetSim {
     return Math.min(0.95, c * (aimed ? tt.aimed : 1) * (sprinting ? this.t.sprint.tumbleMult : 1));
   }
 
-  /** Knocks the player into a tumble now (run-and-gun; also the ?tumble debug hook). */
-  startTumble(ev: YeetEvent[]): void {
+  /** Knocks the player into a tumble now (run-and-gun; also the ?tumble debug hook; cause "hit" for ?tumble=hit). */
+  startTumble(ev: YeetEvent[], cause: TumbleCause = "self", who: PlayerState = this.player): void {
     const tt = this.t.tumble;
-    const pl = this.player;
+    const pl = who;
+    pl.tumbleCause = cause;
+    pl.getUp = 0;
+    pl.getUpId = -1;
     pl.tumbling = tt.duration;
     pl.tumbleAge = 1e-6;
     pl.tumbleRoll = tt.roll;
@@ -1533,7 +1686,7 @@ export class YeetSim {
         ev.push({ type: "healthPack" }); continue;
       }
       p.taken = true;
-      p.respawn = this.t.supplies.weaponRespawn;
+      p.respawn = p.weapon === "grenade" ? this.t.supplies.grenadeRespawn : this.t.supplies.weaponRespawn;
       if (!pl.owned.includes(p.weapon)) pl.owned.push(p.weapon);
       pl.mag[p.weapon] = this.t.weapons[p.weapon].mag;
       if (!pl.crashing) {
@@ -1564,8 +1717,10 @@ export class YeetSim {
     pl.tumbling = 0;
     pl.tumbleAge = 0;
     pl.tumbleRoll = 0;
+    pl.getUp = 0;
+    pl.getUpId = -1;
     pl.dead = 0;
-    pl.sharkT = 0; pl.swallowed = false; pl.sharkBy = -1; pl.shielding = false;
+    pl.sharkT = 0; pl.swimT = 0; pl.damage = 0; pl.swallowed = false; pl.sharkBy = -1; pl.shielding = false;
     pl.hp = this.t.player.hp;
     pl.healing = 0; pl.healCooldown = 0;
     pl.onGround = true;
@@ -1590,8 +1745,8 @@ export class YeetSim {
       pl.heat = 0;
       pl.overheated = false;
       if (this.players.length === 1) {
-        // single player: the level resets with you (in a duel the pickups belong to everyone)
-        for (const p of this.pickups) p.taken = false;
+        // Solo common supplies reset; rare supplies keep their timers, as they do in multiplayer.
+        for (const p of this.pickups) if (p.weapon !== "grenade" && p.weapon !== "health") p.taken = false;
         this.balls.length = 0;
       }
     }
@@ -1745,10 +1900,11 @@ export class YeetSim {
     const pl = this.players[j];
     const dir = normalize(b.vel);
     const guarded = this.guarded(pl, dir);
-    addScaled(pl.vel, dir, ai.knockback * (guarded ? this.t.shield.forceScale : 1));
-    pl.vel.y += 1.5 * (guarded ? this.t.shield.forceScale : 1);
-    pl.onGround = false;
     const damage = guarded ? 0 : ai.damage;
+    const thrown = this.ringOutScale(pl, damage);
+    addScaled(pl.vel, dir, ai.knockback * (guarded ? this.t.shield.forceScale : 1) * thrown);
+    pl.vel.y += 1.5 * (guarded ? this.t.shield.forceScale : 1) * thrown;
+    pl.onGround = false;
     if (!this.level.infiniteHp) pl.hp -= damage;
     ev.push({ type: "playerHit", dummy: b.owner, damage, at: copy(b.pos), p: j });
     if (pl.hp <= 0) {

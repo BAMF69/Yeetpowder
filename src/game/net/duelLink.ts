@@ -47,13 +47,34 @@ const CSS = `
 /* waiting for player 2: tucked in the top right (under the kill feed's row) so you can warm up with a clear view */
 .yd.corner { align-items: flex-start; justify-content: flex-end; padding: 56px 14px 0 0; box-sizing: border-box; }
 /* with touch controls the weapon slots fill the top middle: sit below them */
-body.yt-touch .yd.corner { padding-top: 120px; }
+body.yt-touch .yd.corner { padding-top: 66px; }
 .yd.corner .yd-panel { padding: 10px 14px; min-width: 0; max-width: min(320px, 46vw); text-align: left; }
 .yd.corner h2 { font-size: 16px; margin: 0 0 2px; }
 .yd.corner .yd-code { font-size: 28px; letter-spacing: 5px; margin: 0 0 4px; }
 .yd.corner .yd-link { font-size: 12px; }
 .yd.corner .yd-wait { font-size: 13px; margin-top: 6px; opacity: 0.85; }
 .yd.corner .yd-err { min-height: 0; }
+/* in play: the chips alone, stacked down the right edge, no panel behind them (playtest 2026-11-29) */
+.yd.corner .yd-panel.yd-bare { background: none !important; border: 0 !important; box-shadow: none !important; clip-path: none !important;
+  padding: 0 !important; text-align: right; filter: none !important; }
+.yd.corner .yd-panel.yd-bare::before, .yd.corner .yd-panel.yd-bare::after { display: none !important; }
+.yd.corner .yd-panel.yd-bare { display: grid !important; grid-template-columns: auto auto; column-gap: 12px; align-content: start; max-width: 70vw !important; }
+.yd.corner .yd-bare .yd-row { flex-direction: column; align-items: flex-end; gap: 6px; grid-column: 2; grid-row: 1 / span 30; }
+.yd.corner .yd-bare > :not(.yd-row) { grid-column: 1; }
+.yd.corner .yd-bare .yd-row button { min-width: 7.5em; }
+.yd.corner .yd-bare h2, .yd.corner .yd-bare .yd-note, .yd.corner .yd-bare > div:not(.yd-row) {
+  text-shadow: 0 1px 2px #000, 0 0 6px #000; margin-top: 4px; }
+.yd-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.yd .yd-row button { margin: 0; }
+.yd .yd-chip { font-family: var(--bz-stencil, inherit); letter-spacing: .12em; }
+.yd .yd-row button.on { outline: 2px solid #ff5fae; }
+.yd-invite { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(11, 9, 8, 0.78); pointer-events: auto; }
+.yd .yd-invitebox { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 92vw; max-height: 94vh; overflow: auto; text-align: center; padding: 14px 22px; }
+body .yd-qr.yd-qrbig, body.yt-touch .yd-qr.yd-qrbig { width: min(48vmin, 240px); height: auto; aspect-ratio: 1; flex: none; }
+body .yd-qr.yd-qrbig svg { width: 100%; height: 100%; display: block; }
+body.yt-touch .yd.corner .yd-panel { max-width: min(340px, 46vw); padding: 6px 10px; }
+body.yt-touch .yd.corner h2 { font-size: 13px; }
+body.yt-touch .yd.corner .yd-panel button { font-size: 13px !important; padding: 2px 10px !important; margin: 3px; }
 .yd-qr { width: 132px; height: 132px; margin: 6px 0 2px; border-radius: 4px; overflow: hidden; }
 .yd-qr svg { display: block; width: 100%; height: 100%; }
 body.yt-touch .yd-qr { width: 104px; height: 104px; }
@@ -90,11 +111,16 @@ export class DuelLink {
   profiles: PlayerProfile[] = [];
   replay: ReplayClip | null = null;
   onReplay: (() => void) | null = null;
+  /** The world's announcer: buttons that have a line (Rematch, Next match). */
+  onVoice: ((id: string) => void) | null = null;
   setReplayPlaying(playing: boolean): void { this.root.style.visibility = playing ? "hidden" : "visible"; }
   private owner = 0;
   private rosterStamp = "";
   private detailsOpen = false;
   private inviteOpen = false;
+  /** The collapsed card's room chip, opened: the title and the match rules (playtest 2026-11-29). */
+  private roomOpen = false;
+  private inviteEl: HTMLElement | null = null; // on <body>: the card's clip-path would clip a fixed child
   private countdownLine: HTMLParagraphElement | null = null;
   private modeLine: HTMLDivElement | null = null;
   private readonly scoreDown = (e: KeyboardEvent) => { if (e.code === "Tab" && shell.top?.gameplay) { e.preventDefault(); this.detailsOpen = true; this.showParty(true); } };
@@ -116,6 +142,12 @@ export class DuelLink {
   private readonly netLine: HTMLDivElement | null;
   private snapTimes: number[] = [];
   private corrections: number[] = [];
+
+  /** The respawn screen is up: tuck the room card away (never the results, which need their buttons). */
+  cover(on: boolean): void { if (this.match?.phase !== "finished") this.root.style.visibility = on ? "hidden" : ""; }
+
+  /** Rename or swap operator mid-match (the respawn screen): the room sanitises it and every roster follows. */
+  sendProfile(profile: PlayerProfile): void { this.net?.send({ t: "profile", profile }); }
 
   constructor(params: URLSearchParams, party: PartySession | null = null) {
     window.addEventListener("keydown", this.scoreDown); window.addEventListener("keyup", this.scoreUp);
@@ -204,7 +236,7 @@ export class DuelLink {
   dispose(): void {
     window.removeEventListener("keydown", this.scoreDown); window.removeEventListener("keyup", this.scoreUp);
     if (this.party) this.party.close(); else this.net?.close();
-    this.root.remove();
+    this.root.remove(); this.inviteEl?.remove();
     this.netLine?.remove();
     this.style.remove();
   }
@@ -376,33 +408,48 @@ export class DuelLink {
     if (this.countdownLine) this.countdownLine.textContent = countdownText;
     // Clock ticks must preserve the buttons and keyboard focus, even on a slow renderer.
     const state = JSON.stringify([humans, bots, this.bots, this.match?.phase,
-      this.predictor.sim.kos, this.match?.lives, this.detailsOpen, this.inviteOpen, this.owner, this.profiles]);
+      this.predictor.sim.kos, this.match?.lives, this.detailsOpen, this.inviteOpen, this.roomOpen, this.owner, this.profiles]);
     if (!force && state === this.rosterStamp) return;
     this.rosterStamp = state;
     this.root.style.display = "flex";
     this.root.classList.toggle("corner", !finished);
+    this.panel.classList.toggle("yd-bare", !finished);
     // Room controls stay usable after focus loss opens the shell's pause overlay (z-index 10).
     this.root.style.zIndex = finished ? "50" : "12";
-    this.panel.replaceChildren();
+    this.panel.replaceChildren(); this.inviteEl?.remove(); this.inviteEl = null;
     this.countdownLine = null;
-    const title = document.createElement("h2");
-    title.textContent = finished ? "Match complete" : `${party.offline ? "Offline" : "Room " + this.code} · ${humans} player${humans === 1 ? "" : "s"} + ${bots} bots`;
-    this.panel.append(title);
-    const note = document.createElement("div"); note.className = "yd-note"; this.modeLine = note;
-    note.textContent = modeText;
-    this.panel.append(note);
+    // In play the card is one row: the room chip, Players and Invite; each opens its own details (playtest
+    // 2026-11-29: the full card covered the phone's controls). The end screen shows everything.
+    const row = document.createElement("div"); row.className = "yd-row";
+    if (!finished) {
+      const chip = document.createElement("button"); chip.className = "yd-chip" + (this.roomOpen ? " on" : "");
+      chip.textContent = party.offline ? "Offline" : this.code;
+      chip.onclick = () => { this.roomOpen = !this.roomOpen; this.showParty(true); };
+      row.append(chip);
+      this.panel.append(row);
+    }
+    this.modeLine = null;
+    if (finished || this.roomOpen) {
+      const title = document.createElement("h2");
+      title.textContent = finished ? "Match complete" : `${party.offline ? "Offline" : "Room " + this.code} · ${humans} player${humans === 1 ? "" : "s"} + ${bots} bots`;
+      this.panel.append(title);
+      const note = document.createElement("div"); note.className = "yd-note"; this.modeLine = note;
+      note.textContent = modeText;
+      this.panel.append(note);
+    }
     if (finished) {
       const result = document.createElement("p");
       result.textContent = this.match!.winners.length === 1 ? `Winner: ${this.name(this.match!.winners[0])}` : "Draw";
       this.panel.append(result);
       if (this.match?.nextRoundIn !== undefined) { const countdown = document.createElement("p"); this.countdownLine = countdown; countdown.textContent = countdownText; this.panel.append(countdown); }
     }
-    const button = (label: string, action: () => void) => {
-      const b = document.createElement("button"); b.textContent = label; b.onclick = action; this.panel.append(b);
+    const button = (label: string, action: () => void, inRow = false) => {
+      const b = document.createElement("button"); b.textContent = label; b.onclick = action; (inRow ? row : this.panel).append(b);
+      return b;
     };
     if (finished && this.replay) button("Yeet of the match", () => { shell.resumeGame(); this.onReplay?.(); });
-    if (finished && party.options.visibility === "public") button("Next match · new map", () => { this.net?.send({ t: "next" }); shell.resumeGame(); });
-    if (!finished) button(this.detailsOpen ? "Hide players" : "Players", () => { this.detailsOpen = !this.detailsOpen; this.showParty(true); });
+    if (finished && party.options.visibility === "public") button("Next match · new map", () => { this.onVoice?.("new_map"); this.net?.send({ t: "next" }); shell.resumeGame(); });
+    if (!finished) button("Players", () => { this.detailsOpen = !this.detailsOpen; this.showParty(true); }, true).classList.toggle("on", this.detailsOpen);
     if (this.detailsOpen || finished) {
       this.predictor.sim.players.forEach((_, slot) => {
         if (!this.present[slot] && !this.bots[slot]) return;
@@ -417,14 +464,23 @@ export class DuelLink {
       button("Invite", () => {
         this.inviteOpen = !this.inviteOpen; this.showParty(true);
         void navigator.clipboard?.writeText(url.href).catch(() => {});
-      });
+      }, true);
+      // Invite opens its own centred panel: inside the corner card the QR fell off the bottom of a phone screen
+      // (iPhone playtest 2026-11-29)
       if (this.inviteOpen) {
+        const veil = document.createElement("div"); veil.className = "yd-invite";
+        const box = document.createElement("div"); box.className = "yd-panel yd-invitebox";
+        const head = document.createElement("h2"); head.textContent = "Scan to join";
+        const code = document.createElement("div"); code.className = "yd-code"; code.textContent = this.code;
+        const qr = document.createElement("div"); qr.className = "yd-qr yd-qrbig"; qr.innerHTML = roomQrSvg(url.href); // our own link text
         const link = document.createElement("div"); link.className = "yd-link"; link.textContent = url.href;
-        const qr = document.createElement("div"); qr.className = "yd-qr"; qr.innerHTML = roomQrSvg(url.href);
-        this.panel.append(link, qr);
+        const done = document.createElement("button"); done.textContent = "Done";
+        done.onclick = () => { this.inviteOpen = false; this.showParty(true); };
+        veil.onclick = (e) => { if (e.target === veil) done.click(); };
+        box.append(head, qr, code, link, done); veil.append(box); veil.classList.add("yd"); document.body.append(veil); this.inviteEl = veil;
       }
     }
-    if (finished && this.slot === this.owner) button("Rematch", () => { this.net?.send({ t: "rematch" }); shell.resumeGame(); });
+    if (finished && this.slot === this.owner) button("Rematch", () => { this.onVoice?.("rematch"); this.net?.send({ t: "rematch" }); shell.resumeGame(); });
     if (finished) button("Back to menu", () => shell.quitToTitle());
     if (finished && document.pointerLockElement) void document.exitPointerLock();
   }

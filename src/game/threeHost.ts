@@ -22,6 +22,7 @@
 //   screenshots asked for -> canvas.toDataURL right after the draw (no preserveDrawingBuffer needed)
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { renderBudget, type AdaptiveScale } from "../core/quality";
 import * as THREE from "three";
 import { Log } from "../core/log";
 import type { GameHost, GameKey } from "../shell/host";
@@ -179,6 +180,11 @@ export class ThreeHost implements GameHost {
   }
 
   // ---- the frame loop --------------------------------------------------------------
+  /** Adaptive resolution while playing (set by main.ts; core/quality.ts). */
+  scaler: AdaptiveScale | null = null;
+  /** The pixel ratio the renderer started with (used when there is no adaptive scaler: automation). */
+  private baseRatio: number | null = null;
+
   private frame(timestamp: number): void {
     this.timer.update(timestamp);
     this.pending += this.timer.getDelta();
@@ -187,6 +193,15 @@ export class ThreeHost implements GameHost {
     this.pending = 0;
 
     const world = this.world && this.loaded ? this.world : null;
+    // adaptive resolution (core/quality.ts): only while a world is actually playing
+    if (world && !this.paused && this.scaler) {
+      const ratio = this.scaler.frame(dt);
+      if (ratio !== null) Log.info("render", `QUALITY_SCALE ${ratio}`);
+    }
+    // the adaptive ratio times the split-screen factor (core/quality.ts renderBudget.split; 1 outside split screen)
+    this.baseRatio ??= this.renderer.getPixelRatio();
+    const want = Math.round((this.scaler?.ratio ?? this.baseRatio) * (world ? renderBudget.split : 1) * 100) / 100;
+    if (want !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(want);
     if (world && !this.paused) {
       try {
         world.update(dt);

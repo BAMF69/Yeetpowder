@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # announcer.py
-# Purpose : Brings Elaina's recorded announcer lines into the game: each recording is mixed to mono, trimmed of
+# Purpose : Brings BAMF69's recorded announcer lines into the game: each recording is mixed to mono, trimmed of
 #           the silence around it, cleaned of rumble, optionally given a stadium PA punch and an arena slap-back,
 #           levelled, and written to public/assets/audio/vo/; then the voice events (vo_<id>, dialogue bus) and the
 #           lines' audio in data/dialogue.json are updated and the subtitle file is rebuilt. The game's announcer
@@ -118,7 +118,7 @@ def process(path, pa, echo):
 def update_events(done):
     """Rewrites the vo_ event lines (one line each) just before the events object closes."""
     s = EVENTS.read_text(encoding="utf-8")
-    s = re.sub(r'\n  "vo_[a-z_]+": \{[^\n]*\},?(?=\n)', "", s)
+    s = re.sub(r'\n  "vo_[a-z0-9_]+": \{[^\n]*\},?(?=\n)', "", s)  # digits too: player_wins_1
     tail = "\n }\n}"
     if not s.rstrip().endswith("}\n}".strip()) or tail not in s:
         sys.exit("[FAIL] data/audio_events.json: could not find the end of the events object")

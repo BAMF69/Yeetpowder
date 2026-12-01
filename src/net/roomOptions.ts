@@ -14,6 +14,11 @@ export interface RoomOptions {
   scoreLimit: number;
   lives: number;
   minutes: number;
+  /**
+   * How many bots play, whoever joins (TV couch, ADR 0010); unset = bots fill every seat no human holds (botFill).
+   * Bots sit in the highest seats, so joining humans take empty seats first and the bot count stays.
+   */
+  botCount?: number;
 }
 export const DEFAULT_ROOM: RoomOptions = { level: "industrial-party", capacity: 8, visibility: "private",
   botFill: true, mode: "kills", scoreLimit: 10, lives: 5, minutes: 5 };
@@ -29,13 +34,15 @@ export function roomOptions(raw: Partial<RoomOptions> = {}): RoomOptions {
     level = level === "island" ? "island-party" : level === "junkyard" ? "junkyard-party" : "industrial-party";
   }
   const mode: MatchMode = ["kills", "lives", "timed", "ringout"].includes(p.mode ?? "") ? p.mode! : "kills";
-  const botFill = typeof p.botFill === "boolean" ? p.botFill : true;
+  const botCount = typeof p.botCount === "number" && Number.isFinite(p.botCount) ? integer(p.botCount, 0, 0, capacity - 1) : undefined;
+  const botFill = botCount !== undefined ? botCount > 0 : typeof p.botFill === "boolean" ? p.botFill : true;
   if (mode === "ringout" && !levelById(level).water) level = capacity > 2 ? "island-party" : "island";
   return { level, capacity, mode, visibility: p.visibility === "public" && capacity === 8 && botFill && mode !== "lives" ? "public" : "private",
     botSkill: p.visibility === "public" ? "mixed" : ["easy", "medium", "hard"].includes(p.botSkill ?? "") ? p.botSkill : "mixed",
     botFill,
     ...(p.waitForHost === true && p.visibility !== "public" ? { waitForHost: true } : {}),
-    scoreLimit: integer(p.scoreLimit, 10, 1, 100), lives: integer(p.lives, 5, 1, 20), minutes: integer(p.minutes, 5, 1, 30) };
+    scoreLimit: integer(p.scoreLimit, 10, 1, 100), lives: integer(p.lives, 5, 1, 20), minutes: integer(p.minutes, 5, 1, 30),
+    ...(botCount !== undefined ? { botCount } : {}) };
 }
 
 export function quickOptions(level: LevelId = "industrial-party"): RoomOptions {

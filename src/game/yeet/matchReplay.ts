@@ -1,6 +1,6 @@
 // Presentation-only highlight playback; recorded transforms never feed the live simulation.
 import * as THREE from "three";
-import { replayFrame, type ReplayClip, type ReplayFrame } from "../../net/highlight";
+import { replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
 import { makeOperative, type Operative } from "./operative";
 import { PIVOT } from "./figures";
 import { operativeArt } from "./meshyArt";
@@ -15,6 +15,28 @@ export function followCamera(camera: THREE.PerspectiveCamera, arena: Arena, targ
   camera.position.copy(target).addScaledVector(direction, clear); camera.lookAt(target);
 }
 
+/**
+ * The replay's spectator view (playtest 2026-11-29): it follows the knocked-out player and keeps the shooter in
+ * frame, from the side of the line between them, looking at a point nearer the victim. Too far apart: the victim only.
+ */
+export function spectatorCamera(camera: THREE.PerspectiveCamera, arena: Arena, victim: { x: number; y: number; z: number }, shooter: { x: number; y: number; z: number }): void {
+  const v = new THREE.Vector3(victim.x, victim.y + 1, victim.z), s = new THREE.Vector3(shooter.x, shooter.y + 1, shooter.z);
+  const sep = Math.hypot(v.x - s.x, v.z - s.z);
+  const dir = sep > 0.5 ? new THREE.Vector3(v.x - s.x, 0, v.z - s.z).normalize() : new THREE.Vector3(0, 0, 1);
+  const side = new THREE.Vector3(-dir.z, 0, dir.x);
+  const both = sep <= SPECTATOR.maxSep;
+  const look = both ? v.clone().lerp(s, SPECTATOR.towardShooter) : v;
+  const dist = both ? Math.min(SPECTATOR.maxDist, SPECTATOR.minDist + sep * SPECTATOR.perMetre) : SPECTATOR.minDist;
+  // either side of the line, or high above it: whichever a wall cuts short the least
+  const up = new THREE.Vector3(0, dist * 0.35, 0);
+  const options = [side.clone(), side.clone().negate()].map((sd) => sd.multiplyScalar(dist).addScaledVector(dir, dist * 0.35).add(up));
+  options.push(side.clone().multiplyScalar(dist * 0.4).add(new THREE.Vector3(0, dist, 0)));
+  const room = (o: THREE.Vector3) => rayArena(arena, look, o.clone().normalize(), o.length()) / o.length();
+  const offset = options.reduce((a, b) => (room(b) > room(a) + 0.05 ? b : a));
+  followCamera(camera, arena, look, offset);
+}
+const SPECTATOR = { maxSep: 45, towardShooter: 0.35, minDist: 7, perMetre: 0.55, maxDist: 24 };
+
 export class MatchReplay {
   readonly root = new THREE.Group();
   private actors: Operative[] = [];
@@ -25,6 +47,11 @@ export class MatchReplay {
   private title: HTMLDivElement | null = null;
   private readonly overlay = document.createElement("div");
   private done: (() => void) | null = null;
+  /** The next of clip.sounds to play. */
+  private soundAt = 0;
+  /** Plays a recorded moment's sound (set by the world: it owns the sound player); `at` is where it happened. */
+  onCue: ((id: string) => boolean) | null = null;
+  onSound: ((s: ReplaySound, at: THREE.Vector3 | null) => void) | null = null;
   constructor(scene: THREE.Scene, private readonly camera: THREE.PerspectiveCamera, private readonly arena: Arena) {
     scene.add(this.root); this.root.visible = false;
     this.overlay.style.cssText = "position:fixed;inset:0;z-index:60;pointer-events:none;display:none;color:white;font:bold 20px system-ui;text-align:center";
@@ -40,7 +67,7 @@ export class MatchReplay {
     const firstFrame = clip.intro ?? clip.frames[0];
     if (!firstFrame) return;
     this.clip = clip; this.done = done; this.time = clip.frames[0]?.time ?? firstFrame.time;
-    this.introTime = 0;
+    this.introTime = 0; this.soundAt = 0;
     while (this.actors.length < firstFrame.actors.length) {
       const op = makeOperative(["#1e88e5", "#fb8c00", "#e53935", "#43a047"][this.actors.length % 4]);
       const skin = operativeArt(); if (skin) op.useSkin(skin);
@@ -59,11 +86,16 @@ export class MatchReplay {
     const winnerName = clip.winner?.name ?? clip.name ?? "Player " + (clip.slot + 1);
     const draw = winners !== undefined && winners.length !== 1;
     title.textContent = draw ? "DRAW" : `${winnerName} WINS`;
-    title.className = shell.settings.access.reduce_motion ? "yeet-winner-stamp still" : "yeet-winner-stamp";
-    this.announce(draw ? "It's a draw!" : localSlot === undefined ? `${winnerName} wins!`
-      : (winners?.[0] ?? clip.winner?.slot ?? clip.slot) === localSlot ? "You won!" : "You lost!");
+    title.className = shell.settings.access.reduce_motion ? "bz-plate bz-title yeet-winner-stamp still" : "bz-plate bz-title yeet-winner-stamp";
+    const winnerSlot = winners?.[0] ?? clip.winner?.slot ?? clip.slot;
+    const won = winnerSlot === localSlot;
+    const cue = draw ? "draw" : localSlot === undefined ? `player_wins_${winnerSlot + 1}` : won ? "you_win" : "you_lose";
+    if (!this.onCue?.(cue)) {
+      this.announce(draw ? "It's a draw!" : localSlot === undefined ? `${winnerName} wins!` : won ? "You won!" : "You lost!");
+    }
     const skip = document.createElement("button"); skip.textContent = clip.frames.length ? "Skip replay" : "Continue";
     skip.style.cssText = "pointer-events:auto;font:inherit;padding:10px;position:absolute;bottom:25px;left:50%;transform:translateX(-50%)";
+    skip.className = "bz-btn";
     skip.onclick = () => this.stop(); this.overlay.append(flames, title, skip);
   }
   update(dt: number): void {
@@ -75,14 +107,21 @@ export class MatchReplay {
     if (wasIntro && !intro) {
       if (clip.frames.length === 0) { this.stop(); return; }
       this.overlay.querySelector(".yeet-result-flames")?.remove();
-      this.announce("Yeet of the match!");
+      if (!this.onCue?.("yotm")) this.announce("Yeet of the match!");
       if (this.title) {
-        this.title.className = "";
-        this.title.textContent = `Yeet of the match · ${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} yeters per second`;
+        this.title.className = "bz-plate bz-title";
+        this.title.textContent = `Yeet of the match · ${clip.shooterName ? clip.shooterName + " yeeted " : ""}${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} yeters per second`;
       }
     }
     if (!intro) this.time += dt * (Math.abs(this.time - clip.peak) < 0.6 ? 0.45 : 1);
     const frame = intro ? clip.intro ?? clip.frames.at(-1)! : replayFrame(clip, this.time);
+    // the match's sounds, as they happened (the intro orbit stays quiet for the announcer)
+    const sounds = clip.sounds ?? [];
+    while (!intro && this.soundAt < sounds.length && sounds[this.soundAt].time <= this.time) {
+      const s = sounds[this.soundAt++];
+      const a = s.at ?? (s.p !== undefined ? frame.actors[s.p] : null);
+      this.onSound?.(s, a ? new THREE.Vector3(a.x, a.y, a.z) : null);
+    }
     this.actors.forEach((op, i) => {
       const p = frame.actors[i];
       const focus = clip.winner?.slot ?? clip.slot;
@@ -93,7 +132,11 @@ export class MatchReplay {
       op.update(dt, this.camera, intro);
     });
     const target = frame.actors[intro ? clip.winner?.slot ?? clip.slot : clip.slot];
-    if (target) {
+    const shooter = clip.shooter !== undefined ? frame.actors[clip.shooter] : null;
+    if (!intro && frame.actors[clip.slot] && shooter) {
+      spectatorCamera(this.camera, this.arena, frame.actors[clip.slot]!, shooter);
+      this.camera.fov = 70; this.camera.updateProjectionMatrix();
+    } else if (target) {
       const orbit = target.yaw + (intro ? Math.PI - 0.35 : 0);
       const backX = Math.sin(orbit) * 9, backZ = Math.cos(orbit) * 9;
       followCamera(this.camera, this.arena, new THREE.Vector3(target.x, target.y + 1, target.z), new THREE.Vector3(backX + 3, 4, backZ));

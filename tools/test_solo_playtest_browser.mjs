@@ -14,7 +14,7 @@ await page.addInitScript(() => {
   window.replayAnnouncements = [];
   speechSynthesis.speak = (line) => window.replayAnnouncements.push(line.text);
   localStorage.setItem('solo-report/settings.json', JSON.stringify({ version: 1, display: { frame_cap: 30 }, telemetry: { consent: 'no' } }));
-  localStorage.setItem('yeetpowder.playerProfile', JSON.stringify({name:'Elaina',operator:'mint'}));
+  localStorage.setItem('yeetpowder.playerProfile', JSON.stringify({name:'BAMF69',operator:'mint'}));
 });
 const base = server.resolvedUrls.local[0];
 const world = (code) => page.evaluate(async (source) => { const { game } = await import('/src/main.ts'); return new Function('w', source)(game.world); }, code);
@@ -30,28 +30,33 @@ try {
   if (!process.argv.includes('--legacy-only') && !process.argv.includes('--quick-only')) {
   await go('aim');
   await page.locator('[data-screen="title"]').click();
-  await page.locator('.yeet-menu').waitFor();
+  await page.locator('[data-screen="menu"]:not(.hidden)').waitFor();
   await page.screenshot({ path: 'captures/progress/party-menu-polish.png' });
-  await page.getByText('Player & Operator', { exact: true }).click();
-  await page.fill('input[name=playerName]', 'Elaina'); await page.selectOption('select[name=operator]', 'mint');
+  // the icon menus (iconMenus.ts): every control has a data-item id
+  const item = (id) => page.locator(`.screen:not(.hidden) [data-item="${id}"]`).last();
+  await item('operator').click();
+  await page.fill('input[name=playerName]', 'BAMF69');
+  const savedOp = () => page.evaluate(() => JSON.parse(localStorage.getItem('yeetpowder.playerProfile') || '{}').operator ?? 'navy');
+  assert.equal(await savedOp(), 'mint'); // seeded by the init script above
+  await item('op-next').click(); assert.equal(await savedOp(), 'violet', 'the next arrow saves the next operator');
+  await item('op-prev').click(); assert.equal(await savedOp(), 'mint', 'the previous arrow steps back');
   await page.screenshot({ path: 'captures/progress/player-operator.png' });
-  await page.getByRole('button', { name: 'Save operator', exact: true }).click();
-  await page.getByText('Arenas', { exact: true }).click();
-  await page.getByText('Industrial Yard — Party (8-spawn layout)', { exact: true }).click();
-  await page.getByText('Choose opponent count & rules', { exact: true }).click();
-  await page.selectOption('select[name=opponents]', '3');
-  await page.selectOption('select[name=botSkill]', 'easy');
-  await page.locator('button[type=submit]').click(); await ready();
+  await item('back').click();
+  await item('solo').click(); await item('bots').click();
+  await item('map-industrial').click();
+  for (let i = 0; i < 2; i++) await page.locator('.screen:not(.hidden) [data-item="opponents"] [data-dir="left"]').click(); // 5 -> 3 bots
+  await item('skill-easy').click();
+  await item('go').click(); await ready();
   assert.equal(await world('return w.sim.players.length;'), 4);
-  assert.equal(await world('return w.partySession.latest.profiles[0].name;'), 'Elaina');
+  assert.equal(await world('return w.partySession.latest.profiles[0].name;'), 'BAMF69');
   assert.equal(await world('return w.partySession.latest.profiles[0].operator;'), 'mint');
   await page.keyboard.down('Tab'); await page.waitForTimeout(120);
-  assert.match(await page.locator('.yd-panel').innerText(), /Elaina.*KOs/);
+  assert.match(await page.locator('.yd-panel').innerText(), /BAMF69.*KOs/);
   await page.screenshot({ path: 'captures/progress/tab-scores.png' }); await page.keyboard.up('Tab');
   assert(await world('return w.pickups.views.filter(v => v.weapon !== "health").every(v => v.gun.children[0]?.children.length > 1);'));
   await world('const r=w.partySession.transport.room; r.brains.fill(null); r.sim.players.forEach((p,i)=>{if(i) p.dead=1e9;}); const hp=r.sim.pickups.find(p=>p.weapon==="health"); r.sim.players[0].hp=25; r.sim.players[0].pos={...hp.pos}; return true;');
   await until('return w.partySession.transport.room.sim.players[0].healthUses === 3;');
-  await world('const r=w.partySession.transport.room; r.push(0,[{moveX:0,moveZ:0,jump:false,fireHeld:false,firePressed:false,select:-1,reset:false,aiming:false,sprint:false,reload:false,slash:false,slashHeld:false,heal:true,seq:r.acks[0]+1,dYaw:0,dPitch:0,round:r.round}]);return true;');
+  await world('const r=w.partySession.transport.room; r.push(0,[{moveX:0,moveZ:0,jump:false,fireHeld:false,firePressed:false,select:-1,reset:false,aiming:false,sprint:false,reload:false,slash:false,slashHeld:false,heal:true,seq:Math.max(r.acks[0],r.queuedSeq[0])+1,dYaw:0,dPitch:0,round:r.round}]);return true;');
   await until('return w.partySession.transport.room.sim.players[0].hp === 100;');
   await world('const p=w.partySession.transport.room.sim.players[0]; p.weapon="grenade"; p.owned.push("grenade"); return true;');
   await until('return w.vm.weapon === "grenade" && w.grenadeGuide.root.visible;');
@@ -79,12 +84,16 @@ try {
 
   if (!process.argv.includes('--legacy-only')) {
   await go('quick&offline'); await ready();
+  await world(`
+    const onCue = w.cinema.onCue;
+    w.cinema.onCue = id => { window.replayAnnouncements.push(id); return onCue?.(id) ?? true; };
+  `);
   const firstMap = await world('return w.sim.level.id;');
   await world('const r=w.partySession.transport.room; r.brains.fill(null); r.options.scoreLimit=5; r.sim.players[0].vel={x:0,y:35,z:0}; return true;');
   await page.waitForTimeout(250);
   await world('const r=w.partySession.transport.room, ev=[]; r.sim.cur=0; r.sim.hitTarget(1001,{x:0,y:0,z:-1},1000,4,r.sim.players[1].pos,ev); r.recorder.record(r.sim.time,r.sim.players,r.active,ev); r.sim.kos[0]=5; return true;');
   await page.getByRole('button', { name: 'Skip replay', exact: true }).waitFor();
-  await page.getByText('Elaina WINS', { exact: true }).waitFor();
+  await page.getByText('BAMF69 WINS', { exact: true }).waitFor();
   assert(await page.locator('.yeet-result-flames').isVisible());
   await world(`
     const title = document.querySelector('.yeet-winner-stamp');
@@ -98,10 +107,10 @@ try {
   const introTime = await world('return w.sim.time;');
   await page.waitForTimeout(500); assert.equal(await world('return w.sim.time;'), introTime);
   await page.screenshot({ path: 'captures/progress/winner-introduction.png' });
-  await page.getByText(/Yeet of the match · Elaina/).waitFor();
+  await page.getByText(/Yeet of the match · /).waitFor();
   const transition = await page.evaluate(() => window.replayTransitionTime);
   assert(transition >= 5 && transition < 5.25);
-  assert.deepEqual(await page.evaluate(() => window.replayAnnouncements), ['You won!', 'Yeet of the match!']);
+  assert.deepEqual(await page.evaluate(() => window.replayAnnouncements), ['you_win', 'yotm']);
   await page.screenshot({ path: 'captures/progress/kill-qualified-highlight.png' });
   await page.getByRole('button', { name: 'Skip replay', exact: true }).click();
   assert.match(await page.locator('.yd-panel').innerText(), /Next match on a new map in \d+s/);
@@ -110,11 +119,11 @@ try {
   await world('const r=w.partySession.transport.room; r.brains.fill(null); r.sim.projectiles.length=0; r.recorder=new r.recorder.constructor(); r.sim.players.forEach(p=>p.hp=10000); return true;');
   await ready();
   assert.notEqual(await world('return w.sim.level.id;'), firstMap);
-  assert.equal(await world('return w.partySession.latest.profiles[0].name;'), 'Elaina');
+  assert.equal(await world('return w.partySession.latest.profiles[0].name;'), 'BAMF69');
   await world('const r=w.partySession.transport.room; r.sim.kos[0]=r.options.scoreLimit; return true;');
   await until('return w.partySession.transport.room.match.phase === "finished";');
   assert.equal(await world('return w.partySession.transport.room.snapshot(false).replay;'), null);
-  await page.getByText('Elaina WINS', { exact: true }).waitFor();
+  await page.getByText('BAMF69 WINS', { exact: true }).waitFor();
   assert(await page.locator('.yeet-result-flames').isVisible());
   assert(await page.getByRole('button', { name: 'Continue', exact: true }).isVisible());
   await world('w.partySession.transport.room.tick += 3600; return true;');

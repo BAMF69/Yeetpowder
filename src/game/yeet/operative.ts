@@ -29,6 +29,7 @@ import { buildWeapon, hasWeaponArt } from "./gunModels";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { POSE, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
+import { ClipLayer } from "./clipLayer";
 import { attachSkin, type Skin } from "./operativeSkin";
 
 // ---- Proportions (metres before BODY_SCALE) ------------------------------------
@@ -74,7 +75,12 @@ export interface Arm {
   elbow: THREE.Group;
   wrist: THREE.Group;
   side: 1 | -1;
+  /** Segment lengths when fitted to a skin's arms (gripFit); UPPER_ARM and FOREARM + 0.03 otherwise. */
+  lengths?: { upper: number; lower: number };
 }
+
+/** How far a fitted arm may be scaled from the code figure's (a rig with odd bones should not fold the arm away). */
+export const GRIP_FIT_LIMITS = { min: 0.6, max: 1.4 };
 
 interface Leg {
   hip: THREE.Group;
@@ -272,8 +278,47 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   let pulse = 0;
   let first = true;
   let worn: Skin | null = null;
+  /**
+   * The shared grips fitted to the worn skin's body (new rigs): the code arms move to its shoulders and take its arm
+   * length, and every torso-space grip point (the gun, pinned hands) is placed relative to the shoulders and scaled
+   * by the same ratio. null: the code figure's own body (the classic rig, no skin).
+   */
+  let gripFit: { from: THREE.Vector3; to: THREE.Vector3; scale: number } | null = null;
+  /** A torso-space grip point moved onto the fitted body (unchanged without a fit). */
+  const fitPoint = (v: THREE.Vector3): THREE.Vector3 => gripFit ? v.sub(gripFit.from).multiplyScalar(gripFit.scale).add(gripFit.to) : v;
+  /** Real clips over the code pose on the skin: the legs' walk and run, the get-ups (clipLayer.ts). */
+  let clips: ClipLayer | null = null;
   const tmpA = new THREE.Vector3();
   const tmpB = new THREE.Vector3();
+  const tmpC = new THREE.Vector3();
+
+  /** Fits the code arms (and so the shared grips) to a new-rig skin's shoulders and arm length (see gripFit). */
+  const fitArms = (skin: Skin) => {
+    const f = skin.fit;
+    if (!f) return;
+    const scale = Math.min(GRIP_FIT_LIMITS.max, Math.max(GRIP_FIT_LIMITS.min, f.armLength / (UPPER_ARM + FOREARM + 0.03)));
+    body.updateMatrixWorld(true);
+    const from = armL.shoulder.position.clone().add(armR.shoulder.position).multiplyScalar(0.5); // torso space
+    for (const [a, at] of [[armL, f.shoulders.left], [armR, f.shoulders.right]] as const) {
+      a.shoulder.position.copy(torso.worldToLocal(body.localToWorld(at.clone())));
+      a.lengths = { upper: UPPER_ARM * scale, lower: (FOREARM + 0.03) * scale };
+      a.elbow.position.set(0, -a.lengths.upper, 0);
+      a.wrist.position.set(0, -a.lengths.lower, 0);
+    }
+    const to = armL.shoulder.position.clone().add(armR.shoulder.position).multiplyScalar(0.5);
+    gripFit = { from, to, scale };
+  };
+  /** Puts the code arms back to the code figure's own body. */
+  const unfitArms = () => {
+    if (!gripFit) return;
+    for (const a of [armL, armR]) {
+      a.shoulder.position.set(a.side * SHOULDER.x, SHOULDER.y, 0);
+      a.elbow.position.set(0, -UPPER_ARM, 0);
+      a.wrist.position.set(0, -FOREARM - 0.03, 0);
+      delete a.lengths;
+    }
+    gripFit = null;
+  };
   const wristWorld = new THREE.Quaternion();
   const parentWorld = new THREE.Quaternion();
   const referenceWorld = new THREE.Quaternion();
@@ -340,9 +385,11 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const offset = gun?.position ?? [0, 0, 0];
       const rotation = gun?.rotation ?? [0, 0, 0];
       const p = held.holder.position;
-      p.x += (t.gun.pos[0] + offset[0] - p.x) * k;
-      p.y += (t.gun.pos[1] + offset[1] + (worn?.shoulderOffset.y ?? 0) - p.y) * k;
-      p.z += (t.gun.pos[2] + offset[2] - p.z) * k;
+      const want = fitPoint(tmpC.set(t.gun.pos[0] + offset[0], t.gun.pos[1] + offset[1], t.gun.pos[2] + offset[2]));
+      if (!gripFit) want.y += worn?.shoulderOffset.y ?? 0;
+      p.x += (want.x - p.x) * k;
+      p.y += (want.y - p.y) * k;
+      p.z += (want.z - p.z) * k;
       // pose pitch is + up; with the barrel along the holder's +Z, a positive x turn points it down: negate
       easeEuler(held.holder, [
         -t.gun.rot[0] + THREE.MathUtils.degToRad(rotation[0]),
@@ -366,7 +413,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     setWrist(armL, left);
     if (held && t.rightArm === "grip") {
       const anchor = right?.pinned ? torso : held.mount;
-      const target = right ? anchor.localToWorld(tmpA.set(...right.position)) : held.holder.localToWorld(tmpA.set(0, 0, 0));
+      const target = right ? anchor.localToWorld(right.pinned ? fitPoint(tmpA.set(...right.position)) : tmpA.set(...right.position)) : held.holder.localToWorld(tmpA.set(0, 0, 0));
       solveEditedArm(armR, target, rightElbow, !right?.rotationSpace);
       alignCopiedWrist(armR, right, held);
     } else if (t.rightArm !== "grip") {
@@ -375,7 +422,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     }
     if (held && !equipment && ((t.leftArm === "fore" && held.fore) || left)) {
       if (left?.pinned) {
-        solveEditedArm(armL, torso.localToWorld(tmpA.set(...left.position)), leftElbow, !left.rotationSpace);
+        solveEditedArm(armL, torso.localToWorld(fitPoint(tmpA.set(...left.position))), leftElbow, !left.rotationSpace);
       } else {
         const fore = leftGrip(held, tmpB);
         if (left) fore.add(tmpA.set(...left.position));
@@ -410,6 +457,8 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     useSkin(source) {
       if (sourceSkin === source) return;
       worn?.dispose(); worn = null; sourceSkin = source;
+      clips?.dispose(); clips = null;
+      unfitArms();
       for (const p of parts) p.visible = !source;
       hips.position.set(0, HIP_Y, 0);
       if (!source) { first = true; return; }
@@ -419,6 +468,8 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       }
       const posed = !first;
       worn = attachSkin(body, { hips, torso, head, arms: [armL, armR], legs }, source, SKIN_HEIGHT);
+      clips = new ClipLayer(worn.root); // reads the skin's bind pose: before anything poses it
+      fitArms(worn);
       tintSkin();
       if (posed) first = true; // snap back into the current pose on the next update
     },
@@ -492,6 +543,9 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt));
       first = false;
       worn?.update();
+      clips?.update(input, frozen ? 0 : dt);
+      // getting up: the clip has the whole body, so the code figure's grip is not where the hand is: no gun
+      if (clips && clips.bodyWeight > 0.3) for (const g of guns.values()) g.holder.visible = false;
       worn?.positionHand("right", rightAdjusted ? armR.wrist.getWorldPosition(tmpA) : null);
       worn?.positionHand("left", leftAdjusted ? armL.wrist.getWorldPosition(tmpA) : null);
       if (input.weapon === "pistol" && worn?.rightHand) {
@@ -517,6 +571,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     dispose() {
       disposed = true;
       worn?.dispose();
+      clips?.dispose();
       bank.dispose();
       for (const m of extraMats) m.dispose();
     },
@@ -543,13 +598,14 @@ function freeArm(a: Arm, pose: { shoulder: V3; elbow: number }, k: number): void
 export function solveArm(a: Arm, target: THREE.Vector3, torso: THREE.Object3D, swivel = 0): void {
   const s = sv.s.copy(a.shoulder.position);
   const d = torso.worldToLocal(sv.d.copy(target)).sub(s);
-  const reach = UPPER_ARM + FOREARM + 0.03;
+  const UA = a.lengths?.upper ?? UPPER_ARM, LA = a.lengths?.lower ?? FOREARM + 0.03;
+  const reach = UA + LA;
   const dist = Math.min(Math.max(d.length(), 0.05), reach * 0.999);
   d.normalize();
   // the upper arm leans off the shoulder-to-hand line toward the pole by angle A (law of cosines)
-  const cosA = (UPPER_ARM * UPPER_ARM + dist * dist - (FOREARM + 0.03) ** 2) / (2 * UPPER_ARM * dist);
+  const cosA = (UA * UA + dist * dist - LA ** 2) / (2 * UA * dist);
   const A = Math.acos(Math.max(-1, Math.min(1, cosA)));
-  const cosB = (UPPER_ARM * UPPER_ARM + (FOREARM + 0.03) ** 2 - dist * dist) / (2 * UPPER_ARM * (FOREARM + 0.03));
+  const cosB = (UA * UA + LA ** 2 - dist * dist) / (2 * UA * LA);
   const bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, cosB)));
   // pole: down, out to the arm's side and a little back; its part across the reach line
   const pole = sv.pole.set(a.side * 0.6, -1, -0.4);

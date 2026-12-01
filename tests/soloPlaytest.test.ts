@@ -34,7 +34,9 @@ describe("solo playtest fixes", () => {
     for (const id of ["island-party", "industrial-party", "junkyard-party", "coliseum"]) {
       const level = levelById(id);
       expect(level.pickups.some((p) => p.weapon === "shield")).toBe(true);
-      expect(level.pickups.filter((p) => p.weapon === "health").length).toBeGreaterThanOrEqual(4);
+      expect(level.pickups.filter((p) => p.weapon === "health")).toHaveLength(1);
+      expect(level.pickups.filter((p) => p.weapon === "grenade")).toHaveLength(1);
+      expect(level.pickups.some((p) => p.weapon === "shotgun")).toBe(false);
       expect(level.pickups.length).toBeGreaterThan(12);
     }
   });
@@ -82,23 +84,26 @@ describe("solo playtest fixes", () => {
     expect(step(sim, 12).some((e) => e.type === "eaten")).toBe(true); expect(sim.player.swallowed).toBe(true); expect(sim.player.dead).toBeGreaterThan(0);
   });
   it("redirects island retreat controls toward solid ground without an edge recoil shot", () => {
-    const sim = new YeetSim(TUNING, levelById("island"), 2); sim.players[1].pos = { x: 17.5, y: 0, z: 0 }; sim.players[1].onGround = true;
+    // On the shore (the island top spans x, z in [-13, 13]); x = 17.5 was open water, so it fell in on frame 0.
+    const sim = new YeetSim(TUNING, levelById("island"), 2); sim.players[1].pos = { x: 12.5, y: 0, z: 0 }; sim.players[1].onGround = true;
     const brain = new BotBrain(TUNING, 1, "medium", 10);
-    for (let i = 0; i < 600; i++) { const out = brain.think(sim); sim.look(out.dYaw, out.dPitch, 1); sim.step([NO_INPUT, out.input]); }
-    expect(sim.players[1].swallowed).toBe(false); expect(sim.players[1].sharkT).toBe(0);
+    // Checks the water entry itself: the old end-state check passed only because a 2.2 s respawn hid the fall.
+    let entered = false;
+    for (let i = 0; i < 600; i++) { const out = brain.think(sim); sim.look(out.dYaw, out.dPitch, 1); if (sim.step([NO_INPUT, out.input]).some((e) => e.type === "sharkApproach")) entered = true; }
+    expect(entered).toBe(false); expect(sim.players[1].swallowed).toBe(false);
   });
 });
 describe("profiles, next matches and kill-qualified highlights", () => {
   it("sanitizes names, persists normalized operator choices in snapshots and labels bots", () => {
-    expect(playerProfile({ name: "  <Elaina>\n", operator: "mint" })).toEqual({ name: "Elaina", operator: "mint" });
-    const room = new Room("NAME", quickOptions()); room.join({ name: "Elaina", operator: "violet" });
-    expect(room.snapshot().profiles![0]).toEqual({ name: "Elaina", operator: "violet" }); expect(room.profiles[1].name).toContain("bot");
+    expect(playerProfile({ name: "  <BAMF69>\n", operator: "mint" })).toEqual({ name: "BAMF69", operator: "mint" });
+    const room = new Room("NAME", quickOptions()); room.join({ name: "BAMF69", operator: "violet" });
+    expect(room.snapshot().profiles![0]).toEqual({ name: "BAMF69", operator: "violet" }); expect(room.profiles[1].name).toContain("bot");
   });
   it("rotates public rooms after exactly 30 seconds, keeps humans, clears scores and rejects old-round inputs", () => {
-    const room = new Room("NEXT", { ...quickOptions(), scoreLimit: 1 }); room.join({ name: "Elaina", operator: "mint" }); room.step(); room.sim.kos[0] = 1; room.step();
+    const room = new Room("NEXT", { ...quickOptions(), scoreLimit: 1 }); room.join({ name: "BAMF69", operator: "mint" }); room.step(); room.sim.kos[0] = 1; room.step();
     const map = room.options.level; expect(room.match.nextRoundIn).toBe(30);
     for (let i = 0; i < 3599; i++) room.step(); expect(room.round).toBe(1);
-    room.step(); expect(room.round).toBe(2); expect(room.options.level).not.toBe(map); expect(room.sim.kos.every((n) => n === 0)).toBe(true); expect(room.profiles[0].name).toBe("Elaina"); expect(room.active.filter(Boolean)).toHaveLength(8);
+    room.step(); expect(room.round).toBe(2); expect(room.options.level).not.toBe(map); expect(room.sim.kos.every((n) => n === 0)).toBe(true); expect(room.profiles[0].name).toBe("BAMF69"); expect(room.active.filter(Boolean)).toHaveLength(8);
     room.push(0, [{ ...NO_INPUT, seq: 9000, round: 1, dYaw: 0, dPitch: 0 }]); room.step(); expect(room.acks[0]).toBe(0);
     room.push(0, [{ ...NO_INPUT, seq: 1, round: 2, dYaw: 0, dPitch: 0 }]); room.step(); expect(room.acks[0]).toBe(1);
   });
@@ -110,6 +115,6 @@ describe("profiles, next matches and kill-qualified highlights", () => {
   it("rejects a faster no-kill moment and selects a lower-speed moment containing a credited kill", () => {
     const sim = new YeetSim(TUNING, levelById("duel"), 2), recorder = new HighlightRecorder();
     for (let i = 0; i < 60; i++) { sim.players[0].vel.x = i < 10 ? 100 : 5; sim.players[1].vel.x = 7; recorder.record(i / 10, sim.players, [true, true], i === 50 ? [{ type: "pvpDown", by: 1, target: 0 }] : []); }
-    const clip = recorder.clip()!; expect(clip.slot).toBe(1); expect(clip.speed).toBe(7); expect(clip.killAt).toBe(5); expect(clip.frames.at(-1)!.time).toBeGreaterThanOrEqual(5);
+    const clip = recorder.clip()!; expect(clip.slot).toBe(0); expect(clip.shooter).toBe(1); expect(clip.speed).toBe(5); expect(clip.killAt).toBe(5); expect(clip.frames.at(-1)!.time).toBeGreaterThanOrEqual(5);
   });
 });

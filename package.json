@@ -2,6 +2,7 @@
   "name": "yeetpowder",
   "private": true,
   "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "Yeetpowder: a 3D browser game (Three.js, TypeScript, Vite). Use python tools/dev.py for every command.",
   "engines": {
@@ -17,6 +18,7 @@
     "duel:server": "vite build --ssr server/main.ts --outDir build/server --emptyOutDir && node build/server/main.js"
   },
   "dependencies": {
+    "jsqr": "1.4.0",
     "peerjs": "1.5.5",
     "qrcode-generator": "2.0.4",
     "three": "0.186.1",
