@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // matchSetup.ts
-// Purpose : What a run is: which level and who you play against. The new levels let you pick (Elaina, 2026-11-24):
+// Purpose : What a run is: which level and who you play against. The new levels let you pick (BAMF69, 2026-11-24):
 //           dummies that stand still, dummies that fight back, or an easy, medium or hard bot.
 // Usage   : const m = parseMatch({ level: params.get("level"), world: shell.worldOption, bot: params.get("bot"),
 //                                  opp: params.get("opp") })   -> { levelId, bot, stillDummies }

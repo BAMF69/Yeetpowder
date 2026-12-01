@@ -90,6 +90,8 @@ export class LocalGuest implements Transport {
   private welcomed = false;
   private outbox: NetInput[] = [];
   private noHost = 0;
+  /** Keep-alive, as PeerGuest's: the TV frees a seat that goes silent (TV_SILENT_S). */
+  private readonly pinger = window.setInterval(() => { if (this.welcomed) this.send({ t: "ping", at: performance.now() }); }, 1000);
 
   constructor(private readonly onMsg: (m: ServerMsg) => void) {
     this.ch.onmessage = (e: MessageEvent<Packet>) => {
@@ -118,7 +120,7 @@ export class LocalGuest implements Transport {
     this.outbox = [];
   }
   close(): void {
-    window.clearTimeout(this.noHost);
+    window.clearTimeout(this.noHost); window.clearInterval(this.pinger);
     if (this.room) this.post("bye");
     this.ch.close();
     this.status = "closed";

@@ -158,7 +158,7 @@ function screen(v) {
     <div class="grid">
       <button class="tile hero"><svg class="ic"><use href="#i-bolt"/></svg><span class="w">PLAY</span><span class="sub">Jump into a match</span></button>
       ${tiles.map(([ic, w], i) => `<button class="tile${i === 3 ? " focus" : ""}" style="--ox:${-i * 97}px;--oy:${-i * 61}px"><svg class="ic"><use href="#i-${ic}"/></svg><span class="w">${w}</span></button>`).join("")}
-      <button class="tile op"><span class="face" data-face></span><span class="w">Viking</span><span class="sub">Elaina</span></button>
+      <button class="tile op"><span class="face" data-face></span><span class="w">Viking</span><span class="sub">BAMF69</span></button>
     </div>
     <div class="fx">${holes.map(([x, y, s]) => `<svg class="hole" style="left:${x}px;top:${y}px;transform:scale(${s}) rotate(${(x * 7) % 360}deg)"><use href="#hole"/></svg>`).join("")}</div>
   </div>`;

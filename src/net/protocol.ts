@@ -44,10 +44,13 @@ export type ClientMsg =
   | { t: "rematch" }
   /** TV couch: the owner starts a waiting match once two or more players are in (Room.begin). */
   | { t: "start" }
+  /** TV couch: the captain's new map, mode and bots from their phone (Room.reconfigure). */
+  | { t: "setup"; options: Partial<RoomOptions> }
   | { t: "leave" }
   /** Change your name or operator mid-match (the respawn screen, the pause menu). Sanitised by the room. */
   | { t: "profile"; profile: PlayerProfile }
-  | { t: "join"; code: string; spectate?: boolean; profile?: PlayerProfile }
+  /** `seat`: TV couch (ADR 0010) - a phone's seat token, so a phone that reconnects gets its own seat back. */
+  | { t: "join"; code: string; spectate?: boolean; profile?: PlayerProfile; seat?: string }
   | { t: "in"; inputs: NetInput[] }
   | { t: "ping"; at: number };
 

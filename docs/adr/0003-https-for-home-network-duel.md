@@ -34,4 +34,4 @@ network. `dev.py run`, `smoke` and `build` stay plain http.
 - License and version checked with `npm view @vitejs/plugin-basic-ssl` (2.3.0, MIT, peer vite ^6 || ^7 || ^8, last
   modified 2026-05-07). **verified**
 - Secure-context requirement for device motion: Chrome and Safari both hide it on http. **verified** in this
-  project only for desktop Chromium (localhost counts as secure); on the tablet **unverified** until Elaina tries it.
+  project only for desktop Chromium (localhost counts as secure); on the tablet **unverified** until BAMF69 tries it.

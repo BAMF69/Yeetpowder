@@ -365,7 +365,7 @@
 .rs-killerpic:empty { display:none; }
 .rs-couchpic { width:3.4em; height:3.4em; }
 
-/* ---- Grunge pass (2026-11-27, Elaina: "more grungy and less cartoony", art A-0023) ---------------------------
+/* ---- Grunge pass (2026-11-27, BAMF69: "more grungy and less cartoony", art A-0023) ---------------------------
    Worn gunmetal plates with cut corners, film grain and scratches, cream stencil-heavy type like the logo, and the
    art's hot pink rim light for focus and picks. Overrides the first neon pass above; the layout is unchanged. */
 :root, .mk, .rs {
@@ -457,7 +457,7 @@
 .op-icon { filter:saturate(.7) contrast(1.1) sepia(.2) brightness(.95); }
 .mk .mk-hero, .mk .mk-hero.item.focused { background-size:auto, cover; background-position:center, center; }
 
-/* ---- Blast Zone (2026-11-28, Elaina): the hot pink explosion behind chipped plates, starbursts and bullet holes,
+/* ---- Blast Zone (2026-11-28, BAMF69): the hot pink explosion behind chipped plates, starbursts and bullet holes,
    with the worn-edge stencil lettering. Two kept alternatives by [data-type] (menuType.ts): riveted diamond plate and
    engraved gunmetal. Mockup: docs/mockups/grunge-styles.html. Fonts: OFL, src/shell/fonts (ASSET_LOG A-0024). ---- */
 @font-face { font-family: "Saira Stencil One"; src: url("./fonts/SairaStencilOne-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
@@ -592,5 +592,11 @@ body:has([data-screen="loading"]:not(.hidden)) .yd-invite,
 body:has([data-screen="loading"]:not(.hidden)) .yd-net { display: none !important; }
 
 /* loading-screen tips (2026-11-29) */
-.yp-loading .yp-tip { margin-top: 12px; max-width: min(520px, 86vw); font-size: 15px; line-height: 1.35; text-align: left; color: #f2e4c8; }
+/* at the top of the screen (BAMF69, 2026-11-29), on a dark strip so it reads over any loading art */
+.yp-loading .yp-tip { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: min(720px, calc(100vw - 132px)); box-sizing: border-box; padding: 8px 14px 6px; background: rgba(14, 12, 12, .78);
+  font-size: calc(15px * var(--text-scale, 1)); line-height: 1.35; text-align: left; color: #f2e4c8; z-index: 1; }
 .yp-loading .yp-tiplabel { font-family: "Saira Stencil One", system-ui, sans-serif; color: #ff5fae; letter-spacing: .1em; margin-right: .6em; }
+
+/* the touch fullscreen button (game/fullscreen.ts) sits in the top right corner: the header's GO moves left of it */
+body.yp-has-fs .mk-bar-right { margin-right: calc(54px + env(safe-area-inset-right, 0px)); }

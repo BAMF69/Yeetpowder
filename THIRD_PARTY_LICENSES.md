@@ -4,6 +4,7 @@
 
 ## Assets by license
 
+- **Adobe General Terms of Use and the Mixamo FAQ: royalty-free use in games when embedded in the product; no free distribution of raw or modified character or animation files**: A-0029 (none (was public/assets/models/meshy/operator-moves-mixamo.glb; now gitignored. Raw FBX downloads kept local in Yeetpowder/animations/mixamo))
 - **AI-generated reference; no third-party model license granted or assumed**: A-0003 (assets_src/experiments/operative_01/front-v1.png)
 - **CC BY 4.0; docs/licenses/vinish-CC-BY-4.0.txt**: A-0016 (public/assets/vfx/vinish/), A-0017 (public/assets/audio/sfx/vinish/), A-0019 (public/assets/models/scenery/vinish/)
 - **CC0 1.0 (13 models; docs/licenses/CC0-1.0.txt); CC BY 4.0 for the container (docs/licenses/vinish-CC-BY-4.0.txt)**: A-0026 (public/assets/models/scenery/community/; originals assets_src/approved-art/scenery/)
@@ -12,7 +13,7 @@
 - **CC0 1.0 Universal; included archive License.txt**: A-0004 (public/assets/models/quaternius/modular_men/Swat.gltf; License.txt)
 - **CC0 1.0 Universal; Meshy Terms 2026-09-19 section 3.3 for Community 3D Customer Output; docs/licenses/CC0-1.0.txt**: A-0021 (public/assets/models/operators/; originals assets_src/approved-art/operators/rigged/)
 - **Meshy terms (verify before any use)**: A-0005 (Meshy_AI_Tactical_Sentinel_1122004834_generate.glb, ..._generate-quads.glb, ..._generate-quads (1).glb (repo root))
-- **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output; 3.1: the rig and clips are licensed as part of that output**: A-0013 (public/assets/models/meshy/operative.glb (raw export kept local: Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation.glb, gitignored))
+- **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output; 3.1: the rig and clips are licensed as part of that output**: A-0013 (public/assets/models/meshy/operative.glb (raw export kept local: Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation.glb, gitignored)), A-0028 (public/assets/models/meshy/operator-moves.glb (raw export kept local: Yeetpowder/animations/Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation (1).glb))
 - **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output; Pro lists commercial rights**: A-0012 (public/assets/models/meshy/reaper_scythe.glb (raw export kept local: Meshy_AI_Sniper_Scythe_2500_Tr_1124032545_texture.glb, gitignored)), A-0014 (public/assets/models/meshy/sakura_katana.glb (raw export kept outside the repo: Documents/game assets/Meshy_AI_Katana_Gunblade_2500__1124040550_texture.glb)), A-0015 (public/assets/models/meshy/rocket_axe.glb (raw export kept outside the repo: Documents/game assets/guns/Meshy_AI_Rocket_Axe_2500_Tris_1124060351_texture.glb))
 - **Not cleared for release; development-only previews**: A-0020 (assets_src/runtime-preview/)
 - **OFL-1.1**: K-0001 (src/shell/fonts/AtkinsonHyperlegible-Regular.ttf)
@@ -22,8 +23,40 @@
 - **Own work; check OpenAI's terms for commercial use before release**: A-0002 (was public/assets/ui/title_logo.jpg (from docs/concept/keyframes/09 yeetpowder logo.png, JPEG q86)), A-0023 (public/assets/ui/title_metal.webp, title_burst.webp, load_flames.webp, bg_plate.webp, bg_metal.webp, load_barrel.webp; play_tile.webp (a 270x360 crop of load_flames above its logo, scaled to 405x540))
 - **Project's own**: A-0025 (src/game/yeet/weaponIcons.ts, src/game/yeet/bulletHole.ts)
 - **SIL Open Font License 1.1**: A-0024 (src/shell/fonts/SairaStencilOne-Regular.ttf, Teko-Medium.ttf, Teko-Bold.ttf, BlackOpsOne-Regular.ttf, RussoOne-Regular.ttf; licences src/shell/fonts/OFL-sairastencilone.txt, OFL-teko.txt, OFL-blackopsone.txt, OFL-russoone.txt)
+- **Store-page terms: "All sounds can be used commercially, and credit is not needed"; docs/licenses/A-0027.txt**: A-0027 (public/assets/audio/sfx/snake/*.ogg; picks and edits in tools/audio/prepare_snake.py; layers data/audio_layers.json)
 
 ## License texts
+
+### A-0027.txt
+
+```
+A-0027: Snake's Authentic Gun Sounds packs (SnakeF8 / F8 Studios)
+Checked: 2026-11-29 by Claude for BAMF69 (pages fetched directly; packs uploaded by BAMF69).
+
+Sources
+- Snake's Authentic Gun Sounds (And More), "Name your own price" (downloaded free):
+  https://f8studios.itch.io/snakes-authentic-gun-sounds  (zip: "Snake's Authentic Gun Sounds And More.zip", 11 MB)
+- Snake's SECOND Authentic Gun Sounds, "Name your own price" (downloaded free):
+  https://f8studios.itch.io/snakes-second-authentic-gun-sounds-pack  (zip: "Snake's SECOND Authentic Gun Sounds.zip", 12 MB)
+Author: SnakeF8 (F8 Studios). Made for the author's game Soldiers' Descent.
+
+Licence terms, quoted verbatim from both store pages (the only terms given; no licence file in either zip):
+  "All sounds can be used commercially, and credit is not needed (I would appreciate it a lot though!)."
+  Pack 1 also: "Most of the sounds in this pack can either be used as is or edited to fit your needs."
+  Pack 2 also: "Most of these sounds can be used as-is or edited to fit your needs!"
+itch.io metadata on both pages: "Content: No generative AI was used".
+The SECOND pack's "Please ReadMe.txt" holds only thanks and links (no terms).
+
+Not stated: redistribution of the raw files on their own. Shipping them inside the game is the use the page grants
+(commercial use, edited). The raw packs are NOT committed; only 19 trimmed, mono, re-encoded OGGs ship.
+We credit SnakeF8 anyway (asked for, not required).
+
+Files (picks and edits in tools/audio/prepare_snake.py):
+  public/assets/audio/sfx/snake/*.ogg  (19 files, 189 KB): gunshots for the Pea Pistol, Boomstick, Spin Doctor,
+  Reaper, Gatling Copter and Sakura revolver; reload, chamber and dry-fire handling.
+Edits: leading silence cut, trimmed to 0.28-1.3 s, faded out, mixed to mono, peak-normalised to -1 dBFS,
+  44.1 kHz Ogg Vorbis q5. Played with random pitch and gain under the code-made cartoon shots (data/audio_layers.json).
+```
 
 ### art-preview-NOTICE.txt
 
@@ -295,10 +328,10 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "camo-soldier",
@@ -312,27 +345,27 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "field-survivor-4000",
     "source": "assets_src/approved-art/operators/rigged/field-survivor-4000.glb",
     "runtime": "public/assets/models/operators/field-survivor-4000.glb",
     "sourceSha256": "710c726ce11091408d6d0489c980bfe08a27ca587994eff1121766cdd7478e37",
-    "runtimeSha256": "cff207ed728c6978ad6715babaf2dd25c7b0c8889f4f8e6320886ec3e8b1a083",
+    "runtimeSha256": "152a4c8f90aefa49c15c0b93daa53b914f94266089ab0a8b61c4dfbc16d5d2d1",
     "sourceBytes": 9307840,
     "runtimeBytes": 1067512,
     "joints": 24,
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "ninja",
@@ -346,10 +379,10 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "samurai-titan",
@@ -363,10 +396,10 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "samurai-warrior",
@@ -380,27 +413,27 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "shadow-vanguard",
     "source": "assets_src/approved-art/operators/rigged/shadow-vanguard.glb",
     "runtime": "public/assets/models/operators/shadow-vanguard.glb",
     "sourceSha256": "4cb457da70ddb261aaa85dcefc999fac7fd955e8ad4585391f59240e694c21c6",
-    "runtimeSha256": "16d57a494e770d30c53e6bc5745b5721355492fd1c05561a8fe689c99a2ea3b6",
+    "runtimeSha256": "1d3f2ae082d3afe3e9244621fda39ce8937bf9085b172193908783d2af4f411b",
     "sourceBytes": 10051732,
     "runtimeBytes": 832056,
     "joints": 24,
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "soldier",
@@ -414,10 +447,10 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "t-pose-robot",
@@ -431,10 +464,10 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "tactical-operator",
@@ -448,10 +481,10 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   },
   {
     "id": "tactical-shadow-4000",
@@ -465,10 +498,10 @@ express Statement of Purpose.
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",
     "releaseEnabled": true,
-    "provenance": "Shane confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
+    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
   }
 ]
 ```
@@ -1808,7 +1841,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": "https://www.meshy.ai/posts/019d4448-3c8b-7b72-933a-80dddd856d44",
     "notes": "Source listing recorded in docs/ASSET_SHOPPING.md.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1822,7 +1855,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": "https://www.meshy.ai/posts/019d6a6f-a0bd-7c52-bbcf-8f385dc7964f",
     "notes": "Source listing recorded in docs/ASSET_SHOPPING.md.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1836,7 +1869,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": "https://www.meshy.ai/posts/019bb5aa-afb4-71de-9342-fd1942198191",
     "notes": "Source listing recorded in docs/ASSET_SHOPPING.md.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1850,7 +1883,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1864,7 +1897,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1878,7 +1911,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1892,7 +1925,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1906,7 +1939,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."
@@ -1920,7 +1953,7 @@ Playback pitch and volume varied in game.
     "license": "CC0-1.0",
     "releaseEnabled": true,
     "aiAssisted": "pre-generated",
-    "provenance": "Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+    "provenance": "BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
     "listing": null,
     "notes": "Listing not individually supplied for this export; user-supplied CC0 provenance applies.",
     "modifications": "Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."

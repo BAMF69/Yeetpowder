@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
 // iconMenus.ts
-// Purpose : The icon-first front end (approved mockup docs/mockups/menu-redesign.html, Elaina 2026-11-26): the
+// Purpose : The icon-first front end (approved mockup docs/mockups/menu-redesign.html, BAMF69 2026-11-26): the
 //           six-choice home screen and its submenus. Home: PLAY · Party · Solo · Couch · Settings · Operator.
-//           Party: Make · Join · Watch. Solo: Bots · Duel · Fight Back · Sandbox. Couch: 2 · 3 · 4 players · TV
+//           Party: Make · Join · Watch. Solo: Bots · Duel · Fight Back · Sandbox. Couch: 2 · 3 · 4 players · TV · Join
 //           (phones join a TV by QR code, ADR 0010).
 //           Settings: Sound · Controls · Display · Access · Language · Credits. No screen offers more than six.
 // Usage   : shell.reset(iconMenus.home(shell))   (screens.menu() forwards here)
@@ -19,11 +19,13 @@ import { GridMenu, sr, bar, chip, goButton, group, pick, pictureTile, stepper, t
 import { el, tl, val } from "./ui";
 import { castToTv, launchRoom, type RoomKind } from "./launch";
 import { canCast } from "../game/net/tvCast";
-import type { RoomOptions } from "../net/roomOptions";
+import { scanQr } from "./qrScan";
+import { roomOptions, type RoomOptions } from "../net/roomOptions";
+import { padLink, tvOptions } from "../net/tvCouch";
 import { settingsScreen } from "./settingsScreen";
 import { TABS } from "./settingsScreen";
 import { creditsScreen, title } from "./screens";
-import { DEFAULT_DRAFT, GOAL, MAP_FAMILIES, MODES, familyAllowed, publicAllowed, settle, draftOptions, type Draft, type BotSkillPick } from "../net/roomSetup";
+import { DEFAULT_DRAFT, GOAL, MAP_FAMILIES, MODES, familyAllowed, levelFor, publicAllowed, settle, draftOptions, type Draft, type BotSkillPick } from "../net/roomSetup";
 import { OPERATORS, playerProfile, type OperatorId } from "../net/profile";
 import { localProfile, saveProfile } from "../game/playerProfile";
 import { cleanCode } from "../net/protocol";
@@ -65,7 +67,7 @@ function uiArt(file: string): string { return `url("${new URL(`assets/ui/${file}
 function mkScreen(id: string, build: Build, extra: Partial<Screen> = {}): Screen {
   const root = el("section", "screen mk");
   root.dataset.screen = id;
-  // Blast Zone (Elaina, 2026-11-28): the hot pink burst behind every screen (ASSET_LOG A-0023), darkened by the CSS.
+  // Blast Zone (BAMF69, 2026-11-28): the hot pink burst behind every screen (ASSET_LOG A-0023), darkened by the CSS.
   // Set from code because Vite rewrites url() inside the stylesheet, and as absolute URLs because a url() in a custom
   // property resolves against the stylesheet that uses it (dist/assets/), not the page: uiArt() keeps subfolders working.
   root.style.setProperty("--mk-art", uiArt("title_burst.webp"));
@@ -159,7 +161,7 @@ export function soloHub(shell: Shell): Screen {
 export function couchHub(shell: Shell): Screen {
   return mkScreen("couch", (root, m) => {
     const head = bar(m, shell.i18n, "mk.couch", () => shell.back());
-    const grid = el("div", "mk-grid mk-cols-4");
+    const grid = el("div", "mk-grid mk-cols-3 mk-rows-2");
     for (const n of [2, 3, 4]) {
       const t = tile(m, shell.i18n, { id: `couch-${n}`, label: `mk.n${n}`, sub: "mk.split", accept: () => shell.push(roomSetup(shell, "couch", n)) });
       const pads = el("span", "mk-pads");
@@ -170,6 +172,8 @@ export function couchHub(shell: Shell): Screen {
     }
     // TV (ADR 0010): this screen, a cast TV or a TV browser hosts; phones scan in and the screen splits as they join
     grid.append(tile(m, shell.i18n, { id: "couch-tv", icon: "screen", label: "mk.tv", sub: "mk.tv_sub", accept: () => shell.push(roomSetup(shell, "tv")) }).el);
+    // join a TV from inside the app: type its code or scan its QR code with the camera
+    grid.append(tile(m, shell.i18n, { id: "couch-join", icon: "camera", label: "mk.join", sub: "mk.join_tv_sub", accept: () => shell.push(joinScreen(shell, false, true)) }).el);
     root.append(head.el, grid);
   }, { cancel: () => shell.back() });
 }
@@ -223,12 +227,26 @@ export function duelSetup(shell: Shell): Screen {
 // ---- room setup (Make a room, Bots, Couch) ------------------------------------------------------------------
 type SetupKind = "create" | "solo" | "couch" | "tv";
 
-export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2): Screen {
+/**
+ * `onGo`: instead of starting a room, hand the finished options to this (the TV captain's phone menu: PadWorld
+ * sends them to the TV, which switches map and rules without dropping anyone, ADR 0010).
+ */
+export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?: (options: RoomOptions) => void, start?: RoomOptions): Screen {
   const i = shell.i18n;
   let draft: Draft = kind === "solo" ? { ...DEFAULT_DRAFT, family: "coliseum", capacity: 6, botSkill: "mixed" }
     : kind === "couch" || kind === "tv" ? { ...DEFAULT_DRAFT, family: "coliseum", botFill: kind === "couch" ? DEFAULT_DRAFT.botFill : false } : { ...DEFAULT_DRAFT };
   let keyboard = true;
   let status = "";
+  // couch and TV: how many bots (TV: 0-7 next to up to 4 phones; couch: fills seats up to 8), and the map size
+  // (only a 2-player couch game without bots can use the small duel maps: they have two spawns)
+  let bots = kind === "couch" ? 8 - couchPlayers : 0;
+  let large = false;
+  if (start) {
+    const family = MAP_FAMILIES.find((f) => start.level === f || start.level === `${f}-party`) ?? draft.family;
+    draft = settle({ ...draft, family, mode: start.mode, scoreLimit: start.scoreLimit, lives: start.lives, minutes: start.minutes,
+      botSkill: start.botSkill ?? "mixed" });
+    bots = start.botCount ?? 0;
+  }
   const controller = new AbortController();
   let busy = false, handedOff = false;
   const titleKey = kind === "create" ? "mk.make_room" : kind === "solo" ? "mk.bots" : kind === "tv" ? "mk.tv" : "mk.couch";
@@ -236,7 +254,10 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2): Scre
   const go = async () => {
     if (busy) return;
     busy = true; status = i.t("room.connecting"); s.render?.();
-    const options = draftOptions(draft);
+    let options = draftOptions(draft);
+    if (kind === "tv") options = tvOptions({ ...options, botCount: bots });
+    if (kind === "couch" && large) options = roomOptions({ ...options, level: levelFor(draft.family, 8) });
+    if (onGo) { handedOff = true; onGo(options); return; }
     if (kind === "tv" && isPhone()) {
       // a phone is a controller: cast the TV page where the browser can, else explain how to open it on the TV
       const cast = canCast() ? await castToTv(shell, options, controller.signal) : { ok: false as const, reason: "" };
@@ -282,6 +303,10 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2): Scre
     if (kind === "create") {
       opts.append(stepper(m, i, { id: "players", label: "mk.players", values: [2, 3, 4, 5, 6, 7, 8], value: draft.capacity, people: true,
         onChange: (v) => change({ capacity: v }) }).el);
+    } else if (kind === "couch" || kind === "tv") {
+      const most = kind === "tv" ? 7 : 8 - couchPlayers;
+      opts.append(stepper(m, i, { id: "bots", label: "mk.bots", values: Array.from({ length: most + 1 }, (_, k) => k), value: Math.min(bots, most), icon: "bot", people: true,
+        onChange: (v) => { bots = v; s.render?.(); } }).el);
     } else if (kind === "solo") {
       opts.append(stepper(m, i, { id: "opponents", label: "mk.bots", values: [1, 2, 3, 4, 5, 6, 7], value: draft.capacity - 1, icon: "bot", people: true,
         onChange: (v) => change({ capacity: v + 1 }) }).el);
@@ -297,23 +322,28 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2): Scre
       pick(vis, draft.visibility === "public" ? 1 : 0, (k) => { const v = k ? "public" : "private"; if (v !== draft.visibility) change({ visibility: v }); });
       switches.append(vis[0].el, vis[1].el);
     }
-    if (kind === "solo") {
+    if (kind === "solo" || ((kind === "couch" || kind === "tv") && bots > 0)) {
       const skills: BotSkillPick[] = ["easy", "medium", "hard", "mixed"];
       const items = skills.map((k) => { const it = chip(m, i, `skill-${k}`, k === "mixed" ? "party" : "bot", `mk.skill.${k}`); switches.append(it.el); return it; });
       pick(items, skills.indexOf(draft.botSkill), (k) => { draft.botSkill = skills[k]; });
-    } else {
-      const bots = chip(m, i, "botfill", "bot", "mk.botfill");
-      toggle(bots, draft.botFill, (on) => { if (on !== draft.botFill) change({ botFill: on }); });
-      switches.append(bots.el);
+    } else if (kind === "create") {
+      const fill = chip(m, i, "botfill", "bot", "mk.botfill");
+      toggle(fill, draft.botFill, (on) => { if (on !== draft.botFill) change({ botFill: on }); });
+      switches.append(fill.el);
+    }
+    if (kind === "couch" && couchPlayers === 2 && bots === 0 && draft.family !== "coliseum") {
+      const size = [chip(m, i, "size-small", "person", "mk.small"), chip(m, i, "size-large", "party", "mk.large")];
+      pick(size, large ? 1 : 0, (k) => { large = k === 1; });
+      switches.append(size[0].el, size[1].el);
     }
     if (kind === "couch") {
       const input = [chip(m, i, "input-keyboard", "keyboard", "mk.keyboard"), chip(m, i, "input-pads", "pad", "mk.pads")];
       pick(input, keyboard ? 0 : 1, (k) => { keyboard = k === 0; });
       switches.append(input[0].el, input[1].el);
-      // couch capacity: just the players, or a full eight with bots
-      draft.capacity = draft.botFill ? 8 : couchPlayers;
+      // couch capacity: the players plus the bots
+      draft.capacity = couchPlayers + bots; draft.botFill = bots > 0;
     }
-    if (kind === "tv") draft.capacity = draft.botFill ? 8 : 4; // four phones; bots fill to eight and give way
+    if (kind === "tv") draft.capacity = 8; // up to four phones plus the bots (tvOptions)
     opts.append(switches);
     if (status) opts.append(val(status, "mk-status", "room.status"));
     layout.append(maps, opts);
@@ -326,7 +356,11 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2): Scre
 }
 
 // ---- join / watch -----------------------------------------------------------------------------------------
-export function joinScreen(shell: Shell, spectate: boolean): Screen {
+/**
+ * `tv`: join a TV couch game as a controller (ADR 0010) by its code, or by scanning its QR code with the camera
+ * (the iPhone home-screen app cannot be opened by the camera app's link, so it scans here).
+ */
+export function joinScreen(shell: Shell, spectate: boolean, tv = false): Screen {
   const i = shell.i18n;
   const controller = new AbortController();
   let busy = false, handedOff = false, status = "";
@@ -334,13 +368,20 @@ export function joinScreen(shell: Shell, spectate: boolean): Screen {
   const go = async () => {
     if (busy) return;
     if (code.length !== 4) { status = i.t("room.codeRequired"); s.render?.(); return; }
+    if (tv) {
+      // a fresh page, not an in-page switch: iOS offers "Undo Typing" on every shake while the typed code is in its
+      // undo history (2026-11-29), which covered the controls during shake moves. Same-origin: stays in the home-screen app.
+      handedOff = true;
+      location.assign(padLink(location.origin + location.pathname, code, shell.params.has("local-link")));
+      return;
+    }
     busy = true; status = i.t("room.connecting"); s.render?.();
     const result = await launchRoom(shell, spectate ? "spectate" : "join", { t: "join", code, spectate }, controller.signal);
     if (result.ok) { handedOff = true; return; }
     busy = false; status = result.reason; s.render?.();
   };
-  const s = mkScreen(spectate ? "watch" : "join", (root, m) => {
-    const head = bar(m, i, spectate ? "mk.watch" : "mk.join", () => shell.back());
+  const s = mkScreen(tv ? "join-tv" : spectate ? "watch" : "join", (root, m) => {
+    const head = bar(m, i, tv ? "mk.tv" : spectate ? "mk.watch" : "mk.join", () => shell.back());
     const body = el("div", "mk-group");
     body.style.cssText = "flex:1;justify-content:center;align-items:center;gap:1.4em";
     const boxes = el("div", "mk-code");
@@ -364,6 +405,10 @@ export function joinScreen(shell: Shell, spectate: boolean): Screen {
     codeItem.el.classList.add("mk-codeitem");
     const goItem = goButton(m, i, spectate ? "mk.watch" : "mk.join", spectate ? "eye" : "door", () => void go());
     body.append(boxes, goItem.el);
+    if (tv) {
+      const scan = goButton(m, i, "mk.scan", "camera", () => scanQr((c) => { code = c; void go(); }, (why) => { status = why; s.render?.(); }), "scan");
+      body.append(scan.el);
+    }
     if (status) body.append(val(status, "mk-status", "room.status"));
     root.append(head.el, body);
     queueMicrotask(() => { if (!busy && root.isConnected) inputs[Math.min(code.length, 3)].focus(); });

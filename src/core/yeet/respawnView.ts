@@ -5,7 +5,7 @@
 // Usage   : const v = respawnView(downFor(pl, TUNING), TUNING.player, autoSpawn)
 //           ring.dash = v.ring ; label = v.locked ? v.seconds.toFixed(0) : `AUTO ${v.seconds}` ; if (v.spawnNow) input.spawn = true
 // Notes   : No DOM, no three (tests/respawnView.test.ts). The sim enforces the rule (sim.ts canSpawn); this only
-//           presents it, so a late or early SPAWN press is harmless. Rules: Elaina 2026-11-26, unlock 10 s, auto 30 s.
+//           presents it, so a late or early SPAWN press is harmless. Rules: BAMF69 2026-11-26, unlock 10 s, auto 30 s.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-26
 // ---------------------------------------------------------------------------
 

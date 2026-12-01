@@ -6,7 +6,7 @@
 //           volume sliders; and the match music (data/music.json, tools/audio/yeet_music.py) through the kit's
 //           MusicPlayer on the music bus, so the music slider and dialogue ducking apply to it.
 // Usage   : const snd = new YeetSound(); await snd.load(progress) in the world's load(); snd.resume() from a click;
-//           snd.play("boom"); each frame snd.update(shell.settings.audio); snd.dispose() when the world closes.
+//           snd.play("boom") (also plays its layers from data/audio_layers.json); each frame snd.update(shell.settings.audio); snd.dispose() when the world closes.
 //           The music starts with the first resume() (a click) and loops.
 // Notes   : Browsers keep audio suspended until a click or key press, so nothing plays before the first click
 //           (plays while suspended are dropped, not queued: they would all fire at once on the click).
@@ -19,6 +19,7 @@ import { inBatches, withRetry } from "./assetFetch";
 import eventsJson from "../../../data/audio_events.json";
 import type { AudioSliders } from "../../core/audioAccess";
 import { Log } from "../../core/log";
+import layersJson from "../../../data/audio_layers.json";
 import musicJson from "../../../data/music.json";
 import type { MusicFile } from "../../core/musicDirector";
 import { AudioPlayer, type EventsFile } from "../../shell/audioPlayer";
@@ -27,6 +28,8 @@ import { shell } from "../../shell/app";
 
 const EVENTS = eventsJson as unknown as EventsFile;
 const MUSIC = musicJson as unknown as MusicFile;
+/** Events that play together (data/audio_layers.json): the real gunshots under the cartoon shots (A-0027). */
+const LAYERS: Record<string, readonly string[]> = layersJson.layers;
 const AUDIO_ROOT = "assets/audio/"; // relative: works under itch.io and GitHub Pages subfolders
 
 /** Every file decoded once per page (AudioBuffers are not tied to a context): the landing page's warm start
@@ -118,6 +121,7 @@ export class YeetSound {
   play(name: string): void {
     if (!this.player || this.ctx?.state !== "running") return;
     this.player.play(name);
+    for (const layer of LAYERS[name] ?? []) this.player.play(layer); // no caption: the key's caption covers it
     // sound captions (Settings: access.captions_sfx, off by default; SOP-20), throttled per sound
     const now = performance.now();
     if (now - (this.captionAt.get(name) ?? -1e9) >= CAPTION_EVERY * 1000) {

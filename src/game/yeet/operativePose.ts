@@ -15,6 +15,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import type { PlayerState } from "../../core/yeet/sim";
+import { getUpSeconds } from "../../core/yeet/operatorMoves";
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
 
 export interface PoseInput {
@@ -41,6 +42,10 @@ export interface PoseInput {
   healing?: boolean;
   /** Six-Shot Sakura's reversed hold in the grip preview. */
   stance?: boolean;
+  /** Which way you move, relative to where you face (rad, 0 = forward, + = to your left): the leg clips. */
+  moveAngle?: number;
+  /** Getting up after a tumble: which get-up (operatorMoves.ts GET_UPS) and how long into it (s). */
+  getUp?: { id: number; elapsed: number };
 }
 
 export type V3 = [number, number, number];
@@ -237,5 +242,16 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     dead: pl.dead > 0,
     kneel,
     hook: pl.weapon === "reaper" && pl.hook >= 0,
+    moveAngle: moveAngle(pl.vel.x, pl.vel.z, pl.yaw),
+    // getUp/getUpId are missing from a state sent by an older build: no get-up then
+    getUp: (pl.getUp ?? 0) > 0 && (pl.getUpId ?? -1) >= 0 ? { id: pl.getUpId, elapsed: getUpSeconds(pl.getUpId) - pl.getUp } : undefined,
   };
+}
+
+/** The direction of a ground velocity relative to a yaw (rad, 0 = forward, + = to the left). Forward is
+ * (-sin yaw, -cos yaw) on x/z (the sim's aim), left is (-cos yaw, sin yaw). */
+export function moveAngle(vx: number, vz: number, yaw: number): number {
+  const fwd = -Math.sin(yaw) * vx - Math.cos(yaw) * vz;
+  const left = -Math.cos(yaw) * vx + Math.sin(yaw) * vz;
+  return Math.hypot(fwd, left) < 1e-6 ? 0 : Math.atan2(left, fwd);
 }

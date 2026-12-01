@@ -6,7 +6,7 @@ import { YeetSim } from "../src/core/yeet/sim";
 import { sandboxLevel } from "../src/core/yeet/levels";
 import { TUNING, type WeaponId } from "../src/core/yeet/tuning";
 const base: PoseInput={weapon:"pistol",speed:0,onGround:true,aim:0,pitch:0,fling:0,tumbling:false,dead:false,kneel:0};
-describe("Shane's version-4 third-person grips",()=>{
+describe("BAMF69's version-4 third-person grips",()=>{
  it("uses all eighteen exact ready/aimed weapon presets",()=>{
   for(const stance of ["ready","aimed"] as const) for(const [weapon,preset] of Object.entries(source.poses[stance])) {
    expect(calibratedGrip({...base,weapon:weapon as WeaponId,aim:stance==="aimed"?1:0})).toEqual(preset);

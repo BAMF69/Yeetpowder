@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // operatorIcons.ts
 // Purpose : A flat head-and-shoulders icon for every operator, a simplified drawing of that operator's actual model
-//           (Elaina, 2026-11-27: "make them look like simplified versions of the actual operators"). Used where a
+//           (BAMF69, 2026-11-27: "make them look like simplified versions of the actual operators"). Used where a
 //           live 3D portrait would be too heavy or too small: the home tile, the respawn screen, the operator strip.
 // Usage   : box.append(operatorIcon("ninja")) ; operatorIcon(id, "my-class")
 // Notes   : Drawn in code from the reference render captures/progress/operators-ready.png (tools/

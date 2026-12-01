@@ -1,11 +1,11 @@
 # ADR 0010: TV couch, phones as controllers
 
-- **Status:** Accepted (Elaina, 2026-11-28: "controller only" phones, the TV page hosts the room); first build the
+- **Status:** Accepted (BAMF69, 2026-11-28: "controller only" phones, the TV page hosts the room); first build the
   same day. Not yet played on real phones, a real TV or a cast device.
 
 ## Context
 Couch mode (ADR 0006) needed one computer with a keyboard and gamepads, and its split views had plain text cards
-instead of the Blast Zone HUD (ADR 0009 named restyling it as separate work). Elaina asked for couch on mobile:
+instead of the Blast Zone HUD (ADR 0009 named restyling it as separate work). BAMF69 asked for couch on mobile:
 send the game to a TV, show a QR code so others can join, and switch to 2, 3 or 4 player split screen
 automatically as players join.
 
@@ -54,3 +54,48 @@ automatically as players join.
   browser performance with four views of the Party maps, real phone touch feel through the TV, input latency over
   home Wi-Fi, and networks that block direct WebRTC (there is still no relay server, ADR 0004).
 - Local gamepads on the TV page and mixing pads with phones are not in this build (parking lot).
+
+## Addendum 2026-11-29: first field test (Fire TV, iPhones, tablet)
+- On home Wi-Fi phones could not reach the TV ("could not reach the TV" after the join timeout); on mobile data they
+  joined. Same pattern as the 2026-11-24 iPhone report: the network keeps devices from linking directly. The fix
+  for every network is a TURN relay (a hosted service: decision pending, its own ADR).
+- About 2 s of input lag until the phone was locked and unlocked: each seat's input queue (up to MAX_QUEUE, 1 s)
+  never drained once a phone got ahead of the TV. TV rooms now set `Room.maxLag = TV_MAX_LAG` (12 steps, 0.1 s);
+  `collapseQueue` folds older inputs into one (look summed, taps kept). Online rooms are unchanged (maxLag 0).
+- A locked or closed phone left a ghost player in warm-up and came back as P2: the TV only noticed a clean close.
+  Now the TV frees a seat silent for TV_SILENT_S (6 s, phones ping every second), a join carries a per-tab seat
+  token that reclaims a still-held seat, and a phone returning to the page with a dropped link reconnects itself.
+
+## Addendum 2026-11-29: second test (5 GHz works) and BAMF69's requests
+- Wi-Fi: the 2.4 GHz band was a guest network (devices kept apart); on the 5 GHz main network phones join directly.
+  No relay needed for now.
+- **Bots:** rooms take `botCount` (0-7): exactly that many bots in the highest seats, whoever joins or leaves
+  (`Room.rebalance`). TV rooms are always 8 seats (up to 4 phones plus bots); TV and couch setup screens have a bot
+  stepper and difficulty chips. Couch: 2 players with no bots may pick Small (duel maps, two spawns) or Large.
+  Anything over two players already uses the large Party layouts.
+- **Captain's menu:** the captain's phone has MENU (the TV room setup). GO sends `{ t: "setup", options }`; the TV
+  runs `Room.reconfigure` (owner only: new level and rules, seats and players kept, warm-up, new round), announces
+  `round` to the phones and rebuilds its world with the same Room and TvHost (`TvSetup.keep`).
+- **Shake moves on phones:** PadWorld runs the ShakeRunner on its copy of the match, as YeetWorld does in single
+  player, and sends the move's controls and homing turn in its inputs.
+- **Join inside the app:** Couch -> Join takes the TV's code or **Scan** (camera). New dependency **jsQR 1.4.0**
+  (Apache-2.0, no dependencies, compatible with the GPL-3.0-or-later code; pinned exact): iPhone Safari has no BarcodeDetector,
+  and the home-screen app cannot be opened by the camera app's link. Decoding stays in the page.
+- Fixed while there: the touch fullscreen button (on main since 2026-11-29) covered GO on setup screens.
+- Not verified on devices: camera scanning in the iPhone home-screen app, shake feel through the TV.
+
+## Addendum 2026-11-29: third test (iPhone home-screen app, Fire TV frame rate)
+- **Scanner zoom:** pinching zoomed the whole app. The scanner now blocks page zoom (touch-action, iOS gesture
+  events) and zooms the camera by pinch or + / -: the camera's own zoom where getCapabilities offers it, else a digital
+  zoom that decodes the picture's centre at full resolution.
+- **"Undo Typing" on shake:** iOS offered to undo the typed join code on every shake, covering the controls. Joining
+  from the Join screen now loads `?pad=CODE` as a fresh page (same origin: stays in the home-screen app), which
+  clears the undo history. (iPhone users can also turn off Settings > Accessibility > Touch > Shake to Undo.)
+- **TV frame rate:** measured here: sim plus 4 bots costs 1-3 % of a desktop core per frame on every map (Shark Island
+  the most), so drawing is the cost. Four views draw 1.5-1.6 M triangles on Industrial and Junkyard (Shark Island
+  0.49 M, Coliseum 0.26 M; Coliseum is likely fill-bound: textured ground across the whole screen). Changes: split
+  views render at a lower resolution (`splitScale`: low tier 0.85 for 2 views, 0.7 for 3-4; high 0.9 / 0.8), and low
+  tier terrain uses its colour map only on a Lambert material (`renderBudget.lowDetail`). `?fps` shows FPS, triangles
+  and render scale in the TV bar. Not verified on the Fire TV; scenery triangle reduction is the next lever if needed.
+- **Loading tips** sit at the top of the screen. **Auto-spawn** on couch: phones have an Auto-spawn toggle on the
+  knocked-out card (this device's setting, shared with single player); local couch seats toggle it with X (keyboard R).

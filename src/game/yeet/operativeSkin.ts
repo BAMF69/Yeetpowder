@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // operativeSkin.ts
-// Purpose : Puts a rigged model (Elaina's Meshy operative, Mixamo bone names) on the code-built operative: the
+// Purpose : Puts a rigged model (BAMF69's Meshy operative, Mixamo bone names) on the code-built operative: the
 //           code figure keeps computing every pose (aim, the two-hand gun hold, flips, slashes, the hero landing;
 //           operativePose.ts) and holding the gun, invisibly, and each frame its joints' rotations are copied onto
 //           the matching bones. The Meshy file's own clips (Running, Walking) cannot aim or hold a gun, so they
@@ -38,6 +38,12 @@ export interface Skin {
   materials: THREE.MeshStandardMaterial[];
   /** New rigs may have oversized heads or shorter torsos; fit the third-person gun to their shoulder height. */
   shoulderOffset: THREE.Vector3;
+  /**
+   * The rig's own body, for fitting the shared grips to it (new rigs only; null for the classic rig the grips
+   * were made on): each shoulder joint (LeftArm, RightArm) in the parent's space at bind, and the arm length
+   * shoulder -> wrist (m, parent space, the average of both arms).
+   */
+  fit: { shoulders: { left: THREE.Vector3; right: THREE.Vector3 }; armLength: number } | null;
   update(): void;
   dispose(): void;
 }
@@ -187,6 +193,15 @@ export function attachSkin(parent: THREE.Object3D, joints: SkinJoints, source: T
     shoulderOffset.add(actual.sub(reference).multiplyScalar(0.5));
   }
 
+  let fit: Skin["fit"] = null;
+  if (bones.has("spine02")) {
+    const at = (n: string) => parent.worldToLocal(bones.get(n)!.getWorldPosition(new THREE.Vector3()));
+    const len = (side: string) => at(`${side}arm`).distanceTo(at(`${side}forearm`)) + at(`${side}forearm`).distanceTo(at(`${side}hand`));
+    if (["leftarm", "leftforearm", "lefthand", "rightarm", "rightforearm", "righthand"].every((n) => bones.has(n))) {
+      fit = { shoulders: { left: at("leftarm"), right: at("rightarm") }, armLength: (len("left") + len("right")) / 2 };
+    }
+  }
+
   // Keep the accepted classic rig unchanged; the new rigs have different arm proportions.
   const reaches = bones.has("spine02") ? joints.arms.map(arm => {
     const side = arm.side === 1 ? "Left" : "Right";
@@ -214,6 +229,7 @@ export function attachSkin(parent: THREE.Object3D, joints: SkinJoints, source: T
     },
     materials,
     shoulderOffset,
+    fit,
     update() {
       parent.updateMatrixWorld(true); // the code figure's pose of this frame
       if (hipsBone && hipsRest) {

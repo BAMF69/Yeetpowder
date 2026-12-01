@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // menuType.ts
-// Purpose : Which lettering the Blast Zone menus use. "stencil" (worn-edge stencil, Elaina's pick 2026-11-28) is the
+// Purpose : Which lettering the Blast Zone menus use. "stencil" (worn-edge stencil, BAMF69's pick 2026-11-28) is the
 //           game's look; "riveted" (diamond-plate nameplates) and "engraved" (cut into gunmetal) are kept for later.
 // Usage   : root.dataset.type = menuType(shell.params)   // the CSS (shell.css "Blast Zone") styles by [data-type]
 //           ?menu-type=riveted or ?menu-type=engraved previews the others; anything else falls back to stencil.

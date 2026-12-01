@@ -27,7 +27,7 @@ import { PadWorld, hasPad, takePad } from "./game/PadWorld";
 import { decodeTvOptions } from "./net/tvCouch";
 import { peekParty, takeParty } from "./game/net/partySession";
 import { roomOptions } from "./net/roomOptions";
-import { AdaptiveScale, pickQuality } from "./core/quality";
+import { AdaptiveScale, pickQuality, renderBudget } from "./core/quality";
 import { Log } from "./core/log";
 import { mountFullscreenButton } from "./game/fullscreen";
 import { cancelWarm, canDropIn, dropIn, startWarm } from "./game/warmStart";
@@ -43,6 +43,7 @@ const host = document.getElementById("game")!;
 const nav = navigator as Navigator & { deviceMemory?: number };
 const quality = pickQuality({ dpr: window.devicePixelRatio || 1, cores: nav.hardwareConcurrency || 4, memoryGb: nav.deviceMemory,
   touch: matchMedia("(pointer: coarse)").matches }, new URLSearchParams(location.search).get("quality"));
+renderBudget.tier = quality.tier; renderBudget.lowDetail = quality.tier === "low";
 Log.info("render", `QUALITY ${quality.tier} ratio=${quality.pixelRatio} antialias=${quality.antialias} shadows=${quality.shadows}`);
 let renderer: THREE.WebGLRenderer;
 try {

@@ -1,0 +1,1210 @@
+{
+  "_about": "The animation and sound-effect grid (docs/ANIMATION_GRID.md is generated from this file by tools/mixamo/grid.py; edit here, then run python tools/mixamo/grid.py). Every operator shares these clips: all eleven operator GLBs have the same 24-bone Meshy rig, so one retargeted clip set drives them all. A Mixamo clip is written 'Title :: Description' because titles repeat (three clips are called 'Pistol Idle'); both were read off mixamo.com on 2026-11-29. status: 'ok' = seen on mixamo.com, 'got' = downloaded into assets_src/mixamo/, 'in' = plays in game; a missing entry means not checked.",
+  "status": {
+    "Backflip :: Standing Backflip": "ok",
+    "Backwards Rifle Walk :: Walking Backwards With Rifle Down": "ok",
+    "Cartwheel :: Male Doing A Cartwheel": "ok",
+    "Death From Front Headshot :: Rifle Death From Front Headshot": "ok",
+    "Drawing Gun :: Drawing Gun From Lower Back": "ok",
+    "Dying :: Explosion From Behind": "ok",
+    "Falling :: Falling In The Air Idle": "ok",
+    "Falling Back Death :: Dying Falling Backward": "ok",
+    "Falling Forward Death :: Dying Falling Forward": "ok",
+    "Falling Idle :: Mid-Air Falling Idle": "ok",
+    "Falling To Landing :: Landing From Falling Idle": "ok",
+    "Firing Rifle :: Firing A Rifle While Standing": "ok",
+    "Flip Kick :: Flipping Backwards To Kick": "ok",
+    "Flying :: Flying Idle": "ok",
+    "Flying Back Death :: Dying Flying Backward": "ok",
+    "Front Flip :: Big Front Flip": "ok",
+    "Getting Hit :: Getting Hit From Back": "ok",
+    "Getting Up :: Getting Up From Back": "ok",
+    "Getting Up :: Getting Up From Stomach": "ok",
+    "Great Sword Jump Attack :: Great Sword Jump Attack From Run": "ok",
+    "Great Sword Slash :: Great Sword Downward Slash": "ok",
+    "Hard Landing :: Mid-Air Falling To A Hard Landing": "ok",
+    "Hit Reaction :: Hit Reaction": "ok",
+    "Idle :: Standing Idle": "ok",
+    "Jump :: Jump In Place": "ok",
+    "Kip Up :: Male Kip Up To Standing": "ok",
+    "Knocked Down :: Knocked Down To Stomach": "ok",
+    "Landing :: Landing From Jump": "ok",
+    "Left Strafe Walking :: Strafe Walking To The Left": "ok",
+    "Macaco Side :: Capoeira Side Step Flip Escape": "ok",
+    "Pistol Idle :: Idle With Aimed Pistol": "ok",
+    "Pistol Idle :: Ready Alert Two Hand Pistol Grip": "ok",
+    "Pistol Run :: Running With A Pistol": "ok",
+    "Pistol Run :: Running With Aimed Pistol": "ok",
+    "Pistol Strafe :: Strafe Left With An Aimed Pistol": "ok",
+    "Pistol Strafe :: Strafe Right With An Aimed Pistol": "ok",
+    "Pistol Walk :: Walking With An Aimed Pistol": "ok",
+    "Pistol Walk Backward :: Walking Backward With An Aimed Pistol": "ok",
+    "Reload :: Walk While Reloading Rifle": "ok",
+    "Reloading :: Gun Reload While Walking": "ok",
+    "Reloading :: Reloading Rifle While Standing": "ok",
+    "Rifle Aiming Idle :: Rifle Standing Aiming Idle": "ok",
+    "Rifle Idle :: Two Hand Lowered Gun Rifle Idle": "ok",
+    "Rifle Pull Out :: Pulling Out Rifle": "ok",
+    "Rifle Run :: Running With Rifle Aimed": "ok",
+    "Rifle Run :: Running With Rifle Down": "ok",
+    "Rifle Walk :: Walking With Rifle Down": "ok",
+    "Right Strafe Walking :: Strafe Walking To The Right": "ok",
+    "Run And Throw Grenade :: Throw Grenade While Running": "ok",
+    "Run With Sword :: Running With A Sword In The Right Hand": "ok",
+    "Running :: Running Forward Quickly": "ok",
+    "Running Forward Flip :: Doing A Forward Flip While Running": "ok",
+    "Shooting :: Firing A Gun": "ok",
+    "Shooting Gun :: Shooting Handgun": "ok",
+    "Sprinting Forward Roll :: Sprint To Forward Roll To Sprinting": "ok",
+    "Stable Sword Inward Slash :: Inward Slashing With A Sword Standing Stable": "ok",
+    "Stable Sword Outward Slash :: Outward Slashing With A Sword Standing Stable": "ok",
+    "Stand To Roll :: Dive Roll From Standing": "ok",
+    "Stand Up :: Standing Up From Back": "ok",
+    "Standing Melee Attack Downward :: Downward Attack With Axe": "ok",
+    "Standing React Large From Back :: Large Hit Reaction From The Back": "ok",
+    "Standing Up :: Standing Up From Lying On Stomach": "ok",
+    "Strafe :: Strafe Left While Aiming Rifle": "ok",
+    "Strafe :: Strafe Right With Rifle": "ok",
+    "Strafe Left :: Rifle Walk Strafe Left": "ok",
+    "Strafe Right :: Rifle Walk Strafe Right": "ok",
+    "Sweep Fall :: Getting Feet Swept Out From Underneath And Falling": "ok",
+    "Sword And Shield Attack :: Sword And Shield Jump Attack": "ok",
+    "Sword And Shield Block :: Sword And Shield Idle To Block": "ok",
+    "Sword And Shield Block Idle :: Sword And Shield Block Idle": "ok",
+    "Sword And Shield Idle :: Sword And Shield Idle": "ok",
+    "Sword And Shield Slash :: Sword And Shield Cross Slash": "ok",
+    "Sword And Shield Strafe :: Sword And Shield Left Strafe Walk": "ok",
+    "Sword And Shield Strafe :: Sword And Shield Right Strafe Walk": "ok",
+    "Sword And Shield Walk :: Sword And Shield Backward Walk": "ok",
+    "Sword And Shield Walk :: Sword And Shield Walk": "ok",
+    "Taunt :: Flexing Muscles": "ok",
+    "Throw :: Throwing An Object From A Standard Pose": "ok",
+    "Victory :: Celebrating After A Win": "ok",
+    "Walking :: Male Standard Walk": "ok",
+    "Walking :: Walking While Aiming Rifle": "ok",
+    "Walking Backwards :: Male Walk Backwards": "ok",
+    "Walking Backwards :: Walking Backwards While Aiming Rifle": "ok"
+  },
+  "holds": {
+    "unarmed": {
+      "label": "Unarmed / grenade",
+      "weapons": [
+        "grenade"
+      ],
+      "note": "Grenade in one hand; the throw is a one-shot over the legs."
+    },
+    "pistol": {
+      "label": "Pistol",
+      "weapons": [
+        "pistol",
+        "shield"
+      ],
+      "note": "Yeet Shield: the pistol clips with the left arm held by code on the shield. Mixamo's pistol walk, walk back and strafes only come aimed, so unaimed uses them too."
+    },
+    "rifle": {
+      "label": "Long gun",
+      "weapons": [
+        "shotgun",
+        "sniper"
+      ],
+      "note": "Two-handed shoulder guns."
+    },
+    "heavy": {
+      "label": "Heavy",
+      "weapons": [
+        "copter",
+        "rocket",
+        "axe"
+      ],
+      "note": "Minigun at the hip, launchers on the shoulder. Mixamo has no heavy-weapon walk or run: rifle legs, own upper-body pose."
+    },
+    "blade": {
+      "label": "Gunblade",
+      "weapons": [
+        "reaper",
+        "sakura"
+      ],
+      "note": "One-handed blade with a gun in it; the axe's swings are listed here too."
+    }
+  },
+  "locomotion": {
+    "actions": [
+      {
+        "id": "idle",
+        "label": "Idle"
+      },
+      {
+        "id": "walk",
+        "label": "Walk"
+      },
+      {
+        "id": "run",
+        "label": "Run"
+      },
+      {
+        "id": "back",
+        "label": "Walk back"
+      },
+      {
+        "id": "strafe_left",
+        "label": "Strafe left"
+      },
+      {
+        "id": "strafe_right",
+        "label": "Strafe right"
+      }
+    ],
+    "aims": [
+      {
+        "id": "hip",
+        "label": "unaimed"
+      },
+      {
+        "id": "aimed",
+        "label": "aimed"
+      }
+    ],
+    "_cells": "hold -> 'action.aim' -> a Mixamo search term, or '=hold' to share that hold's clip (the upper body then comes from this hold's pose layer).",
+    "cells": {
+      "unarmed": {
+        "idle.hip": "Idle :: Standing Idle",
+        "idle.aimed": "=pistol",
+        "walk.hip": "Walking :: Male Standard Walk",
+        "walk.aimed": "=pistol",
+        "run.hip": "Running :: Running Forward Quickly",
+        "run.aimed": "=pistol",
+        "back.hip": "Walking Backwards :: Male Walk Backwards",
+        "back.aimed": "=pistol",
+        "strafe_left.hip": "Left Strafe Walking :: Strafe Walking To The Left",
+        "strafe_left.aimed": "=pistol",
+        "strafe_right.hip": "Right Strafe Walking :: Strafe Walking To The Right",
+        "strafe_right.aimed": "=pistol"
+      },
+      "pistol": {
+        "idle.hip": "Pistol Idle :: Ready Alert Two Hand Pistol Grip",
+        "idle.aimed": "Pistol Idle :: Idle With Aimed Pistol",
+        "walk.hip": "Pistol Walk :: Walking With An Aimed Pistol",
+        "walk.aimed": "Pistol Walk :: Walking With An Aimed Pistol",
+        "run.hip": "Pistol Run :: Running With A Pistol",
+        "run.aimed": "Pistol Run :: Running With Aimed Pistol",
+        "back.hip": "Pistol Walk Backward :: Walking Backward With An Aimed Pistol",
+        "back.aimed": "Pistol Walk Backward :: Walking Backward With An Aimed Pistol",
+        "strafe_left.hip": "Pistol Strafe :: Strafe Left With An Aimed Pistol",
+        "strafe_left.aimed": "Pistol Strafe :: Strafe Left With An Aimed Pistol",
+        "strafe_right.hip": "Pistol Strafe :: Strafe Right With An Aimed Pistol",
+        "strafe_right.aimed": "Pistol Strafe :: Strafe Right With An Aimed Pistol"
+      },
+      "rifle": {
+        "idle.hip": "Rifle Idle :: Two Hand Lowered Gun Rifle Idle",
+        "idle.aimed": "Rifle Aiming Idle :: Rifle Standing Aiming Idle",
+        "walk.hip": "Rifle Walk :: Walking With Rifle Down",
+        "walk.aimed": "Walking :: Walking While Aiming Rifle",
+        "run.hip": "Rifle Run :: Running With Rifle Down",
+        "run.aimed": "Rifle Run :: Running With Rifle Aimed",
+        "back.hip": "Backwards Rifle Walk :: Walking Backwards With Rifle Down",
+        "back.aimed": "Walking Backwards :: Walking Backwards While Aiming Rifle",
+        "strafe_left.hip": "Strafe Left :: Rifle Walk Strafe Left",
+        "strafe_left.aimed": "Strafe :: Strafe Left While Aiming Rifle",
+        "strafe_right.hip": "Strafe Right :: Rifle Walk Strafe Right",
+        "strafe_right.aimed": "Strafe :: Strafe Right With Rifle"
+      },
+      "heavy": {
+        "idle.hip": "=rifle",
+        "idle.aimed": "=rifle",
+        "walk.hip": "=rifle",
+        "walk.aimed": "=rifle",
+        "run.hip": "=rifle",
+        "run.aimed": "=rifle",
+        "back.hip": "=rifle",
+        "back.aimed": "=rifle",
+        "strafe_left.hip": "=rifle",
+        "strafe_left.aimed": "=rifle",
+        "strafe_right.hip": "=rifle",
+        "strafe_right.aimed": "=rifle"
+      },
+      "blade": {
+        "idle.hip": "Sword And Shield Idle :: Sword And Shield Idle",
+        "idle.aimed": "=pistol",
+        "walk.hip": "Sword And Shield Walk :: Sword And Shield Walk",
+        "walk.aimed": "=pistol",
+        "run.hip": "Run With Sword :: Running With A Sword In The Right Hand",
+        "run.aimed": "=pistol",
+        "back.hip": "Sword And Shield Walk :: Sword And Shield Backward Walk",
+        "back.aimed": "=pistol",
+        "strafe_left.hip": "Sword And Shield Strafe :: Sword And Shield Left Strafe Walk",
+        "strafe_left.aimed": "=pistol",
+        "strafe_right.hip": "Sword And Shield Strafe :: Sword And Shield Right Strafe Walk",
+        "strafe_right.aimed": "=pistol"
+      }
+    }
+  },
+  "clips": [
+    {
+      "id": "jump",
+      "group": "Air",
+      "label": "Jump take-off",
+      "weapons": "any",
+      "mixamo": [
+        "Jump :: Jump In Place"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: airborne pose",
+      "sfx": [
+        "jump",
+        "grunt_jump"
+      ]
+    },
+    {
+      "id": "fall",
+      "group": "Air",
+      "label": "Falling loop",
+      "weapons": "any",
+      "mixamo": [
+        "Falling Idle :: Mid-Air Falling Idle"
+      ],
+      "inPlace": true,
+      "loop": true,
+      "now": "code: airborne pose",
+      "sfx": [
+        "wind_fall"
+      ]
+    },
+    {
+      "id": "land",
+      "group": "Air",
+      "label": "Land (soft)",
+      "weapons": "any",
+      "mixamo": [
+        "Falling To Landing :: Landing From Falling Idle"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: landing squash",
+      "sfx": [
+        "land"
+      ]
+    },
+    {
+      "id": "hero_land",
+      "group": "Air",
+      "label": "Hero landing (knee + fist; Mixamo has no superhero landing)",
+      "weapons": "any",
+      "mixamo": [
+        "Hard Landing :: Mid-Air Falling To A Hard Landing"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: kneel pose",
+      "sfx": [
+        "land_heavy",
+        "thud"
+      ]
+    },
+    {
+      "id": "launch",
+      "group": "Air",
+      "label": "Recoil launch fling",
+      "weapons": [
+        "shotgun",
+        "rocket",
+        "axe"
+      ],
+      "mixamo": [
+        "Flying :: Flying Idle"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: fling pose",
+      "sfx": [
+        "whistle"
+      ]
+    },
+    {
+      "id": "tumble_a",
+      "group": "Tumble",
+      "label": "Tumble (spin, limbs flailing)",
+      "weapons": "any",
+      "mixamo": [
+        "Falling :: Falling In The Air Idle"
+      ],
+      "inPlace": true,
+      "loop": true,
+      "now": "code: flail pose",
+      "sfx": [
+        "tumble"
+      ]
+    },
+    {
+      "id": "tumble_roll",
+      "group": "Tumble",
+      "label": "Ground roll out of a tumble",
+      "weapons": "any",
+      "mixamo": [
+        "Stand To Roll :: Dive Roll From Standing",
+        "Sprinting Forward Roll :: Sprint To Forward Roll To Sprinting"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "none",
+      "sfx": [
+        "tumble",
+        "thud"
+      ]
+    },
+    {
+      "id": "knockdown",
+      "group": "Tumble",
+      "label": "Knocked down (bonk)",
+      "weapons": "any",
+      "mixamo": [
+        "Knocked Down :: Knocked Down To Stomach",
+        "Sweep Fall :: Getting Feet Swept Out From Underneath And Falling"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: tumble pose",
+      "sfx": [
+        "bonk",
+        "ouch"
+      ]
+    },
+    {
+      "id": "stand_back",
+      "group": "Stand up",
+      "label": "Stand up from lying on back",
+      "weapons": "any",
+      "mixamo": [
+        "Getting Up :: Getting Up From Back",
+        "Stand Up :: Standing Up From Back"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "none (snaps upright)",
+      "sfx": [
+        "standup",
+        "grunt_standup"
+      ]
+    },
+    {
+      "id": "stand_front",
+      "group": "Stand up",
+      "label": "Stand up from lying face down",
+      "weapons": "any",
+      "mixamo": [
+        "Getting Up :: Getting Up From Stomach",
+        "Standing Up :: Standing Up From Lying On Stomach"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "none (snaps upright)",
+      "sfx": [
+        "standup",
+        "grunt_standup"
+      ]
+    },
+    {
+      "id": "kipup",
+      "group": "Stand up",
+      "label": "Kip-up (showy stand up)",
+      "weapons": "any",
+      "mixamo": [
+        "Kip Up :: Male Kip Up To Standing"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "none",
+      "sfx": [
+        "swish",
+        "standup"
+      ]
+    },
+    {
+      "id": "death_back",
+      "group": "Death",
+      "label": "Death, falling backwards",
+      "weapons": "any",
+      "mixamo": [
+        "Falling Back Death :: Dying Falling Backward"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: limp starfish",
+      "sfx": [
+        "ko",
+        "thud"
+      ]
+    },
+    {
+      "id": "death_front",
+      "group": "Death",
+      "label": "Death, falling forwards",
+      "weapons": "any",
+      "mixamo": [
+        "Falling Forward Death :: Dying Falling Forward"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: limp starfish",
+      "sfx": [
+        "ko",
+        "thud"
+      ]
+    },
+    {
+      "id": "death_blown",
+      "group": "Death",
+      "label": "Death, blown back (explosion)",
+      "weapons": "any",
+      "mixamo": [
+        "Flying Back Death :: Dying Flying Backward",
+        "Dying :: Explosion From Behind"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: limp starfish",
+      "sfx": [
+        "ko",
+        "kaboom"
+      ]
+    },
+    {
+      "id": "death_headshot",
+      "group": "Death",
+      "label": "Death, headshot (sniper)",
+      "weapons": "any",
+      "mixamo": [
+        "Death From Front Headshot :: Rifle Death From Front Headshot"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: limp starfish",
+      "sfx": [
+        "ko",
+        "krak"
+      ]
+    },
+    {
+      "id": "hit_front",
+      "group": "Hit",
+      "label": "Hit reaction (front)",
+      "weapons": "any",
+      "mixamo": [
+        "Hit Reaction :: Hit Reaction"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: hit flash only",
+      "sfx": [
+        "ouch"
+      ]
+    },
+    {
+      "id": "hit_back",
+      "group": "Hit",
+      "label": "Hit reaction (back)",
+      "weapons": "any",
+      "mixamo": [
+        "Standing React Large From Back :: Large Hit Reaction From The Back",
+        "Getting Hit :: Getting Hit From Back"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: hit flash only",
+      "sfx": [
+        "ouch"
+      ]
+    },
+    {
+      "id": "slash_fore",
+      "group": "Slash",
+      "label": "Forehand slash (right to left)",
+      "weapons": [
+        "reaper",
+        "sakura",
+        "axe"
+      ],
+      "mixamo": [
+        "Stable Sword Inward Slash :: Inward Slashing With A Sword Standing Stable",
+        "Sword And Shield Slash :: Sword And Shield Cross Slash"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: blade sweep",
+      "sfx": [
+        "swish",
+        "shing"
+      ]
+    },
+    {
+      "id": "slash_back",
+      "group": "Slash",
+      "label": "Backhand slash (left to right)",
+      "weapons": [
+        "reaper",
+        "sakura",
+        "axe"
+      ],
+      "mixamo": [
+        "Stable Sword Outward Slash :: Outward Slashing With A Sword Standing Stable"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "none",
+      "sfx": [
+        "swish",
+        "shing"
+      ]
+    },
+    {
+      "id": "slash_heavy",
+      "group": "Slash",
+      "label": "Heavy overhead chop (axe)",
+      "weapons": [
+        "axe"
+      ],
+      "mixamo": [
+        "Great Sword Slash :: Great Sword Downward Slash",
+        "Standing Melee Attack Downward :: Downward Attack With Axe"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "none",
+      "sfx": [
+        "swish",
+        "thwack"
+      ]
+    },
+    {
+      "id": "slash_air",
+      "group": "Slash",
+      "label": "Jumping slash",
+      "weapons": [
+        "reaper",
+        "sakura",
+        "axe"
+      ],
+      "mixamo": [
+        "Great Sword Jump Attack :: Great Sword Jump Attack From Run",
+        "Sword And Shield Attack :: Sword And Shield Jump Attack"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "none",
+      "sfx": [
+        "swish",
+        "shing"
+      ]
+    },
+    {
+      "id": "block",
+      "group": "Slash",
+      "label": "Shield block",
+      "weapons": [
+        "shield"
+      ],
+      "mixamo": [
+        "Sword And Shield Block :: Sword And Shield Idle To Block",
+        "Sword And Shield Block Idle :: Sword And Shield Block Idle"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: shield raised",
+      "sfx": [
+        "shield_block"
+      ]
+    },
+    {
+      "id": "flip_back",
+      "group": "Flip",
+      "label": "Backflip (Reaper's Kick)",
+      "weapons": [
+        "reaper"
+      ],
+      "mixamo": [
+        "Backflip :: Standing Backflip"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: tuck, the world spins the figure",
+      "sfx": [
+        "wup",
+        "swish"
+      ]
+    },
+    {
+      "id": "flip_front",
+      "group": "Flip",
+      "label": "Front flip",
+      "weapons": "any",
+      "mixamo": [
+        "Front Flip :: Big Front Flip",
+        "Running Forward Flip :: Doing A Forward Flip While Running"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "none",
+      "sfx": [
+        "wup"
+      ]
+    },
+    {
+      "id": "flip_kick",
+      "group": "Flip",
+      "label": "Flip kick (hooked enemy)",
+      "weapons": [
+        "reaper"
+      ],
+      "mixamo": [
+        "Flip Kick :: Flipping Backwards To Kick"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: tuck",
+      "sfx": [
+        "thwack",
+        "bonk"
+      ]
+    },
+    {
+      "id": "flip_side",
+      "group": "Flip",
+      "label": "Side flip / cartwheel dodge",
+      "weapons": "any",
+      "mixamo": [
+        "Cartwheel :: Male Doing A Cartwheel",
+        "Macaco Side :: Capoeira Side Step Flip Escape"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "none",
+      "sfx": [
+        "wup"
+      ]
+    },
+    {
+      "id": "fire_pistol",
+      "group": "Fire",
+      "label": "Fire (pistol, upper body)",
+      "weapons": [
+        "pistol",
+        "shield",
+        "sakura"
+      ],
+      "mixamo": [
+        "Shooting Gun :: Shooting Handgun",
+        "Shooting :: Firing A Gun"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: recoil kick",
+      "sfx": [
+        "pea",
+        "revolver",
+        "casing"
+      ]
+    },
+    {
+      "id": "fire_rifle",
+      "group": "Fire",
+      "label": "Fire (long gun, upper body)",
+      "weapons": [
+        "shotgun",
+        "sniper"
+      ],
+      "mixamo": [
+        "Firing Rifle :: Firing A Rifle While Standing"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: recoil kick",
+      "sfx": [
+        "boom",
+        "krak",
+        "casing",
+        "pump"
+      ]
+    },
+    {
+      "id": "fire_heavy",
+      "group": "Fire",
+      "label": "Fire (minigun / launcher)",
+      "weapons": [
+        "copter",
+        "rocket",
+        "axe"
+      ],
+      "mixamo": [
+        "=fire_rifle"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: recoil kick",
+      "sfx": [
+        "brrt",
+        "spin_up",
+        "spin_down",
+        "rocket_launch"
+      ]
+    },
+    {
+      "id": "throw",
+      "group": "Fire",
+      "label": "Grenade throw",
+      "weapons": [
+        "grenade"
+      ],
+      "mixamo": [
+        "Throw :: Throwing An Object From A Standard Pose",
+        "Run And Throw Grenade :: Throw Grenade While Running"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: arm swing",
+      "sfx": [
+        "lob",
+        "pin_pull"
+      ]
+    },
+    {
+      "id": "reload_pistol",
+      "group": "Reload",
+      "label": "Reload: Pea Pistol / shield (1.0 s; Mixamo has no standing pistol reload)",
+      "weapons": [
+        "pistol",
+        "shield"
+      ],
+      "mixamo": [
+        "Reloading :: Gun Reload While Walking"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: first-person only",
+      "sfx": [
+        "mag_out",
+        "mag_in",
+        "slide",
+        "loaded"
+      ]
+    },
+    {
+      "id": "reload_shotgun",
+      "group": "Reload",
+      "label": "Reload: Boomstick (1.4 s, break-open; Mixamo has no shotgun reload)",
+      "weapons": [
+        "shotgun"
+      ],
+      "mixamo": [
+        "=reload_sniper"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: first-person only",
+      "sfx": [
+        "break_open",
+        "shell_in",
+        "break_close"
+      ]
+    },
+    {
+      "id": "reload_sniper",
+      "group": "Reload",
+      "label": "Reload: Spin Doctor (1.8 s, bolt)",
+      "weapons": [
+        "sniper"
+      ],
+      "mixamo": [
+        "Reloading :: Reloading Rifle While Standing",
+        "Reload :: Walk While Reloading Rifle"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: first-person only",
+      "sfx": [
+        "mag_out",
+        "mag_in",
+        "bolt"
+      ]
+    },
+    {
+      "id": "reload_copter",
+      "group": "Reload",
+      "label": "Reload: Gatling Copter (3 s, belt)",
+      "weapons": [
+        "copter"
+      ],
+      "mixamo": [
+        "=reload_sniper"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: first-person only",
+      "sfx": [
+        "belt_out",
+        "belt_in",
+        "spin_down"
+      ]
+    },
+    {
+      "id": "reload_rocket",
+      "group": "Reload",
+      "label": "Reload: Rocket Launcher / Kaboomerax (1.6 s)",
+      "weapons": [
+        "rocket",
+        "axe"
+      ],
+      "mixamo": [
+        "=reload_sniper"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: first-person only",
+      "sfx": [
+        "rocket_load",
+        "loaded"
+      ]
+    },
+    {
+      "id": "reload_reaper",
+      "group": "Reload",
+      "label": "Reload: Reaper's Kick (1.8 s)",
+      "weapons": [
+        "reaper"
+      ],
+      "mixamo": [
+        "=reload_pistol"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: first-person only",
+      "sfx": [
+        "mag_out",
+        "mag_in",
+        "shing"
+      ]
+    },
+    {
+      "id": "reload_sakura",
+      "group": "Reload",
+      "label": "Reload: Six-Shot Sakura spin-reload (1.2 s)",
+      "weapons": [
+        "sakura"
+      ],
+      "mixamo": [
+        "=reload_pistol"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: spin in first person",
+      "sfx": [
+        "cylinder_spin",
+        "loaded"
+      ]
+    },
+    {
+      "id": "draw",
+      "group": "Reload",
+      "label": "Weapon switch (holster / draw)",
+      "weapons": "any",
+      "mixamo": [
+        "Drawing Gun :: Drawing Gun From Lower Back",
+        "Rifle Pull Out :: Pulling Out Rifle"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: drop and raise",
+      "sfx": [
+        "holster",
+        "draw"
+      ]
+    },
+    {
+      "id": "taunt",
+      "group": "Extra",
+      "label": "Victory / taunt",
+      "weapons": "any",
+      "mixamo": [
+        "Victory :: Celebrating After A Win",
+        "Taunt :: Flexing Muscles"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "none",
+      "sfx": [
+        "crowd_cheer"
+      ]
+    },
+    {
+      "id": "spawn",
+      "group": "Extra",
+      "label": "Spawn in (drop pod / pop in)",
+      "weapons": "any",
+      "mixamo": [
+        "Landing :: Landing From Jump"
+      ],
+      "inPlace": true,
+      "loop": false,
+      "now": "code: pop-in",
+      "sfx": [
+        "popin"
+      ]
+    }
+  ],
+  "sfx": [
+    {
+      "event": "footstep",
+      "label": "Footsteps (per surface: sand, metal, concrete)",
+      "for": "walk, run"
+    },
+    {
+      "event": "jump",
+      "label": "Jump scuff",
+      "for": "jump"
+    },
+    {
+      "event": "grunt_jump",
+      "label": "Jump grunt (voice)",
+      "for": "jump"
+    },
+    {
+      "event": "wind_fall",
+      "label": "Wind while falling far",
+      "for": "fall, launch"
+    },
+    {
+      "event": "land",
+      "label": "Soft landing",
+      "for": "land"
+    },
+    {
+      "event": "land_heavy",
+      "label": "Hero-landing impact",
+      "for": "hero_land"
+    },
+    {
+      "event": "thud",
+      "label": "Body hits the ground",
+      "for": "deaths, tumbles"
+    },
+    {
+      "event": "whistle",
+      "label": "Flying through the air",
+      "for": "launch"
+    },
+    {
+      "event": "tumble",
+      "label": "Tumbling",
+      "for": "tumbles"
+    },
+    {
+      "event": "bonk",
+      "label": "Bonk",
+      "for": "knockdown"
+    },
+    {
+      "event": "ouch",
+      "label": "Hurt voice",
+      "for": "hits"
+    },
+    {
+      "event": "ko",
+      "label": "KO",
+      "for": "deaths"
+    },
+    {
+      "event": "standup",
+      "label": "Cloth / gear rustle getting up",
+      "for": "stand ups"
+    },
+    {
+      "event": "grunt_standup",
+      "label": "Getting-up grunt (voice)",
+      "for": "stand ups"
+    },
+    {
+      "event": "swish",
+      "label": "Blade swish",
+      "for": "slashes, flips"
+    },
+    {
+      "event": "shing",
+      "label": "Blade ring / clash",
+      "for": "slashes"
+    },
+    {
+      "event": "thwack",
+      "label": "Melee hit",
+      "for": "slashes, flip kick"
+    },
+    {
+      "event": "shield_block",
+      "label": "Bullet off the shield",
+      "for": "block"
+    },
+    {
+      "event": "wup",
+      "label": "Flip whoosh",
+      "for": "flips"
+    },
+    {
+      "event": "pea",
+      "label": "Pea Pistol shot",
+      "for": "pistol fire"
+    },
+    {
+      "event": "revolver",
+      "label": "Sakura shot",
+      "for": "sakura fire"
+    },
+    {
+      "event": "boom",
+      "label": "Boomstick shot",
+      "for": "shotgun fire"
+    },
+    {
+      "event": "krak",
+      "label": "Spin Doctor shot",
+      "for": "sniper fire"
+    },
+    {
+      "event": "brrt",
+      "label": "Gatling burst",
+      "for": "copter fire"
+    },
+    {
+      "event": "spin_up",
+      "label": "Minigun spin-up",
+      "for": "copter fire"
+    },
+    {
+      "event": "spin_down",
+      "label": "Minigun spin-down",
+      "for": "copter fire, reload"
+    },
+    {
+      "event": "rocket_launch",
+      "label": "Rocket launch whoosh",
+      "for": "rocket / axe fire"
+    },
+    {
+      "event": "kaboom",
+      "label": "Rocket blast",
+      "for": "rocket hit"
+    },
+    {
+      "event": "grenade_blast",
+      "label": "Grenade blast",
+      "for": "grenade"
+    },
+    {
+      "event": "lob",
+      "label": "Grenade throw",
+      "for": "throw"
+    },
+    {
+      "event": "pin_pull",
+      "label": "Grenade pin pull",
+      "for": "throw"
+    },
+    {
+      "event": "casing",
+      "label": "Shell casing tinkle",
+      "for": "pistol, rifle fire"
+    },
+    {
+      "event": "pump",
+      "label": "Shotgun pump / rack",
+      "for": "shotgun fire"
+    },
+    {
+      "event": "dry",
+      "label": "Dry fire click",
+      "for": "empty mag"
+    },
+    {
+      "event": "reload",
+      "label": "Generic reload (today: every gun)",
+      "for": "reloads"
+    },
+    {
+      "event": "mag_out",
+      "label": "Magazine out",
+      "for": "pistol, sniper, reaper reload"
+    },
+    {
+      "event": "mag_in",
+      "label": "Magazine in",
+      "for": "pistol, sniper, reaper reload"
+    },
+    {
+      "event": "slide",
+      "label": "Slide release",
+      "for": "pistol reload"
+    },
+    {
+      "event": "bolt",
+      "label": "Bolt cycle",
+      "for": "sniper reload"
+    },
+    {
+      "event": "break_open",
+      "label": "Break-action open",
+      "for": "shotgun reload"
+    },
+    {
+      "event": "shell_in",
+      "label": "Shell in",
+      "for": "shotgun reload"
+    },
+    {
+      "event": "break_close",
+      "label": "Break-action snap shut",
+      "for": "shotgun reload"
+    },
+    {
+      "event": "belt_out",
+      "label": "Ammo belt out",
+      "for": "copter reload"
+    },
+    {
+      "event": "belt_in",
+      "label": "Ammo belt in",
+      "for": "copter reload"
+    },
+    {
+      "event": "rocket_load",
+      "label": "Rocket slid into tube",
+      "for": "rocket / axe reload"
+    },
+    {
+      "event": "cylinder_spin",
+      "label": "Revolver cylinder spin",
+      "for": "sakura reload"
+    },
+    {
+      "event": "loaded",
+      "label": "Ready ding / clack",
+      "for": "reload end"
+    },
+    {
+      "event": "holster",
+      "label": "Holster",
+      "for": "weapon switch"
+    },
+    {
+      "event": "draw",
+      "label": "Draw",
+      "for": "weapon switch"
+    },
+    {
+      "event": "popin",
+      "label": "Spawn pop",
+      "for": "spawn"
+    },
+    {
+      "event": "crowd_cheer",
+      "label": "Crowd cheer",
+      "for": "taunt, win"
+    }
+  ]
+}

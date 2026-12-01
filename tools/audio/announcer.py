@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------------------------------------------------------------------------
 # announcer.py
-# Purpose : Brings Elaina's recorded announcer lines into the game: each recording is mixed to mono, trimmed of
+# Purpose : Brings BAMF69's recorded announcer lines into the game: each recording is mixed to mono, trimmed of
 #           the silence around it, cleaned of rumble, optionally given a stadium PA punch and an arena slap-back,
 #           levelled, and written to public/assets/audio/vo/; then the voice events (vo_<id>, dialogue bus) and the
 #           lines' audio in data/dialogue.json are updated and the subtitle file is rebuilt. The game's announcer

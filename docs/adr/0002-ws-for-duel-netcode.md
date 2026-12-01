@@ -19,7 +19,7 @@ the server steps the same `YeetSim`, clients predict with the same code and reco
 3. **Do nothing**: no slice.
 
 ## Decision
-`ws` (Elaina, 2026-11-21): the smallest piece that fits our deterministic, input-based design.
+`ws` (BAMF69, 2026-11-21): the smallest piece that fits our deterministic, input-based design.
 
 ## Consequences
 - Good: one simulation everywhere; a protocol we can test in Vitest; nothing added to the client bundle.

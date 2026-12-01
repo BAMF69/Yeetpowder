@@ -12,7 +12,7 @@ page.setDefaultTimeout(120000);
 const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
 await page.addInitScript(() => {
   localStorage.setItem('solo-report/settings.json', JSON.stringify({ version: 1, display: { frame_cap: 30 }, telemetry: { consent: 'no' } }));
-  localStorage.setItem('yeetpowder.playerProfile', JSON.stringify({name:'Elaina',operator:'mint'}));
+  localStorage.setItem('yeetpowder.playerProfile', JSON.stringify({name:'BAMF69',operator:'mint'}));
 });
 const base = server.resolvedUrls.local[0];
 const world = (code) => page.evaluate(async (source) => { const { game } = await import('/src/main.ts'); return new Function('w', source)(game.world); }, code);
@@ -33,7 +33,7 @@ try {
   // the icon menus (iconMenus.ts): every control has a data-item id
   const item = (id) => page.locator(`.screen:not(.hidden) [data-item="${id}"]`).last();
   await item('operator').click();
-  await page.fill('input[name=playerName]', 'Elaina');
+  await page.fill('input[name=playerName]', 'BAMF69');
   const savedOp = () => page.evaluate(() => JSON.parse(localStorage.getItem('yeetpowder.playerProfile') || '{}').operator ?? 'navy');
   assert.equal(await savedOp(), 'mint'); // seeded by the init script above
   await item('op-next').click(); assert.equal(await savedOp(), 'violet', 'the next arrow saves the next operator');
@@ -46,10 +46,10 @@ try {
   await item('skill-easy').click();
   await item('go').click(); await ready();
   assert.equal(await world('return w.sim.players.length;'), 4);
-  assert.equal(await world('return w.partySession.latest.profiles[0].name;'), 'Elaina');
+  assert.equal(await world('return w.partySession.latest.profiles[0].name;'), 'BAMF69');
   assert.equal(await world('return w.partySession.latest.profiles[0].operator;'), 'mint');
   await page.keyboard.down('Tab'); await page.waitForTimeout(120);
-  assert.match(await page.locator('.yd-panel').innerText(), /Elaina.*KOs/);
+  assert.match(await page.locator('.yd-panel').innerText(), /BAMF69.*KOs/);
   await page.screenshot({ path: 'captures/progress/tab-scores.png' }); await page.keyboard.up('Tab');
   assert(await world('return w.pickups.views.filter(v => v.weapon !== "health").every(v => v.gun.children[0]?.children.length > 1);'));
   await world('const r=w.partySession.transport.room; r.brains.fill(null); r.sim.players.forEach((p,i)=>{if(i) p.dead=1e9;}); const hp=r.sim.pickups.find(p=>p.weapon==="health"); r.sim.players[0].hp=25; r.sim.players[0].pos={...hp.pos}; return true;');
@@ -87,11 +87,11 @@ try {
   await page.waitForTimeout(250);
   await world('const r=w.partySession.transport.room, ev=[]; r.sim.cur=0; r.sim.hitTarget(1001,{x:0,y:0,z:-1},1000,4,r.sim.players[1].pos,ev); r.recorder.record(r.sim.time,r.sim.players,r.active,ev); r.sim.kos[0]=5; return true;');
   await page.getByRole('button', { name: 'Skip replay', exact: true }).waitFor();
-  assert.match(await page.locator('body').innerText(), /Elaina · 5 KOs/);
+  assert.match(await page.locator('body').innerText(), /BAMF69 · 5 KOs/);
   const introTime = await world('return w.sim.time;');
   await page.waitForTimeout(500); assert.equal(await world('return w.sim.time;'), introTime);
   await page.screenshot({ path: 'captures/progress/winner-introduction.png' });
-  await page.getByText(/Yeet of the match · Elaina/).waitFor();
+  await page.getByText(/Yeet of the match · BAMF69/).waitFor();
   await page.screenshot({ path: 'captures/progress/kill-qualified-highlight.png' });
   await page.getByRole('button', { name: 'Skip replay', exact: true }).click();
   assert.match(await page.locator('.yd-panel').innerText(), /Next match on a new map in \d+s/);
@@ -100,7 +100,7 @@ try {
   await world('const r=w.partySession.transport.room; r.brains.fill(null); r.sim.projectiles.length=0; r.recorder=new r.recorder.constructor(); r.sim.players.forEach(p=>p.hp=10000); return true;');
   await ready();
   assert.notEqual(await world('return w.sim.level.id;'), firstMap);
-  assert.equal(await world('return w.partySession.latest.profiles[0].name;'), 'Elaina');
+  assert.equal(await world('return w.partySession.latest.profiles[0].name;'), 'BAMF69');
   await world('const r=w.partySession.transport.room; r.sim.kos[0]=r.options.scoreLimit; return true;');
   await until('return w.partySession.transport.room.match.phase === "finished";');
   assert.equal(await world('return w.partySession.transport.room.snapshot(false).replay;'), null);

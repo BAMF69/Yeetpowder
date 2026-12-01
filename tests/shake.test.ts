@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // shake.test.ts
-// Purpose : Shake moves for touch players (src/core/yeet/shake.ts; Elaina 2026-11-24): a real shake is found and
+// Purpose : Shake moves for touch players (src/core/yeet/shake.ts; BAMF69 2026-11-24): a real shake is found and
 //           a tilt or a bump is not; each gun's move is planned from the shake's direction; and played through the
 //           real sim each move does what it says (a cartwheel the way you shook, the big backflip on a down shake,
 //           the YEETREAP when an enemy is in hook range, the Sakura's dash ULTRASLASH). Also the touch Gatling's

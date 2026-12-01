@@ -18,7 +18,7 @@ correcting. The design doc suggested Rapier (WebAssembly physics) for exactly th
 3. **Do nothing**: same as option 1.
 
 ## Decision
-Keep the toy's physics (Elaina, slice question 5). It already gives identical results on server and client, which
+Keep the toy's physics (BAMF69, slice question 5). It already gives identical results on server and client, which
 is the property Rapier was suggested for, at no cost.
 
 ## Consequences

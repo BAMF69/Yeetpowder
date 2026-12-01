@@ -27,13 +27,13 @@ import { SceneryViews } from "./yeet/scenery";
 import { Room } from "../net/room";
 import { SNAP_EVERY } from "../net/protocol";
 import { roomLevel, type MatchStatus, type RoomOptions } from "../net/roomOptions";
-import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_SEATS } from "../net/tvCouch";
+import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_MAX_LAG, TV_SEATS } from "../net/tvCouch";
 import LAN_HOSTS from "virtual:lan-hosts";
 import type { ReplayClip } from "../net/highlight";
 import { PartySession } from "./net/partySession";
 import { TvHost } from "./net/tvHost";
 import { reportTvCode } from "./net/tvCast";
-import type { CouchSetup } from "./couchSetup";
+import { prepareTv, type CouchSetup } from "./couchSetup";
 import { CouchControls } from "./couchControls";
 import type { World } from "./threeHost";
 import { buildRoom } from "./yeet/room";
@@ -52,14 +52,20 @@ import { MatchReplay, followCamera } from "./yeet/matchReplay";
 import { RemoteBuffer, INTERP_MS } from "./net/remote";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { YeetHud, type HudState } from "./yeet/hud";
+import { renderBudget, splitScale } from "../core/quality";
 import { HUD_TUNING, hitBearing } from "./yeet/hudLayout";
 import { localProfile, saveProfile } from "./playerProfile";
-import { CouchRespawnBadge, RespawnScreen, type ScoreRow } from "./respawnScreen";
+import { CouchRespawnBadge, RespawnScreen, readAuto, writeAuto, type ScoreRow } from "./respawnScreen";
 import { ArenaOverlay } from "./arenaOverlay";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
 
 /** A TV couch game (ADR 0010): this screen hosts the room; phones join it as controllers. */
-export interface TvSetup { tv: true; options: RoomOptions }
+export interface TvSetup {
+  tv: true;
+  options: RoomOptions;
+  /** After the captain changed map or rules: the same room and phone connections carry into the rebuilt world. */
+  keep?: { room: Room; host: TvHost };
+}
 
 /** Seat colours: the view's name chip and the body colour of that slot's operative. */
 const SEAT_COLORS = ["#1e88e5", "#fb8c00", "#e53935", "#43a047", "#8e24aa", "#fdd835", "#00acc1", "#d81b60"];
@@ -93,6 +99,8 @@ export class ArenaWorld implements World {
   private readonly roomView: ReturnType<typeof buildRoom>;
   private readonly remote = new RemoteBuffer();
   private readonly lastKiller: string[] = [];
+  /** Local couch: auto-spawn per seat (X / keyboard R toggles it while knocked out; starts from this device's setting). */
+  private readonly autoSpawn: boolean[] = Array(8).fill(readAuto());
   private match: MatchStatus;
   private active: boolean[];
   private replay: ReplayClip | null = null;
@@ -125,14 +133,17 @@ export class ArenaWorld implements World {
     this.session = source instanceof PartySession ? source : null;
     this.mode = this.session ? "spectator" : "tv" in source ? "tv" : "couch";
     const options = source.options;
-    this.room = this.session ? null : new Room(this.mode === "tv" ? "TV" : "COUCH", options);
+    const kept = !this.session && "tv" in source ? source.keep : undefined;
+    this.room = this.session ? null : kept?.room ?? new Room(this.mode === "tv" ? "TV" : "COUCH", options);
     this.count = source instanceof PartySession ? 0 : "tv" in source ? 0 : source.players;
     this.sim = this.room?.sim ?? new YeetSim(TUNING, roomLevel(options), options.capacity);
     this.match = this.room?.match ?? { phase: "waiting", elapsed: 0, remaining: 0, lives: [], winners: [] };
     this.active = Array(options.capacity).fill(true);
     this.seq = Array(this.count).fill(0);
     if (this.room && this.mode === "couch") for (let i = 0; i < this.count; i++) this.room.join(i === 0 ? localProfile() : { name: `Player ${i + 1}`, operator: Object.keys(OPERATORS)[i % 4] as PlayerProfile["operator"] });
-    this.tv = this.room && this.mode === "tv" ? new TvHost(this.room, shell.params.has("local-link")) : null;
+    if (this.room && this.mode === "tv") this.room.maxLag = TV_MAX_LAG; // phones never queue more than 0.1 s of input
+    this.tv = this.room && this.mode === "tv" ? kept?.host ?? new TvHost(this.room, shell.params.has("local-link")) : null;
+    if (this.tv) this.tv.onSetup = (slot, o) => this.captainSetup(slot, o);
     if (this.tv) { const tv = this.tv; this.stopCastReport = reportTvCode(() => tv.code); }
     this.canvas = document.querySelector("#game canvas") as HTMLElement;
     this.controls = this.mode === "couch" ? new CouchControls(this.canvas, (source as CouchSetup).keyboard) : null;
@@ -197,6 +208,7 @@ export class ArenaWorld implements World {
    */
   private layout(slots: number[]): void {
     this.slots = slots;
+    renderBudget.split = splitScale(slots.length, renderBudget.tier); // fewer pixels per view when the screen splits
     const rects = couchViews(slots.length);
     const k = slots.length <= 1 ? HUD_TUNING.split.one : slots.length === 2 ? HUD_TUNING.split.two : HUD_TUNING.split.four;
     this.views.forEach((view, v) => {
@@ -225,7 +237,12 @@ export class ArenaWorld implements World {
     this.views.forEach((view, v) => { const r = rects[v] ?? { w: 1, h: 1 }; view.camera.aspect = aspect * r.w / r.h; view.camera.updateProjectionMatrix(); });
   }
 
+  /** ?fps: frames per second (smoothed), triangles drawn last frame and the render scale, in the match bar. */
+  private readonly fpsOn = shell.params.has("fps");
+  private readonly perf = { fps: 0, tris: 0, ratio: 1 };
+
   update(dt: number): void {
+    if (this.fpsOn && dt > 0) this.perf.fps += (1 / dt - this.perf.fps) * 0.05;
     if (this.cinema.playing) { this.cinema.update(dt); return; }
     if (this.session) this.matchChanged();
     if (this.scoresHeld) this.overlay.board(this.sim.kos.flatMap((score, i) => this.active[i] || this.room?.present[i]
@@ -273,6 +290,9 @@ export class ArenaWorld implements World {
       // knocked out: A spawns (once it unlocks; the sim decides), LB / RB switch operator instead of weapon
       if (p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0) {
         if (f.input.jump) f.input.spawn = true;
+        // X (keyboard R) toggles auto-spawn for this seat; with it on, SPAWN presses itself once it unlocks
+        if (f.input.reload) { this.autoSpawn[i] = !this.autoSpawn[i]; if (i === 0) writeAuto(this.autoSpawn[i]); f.input.reload = false; }
+        if (this.autoSpawn[i] && downFor(p, TUNING) >= TUNING.player.respawnUnlock) f.input.spawn = true;
         if (f.cycle) this.couchOperator(i, f.cycle);
         f.cycle = 0;
       }
@@ -288,6 +308,7 @@ export class ArenaWorld implements World {
   /** TV: re-lay the views when a phone joins or leaves, and keep the join card current. */
   private tvFrame(): void {
     const room = this.room!, tv = this.tv!;
+    tv.tick(); // a phone gone silent frees its seat
     const slots = tvViewSlots(room.present);
     if (slots.join() !== this.slots.join()) { this.layout(slots); this.resize(window.innerWidth / Math.max(1, window.innerHeight)); this.showBar(); }
     // never put "localhost" in a phone's QR; the same-browser test link must stay on this origin (one channel)
@@ -296,6 +317,7 @@ export class ArenaWorld implements World {
     const status = tv.status === "closed" ? tv.failReason || "The room could not open."
       : !tv.code ? "Opening the room..."
       : warning ? warning
+      : tv.linkNote() ? tv.linkNote()
       : waiting && slots.length >= 2 ? `${this.profile(room.owner).name}: press START on your phone`
       : waiting ? "Warm-up · waiting for a second player" : "";
     this.overlay.join({ code: tv.code, link: tv.code ? padLink(base, tv.code, shell.params.has("local-link")) : "", views: slots.length,
@@ -317,7 +339,8 @@ export class ArenaWorld implements World {
     view.gun.setReload(p.reloading > 0 ? 1 - p.reloading / TUNING.weapons[firearmId(p.weapon)].reload : 0);
     view.gun.update(dt, p.weapon === "copter" && held.fireHeld);
     const down = p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
-    view.badge.update(down ? { downFor: downFor(p, TUNING), killer: this.lastKiller[slot] ?? "", operator: this.profile(slot).operator } : null);
+    view.badge.update(down ? { downFor: downFor(p, TUNING), killer: this.lastKiller[slot] ?? "", operator: this.profile(slot).operator,
+      auto: this.mode === "couch" ? this.autoSpawn[slot] : undefined } : null);
     view.hud.setVisible(!down);
     view.hud.seatTag(this.profile(slot).name, SEAT_COLORS[slot % SEAT_COLORS.length], `${this.sim.kos[slot]} KO${this.room?.options.mode === "lives" ? ` · ${this.match.lives[slot]} ♥` : ""}`);
     view.hud.update(dt, this.hudState(slot, view));
@@ -350,6 +373,7 @@ export class ArenaWorld implements World {
   }
 
   render(renderer: THREE.WebGLRenderer): void {
+    if (this.fpsOn) { renderer.info.autoReset = false; this.perf.tris = renderer.info.render.triangles; this.perf.ratio = renderer.getPixelRatio(); renderer.info.reset(); }
     const size = renderer.getSize(new THREE.Vector2());
     if (this.cinema.playing || !this.room || !this.slots.length) {
       renderer.setScissorTest(false); renderer.setViewport(0, 0, size.x, size.y);
@@ -511,7 +535,8 @@ export class ArenaWorld implements World {
     const o = this.room!.options;
     const rule = o.mode === "timed" ? `${Math.ceil(this.match.remaining)} s left` : o.mode === "lives" ? `${o.lives} lives` : `First to ${o.scoreLimit}`;
     const who = this.mode === "tv" ? `TV · room ${this.tv!.code || "..."} · ${this.slots.length} of ${TV_SEATS} phones` : `Couch · ${this.count} players`;
-    return `${this.sim.level.name} · ${who} · ${this.match.phase === "waiting" && this.mode === "tv" && !o.botFill ? "warm-up" : rule}`;
+    const perf = this.fpsOn ? ` · ${Math.round(this.perf.fps)} FPS · ${(this.perf.tris / 1e6).toFixed(2)}M tris · x${this.perf.ratio}` : "";
+    return `${this.sim.level.name} · ${who} · ${this.match.phase === "waiting" && this.mode === "tv" && !o.botFill ? "warm-up" : rule}${perf}`;
   }
 
   private showBar(): void {
@@ -531,8 +556,24 @@ export class ArenaWorld implements World {
     } else this.overlay.bar(this.barLine());
   }
 
+  /**
+   * The captain's phone picked another map, mode or bot count: reconfigure the room (owner only), tell the phones,
+   * and rebuild this world on the new level with the same room and connections (handedOff keeps them open).
+   */
+  private captainSetup(slot: number, options: Partial<RoomOptions>): void {
+    const room = this.room!, tv = this.tv!;
+    if (!room.reconfigure(slot, options)) return;
+    tv.announce();
+    Log.info("yeet", `TV_SETUP ${room.options.level} ${room.options.mode} bots=${room.options.botCount ?? 0}`);
+    this.handedOff = true;
+    prepareTv({ tv: true, options: room.options, keep: { room, host: tv } });
+    shell.worldOption = room.options.level; shell.startGame("main");
+  }
+  private handedOff = false;
+
   dispose(): void {
-    this.stopCastReport(); this.tv?.close(); this.joinScreen?.dispose();
+    renderBudget.split = 1;
+    this.stopCastReport(); if (!this.handedOff) this.tv?.close(); this.joinScreen?.dispose();
     this.overlay.dispose(); window.removeEventListener("keyup", this.keyUp);
     for (const view of this.views) { view.guide.dispose(); view.hud.dispose(); view.gun.dispose(); }
     this.session?.close(); this.controls?.dispose(); this.cinema.dispose(); this.hudLayer.remove();

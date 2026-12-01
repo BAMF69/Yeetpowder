@@ -1,6 +1,6 @@
 # 0007: Held shield, carried treatment, and verified scenery
 
-Accepted by Shane, 2026-11-25. Continues art integration 9284a6c with gameplay main 6983335; source checkouts preserved.
+Accepted by BAMF69, 2026-11-25. Continues art integration 9284a6c with gameplay main 6983335; source checkouts preserved.
 
 ## Equipment rules
 
@@ -50,5 +50,5 @@ snapshot consistency, held-input sanitization, spawn/supply clearance and source
 two-socket tests cover the same player-facing actions. See HANDOFF.md for final command results and captures.
 
 Final scenery composition, combat balance, touch ergonomics, controller feel and target-GPU performance still need
-Shane's human playtest. The initial scenery batch is deliberately small; remaining Meshy scenery awaits exact
+BAMF69's human playtest. The initial scenery batch is deliberately small; remaining Meshy scenery awaits exact
 source/license evidence and populated-scene review before release enablement.

@@ -38,7 +38,7 @@ const ICON = {
 };
 const iconSvg = (d: string): string => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 
-/** Buttons drawn as bullet holes: only FIRE (Elaina, 2026-11-28); its rim seed and lit colour. */
+/** Buttons drawn as bullet holes: only FIRE (BAMF69, 2026-11-28); its rim seed and lit colour. */
 export const HOLES: Record<string, { seed: number; tone: HoleTone }> = {
   "yt-fire": { seed: 41, tone: "fire" },
 };
@@ -89,7 +89,7 @@ const CSS = `
 .yt-knob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%;
   background: rgba(232, 220, 196, 0.5); }
 .yt-stick.sprint .yt-knob { background: var(--pink); }
-/* action buttons: plain metal discs with a thin cream ring, in the original layout's places and sizes (Elaina,
+/* action buttons: plain metal discs with a thin cream ring, in the original layout's places and sizes (BAMF69,
    2026-11-28: the torn rims on every button were too much). Only FIRE is a bullet hole (bulletHole.ts). */
 .yt-btn { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 50%;
   width: calc(var(--b) * 0.68); height: calc(var(--b) * 0.68); color: var(--cream); letter-spacing: .06em;

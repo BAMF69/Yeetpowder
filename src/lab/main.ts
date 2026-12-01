@@ -19,6 +19,9 @@ import { loadMeshyArt } from "../game/yeet/meshyArt";
 import { durationOf, sectionOf, viewsOf, type LabEntry, type LabView } from "./catalog";
 import { ClipActor } from "./clipActor";
 import { FitPanel } from "./fitPanel";
+import { GetUpPanel } from "./getUpPanel";
+import { GET_UPS, MOVE_SOURCES } from "../core/yeet/operatorMoves";
+import { useOperatorMovesFrom } from "../game/yeet/clipLayer";
 import { LibraryPane } from "./libraryPane";
 import { loadClipLibrary } from "./library";
 import { PreviewRenderer } from "./previews";
@@ -53,6 +56,8 @@ function loadState(): LabState {
 
 async function boot(): Promise<void> {
   const loading = $("loading");
+  // whole clips for the get-up tuner (the game's baked file holds only the trimmed ranges)
+  useOperatorMovesFrom((src) => `/lab-animations/${encodeURIComponent(MOVE_SOURCES[src].file)}`);
   const state = loadState();
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { /* fine */ } };
 
@@ -93,6 +98,7 @@ async function boot(): Promise<void> {
   scene.add(clip.root, body.root);
   const fits = new WeaponFits();
   const fitPanel = new FitPanel(fits, (fit) => { clip.fit = fit; previewsChanged(); });
+  const getUpPanel = new GetUpPanel(() => { body.invalidate(); refreshPanels(); });
 
   // ---- catalog ----
   loading.textContent = "Loading animations…";
@@ -173,6 +179,7 @@ async function boot(): Promise<void> {
     $("clipOptions").hidden = !isClip;
     $("fitPanel").hidden = !isClip;
     $("procOptions").hidden = isClip;
+    getUpPanel.show(entry.id.startsWith("proc:getup:") ? GET_UPS.findIndex((g) => `proc:getup:${g.id}` === entry.id) : -1);
     $("hudName").textContent = entry.name;
     const weaponName = state.weapon ? TUNING.weapons[state.weapon].name : "no weapon";
     $("hudSub").textContent = `${sectionOf(entry)} · ${OPERATORS[state.operator].name} · ${weaponName}`;

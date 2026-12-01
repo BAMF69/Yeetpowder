@@ -6,7 +6,7 @@
 // Notes   : Original shapes made for Yeetpowder (no icon font, no downloaded asset, nothing to licence). They
 //           paint with currentColor, so CSS sets their colour; a few cut-outs use the menu ink (--mk-ink).
 //           Icons carry aria-hidden: the tile's one-word label (tl()) is what screen readers and the
-//           pseudo-locale check read. Approved in docs/mockups/menu-redesign.html (Elaina, 2026-11-26).
+//           pseudo-locale check read. Approved in docs/mockups/menu-redesign.html (BAMF69, 2026-11-26).
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-26
 // ---------------------------------------------------------------------------
 import type { LevelId } from "../core/yeet/levels";
@@ -25,6 +25,7 @@ const ICONS: Record<string, string | [string, string]> = {
   plus: `<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 4v16M4 12h16"/>`,
   minus: `<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M4 12h16"/>`,
   door: `<g fill="currentColor"><path d="M4 3h10v18H4z" opacity=".35"/><path d="M14 3l6 2v16l-6-2z"/></g><path d="M8 12h7m-3-3 3 3-3 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  camera: `<path fill="currentColor" fill-rule="evenodd" d="M8 4h8l1.5 2.5H21a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1h3.5zm4 4.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9m0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5"/>`,
   eye: `<path fill="currentColor" d="M12 5C6.5 5 2.7 9.3 1.5 12c1.2 2.7 5 7 10.5 7s9.3-4.3 10.5-7C21.3 9.3 17.5 5 12 5m0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8"/><circle cx="12" cy="12" r="2" fill="currentColor"/>`,
   target: `<g fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
   cube: `<path fill="currentColor" d="m12 2 9 5v10l-9 5-9-5V7zm0 2.3L5.4 8 12 11.6 18.6 8zM4.5 9.6v6.5l6.7 3.7v-6.5zm15 0-6.7 3.7v6.5l6.7-3.7z"/>`,

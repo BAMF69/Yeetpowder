@@ -30,7 +30,31 @@ function heldOf(i: NetInput): YeetInput {
   return rest;
 }
 
+/**
+ * Folds a seat's input backlog down to `keep` entries, pseudocode:
+ *   the oldest (length - keep + 1) inputs become one: their look deltas summed, any tap in them kept (jump, fire,
+ *   reload, slash, heal, spawn, a weapon pick), what was held taken from the newest of them, its seq the newest
+ * Why (TV couch field test, 2026-11-29): a phone that got ahead of the TV left up to a second of inputs queued, and
+ * the room plays one per step, so every action landed late for as long as the phone kept sending.
+ */
+export function collapseQueue(q: readonly NetInput[], keep: number): NetInput[] {
+  if (keep < 1 || q.length <= keep) return [...q];
+  const n = q.length - keep + 1, old = q.slice(0, n), last = old[n - 1];
+  const merged: NetInput = { ...last, dYaw: 0, dPitch: 0 };
+  for (const i of old) {
+    merged.dYaw += i.dYaw; merged.dPitch += i.dPitch;
+    for (const key of ["jump", "firePressed", "reload", "slash", "heal", "spawn"] as const) merged[key] = !!(merged[key] || i[key]);
+    if (i.select >= 0) merged.select = i.select;
+  }
+  return [merged, ...q.slice(n)];
+}
+
 export class Room {
+  /**
+   * Most inputs a seat may have waiting before the oldest are folded together (collapseQueue); 0 = never.
+   * TV couch sets it (ADR 0010); online rooms keep 0, so their prediction replays stay exact.
+   */
+  maxLag = 0;
   readonly options: RoomOptions;
   sim: YeetSim;
   readonly profiles: PlayerProfile[];
@@ -69,14 +93,32 @@ export class Room {
     this.match = { phase: "waiting", elapsed: 0, remaining: this.options.minutes * 60,
       lives: Array(n).fill(this.options.lives), winners: [] };
     for (let s = 0; s < n; s++) this.fill(s);
+    this.rebalance();
   }
 
-  private fill(slot: number): void {
+  private fill(slot: number, bot = this.options.botFill): void {
+    const was = !!this.bots[slot];
     const skill: BotSkill = !this.options.botSkill || this.options.botSkill === "mixed" ? (slot % 2 ? "medium" : "easy") : this.options.botSkill;
     this.profiles[slot] = playerProfile({ name: `${skill[0].toUpperCase() + skill.slice(1)} bot ${slot + 1}`, operator: ["navy", "ember", "mint", "violet"][slot % 4] as PlayerProfile["operator"] });
-    this.bots[slot] = this.options.botFill ? skill : null;
-    this.brains[slot] = this.options.botFill ? new BotBrain(TUNING, slot, skill, this.sim.level.seed * 101 + slot) : null;
-    if (!this.options.botFill) { this.sim.players[slot].hp = 0; this.sim.players[slot].dead = 1e9; }
+    this.bots[slot] = bot ? skill : null;
+    this.brains[slot] = bot ? new BotBrain(TUNING, slot, skill, this.sim.level.seed * 101 + slot) : null;
+    if (!bot) { this.sim.players[slot].hp = 0; this.sim.players[slot].dead = 1e9; }
+    else if (!was && this.sim.players[slot].dead >= 1e9) this.sim.resetSlot(slot); // an empty seat's bot spawns
+  }
+
+  /**
+   * With options.botCount: exactly that many bots, in the highest seats no human holds; the rest stay empty.
+   * Runs after every join, leave and restart, so the count holds however many phones come and go.
+   */
+  private rebalance(): void {
+    const want = this.options.botCount;
+    if (want === undefined) return;
+    let left = want;
+    for (let s = this.present.length - 1; s >= 0; s--) {
+      if (this.present[s]) continue;
+      const bot = left > 0; if (bot) left--;
+      if (bot !== !!this.bots[s] || (!bot && this.sim.players[s].dead < 1e9)) this.fill(s, bot);
+    }
   }
 
   get active(): boolean[] {
@@ -98,6 +140,7 @@ export class Room {
     this.queues[slot].length = 0; this.queuedSeq[slot] = this.acks[slot] = 0;
     this.last[slot] = { ...NO_INPUT, seq: 0, dYaw: 0, dPitch: 0 };
     this.sim.resetSlot(slot); this.sim.kos[slot] = 0;
+    this.rebalance();
     return slot;
   }
 
@@ -129,6 +172,7 @@ export class Room {
     this.last[slot] = { ...NO_INPUT, seq: 0, dYaw: 0, dPitch: 0 };
     this.sim.resetSlot(slot); this.sim.kos[slot] = 0;
     this.fill(slot);
+    this.rebalance();
   }
 
   push(slot: number, inputs: NetInput[]): void {
@@ -179,6 +223,7 @@ export class Room {
         this.last[s] = { ...out.input, seq: 0, dYaw: out.dYaw, dPitch: out.dPitch };
         inputs.push(out.input); continue;
       }
+      if (this.maxLag > 0 && this.queues[s].length > this.maxLag) this.queues[s] = collapseQueue(this.queues[s], this.maxLag);
       const next = this.queues[s].shift();
       const inp = next ?? quiet(this.last[s]);
       if (next) { this.last[s] = next; this.acks[s] = next.seq; }
@@ -221,6 +266,24 @@ export class Room {
     this.acks.fill(0); this.queuedSeq.fill(0);
   }
 
+  /**
+   * TV couch (ADR 0010): the captain picks another map, mode or bot count from their phone, pseudocode:
+   *   only the owner may -> new options (seats and privacy kept) -> a fresh sim on the new level -> back to warm-up
+   *   with the same humans seated -> a new round number, so inputs from the old map are refused
+   * Returns false when refused (not the owner).
+   */
+  reconfigure(slot: number, raw: Partial<RoomOptions>): boolean {
+    if (slot < 0 || slot !== this.owner || !raw || typeof raw !== "object") return false;
+    const next = roomOptions({ ...this.options, ...raw, capacity: this.options.capacity, visibility: this.options.visibility });
+    if (next.botCount === undefined) delete this.options.botCount;
+    Object.assign(this.options, next);
+    this.sim = new YeetSim(TUNING, roomLevel(this.options), this.options.capacity);
+    this.match.phase = "finished"; // restart() resets from a finished match
+    this.restart(slot);
+    this.round++; this.acks.fill(0); this.queuedSeq.fill(0);
+    return true;
+  }
+
   restart(slot: number): void {
     if (slot !== this.owner || this.match.phase !== "finished") return;
     this.sim.importState(new YeetSim(TUNING, roomLevel(this.options), this.options.capacity).exportState());
@@ -233,6 +296,7 @@ export class Room {
       this.last[s] = { ...NO_INPUT, seq: this.acks[s], dYaw: 0, dPitch: 0 };
       if (!this.present[s]) this.fill(s);
     }
+    this.rebalance();
   }
 
   snapshot(clearEvents = true): Snapshot {

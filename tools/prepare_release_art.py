@@ -23,7 +23,7 @@ def main():
         assert target.is_file() and digest(target)==row["previewSha256"],target
         rows.append({"source":row["source"],"runtime":target.relative_to(ROOT).as_posix(),"sourceSha256":row["sourceSha256"],"runtimeSha256":digest(target),
             "runtimeBytes":target.stat().st_size,"license":"CC0-1.0","releaseEnabled":True,"aiAssisted":"pre-generated",
-            "provenance":"Shane confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
+            "provenance":"BAMF69 confirmed these approved gun/equipment exports are CC0 Meshy community models on 2026-11-26.",
             "listing":LISTINGS.get(name),"notes":"Listing not individually supplied for this export; user-supplied CC0 provenance applies." if name not in LISTINGS else "Source listing recorded in docs/ASSET_SHOPPING.md.",
             "modifications":"Textures optimized to 1024 JPEG; original meshes, anchors, materials and metadata retained. Runtime weapon fitting and shield viewport cutout."})
     manifest=ROOT/"docs/licenses/weapon-sources.json"

@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // respawnScreen.ts
-// Purpose : The respawn screen (mockup docs/mockups/menu-redesign.html, Elaina 2026-11-26): it comes up over the
+// Purpose : The respawn screen (mockup docs/mockups/menu-redesign.html, BAMF69 2026-11-26): it comes up over the
 //           live game while you are knocked out. Who got you, one big SPAWN ring (locked 10 s, then yours to press
 //           until the 30 s auto-respawn), the scores, an operator carousel with the operator icons, your name, an
 //           Auto-spawn toggle and Leave.
@@ -52,8 +52,9 @@ export interface RespawnOptions {
   join?: boolean;
 }
 
-function readAuto(): boolean { try { return localStorage.getItem(AUTO_KEY) === "1"; } catch { return false; } }
-function writeAuto(on: boolean): void { try { localStorage.setItem(AUTO_KEY, on ? "1" : "0"); } catch { /* blocked: the toggle still works now */ } }
+/** The auto-spawn setting (this device): the single-player respawn screen, couch seats and TV phones share it. */
+export function readAuto(): boolean { try { return localStorage.getItem(AUTO_KEY) === "1"; } catch { return false; } }
+export function writeAuto(on: boolean): void { try { localStorage.setItem(AUTO_KEY, on ? "1" : "0"); } catch { /* blocked: the toggle still works now */ } }
 
 function div(cls: string, parent?: HTMLElement, text?: string): HTMLDivElement {
   const d = document.createElement("div");
@@ -329,6 +330,7 @@ export class CouchRespawnBadge {
   private readonly opPic: HTMLElement;
   private shownOp = "";
   private readonly face: HTMLElement;
+  private readonly auto: HTMLElement;
 
   /** `hint`: the line under the ring (default: the pad's A / LB RB; a TV couch view says SPAWN on your phone). */
   constructor(parent: HTMLElement, private readonly i18n: I18n, hint?: string) {
@@ -348,13 +350,17 @@ export class CouchRespawnBadge {
     wrap.append(svg, this.face);
     this.opPic = div("rs-couchpic", this.root);
     this.op = div("rs-opname", this.root);
-    div("rs-hints rs-couchhint", this.root, hint ?? `A · ${i18n.t("mk.spawn")}   LB RB · ${i18n.t("mk.operator")}`);
+    this.auto = div("rs-hints rs-couchauto", this.root);
+    div("rs-hints rs-couchhint", this.root, hint ?? `A · ${i18n.t("mk.spawn")}   X · ${i18n.t("mk.autospawn")}   LB RB · ${i18n.t("mk.operator")}`);
     parent.append(this.root);
   }
 
-  update(state: { downFor: number; killer: string; operator: OperatorId } | null): void {
+  /** `auto`: this seat spawns by itself once SPAWN unlocks (shown under the ring; undefined hides the line). */
+  update(state: { downFor: number; killer: string; operator: OperatorId; auto?: boolean } | null): void {
     this.root.hidden = !state;
     if (!state) return;
+    this.auto.hidden = state.auto === undefined;
+    this.auto.textContent = `${this.i18n.t("mk.autospawn")} · ${this.i18n.t(state.auto ? "opt.on" : "opt.off")}`;
     const v = respawnView(state.downFor, TUNING.player, false);
     this.root.classList.toggle("ready", !v.locked);
     this.ring.setAttribute("stroke-dasharray", `${(v.ring * 100).toFixed(1)} 100`);

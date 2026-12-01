@@ -141,7 +141,7 @@ describe("match modes", () => {
 describe("profile changes mid-match (respawn screen)", () => {
   it("a seated player can rename and swap operator; the snapshot carries it", () => {
     const room = new Room("PROF", quickOptions());
-    const slot = room.join({ name: "Elaina", operator: "navy" });
+    const slot = room.join({ name: "BAMF69", operator: "navy" });
     room.setProfile(slot, { name: "  Yeetmaster<script>  ", operator: "ninja" });
     expect(room.snapshot().profiles![slot]).toEqual({ name: "Yeetmasterscript", operator: "ninja" });
   });

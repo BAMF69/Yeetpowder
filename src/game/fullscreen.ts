@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // fullscreen.ts
 // Purpose : Fullscreen from a tap on touch devices (the ⛶ button on the touch bar): an Android tablet's browser
-//           tab or home-screen shortcut kept the browser's bars (Elaina, 2026-11-24). Also turns the screen to
+//           tab or home-screen shortcut kept the browser's bars (BAMF69, 2026-11-24). Also turns the screen to
 //           landscape where the browser allows it (Android, while fullscreen).
 // Usage   : if (canFullscreen()) button.onpointerup = () => toggleFullscreen();
 // Notes   : Browsers only allow it from a tap or click, and on touch that is the finger lifting (pointerup), not
@@ -64,7 +64,8 @@ export function mountFullscreenButton(inPlay: () => boolean, forced = false): vo
   b.addEventListener("click", (e) => { e.stopPropagation(); toggleFullscreen(); });
   for (const ev of ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown"]) b.addEventListener(ev, (e) => e.stopPropagation()); // a tap here is not "press any key" on the title
   document.body.append(b);
-  const sync = () => { b.style.display = inPlay() || isFullscreen() ? "none" : "flex"; };
+  // while it shows, the menu header keeps its corner free (it covered the setup screens' GO button: 2026-11-29)
+  const sync = () => { const on = !(inPlay() || isFullscreen()); b.style.display = on ? "flex" : "none"; document.body.classList.toggle("yp-has-fs", on); };
   sync(); setInterval(sync, 400);
   Log.debug("ui", "FULLSCREEN_BUTTON mounted");
 }
