@@ -22,6 +22,7 @@ import { Log } from "../../core/log";
 import { registerWeaponArt, type WeaponModel } from "./gunModels";
 import { registerHealthPackPreview } from "./healthPack";
 import { openShieldViewport, SHIELD_WINDOW } from "./shieldViewport";
+import { applyScopeMount, SCOPE_MOUNTS } from "./scopeMount";
 
 import { enableOperatorArt, operatorArtEnabled, loadOperatorArt } from "./operatorArt";
 
@@ -230,6 +231,8 @@ async function loadWeapon(loader: GLTFLoader, id: WeaponId, art: WeaponArt): Pro
     scene.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = true;
     });
+    // a separate "scope" node (the scythe's) goes where data/yeet/scope-mounts.json puts it; every clone inherits it
+    if (applyScopeMount(scene, SCOPE_MOUNTS[id])) Log.info("art", `Scope mount applied for ${id}`);
     const build = weaponBuilder(scene, art);
     registerWeaponArt(id, build);
     if (id === "grenade") grenadePreview = build;
