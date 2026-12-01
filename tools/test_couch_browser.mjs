@@ -107,9 +107,15 @@ try {
   await page.locator('[data-screen="loading"]').waitFor({ state: 'detached' });
   assert.equal(await world('return world.session.slot;'), -1);
   assert.equal(await world('return world.session.latest.present.filter(Boolean).length;'), 1);
+  const watchedBefore = await world('return world.target;');
   await page.getByRole('button', { name: 'Next player', exact: true }).click();
-  // the compact spectator bar (2026-12-01): "Watching <code> · <player>"
-  await page.locator('.ya-bar .ya-title', { hasText: /Watching .*· *Player 2/ }).waitFor();
+  // the compact spectator bar (2026-12-01) reads "Watching <code> · <name>"; the room is bot-filled, so the name is
+  // whoever Next moved to (a bot such as "Medium Bot 2"), read from the world rather than assumed
+  const watched = await world('return { target: world.target, name: world.profile(world.target).name, code: world.session.code };');
+  assert.notEqual(watched.target, watchedBefore, 'Next player did not move to another player');
+  const barTitle = await page.locator('.ya-bar .ya-title').innerText();
+  assert.match(barTitle, new RegExp(`Watching ${watched.code}`, 'i'));
+  assert.ok(barTitle.toLowerCase().includes(watched.name.toLowerCase()), `bar shows "${barTitle}", not ${watched.name}`);
   await page.getByRole('button', { name: 'Arena overview', exact: true }).click();
   await page.screenshot({ path: 'captures/progress/coliseum-spectator.png' });
   assert.deepEqual(errors, []);
