@@ -3,16 +3,14 @@
 // Purpose : Yeetpowder's sound: loads every file named in data/audio_events.json (rendered in code by
 //           tools/audio/yeet_sounds.py and crowd.py) and plays events through the kit's AudioPlayer, which picks
 //           takes, pitch, volume, voice limits and cooldowns (src/core/audioDirector.ts) and applies the player's
-//           volume sliders; and the match music (data/music.json, tools/audio/yeet_music.py) through the kit's
+//           volume sliders and the title and arena music (data/music.json) through the kit's
 //           MusicPlayer on the music bus, so the music slider and dialogue ducking apply to it.
 // Usage   : const snd = new YeetSound(); await snd.load(progress) in the world's load(); snd.resume() from a click;
 //           snd.play("boom") (also plays its layers from data/audio_layers.json); each frame snd.update(shell.settings.audio); snd.dispose() when the world closes.
 //           The music starts with the first resume() (a click) and loops.
 // Notes   : Browsers keep audio suspended until a click or key press, so nothing plays before the first click
 //           (plays while suspended are dropped, not queued: they would all fire at once on the click).
-//           A missing or broken file fails the load loudly (the crash screen; dev.py smoke fails on it).
-//           music.json declares its WAV's own rate (22050, for the validator); decoding resamples to the context, so
-//           the player is given the context's rate: bar points come from the tempo and are right at any rate.
+//           A missing or broken file plays silence and writes a warning. The browser decodes the MP3s gaplessly.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { inBatches, withRetry } from "./assetFetch";
@@ -32,32 +30,38 @@ const MUSIC = musicJson as unknown as MusicFile;
 const LAYERS: Record<string, readonly string[]> = layersJson.layers;
 const AUDIO_ROOT = "assets/audio/"; // relative: works under itch.io and GitHub Pages subfolders
 
-/** Every file decoded once per page (AudioBuffers are not tied to a context): the landing page's warm start
- *  (warmStart.ts) decodes them before any world exists, and each world's own AudioContext reuses them. */
-let decoded: Promise<Record<string, AudioBuffer>> | null = null;
-/** Fetches and decodes every sound file once (a suspended context decodes before any key press). */
-export function preloadSounds(progress: (v: number) => void = () => {}): Promise<Record<string, AudioBuffer>> {
-  if (decoded) { void decoded.then(() => progress(1), () => {}); return decoded; }
-  const musicFiles = Object.values(MUSIC.tracks).flatMap((t) => Object.values(t.stems));
-  const files = [...new Set([...Object.values(EVENTS.events).flatMap((e) => e.files), ...musicFiles])];
+const TITLE_TRACK = "theme";
+const introEvents = Object.fromEntries(Object.entries(EVENTS.events).filter(([name]) =>
+  /^vo_(welcome|title_alt)(_[a-h])?$/.test(name)));
+const menuEvents = Object.fromEntries(Object.entries(EVENTS.events).filter(([name]) =>
+  /^vo_(menu_play|loading)(_[a-h])?$/.test(name)));
+const eventFiles = (events: EventsFile["events"]) => [...new Set(Object.values(events).flatMap((event) => event.files))];
+const menuFiles = eventFiles(menuEvents);
+const frontEndFiles = new Set([...eventFiles(introEvents), ...menuFiles]);
+const matchFiles = eventFiles(EVENTS.events).filter((file) => !frontEndFiles.has(file));
+
+/** Cache batches across worlds and the menu, including their decoded audio. */
+const decoded = new Map<string, Promise<Record<string, AudioBuffer>>>();
+
+function loadSounds(key: string, files: string[], progress = (_v: number) => {}, priority: RequestPriority = "auto"): Promise<Record<string, AudioBuffer>> {
+  const cached = decoded.get(key);
+  if (cached) { void cached.then(() => progress(1), () => {}); return cached; }
   const work = (async () => {
     const decoder = new AudioContext({ latencyHint: 0 });
-    void decoder.suspend().catch(() => {}); // it never plays: only decodes
+    void decoder.suspend().catch(() => {});
     const buffers: Record<string, AudioBuffer> = {};
     let done = 0;
     try {
-      // six at a time, three tries each; a sound that still fails is silence, not a crash (playtest 2026-11-29:
-      // downloads failed on a phone over GitHub Pages and one missing file stopped the whole game)
-      await inBatches(files, 6, async (f) => {
+      await inBatches(files, 6, async (file) => {
         try {
-          buffers[f] = await withRetry(async () => {
-            const res = await fetch(AUDIO_ROOT + f);
+          buffers[file] = await withRetry(async () => {
+            const res = await fetch(AUDIO_ROOT + file, { priority });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return decoder.decodeAudioData(await res.arrayBuffer());
           });
         } catch (err) {
-          Log.warn("audio", `sound ${AUDIO_ROOT + f} did not load, it stays silent (${String(err)})`);
-          buffers[f] = decoder.createBuffer(1, Math.max(1, Math.round(decoder.sampleRate * 0.05)), decoder.sampleRate);
+          Log.warn("audio", `sound ${AUDIO_ROOT + file} did not load, it stays silent (${String(err)})`);
+          buffers[file] = decoder.createBuffer(1, Math.round(decoder.sampleRate * 0.05), decoder.sampleRate);
         }
         progress(++done / files.length);
       });
@@ -66,10 +70,40 @@ export function preloadSounds(progress: (v: number) => void = () => {}): Promise
     }
     return buffers;
   })();
-  decoded = work;
-  work.catch(() => { if (decoded === work) decoded = null; }); // a failed load is tried again by the next world
+  decoded.set(key, work);
+  void work.catch(() => decoded.delete(key));
   return work;
 }
+
+function loadMusic(track: string) {
+  return loadSounds(`music:${track}`, Object.values(MUSIC.tracks[track].stems), undefined, track === TITLE_TRACK ? "high" : "auto");
+}
+
+function loadIntro() {
+  return loadSounds("title-intro", eventFiles(introEvents), undefined, "high");
+}
+
+function loadMenuCues() {
+  return loadSounds("menu-voices", menuFiles);
+}
+
+function preloadTitleAudio() {
+  return Promise.all([loadIntro(), loadMusic(TITLE_TRACK)]);
+}
+
+/** Start title audio first. Arena music is fetched when its world loads. */
+export async function preloadSounds(progress: (v: number) => void = () => {}): Promise<Record<string, AudioBuffer>> {
+  const [intro] = await preloadTitleAudio();
+  const [menu, match] = await Promise.all([loadMenuCues(), loadSounds("match-sounds", matchFiles, (v) => progress(v * 0.95))]);
+  progress(1);
+  return { ...intro, ...menu, ...match };
+}
+
+function trackForLevel(level: string): string {
+  const track = level.replace(/-party$/, "");
+  return Object.hasOwn(MUSIC.tracks, track) ? track : TITLE_TRACK;
+}
+
 /** A sound's caption ("[BOOM]") shows at most this often (s): a Gatling burst would flood the bar otherwise. */
 const CAPTION_EVERY = 1.2;
 /** Seconds the match sound takes to fade in when audio starts (playtest 2026-11-30: gunfire stepped on the welcome). */
@@ -80,6 +114,10 @@ export class YeetSound {
   private player: AudioPlayer | null = null;
   private music: MusicPlayer | null = null;
   private musicStarted = false;
+  private musicWanted = false;
+  private musicAudible = true;
+  private track = TITLE_TRACK;
+  private musicGate: GainNode | null = null;
   private healthWarningIn = 0;
   private buffers: Record<string, AudioBuffer> = {};
   /** When the match sound started fading in (performance.now ms); see FADE_IN. */
@@ -93,8 +131,32 @@ export class YeetSound {
   /** When each event last showed its caption (performance.now ms). */
   private readonly captionAt = new Map<string, number>();
 
-  /** Fetches and decodes every sound file; progress(0..1) feeds the loading screen. */
-  async load(progress: (v: number) => void = () => {}): Promise<void> {
+  /** Load shared effects and the selected arena cue. */
+  async load(progress: (v: number) => void = () => {}, level = ""): Promise<void> {
+    const ready = preloadSounds(progress);
+    this.track = trackForLevel(level);
+    this.musicWanted = true;
+    const soundtrack = preloadTitleAudio().then(() => loadMusic(this.track));
+    await this.loadPlayer(EVENTS.events, ready, soundtrack);
+  }
+
+  async loadMenu(title: boolean): Promise<void> {
+    if (title) {
+      const intro = loadIntro();
+      const theme = loadMusic(TITLE_TRACK);
+      await this.loadPlayer(introEvents, intro, theme, false);
+    } else {
+      const cues = preloadTitleAudio().then(loadMenuCues);
+      await this.loadPlayer(menuEvents, cues);
+    }
+  }
+
+  private async loadPlayer(
+    events: EventsFile["events"],
+    ready: Promise<Record<string, AudioBuffer>>,
+    soundtrack?: Promise<Record<string, AudioBuffer>>,
+    waitForMusic = true,
+  ): Promise<void> {
     try {
       // the lowest output delay the browser allows (gunshots must land with the muzzle flash, playtest 4)
       this.ctx = new AudioContext({ latencyHint: 0 });
@@ -103,38 +165,66 @@ export class YeetSound {
       return;
     }
     const ctx = this.ctx;
-    const buffers = await preloadSounds(progress);
+    const buffers = await ready;
     if (this.ctx !== ctx) return; // disposed while loading
     this.buffers = buffers;
     // a context made after a click can start already running (the title's drop-in): resume() never runs then,
     // so the fade starts here too (playtest 2026-11-30: gunfire right after the title click)
     this.fadeFrom = performance.now();
-    this.player = new AudioPlayer(ctx, EVENTS, buffers);
-    this.music = new MusicPlayer(ctx, { ...MUSIC, sample_rate: ctx.sampleRate }, buffers, this.player.bus("music"));
-    Log.info("audio", `${Object.keys(buffers).length} sound files loaded, ${Object.keys(EVENTS.events).length} events`);
+    this.player = new AudioPlayer(ctx, { ...EVENTS, events }, buffers);
+    this.update(shell.settings.audio);
+    if (soundtrack) {
+      const setup = soundtrack.then((musicBuffers) => {
+        if (this.ctx !== ctx || !this.player) return;
+        const track = MUSIC.tracks[this.track];
+        const buffer = musicBuffers[Object.values(track.stems)[0]];
+        // The approved MP3s are single mixed loops. Use the gapless decoded duration
+        // for the grid so Web Audio wraps at the edited seam, even after resampling.
+        const bpm = track.bars * (track.beats_per_bar ?? 4) * 60 / buffer.duration;
+        this.musicGate = ctx.createGain();
+        this.musicGate.gain.value = this.musicAudible ? 1 : 0;
+        this.musicGate.connect(this.player.bus("music"));
+        this.music = new MusicPlayer(ctx, {
+          ...MUSIC, sample_rate: ctx.sampleRate,
+          tracks: { [this.track]: { ...track, bpm } },
+        }, musicBuffers, this.musicGate);
+        if (this.musicWanted && ctx.state === "running") this.startMusic();
+      });
+      if (waitForMusic) await setup;
+      else void setup.catch((err) => Log.warn("audio", `title music did not load: ${String(err)}`));
+    }
+    Log.info("audio", `${Object.keys(buffers).length} sound files loaded, ${Object.keys(events).length} events`);
   }
 
   /** Call from a click or key press: browsers only start audio after one. */
-  resume(music = true): void {
+  async resume(music = true): Promise<void> {
+    if (music) this.musicWanted = true;
     if (this.ctx?.state === "running") {
-      if (music) this.startMusic();
+      if (this.musicWanted) this.startMusic();
     } else if (this.ctx) {
       const ctx = this.ctx;
-      void ctx.resume().then(() => {
-        if (music) this.startMusic();
+      await ctx.resume().then(() => {
+        if (this.ctx !== ctx) return;
+        if (this.musicWanted) this.startMusic();
         this.fadeFrom = performance.now(); // fade the match in, so it does not step on the announcer's welcome
         const out = (ctx as AudioContext & { outputLatency?: number }).outputLatency ?? 0;
         Log.info("audio", `latency: base ${(ctx.baseLatency * 1000).toFixed(1)} ms, output ${(out * 1000).toFixed(1)} ms`);
-      });
+      }).catch((err) => Log.warn("audio", `audio resume failed: ${String(err)}`));
     }
+  }
+
+  setMusicAudible(audible: boolean): void {
+    if (this.musicAudible === audible) return;
+    this.musicAudible = audible;
+    if (this.musicGate) this.musicGate.gain.value = audible ? 1 : 0;
   }
 
   /** The match music, once (it loops on its own). */
   private startMusic(): void {
-    if (this.musicStarted || !this.music || !MUSIC.start) return;
+    if (this.musicStarted || !this.music) return;
     this.musicStarted = true;
-    this.music.start(MUSIC.start);
-    Log.info("audio", `music: ${MUSIC.start}`);
+    this.music.start(this.track);
+    Log.info("audio", `music: ${this.track}`);
   }
 
   /** offsetDb: extra gain (e.g. falloffDb(distance) for a sound far from the listener); -Infinity skips it. */
@@ -188,5 +278,7 @@ export class YeetSound {
     void this.ctx?.close();
     this.ctx = null;
     this.player = null;
+    this.music = null;
+    this.musicGate = null;
   }
 }

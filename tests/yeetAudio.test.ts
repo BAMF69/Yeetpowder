@@ -3,7 +3,7 @@
 // Purpose : The sound wiring cannot drift: every audio event the play world plays is in data/audio_events.json,
 //           every file an event names exists under public/assets/audio, and the kit's audio director accepts the file.
 //           Also: non-UI sounds carry captions, announcer lines are written and the dialogue build is current, and
-//           the music loop is exactly its bars long.
+//           the configured music loops are present as browser audio assets.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { existsSync, readFileSync } from "node:fs";
@@ -87,19 +87,13 @@ describe("captions, announcer and music", () => {
     expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
   });
 
-  it("the music loop is exactly its bars long", () => {
-    const t = music.tracks.theme;
-    const wav = readFileSync(`public/assets/audio/${t.stems.band}`);
-    const rate = wav.readUInt32LE(24);
-    let off = 12;
-    let frames = 0;
-    while (off < wav.length - 8) {
-      const id = wav.toString("ascii", off, off + 4);
-      const size = wav.readUInt32LE(off + 4);
-      if (id === "data") frames = size / 2; // 16-bit mono
-      off += 8 + size + (size % 2);
+  it("ships an MP3 loop for the title and each arena", () => {
+    expect(Object.keys(music.tracks)).toEqual(["theme", "island", "coliseum", "industrial", "junkyard"]);
+    for (const { stems, bars, bpm } of Object.values(music.tracks)) {
+      expect(stems.band).toMatch(/\.mp3$/);
+      expect(existsSync(`public/assets/audio/${stems.band}`), stems.band).toBe(true);
+      expect(bars).toBe(32);
+      expect(bpm).toBeGreaterThan(0);
     }
-    expect(rate).toBe(music.sample_rate);
-    expect(Math.abs(frames - (t.bars * 4 * 60 * rate) / t.bpm)).toBeLessThan(2);
   });
 });

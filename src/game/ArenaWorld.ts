@@ -231,7 +231,7 @@ export class ArenaWorld implements World {
 
   async load(progress: (v: number) => void): Promise<void> {
     await this.scenery.load(shell.params.has("noart"));
-    await Promise.all([loadTerrainTextures(), loadVinishVfx(), this.sound.load(progress), loadMeshyArt(() => {}, shell.params.has("noart"), shell.params.get("art-preview"))]);
+    await Promise.all([loadTerrainTextures(), loadVinishVfx(), this.sound.load(progress, this.sim.level.id), loadMeshyArt(() => {}, shell.params.has("noart"), shell.params.get("art-preview"))]);
     const skin = operativeArt(); if (skin) for (const op of this.actors) op.useSkin(skin);
     this.pickups.rebuildModels();
     for (const view of this.views) { for (const id of ART_WEAPONS) view.gun.rebuildGun(id); view.gun.rebuildHealthPack(); }

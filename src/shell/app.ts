@@ -176,6 +176,7 @@ export class Shell {
   touchSettings: (() => void) | null = null;
   /** The front-end announcer (src/game/yeet/menuVoice.ts, set by main.ts): "title_card", "menu_play", "loading". */
   voice: (cue: string) => void = () => {};
+  updateMenuAudio: () => void = () => {};
   /**
    * The landing page's warm start (src/game/warmStart.ts, set by main.ts: the shell imports no three): loads and
    * watches a Quick Play match behind the title; the title's first press drops in. Null: the title opens the menu.
@@ -304,6 +305,7 @@ export class Shell {
     this.input.poll();
     this.platform.update();
     this.subtitles.update(dt);
+    this.updateMenuAudio();
     this.top?.tick?.(dt);
     if (t - this.lastFlush > LOG_FLUSH_MS) {
       this.log.flush();

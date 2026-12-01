@@ -481,7 +481,7 @@ export class YeetWorld implements World {
     progress(0.02);
     await this.scenery.load(shell.params.has("noart"));
     progress(0.15);
-    await Promise.all([this.sound.load((v) => progress(0.15 + v * 0.55)), loadVinishVfx(), loadTerrainTextures()]);
+    await Promise.all([this.sound.load((v) => progress(0.15 + v * 0.55), this.sim.level.id), loadVinishVfx(), loadTerrainTextures()]);
     progress(0.75);
     if (!stream) await loadArt();
     if (stream) void loadArt().then(() => { if (!this.disposed) this.applyArt(); }).catch((err) => Log.warn("art", `weapon art failed, code-built guns stay (${String(err)})`));
