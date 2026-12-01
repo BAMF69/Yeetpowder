@@ -246,6 +246,18 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
       pr.append(glyph(shell.i18n, glyphName(set, promptBinding(shell.settings.input.bindings, action, set))), tl(shell.i18n, `action.${action}`, ""));
       hud.append(pr);
     }
+    // a PC has no touch bar: this chip is its way into fullscreen during play (hidden on touch with the bar itself)
+    if (key === "main" && document.fullscreenEnabled) {
+      const fs = el("button", "hud-fs") as HTMLButtonElement;
+      fs.type = "button";
+      const label = () => shell.i18n.t(document.fullscreenElement ? "hud.fullscreen_exit" : "hud.fullscreen");
+      fs.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z"/></svg>`;
+      fs.title = label();
+      fs.setAttribute("aria-label", label());
+      fs.addEventListener("click", (e) => { e.stopPropagation(); shell.toggleFullscreen(); });
+      fs.addEventListener("pointerenter", () => { fs.title = label(); fs.setAttribute("aria-label", label()); }); // no document listener to leak per rerender
+      hud.append(fs);
+    }
     root.append(hud);
   }, {
     gameplay: true,
@@ -272,6 +284,7 @@ export function pause(shell: Shell): Screen {
       m.add(buttonItem(shell.i18n, "pause.help", () => shell.push(helpScreen(shell)))).el, // #167
       m.add(buttonItem(shell.i18n, "pause.history", () => shell.push(historyScreen(shell)))).el,
       m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el,
+      ...(document.fullscreenEnabled ? [m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el] : []),
       m.add(buttonItem(shell.i18n, "pause.quit", () => shell.quitToTitle())).el,
     );
     p.append(list);

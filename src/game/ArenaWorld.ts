@@ -56,7 +56,7 @@ import { renderBudget, splitScale } from "../core/quality";
 import { HUD_TUNING, hitBearing } from "./yeet/hudLayout";
 import { localProfile, saveProfile } from "./playerProfile";
 import { CouchRespawnBadge, RespawnScreen, readAuto, writeAuto, type ScoreRow } from "./respawnScreen";
-import { ArenaOverlay } from "./arenaOverlay";
+import { ArenaOverlay, BAR_ICONS } from "./arenaOverlay";
 import { pickVariant } from "../core/announcerCues";
 import { replaySoundNames } from "./yeet/replaySounds";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
@@ -561,7 +561,8 @@ export class ArenaWorld implements World {
   }
 
   private showBar(): void {
-    const button = (text: string, action: () => void) => ({ text, action: () => { this.sound.resume(); shell.resumeGame(); action(); } });
+    const button = (text: string, action: () => void, icon?: string, on?: boolean) =>
+      ({ text, icon, on, action: () => { this.sound.resume(); shell.resumeGame(); action(); } });
     if (this.finished) {
       const w = this.match.winners;
       const rows = this.sim.kos.flatMap((score, i) => this.active[i] || this.room?.present[i] || this.session?.latest?.present[i] ? [`${this.profile(i).name} · ${score} KOs`] : []);
@@ -571,9 +572,11 @@ export class ArenaWorld implements World {
       buttons.push(button("Back to menu", () => shell.quitToTitle()));
       this.overlay.bar(`Match complete · ${w.length === 1 ? `${this.profile(w[0]).name} wins` : "Draw"}`, rows, buttons);
     } else if (this.session) {
-      this.overlay.bar(`Spectating ${this.session.code} · ${this.overview ? "Arena overview" : this.profile(this.target).name}`, [], [
-        button("Next player", () => this.cycle(1)), button("Previous player", () => this.cycle(-1)),
-        button("Arena overview", () => { this.overview = true; this.showBar(); }), button("Back to menu", () => shell.quitToTitle())]);
+      // compact (2026-12-01): one row, the watched player's name and icon chips; the arrow keys also cycle
+      this.overlay.bar(this.overview ? "Arena overview" : this.profile(this.target).name, [], [
+        button("Previous player", () => this.cycle(-1), BAR_ICONS.prev), button("Next player", () => this.cycle(1), BAR_ICONS.next),
+        button("Arena overview", () => { this.overview = true; this.showBar(); }, BAR_ICONS.overview, this.overview),
+        button("Back to menu", () => shell.quitToTitle(), BAR_ICONS.exit)], `Watching ${this.session.code} ·`);
     } else this.overlay.bar(this.barLine());
   }
 

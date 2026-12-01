@@ -42,7 +42,7 @@ export const HUD_TUNING = {
   feedMax: 4,
   feedMaxTouch: 3,
   /** Split-screen HUD scale (ArenaWorld) by view count: one view fills a TV seen from the couch, four share it. */
-  split: { one: 1.15, two: 0.8, four: 0.85 },
+  split: { one: 1.15, two: 0.7, four: 0.62 }, // compact in split (2026-12-01): the plates filled a quarter view
   /** A finger that moves more than this many px on the weapon strip is scrolling, not tapping. */
   stripTapSlop: 8,
 };

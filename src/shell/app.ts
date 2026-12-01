@@ -491,6 +491,17 @@ export class Shell {
     }
   }
 
+  /**
+   * The fullscreen chip and the pause menu's Fullscreen item (2026-12-01: there was no way in on a PC during play):
+   * flips display.mode between windowed and fullscreen and applies it from this click. Not saved: a browser only
+   * enters fullscreen from a click, so a saved "fullscreen" could not come back by itself on the next visit anyway.
+   */
+  toggleFullscreen(): void {
+    const on = !!document.fullscreenElement;
+    this.settings.display.mode = on ? "windowed" : "fullscreen";
+    this.applyDisplayMode();
+  }
+
   /** Writes settings.json atomically; logs SETTINGS_WRITTEN <name> (smoke maps it to a file path). */
   saveSettings(): boolean {
     try {
