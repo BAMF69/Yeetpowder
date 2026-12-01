@@ -12,7 +12,7 @@
   {"id": "announcer.knockout", "speaker": "announcer", "text": "Knockout!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_knockout.wav"},
   {"id": "announcer.got_ko_a", "speaker": "announcer", "text": "Wipeout!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_got_ko_a.wav"},
   {"id": "announcer.gatling_copter", "speaker": "announcer", "text": "GATLING COPTER!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 8, "audio": "vo/announcer_gatling_copter.wav"},
-  {"id": "announcer.overyeated", "speaker": "announcer", "text": "Over-YEETED!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_overyeated.wav"},
+  {"id": "announcer.overyeated", "speaker": "announcer", "text": "Over-YEATED!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_overyeated.wav"},
   {"id": "announcer.welcome", "speaker": "announcer", "text": "Welcome to YEETPOWDER!", "kind": "line", "priority": 30, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_welcome.wav"},
   {"id": "announcer.title_alt", "speaker": "announcer", "text": "Yeet-POWDER!", "kind": "line", "priority": 30, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_title_alt.wav"},
   {"id": "announcer.menu_play_a", "speaker": "announcer", "text": "Let's go!", "kind": "line", "priority": 30, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_menu_play_a.wav"},

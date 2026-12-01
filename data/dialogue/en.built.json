@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "58a4123fa6c58c2c4cff03d5ef4a3ec4a4791a05c270685cb3038b4f3fa34b5f",
+ "source_sha256": "84f1a3cb7a032da12985c07468ccffa38692fd8bcfcd2843ebbca3110db9fa45",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -551,7 +551,7 @@
    "speaker": "announcer",
    "name": "Announcer",
    "color": "#FF3FA4",
-   "text": "Over-YEETED!",
+   "text": "Over-YEATED!",
    "kind": "line",
    "priority": 50,
    "interrupt": "lower",
@@ -613,7 +613,7 @@
      "start": 0.038,
      "end": 1.818,
      "lines": [
-      "Over-YEETED!"
+      "Over-YEATED!"
      ]
     }
    ],
