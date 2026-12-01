@@ -30,11 +30,13 @@ let host;
 try {
   if (!process.argv.includes('--quick-only')) {
   await page.goto(`${base}?data-dir=couch-qa&couch&noart`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  // the icon menus: Couch hub -> 2 players -> setup (bots off) -> GO
+  // the icon menus: Couch hub -> 2 players -> setup (bots 0) -> GO
   const item = (id) => page.locator(`.screen:not(.hidden) [data-item="${id}"]`).last();
   await item('couch-2').click();
-  await item('botfill').click();
-  assert.equal(await item('botfill').getAttribute('aria-pressed'), 'false');
+  // couch setup has a Bots count stepper (it was a bot-fill switch before the TV couch work, ADR 0010): step it to 0
+  const botCount = () => item('bots').locator('.mk-num').innerText();
+  for (let n = 0; n < 10 && (await botCount()) !== '0'; n++) await item('bots').locator('[data-dir="left"]').click();
+  assert.equal(await botCount(), '0', 'couch setup: bots should step down to 0');
   await item('go').click();
   await page.locator('[data-screen="loading"]').waitFor({ state: 'detached' });
   await page.locator('[data-player="2"]').waitFor();
