@@ -86,13 +86,21 @@ try {
   await page.getByRole('button', { name: 'Skip replay', exact: true }).waitFor();
   await page.getByText('Elaina WINS', { exact: true }).waitFor();
   assert(await page.locator('.yeet-result-flames').isVisible());
+  await world(`
+    const title = document.querySelector('.yeet-winner-stamp');
+    const observer = new MutationObserver(() => {
+      if (!title.textContent.startsWith('Yeet of the match')) return;
+      window.replayTransitionTime = w.cinema.introTime;
+      observer.disconnect();
+    });
+    observer.observe(title, { childList: true });
+  `);
   const introTime = await world('return w.sim.time;');
   await page.waitForTimeout(500); assert.equal(await world('return w.sim.time;'), introTime);
   await page.screenshot({ path: 'captures/progress/winner-introduction.png' });
-  await until('return w.cinema.introTime >= 4.5;');
-  assert(await page.getByText('Elaina WINS', { exact: true }).isVisible());
   await page.getByText(/Yeet of the match · Elaina/).waitFor();
-  assert(await world('return w.cinema.introTime >= 5;'));
+  const transition = await page.evaluate(() => window.replayTransitionTime);
+  assert(transition >= 5 && transition < 5.25);
   assert.deepEqual(await page.evaluate(() => window.replayAnnouncements), ['You won!', 'Yeet of the match!']);
   await page.screenshot({ path: 'captures/progress/kill-qualified-highlight.png' });
   await page.getByRole('button', { name: 'Skip replay', exact: true }).click();
