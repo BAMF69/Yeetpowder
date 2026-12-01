@@ -80,7 +80,12 @@ try {
   }
   await page.goto(`${base}?data-dir=couch-qa&quick&offline&noart`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.locator('[data-screen="loading"]').waitFor({ state: 'detached' });
-  await page.locator('.yd-panel h2').waitFor();
+  // in play the room card is one chip ("Offline" or the code) since the 2026-11-29 phone playtest; its heading only
+  // shows once the chip is opened, so wait for the chip, then check the card still opens with the offline room's line
+  await page.locator('.yd .yd-chip', { hasText: 'Offline' }).waitFor();
+  await page.locator('.yd .yd-chip').click();
+  await page.locator('.yd-panel h2', { hasText: /Offline · 1 player \+ \d+ bots/ }).waitFor();
+  await page.locator('.yd .yd-chip').click(); // close it again: the replay and results below own the screen
   await ready();
   await world('const r=world.partySession.transport.room; r.restart(0); r.options.scoreLimit=100; r.sim.players[0].hp=10000; r.sim.players[0].vel={x:0,y:90,z:0}; return true;');
   await page.waitForTimeout(300);
@@ -103,7 +108,8 @@ try {
   assert.equal(await world('return world.session.slot;'), -1);
   assert.equal(await world('return world.session.latest.present.filter(Boolean).length;'), 1);
   await page.getByRole('button', { name: 'Next player', exact: true }).click();
-  assert.match(await page.locator('body').innerText(), /Spectating .*Player 2/);
+  // the compact spectator bar (2026-12-01): "Watching <code> · <player>"
+  await page.locator('.ya-bar .ya-title', { hasText: /Watching .*· *Player 2/ }).waitFor();
   await page.getByRole('button', { name: 'Arena overview', exact: true }).click();
   await page.screenshot({ path: 'captures/progress/coliseum-spectator.png' });
   assert.deepEqual(errors, []);
