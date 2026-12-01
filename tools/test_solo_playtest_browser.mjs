@@ -11,6 +11,8 @@ const page = await browser.newPage({ viewport: process.argv.includes('--legacy-o
 page.setDefaultTimeout(120000);
 const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
 await page.addInitScript(() => {
+  window.replayAnnouncements = [];
+  speechSynthesis.speak = (line) => window.replayAnnouncements.push(line.text);
   localStorage.setItem('solo-report/settings.json', JSON.stringify({ version: 1, display: { frame_cap: 30 }, telemetry: { consent: 'no' } }));
   localStorage.setItem('yeetpowder.playerProfile', JSON.stringify({name:'Elaina',operator:'mint'}));
 });
@@ -82,11 +84,15 @@ try {
   await page.waitForTimeout(250);
   await world('const r=w.partySession.transport.room, ev=[]; r.sim.cur=0; r.sim.hitTarget(1001,{x:0,y:0,z:-1},1000,4,r.sim.players[1].pos,ev); r.recorder.record(r.sim.time,r.sim.players,r.active,ev); r.sim.kos[0]=5; return true;');
   await page.getByRole('button', { name: 'Skip replay', exact: true }).waitFor();
-  assert.match(await page.locator('body').innerText(), /Elaina · 5 KOs/);
+  await page.getByText('Elaina WINS', { exact: true }).waitFor();
   const introTime = await world('return w.sim.time;');
   await page.waitForTimeout(500); assert.equal(await world('return w.sim.time;'), introTime);
   await page.screenshot({ path: 'captures/progress/winner-introduction.png' });
+  await until('return w.cinema.introTime >= 4.5;');
+  assert(await page.getByText('Elaina WINS', { exact: true }).isVisible());
   await page.getByText(/Yeet of the match · Elaina/).waitFor();
+  assert(await world('return w.cinema.introTime >= 5;'));
+  assert.deepEqual(await page.evaluate(() => window.replayAnnouncements), ['You won!', 'Yeet of the match!']);
   await page.screenshot({ path: 'captures/progress/kill-qualified-highlight.png' });
   await page.getByRole('button', { name: 'Skip replay', exact: true }).click();
   assert.match(await page.locator('.yd-panel').innerText(), /Next match on a new map in \d+s/);
@@ -101,7 +107,7 @@ try {
   assert.equal(await world('return w.partySession.transport.room.snapshot(false).replay;'), null);
   await world('w.partySession.transport.room.tick += 3600; return true;');
   await until('return w.partySession?.round === 3;'); await ready();
-  console.log('QUICK_ROTATION_REPLAY_OK: kill-qualified clip, frozen two-second winner introduction, name/score, new-map button, automatic countdown, retained profile, no-kill replay rejection');
+  console.log('QUICK_ROTATION_REPLAY_OK: kill-qualified clip, frozen five-second winner introduction and announcements, new-map button, automatic countdown, retained profile, no-kill replay rejection');
   }
   assert.deepEqual(errors, []);
   console.log('SOLO_PLAYTEST_BROWSER_OK');

@@ -133,6 +133,7 @@ export class Viewmodel {
   private readonly sleeveR: THREE.Mesh;
   private readonly gloveR: THREE.Group;
   private readonly pistolGlove: THREE.Group;
+  private equipment: THREE.Object3D | null = null;
   private readonly hand = new THREE.Vector3(); // the right hand, relative to the shoulder pivot
   private readonly dir = new THREE.Vector3();
   private readonly armL = new THREE.Group(); // at the left shoulder, aimed at the foregrip
@@ -238,10 +239,10 @@ export class Viewmodel {
     this.guns.get(this.current)!.group.visible = false;
     this.guns.get("pistol")!.group.visible = false;
     this.current = id;
-    this.pistolGlove.visible = id === "pistol" && hasWeaponArt(id);
+    this.pistolGlove.visible = !this.equipment && id === "pistol" && hasWeaponArt(id);
     this.gloveR.visible = !this.pistolGlove.visible;
     const g = this.guns.get(id)!;
-    g.group.visible = true;
+    g.group.visible = !this.equipment;
     const firing = id === "shield" ? this.guns.get("pistol")! : g;
     this.flash.position.copy(firing.muzzle).sub(firing.grip).multiplyScalar(firing.scale);
     const tilt = HOLD[id]?.tilt;
@@ -254,6 +255,13 @@ export class Viewmodel {
   rebuildHealthPack(): void {
     this.medkit.removeFromParent(); this.medkit = buildHealthPack(this.bank);
     this.medkit.position.set(0, -0.24, -0.55); this.medkit.visible = false; this.root.add(this.medkit);
+  }
+
+  setEquipment(model: THREE.Object3D | null): void {
+    this.equipment?.removeFromParent();
+    this.equipment = model;
+    if (model) this.mount.add(model);
+    this.show(this.current);
   }
 
   /** A shot of weapon: the general kick plus that gun's pose (smaller when aimed). trauma ~0..1. */
@@ -279,7 +287,7 @@ export class Viewmodel {
   /** The grenade has left the hand and the next is not up yet: the hand shows empty (grenades only). */
   setEmpty(on: boolean): void {
     const g = this.guns.get(this.current);
-    if (g) g.group.visible = !(on && this.current === "grenade" && this.throwT > THROW.wind);
+    if (g) g.group.visible = !this.equipment && !(on && this.current === "grenade" && this.throwT > THROW.wind);
   }
 
   /** The arm's extra turn for a grenade throw this frame: up overhead, through, back. */
@@ -402,7 +410,7 @@ export class Viewmodel {
 
     // left hand: on the foregrip, flung loose by the Boomstick; hidden for the one-handed pistol
     const g = this.guns.get(this.current === "shield" ? "pistol" : this.current)!;
-    const twoHanded = g.fore !== null;
+    const twoHanded = !this.equipment && g.fore !== null;
     this.armL.visible = this.gloveL.visible = (twoHanded || fling > 0.05) && !this.scoped;
     if (this.armL.visible) {
       this.root.updateMatrixWorld(true);

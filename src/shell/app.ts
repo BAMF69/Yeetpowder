@@ -526,8 +526,15 @@ export class Shell {
     if (this.platform.overlay(active, this.topId) === "pause") this.pauseGame();
   }
 
+  restoreGameFullscreen(): void {
+    if (this.settings.display.mode === "windowed" || !navigator.userActivation?.isActive ||
+        matchMedia("(display-mode: fullscreen)").matches) return;
+    this.applyDisplayMode();
+  }
+
   resumeGame(): void {
     if (!this.scene || !this.host) return;
+    this.restoreGameFullscreen();
     if (this.topId === "pause") this.back();
     this.host.resume(this.scene);
     this.input.clearPresses();

@@ -189,7 +189,7 @@ export const TUNING = {
     shotgun: {
       name: "Boomstick", auto: false, cooldown: 0.75, recoil: 30, airRecoil: 1, airTwist: 1, airLiftCap: 999, mag: 2, reload: 1.4,
       twist: 3, aimedTwist: 0.15, hop: 0, damage: 9, pellets: 9,
-      spread: 0.15, knockback: 2.2, range: 30, trauma: 0.5,
+      spread: 0.065, knockback: 2.2, range: 55, trauma: 0.5,
     },
     sniper: {
       name: "Spin Doctor", auto: false, cooldown: 1.1, recoil: 16, airRecoil: 2, airTwist: 2, airLiftCap: SNIPER_AIR_LIFT, mag: 5, reload: 1.8,
@@ -197,7 +197,7 @@ export const TUNING = {
       spread: 0, knockback: 16, range: 200, trauma: 0.55,
     },
     copter: {
-      name: "Gatling Copter", auto: true, cooldown: 0.06, recoil: 0, airRecoil: 1, airTwist: 1, airLiftCap: 999, mag: 200, reload: 3, twist: 0, aimedTwist: 0, hop: 0, damage: 5,
+      name: "Gatling Copter", auto: true, cooldown: 0.06, recoil: 0, airRecoil: 1, airTwist: 1, airLiftCap: 999, mag: 200, reload: 3, twist: 0, aimedTwist: 0, hop: 0, damage: 7.5,
       pellets: 1, spread: 0.03, knockback: 1.2, range: 60, trauma: 0.06,
     },
     // ---- gunblades (vertical slice): Fire is the gun, F is the slash (see `reaper` and `sakura` below) ----

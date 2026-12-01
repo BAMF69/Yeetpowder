@@ -83,6 +83,16 @@ const WEAPONS: Partial<Record<WeaponId, WeaponArt>> = {
 let operative: THREE.Object3D | null = null;
 let rocketPreview: THREE.Object3D | null = null;
 let grenadePreview: (() => WeaponModel) | null = null;
+let shieldPreview: THREE.Object3D | null = null;
+let healthPackPreview: THREE.Object3D | null = null;
+
+export function healthPackPreviewArt(): THREE.Object3D | null {
+  return healthPackPreview?.clone() ?? null;
+}
+
+export function shieldPreviewArt(): THREE.Object3D | null {
+  return shieldPreview?.clone() ?? null;
+}
 
 export function rocketPreviewArt(): THREE.Object3D | null {
   return rocketPreview?.clone() ?? null;
@@ -196,6 +206,20 @@ export async function loadMeshyArt(progress: (v: number) => void = () => {}, ski
         rocketPreview.scale.setScalar(0.5);
       } catch (err) {
         Log.warn("art", `AT-2X rocket did not load, the code-built one stays (${String(err)})`);
+      }
+    });
+    jobs.push(async () => {
+      try {
+        shieldPreview = (await loader.loadAsync(PREVIEW_ROOT + "ballistic-shield.glb")).scene;
+      } catch (err) {
+        Log.warn("art", `Ballistic shield preview did not load (${String(err)})`);
+      }
+    });
+    jobs.push(async () => {
+      try {
+        healthPackPreview = (await loader.loadAsync("assets_src/additional-art/health-pack.glb")).scene;
+      } catch (err) {
+        Log.warn("art", `Health pack preview did not load (${String(err)})`);
       }
     });
   }

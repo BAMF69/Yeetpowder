@@ -1,3 +1,15 @@
+@keyframes yeet-winner-stamp {
+  from { transform: rotate(-7deg) scale(1.4); opacity: 0; }
+  to { transform: rotate(-3deg) scale(1); opacity: 1; }
+}
+
+.yeet-winner-stamp {
+  animation: yeet-winner-stamp 0.25s ease-out both;
+  color: #ffd84a;
+  font-size: clamp(24px, 6vw, 64px);
+  text-transform: uppercase;
+}
+
 /* ---------------------------------------------------------------------------
    shell.css
    Purpose : The built-in look of the front end (title, menus, settings, pause, subtitles, toasts).

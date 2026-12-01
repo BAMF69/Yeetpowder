@@ -35,6 +35,7 @@ export class YeetSound {
   private player: AudioPlayer | null = null;
   private music: MusicPlayer | null = null;
   private musicStarted = false;
+  private healthWarningIn = 0;
   /** When each event last showed its caption (performance.now ms). */
   private readonly captionAt = new Map<string, number>();
 
@@ -97,6 +98,17 @@ export class YeetSound {
   /** True if the events file has this sound (voice lines exist only once they are recorded or generated). */
   has(name: string): boolean {
     return name in EVENTS.events;
+  }
+
+  warnLowHealth(dt: number, low: boolean): void {
+    if (!low) {
+      this.healthWarningIn = 0;
+      return;
+    }
+    this.healthWarningIn -= dt;
+    if (this.healthWarningIn > 0) return;
+    this.play("low_health");
+    this.healthWarningIn = 1.25;
   }
 
   update(sliders: AudioSliders): void {

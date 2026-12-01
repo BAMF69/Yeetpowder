@@ -75,6 +75,9 @@ SOUNDS = {
     # you get hit
     "ouch": ({"wave": "saw", "freq": 300, "slide": -2.2, "sustain": 0.03, "decay": 0.16, "punch": 0.6,
               "lowpass": 2500, "volume": 0.45}, [1.0, 0.92]),
+    # low health: a short, steady warning beep
+    "low_health": ({"wave": "triangle", "freq": 940, "attack": 0.006, "sustain": 0.09, "decay": 0.06,
+                    "volume": 0.35}, [1.0]),
     # you are knocked out: a long falling whistle
     "ko": ({"wave": "sine", "freq": 900, "slide": -1.4, "vibrato_depth": 0.6, "vibrato_rate": 8,
             "sustain": 0.7, "decay": 0.25, "volume": 0.42}, [1.0]),

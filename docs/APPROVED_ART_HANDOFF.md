@@ -18,7 +18,9 @@ Use this prompt to start the integration task:
 
 ### Local integration preview
 
-Run the Vite development server and open `?play&art-preview=approved` to try the Glock-17, the selected existing shotgun, Rustbound Sniper Rifle, Minigun, AT-2X launcher and rocket, and the supplied grenade held and in flight. The preview defaults to Sandbox with passive dummies. Add `&showcase` to inspect the Tactical operator, now the default third-person body. The first-person arms, gloves, and legs use their own geometry.
+Run the Vite development server and open `?play&art-preview=approved` to try the Glock-17, the selected existing shotgun, Rustbound Sniper Rifle, Minigun, AT-2X launcher and rocket, and the supplied grenade held and in flight. The preview defaults to Sandbox with passive dummies. Press **0** for Shield and **−** for Health Pack. The equipment slots preview held art and do not yet block damage or restore health. Add `&showcase` to inspect the Tactical operator, now the default third-person body. The first-person arms, gloves, and legs use their own geometry.
+
+Add `&level=industrial`, `&level=junkyard`, or `&level=island` to see scenery in the existing maps with passive dummies. Visual replacements use the original collision boxes, and added accent props are decorative. Vinish models use their original materials. Preview instances are resized and positioned, and the Shipping Container was remeshed from the Vinish original. [Vinish catalog](https://vinish.dev/free-3d-models) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 Add `&grip-editor` to open the third-person calibration view. Under **Adjust**, choose a hand, the gun, either foot, the torso, or the head. Use the slider or type an exact value next to it. Hand offsets use weapon-space metres, gun offsets use operator torso-space metres, and rotations use degrees. Drag the scene to orbit and use **Camera distance** to see the full stance. The editor saves ready and aimed adjustments separately per weapon in the browser. **Export grips** downloads both poses as version 4 JSON for integration and review.
 

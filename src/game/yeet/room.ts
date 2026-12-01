@@ -107,7 +107,9 @@ function worldUVs(geo: THREE.BufferGeometry, center: THREE.Vector3, tile: number
   uv.needsUpdate = true;
 }
 
-export function buildRoom(arena: Arena, opts: { cutaway?: boolean } = {}): { group: THREE.Group; dispose(): void } {
+export function buildRoom(arena: Arena, opts: { cutaway?: boolean; replaceBoxes?: boolean } = {}): {
+  group: THREE.Group; hideBox(box: Box): void; dispose(): void;
+} {
   const group = new THREE.Group();
   const geos: THREE.BufferGeometry[] = [];
   const mats = new Map<string, THREE.Material>();
@@ -140,9 +142,11 @@ export function buildRoom(arena: Arena, opts: { cutaway?: boolean } = {}): { gro
   };
   const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
+  const boxMeshes = new Map<Box, THREE.Object3D[]>();
   for (const b of arena.boxes) {
     if (opts.cutaway && b.kind === "ceiling") continue;
     if (b.prop) continue; // cars, trucks, tanks, drums are drawn by props.ts; "hidden" bounds are not drawn
+    const first = group.children.length;
     const top = b.kind === "wall" ? Math.min(b.max.y, b.drawTop ?? b.max.y) : b.max.y;
     const min = v3(b.min.x, b.min.y, b.min.z);
     const max = v3(b.max.x, top, b.max.z);
@@ -172,10 +176,14 @@ export function buildRoom(arena: Arena, opts: { cutaway?: boolean } = {}): { gro
         addBox(v3(b.min.x - e, 0, b.min.z - e), v3(b.max.x + e, HAZARD_H, b.max.z + e), "hazard", { cast: false, receive: true });
       }
     }
+    boxMeshes.set(b, group.children.slice(first));
   }
-  geos.push(...batchStaticMeshes(group));
+  if (!opts.replaceBoxes) geos.push(...batchStaticMeshes(group));
   return {
     group,
+    hideBox(box) {
+      for (const mesh of boxMeshes.get(box) ?? []) mesh.visible = false;
+    },
     dispose() {
       for (const g of geos) g.dispose();
       for (const m of mats.values()) m.dispose();
