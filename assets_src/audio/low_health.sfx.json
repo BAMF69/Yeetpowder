@@ -1,0 +1,12 @@
+{
+ "tool": "sfx_synth",
+ "name": "low_health",
+ "params": {
+  "wave": "triangle",
+  "freq": 940.0,
+  "attack": 0.006,
+  "sustain": 0.13,
+  "decay": 0.08,
+  "volume": 0.72
+ }
+}

@@ -1,3 +1,43 @@
+@keyframes yeet-winner-stamp {
+  from { transform: rotate(-7deg) scale(1.4); opacity: 0; }
+  to { transform: rotate(-3deg) scale(1); opacity: 1; }
+}
+
+.yeet-winner-stamp {
+  animation: yeet-winner-stamp 0.25s ease-out both;
+  color: #ffd84a;
+  font-size: clamp(24px, 6vw, 64px);
+  text-transform: uppercase;
+}
+
+.yeet-winner-stamp.still { animation: none; }
+.yeet-winner-stamp { position: relative; }
+.yeet-result-flames { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  box-shadow: inset 0 0 4vmin #ff178e, inset 0 0 10vmin #e0006866; }
+.yeet-result-flames > div { position: absolute; width: var(--edge, 100vw); height: 14vmin; transform-origin: top left;
+  filter: drop-shadow(0 -1vmin 1.6vmin #ff2da9); transform: rotate(var(--turn, 0deg)); }
+.yeet-result-flames > div::before, .yeet-result-flames > div::after {
+  content: ""; position: absolute; inset: 0; transform-origin: bottom;
+  background: linear-gradient(0deg, #ffdcf1 0%, #ff5cab 26%, #fc168d 58%, #d5006a 92%);
+  clip-path: polygon(0 100%, 0 63%, 4% 42%, 8% 4%, 8% 49%, 11% 65%, 14% 60%, 19% 26%, 20% 57%,
+    23% 35%, 28% 12%, 27% 58%, 30% 68%, 35% 38%, 40% 2%, 39% 54%, 43% 70%, 48% 53%, 53% 20%,
+    54% 58%, 58% 60%, 60% 23%, 63% 1%, 64% 57%, 67% 73%, 71% 55%, 75% 15%, 75% 58%, 80% 46%,
+    86% 3%, 85% 51%, 90% 68%, 94% 47%, 98% 23%, 97% 64%, 100% 75%, 100% 100%);
+  animation: yeet-flame 0.7s ease-in-out infinite alternate;
+}
+.yeet-result-flames > div::after { opacity: 0.65; animation-delay: -0.38s; clip-path: polygon(
+  0 100%, 0 83%, 6% 35%, 7% 71%, 12% 86%, 18% 43%, 19% 77%, 27% 64%, 32% 26%, 34% 77%, 48% 82%,
+  54% 42%, 54% 72%, 65% 86%, 71% 33%, 73% 77%, 84% 77%, 90% 35%, 91% 71%, 100% 82%, 100% 100%); }
+.yeet-result-flames > div:nth-child(1) { left: 100%; top: 14vmin; --turn: 180deg; }
+.yeet-result-flames > div:nth-child(2) { left: calc(100% - 14vmin); top: 100%; --turn: -90deg; --edge: 100vh; }
+.yeet-result-flames > div:nth-child(3) { left: 0; bottom: 0; }
+.yeet-result-flames > div:nth-child(4) { left: 14vmin; top: 0; --turn: 90deg; --edge: 100vh; }
+.yeet-result-flames.still > div::before, .yeet-result-flames.still > div::after { animation: none; }
+@keyframes yeet-flame {
+  from { transform: scaleY(0.78) skewX(-3deg); }
+  to { transform: scaleY(1.05) skewX(4deg); }
+}
+
 /* ---------------------------------------------------------------------------
    shell.css
    Purpose : The built-in look of the front end (title, menus, settings, pause, subtitles, toasts).

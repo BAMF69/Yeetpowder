@@ -41,6 +41,8 @@ export type ClientMsg =
   /** A spectator takes a seat in the room it watches: answered with "joined" (its new slot) or "error". */
   | { t: "claim"; profile?: PlayerProfile }
   | { t: "next" }
+  | { t: "start" }
+  | { t: "ready" }
   | { t: "rematch" }
   /** TV couch: the owner starts a waiting match once two or more players are in (Room.begin). */
   | { t: "start" }

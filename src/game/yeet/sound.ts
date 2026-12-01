@@ -80,6 +80,7 @@ export class YeetSound {
   private player: AudioPlayer | null = null;
   private music: MusicPlayer | null = null;
   private musicStarted = false;
+  private healthWarningIn = 0;
   private buffers: Record<string, AudioBuffer> = {};
   /** When the match sound started fading in (performance.now ms); see FADE_IN. */
   private fadeFrom = -1e9;
@@ -115,7 +116,9 @@ export class YeetSound {
 
   /** Call from a click or key press: browsers only start audio after one. */
   resume(music = true): void {
-    if (this.ctx && this.ctx.state !== "running") {
+    if (this.ctx?.state === "running") {
+      if (music) this.startMusic();
+    } else if (this.ctx) {
       const ctx = this.ctx;
       void ctx.resume().then(() => {
         if (music) this.startMusic();
@@ -162,6 +165,17 @@ export class YeetSound {
   /** True if the events file has this sound (voice lines exist only once they are recorded or generated). */
   has(name: string): boolean {
     return name in EVENTS.events;
+  }
+
+  warnLowHealth(dt: number, low: boolean): void {
+    if (!low) {
+      this.healthWarningIn = 0;
+      return;
+    }
+    this.healthWarningIn -= dt;
+    if (this.healthWarningIn > 0) return;
+    this.play("low_health");
+    this.healthWarningIn = 1.25;
   }
 
   update(sliders: AudioSliders): void {

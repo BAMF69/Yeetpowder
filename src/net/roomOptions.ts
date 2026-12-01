@@ -4,6 +4,7 @@ import { PARTY_LEVELS } from "../core/yeet/levelsParty";
 
 export type MatchMode = "kills" | "lives" | "timed" | "ringout";
 export interface RoomOptions {
+  waitForHost?: boolean;
   botSkill?: "mixed" | "easy" | "medium" | "hard";
   level: LevelId;
   capacity: number;
@@ -39,6 +40,7 @@ export function roomOptions(raw: Partial<RoomOptions> = {}): RoomOptions {
   return { level, capacity, mode, visibility: p.visibility === "public" && capacity === 8 && botFill && mode !== "lives" ? "public" : "private",
     botSkill: p.visibility === "public" ? "mixed" : ["easy", "medium", "hard"].includes(p.botSkill ?? "") ? p.botSkill : "mixed",
     botFill,
+    ...(p.waitForHost === true && p.visibility !== "public" ? { waitForHost: true } : {}),
     scoreLimit: integer(p.scoreLimit, 10, 1, 100), lives: integer(p.lives, 5, 1, 20), minutes: integer(p.minutes, 5, 1, 30),
     ...(botCount !== undefined ? { botCount } : {}) };
 }
@@ -57,6 +59,7 @@ export function roomLevel(options: RoomOptions) {
 
 export interface MatchStatus {
   nextRoundIn?: number;
+  launching?: boolean;
   phase: "waiting" | "playing" | "finished";
   elapsed: number;
   remaining: number;

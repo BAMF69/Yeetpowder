@@ -48,6 +48,7 @@ import { YeetSound } from "./yeet/sound";
 import { loadVinishVfx, disposeVinishVfx } from "./yeet/vinishVfx";
 import { loadTerrainTextures } from "./yeet/terrainMaterials";
 import { loadMeshyArt, operativeArt, ART_WEAPONS } from "./yeet/meshyArt";
+import { captureReplayFrame } from "../net/highlight";
 import { MatchReplay, followCamera } from "./yeet/matchReplay";
 import { RemoteBuffer, INTERP_MS } from "./net/remote";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
@@ -163,6 +164,7 @@ export class ArenaWorld implements World {
     const viewCount = this.mode === "tv" ? TV_SEATS : this.count;
     for (let v = 0; v < Math.max(1, viewCount); v++) this.views.push(this.makeView(aspect, v < viewCount));
     this.camera = this.views[0].camera; this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
+    this.cinema.onCue = (id) => this.voice(id);
     this.cinema.onSound = (s) => { for (const name of replaySoundNames(s)) this.sound.play(name); };
     this.sim.players.forEach((_, i) => {
       const op = makeOperative(SEAT_COLORS[i % SEAT_COLORS.length]);
@@ -279,6 +281,8 @@ export class ArenaWorld implements World {
       op.setPose(inputFromPlayer(p, this.sim.time, 0, 0)); op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp); op.update(dt, this.camera);
     });
     this.pickups.update(dt, this.sim.pickups); this.props.update(dt); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
+    if (this.room && !this.sim.level.infiniteHp) this.sound.warnLowHealth(dt, this.sim.players.some((p, i) =>
+      i < this.count && this.active[i] && p.dead === 0 && p.hp > 0 && p.hp <= TUNING.player.hp * 0.5));
     if (!this.room) { this.spectatorCamera(); this.updateJoin(); return; }
     this.slots.forEach((slot, v) => this.updateView(this.views[v], slot, dt));
     if (!this.slots.length) this.orbitCamera(dt);
@@ -524,31 +528,32 @@ export class ArenaWorld implements World {
     this.lastPhase = this.match.phase;
     if (this.match.phase === "finished" && !this.finished) {
       // the shared screen names the winner by seat: "Player three wins!" (couch and TV results)
-      const w = this.match.winners;
-      this.voice(w.length === 1 ? `player_wins_${w[0] + 1}` : "draw");
-      this.finished = true; this.showBar(); if (this.replay) this.playReplay(1.8);
+      this.finished = true; this.showBar(); this.playReplay();
     } else if (this.match.phase !== "finished" && this.finished) { this.finished = false; this.replay = null; this.showBar(); }
     if (this.session?.transport.status === "closed") this.overlay.barTitle("Room closed · All players left.");
   }
 
   /** The announcer on the shared screen (results and match-flow lines only: ANNOUNCER_SCRIPT.md wiring notes). */
-  private voice(id: string, delay = 0): void {
+  private voice(id: string): boolean {
     const pick = pickVariant(id, (v) => this.sound.has(`vo_${v}`), Math.random());
-    if (!pick) return;
-    const say = () => { this.sound.play(`vo_${pick}`); shell.subtitles.say(`announcer.${pick}`, { typewriter: false }); };
-    if (delay > 0) window.setTimeout(say, delay * 1000); else say();
+    if (!pick) return false;
+    this.sound.play(`vo_${pick}`);
+    shell.subtitles.say(`announcer.${pick}`, { typewriter: false });
+    return true;
   }
 
-  private playReplay(voiceDelay = 0): void {
-    if (!this.replay) return;
-    this.voice(Math.random() < 1 / 3 ? "yotm_alt" : "yotm", voiceDelay);
+  private playReplay(): void {
     shell.resumeGame(); this.overlay.showBar(false); this.hudLayer.style.display = "none"; this.overlay.join(null);
     if (document.pointerLockElement) void document.exitPointerLock();
     for (const view of this.views) view.gun.root.visible = false;
-    this.cinema.play(this.replay, () => {
+    const done = () => {
       this.overlay.showBar(true); this.hudLayer.style.display = "block"; this.resize(window.innerWidth / window.innerHeight);
-      this.voice("yotm_outro");
-    });
+      if (this.replay) this.voice("yotm_outro");
+    };
+    const winners = this.match.winners;
+    if (this.replay) this.cinema.play(this.replay, done, winners);
+    else this.cinema.showResult(captureReplayFrame(this.sim.time, this.sim.players, this.active),
+      this.profile(winners[0] ?? 0).name, winners, done, undefined, this.sim.players.map((_, i) => this.profile(i).operator));
   }
 
   /** The bar's live line: map, mode and clock (TV: also the room code). */

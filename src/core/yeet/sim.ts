@@ -921,6 +921,24 @@ export class YeetSim {
     }
     pl.onGround = res.onGround;
 
+    // Coliseum's open sky keeps vertical launches, with an invisible continuation of its outer wall.
+    const boundary = this.level.playerBoundaryRadius;
+    const radius = boundary === undefined ? 0 : Math.hypot(pl.pos.x, pl.pos.z);
+    if (boundary !== undefined && radius > boundary - t.player.halfWidth) {
+      const nx = pl.pos.x / radius, nz = pl.pos.z / radius;
+      pl.pos.x = nx * (boundary - t.player.halfWidth);
+      pl.pos.z = nz * (boundary - t.player.halfWidth);
+      const outward = pl.vel.x * nx + pl.vel.z * nz;
+      if (outward > 0) {
+        pl.vel.x -= outward * (1 + t.bonk.bounce) * nx;
+        pl.vel.z -= outward * (1 + t.bonk.bounce) * nz;
+        if (outward >= t.bonk.speed) {
+          pl.stun = Math.max(pl.stun, t.bonk.stun);
+          ev.push({ type: "bonk", who: "player", at: copy(pl.pos), speed: outward });
+        }
+      }
+    }
+
     if (res.wallImpact >= t.bonk.speed && res.wallNormal && res.wallNormal.y === 0) { // walls bonk; a ceiling just stops you
       pl.stun = Math.max(pl.stun, t.bonk.stun);
       addScaled(pl.vel, res.wallNormal, res.wallImpact * t.bonk.bounce);

@@ -39,7 +39,7 @@ export interface Settings {
   language: string;
   access: {
     text_scale: number; subtitles: boolean; subtitle_size: string; subtitle_background: number;
-    speaker_names: boolean; subtitle_barks: boolean; captions_sfx: boolean; colorblind: string;
+    speaker_names: boolean; subtitle_barks: boolean; captions_sfx: boolean; gameplay_tips: boolean; colorblind: string;
     reduce_motion: boolean; shake_scale: number; flash_limit: boolean; hold_to_toggle: boolean;
     difficulty: string; game_speed: number; readable_font: boolean; line_spacing: number;
     subtitle_hold: boolean; timing_scale: number; auto_repeat: boolean; narration: boolean; [k: string]: unknown;
@@ -57,7 +57,7 @@ const DEFAULTS: Settings = {
   language: "en",
   access: {
     text_scale: 1.0, subtitles: true, subtitle_size: "medium", subtitle_background: 0.6, speaker_names: true,
-    subtitle_barks: false, captions_sfx: false, colorblind: "none", reduce_motion: false, shake_scale: 1.0,
+    subtitle_barks: false, captions_sfx: false, gameplay_tips: true, colorblind: "none", reduce_motion: false, shake_scale: 1.0,
     flash_limit: true, hold_to_toggle: false, difficulty: "normal", game_speed: 1.0,
     readable_font: false, line_spacing: 1.0, subtitle_hold: false, timing_scale: 1.0, auto_repeat: false, narration: false,
   },
@@ -82,7 +82,7 @@ export const SCHEMA: Record<string, Record<string, Rule>> = {
   audio: { master: num(0, 1), music: num(0, 1), sfx: num(0, 1), ui: num(0, 1), voice: num(0, 1), mono: bool },
   access: {
     text_scale: num(0.75, 2.0), subtitles: bool, subtitle_size: choice(SUB_SIZES), subtitle_background: num(0, 1),
-    speaker_names: bool, subtitle_barks: bool, captions_sfx: bool, colorblind: choice(COLORBLIND), reduce_motion: bool,
+    speaker_names: bool, subtitle_barks: bool, captions_sfx: bool, gameplay_tips: bool, colorblind: choice(COLORBLIND), reduce_motion: bool,
     shake_scale: num(0, 1), flash_limit: bool, hold_to_toggle: bool, difficulty: choice(DIFFICULTIES), game_speed: num(0.5, 1.0),
     readable_font: bool, line_spacing: num(1, 2), subtitle_hold: bool, timing_scale: num(1, 3), auto_repeat: bool, narration: bool,
   },

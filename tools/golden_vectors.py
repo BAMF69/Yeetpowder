@@ -393,7 +393,7 @@ DEFAULT_SETTINGS = {
     "audio": {"master": 1.0, "music": 0.8, "sfx": 1.0, "ui": 1.0, "voice": 1.0, "mono": False},
     "language": "en",
     "access": {"text_scale": 1.0, "subtitles": True, "subtitle_size": "medium", "subtitle_background": 0.6,
-               "speaker_names": True, "subtitle_barks": False, "captions_sfx": False, "colorblind": "none",
+               "speaker_names": True, "subtitle_barks": False, "captions_sfx": False, "gameplay_tips": True, "colorblind": "none",
                "reduce_motion": False, "shake_scale": 1.0, "flash_limit": True, "hold_to_toggle": False,
                "difficulty": "normal", "game_speed": 1.0,
                # #167 cognitive: a clearer font, more space between lines, subtitles that wait for the player
@@ -417,7 +417,7 @@ SCHEMA = {
     "audio": {k: ("num", 0.0, 1.0) for k in ("master", "music", "sfx", "ui", "voice")},
     "access": {"text_scale": ("num", 0.75, 2.0), "subtitles": ("bool",), "subtitle_size": ("enum", SUB_SIZES),
                "subtitle_background": ("num", 0.0, 1.0), "speaker_names": ("bool",), "subtitle_barks": ("bool",),
-               "captions_sfx": ("bool",), "colorblind": ("enum", COLORBLIND), "reduce_motion": ("bool",),
+               "captions_sfx": ("bool",), "gameplay_tips": ("bool",), "colorblind": ("enum", COLORBLIND), "reduce_motion": ("bool",),
                "shake_scale": ("num", 0.0, 1.0), "flash_limit": ("bool",), "hold_to_toggle": ("bool",),
                "difficulty": ("enum", DIFFICULTIES), "game_speed": ("num", 0.5, 1.0),
                "readable_font": ("bool",), "line_spacing": ("num", 1.0, 2.0), "subtitle_hold": ("bool",),

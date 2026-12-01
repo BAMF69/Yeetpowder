@@ -46,6 +46,7 @@
             "max_voices": 4, "caption": "[splat]"},
   "ouch": {"bus": "sfx", "files": ["sfx/ouch_1.wav", "sfx/ouch_2.wav"], "pitch_semitones": [-1, 1], "max_voices": 2,
            "cooldown_ms": 60, "caption": "[you're hit]"},
+  "low_health": {"bus": "sfx", "files": ["sfx/low_health.wav"], "max_voices": 1, "caption": "[low health warning]"},
   "ko": {"bus": "sfx", "files": ["sfx/ko.wav"], "pitch_semitones": [-1, 1], "volume_db": [-3, -3], "max_voices": 1,
          "caption": "[knocked out]"},
   "pickup": {"bus": "sfx", "files": ["sfx/pickup.wav"], "pitch_semitones": [-1, 1], "max_voices": 1, "caption": "[gun picked up]"},
