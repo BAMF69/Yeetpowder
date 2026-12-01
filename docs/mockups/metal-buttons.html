@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metal Buttons</title>
+<!-- Mockup 2026-12-01 for BAMF69: menu and UI buttons on the rusted metal of the title card (title_metal, A-0023),
+     lightened so dark lettering reads, with pink accents. Three variants side by side; nothing in the game changed. -->
+<style>
+@font-face { font-family: "Saira Stencil One"; src: url(../../src/shell/fonts/SairaStencilOne-Regular.ttf); }
+@font-face { font-family: "Black Ops One"; src: url(../../src/shell/fonts/BlackOpsOne-Regular.ttf); }
+:root { --pink: #ff2e88; --ink: #1a1312; --bg: #0e0c0a; }
+body { margin: 0; background: var(--bg) url(../../public/assets/ui/title_metal.webp) center / cover fixed; color: #f2e4c8;
+  font: 15px system-ui, sans-serif; padding: 24px 16px; }
+h1 { font-family: "Saira Stencil One", sans-serif; letter-spacing: .08em; margin: 0 0 4px; }
+p.note { margin: 0 0 22px; opacity: .8; max-width: 70ch; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+.col h2 { font: 400 14px "Saira Stencil One", sans-serif; letter-spacing: .14em; color: var(--pink); margin: 0 0 10px; }
+/* shared button shape: a cut plate with rivets */
+.btn, .panel { position: relative; background-size: cover; background-position: center; border: 2px solid #2b2522;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), inset 0 -10px 22px rgba(0,0,0,.35), inset 0 8px 18px rgba(255,255,255,.08); }
+.btn::before, .btn::after { content: ""; position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d9d2c8, #5b534c 60%, #221d1a); }
+.btn::before { left: 9px; } .btn::after { right: 9px; }
+.btn { display: block; width: 100%; margin: 0 0 10px; padding: 14px 30px; text-align: center; cursor: pointer;
+  font: 400 24px "Black Ops One", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.row { display: flex; gap: 10px; } .row .btn { padding: 10px 24px; font-size: 17px; }
+.panel { padding: 16px 20px; margin-top: 6px; }
+.panel h3 { margin: 0 0 6px; font: 400 18px "Saira Stencil One", sans-serif; letter-spacing: .1em; }
+.chip { display: inline-block; padding: 2px 8px; margin-top: 6px; font: 13px "Saira Stencil One", sans-serif; letter-spacing: .1em; }
+
+/* A: light rusted steel, near-black stencil, pink drop-shadow; hover/focus floods pink */
+.a .btn, .a .panel { background-image: url(metal_light.webp); color: var(--ink); text-shadow: 2px 2px 0 rgba(255,46,136,.85); }
+.a .btn:hover, .a .btn.sel { color: var(--pink); text-shadow: 2px 2px 0 var(--ink); outline: 3px solid var(--pink); outline-offset: -5px; }
+.a .chip { background: var(--ink); color: var(--pink); }
+
+/* B: mid steel, hot pink lettering with a dark outline; selected turns dark ink on pink edge */
+.b .btn, .b .panel { background-image: url(metal_mid.webp); color: var(--pink);
+  text-shadow: -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink), 2px 3px 0 var(--ink); }
+.b .btn:hover, .b .btn.sel { color: #fff0f6; box-shadow: inset 0 0 0 3px var(--pink), inset 0 0 24px rgba(255,46,136,.45); }
+.b .chip { background: var(--pink); color: var(--ink); text-shadow: none; }
+
+/* C: light steel, dark-pink (magenta-maroon) stamped lettering; the stamp look of the HUD */
+.c .btn, .c .panel { background-image: url(metal_light.webp); color: #7a0f3c; text-shadow: 0 1px 0 rgba(255,255,255,.35), 0 -1px 0 rgba(0,0,0,.4); }
+.c .btn:hover, .c .btn.sel { color: var(--pink); background-color: #000; text-shadow: 0 0 6px rgba(255,46,136,.6); }
+.c .chip { border: 2px solid #7a0f3c; color: #7a0f3c; }
+</style></head><body>
+<h1>MENU BUTTONS · METAL</h1>
+<p class="note">The rusted metal from the title card, lightened so the lettering can be dark. The second button in each column is shown selected (hover or pad focus). Tell me A, B or C, or mix them (for example "B's lettering on A's plate").</p>
+<div class="cols">
+ <div class="col a"><h2>A · DARK STENCIL, PINK SHADOW</h2>
+  <button class="btn">Play</button><button class="btn sel">Party</button><button class="btn">Settings</button>
+  <div class="row"><button class="btn">KRZT</button><button class="btn">Players</button><button class="btn">Invite</button></div>
+  <div class="panel"><h3>ROOM KRZT · 1 PLAYER + 5 BOTS</h3>Deathmatch · First to 10<br><span class="chip">TIP</span> Fire the Boomstick at the ground to launch.</div></div>
+ <div class="col b"><h2>B · HOT PINK, DARK OUTLINE</h2>
+  <button class="btn">Play</button><button class="btn sel">Party</button><button class="btn">Settings</button>
+  <div class="row"><button class="btn">KRZT</button><button class="btn">Players</button><button class="btn">Invite</button></div>
+  <div class="panel"><h3>ROOM KRZT · 1 PLAYER + 5 BOTS</h3>Deathmatch · First to 10<br><span class="chip">TIP</span> Fire the Boomstick at the ground to launch.</div></div>
+ <div class="col c"><h2>C · DARK PINK STAMPED</h2>
+  <button class="btn">Play</button><button class="btn sel">Party</button><button class="btn">Settings</button>
+  <div class="row"><button class="btn">KRZT</button><button class="btn">Players</button><button class="btn">Invite</button></div>
+  <div class="panel"><h3>ROOM KRZT · 1 PLAYER + 5 BOTS</h3>Deathmatch · First to 10<br><span class="chip">TIP</span> Fire the Boomstick at the ground to launch.</div></div>
+</div></body></html>
