@@ -27,7 +27,7 @@ export type GripAdjustment = Partial<Record<AdjustmentTarget, HandAdjustment>>;
 type GripPresets = Partial<Record<WeaponId, GripAdjustment>>;
 type Stance = "ready" | "aimed";
 type PosePresets = Record<Stance, GripPresets>;
-type EditorPresets = PosePresets & { special?: Record<string, PosePresets> };
+export type EditorPresets = PosePresets & { special?: Record<string, PosePresets> };
 const STORAGE_KEY = "yeetpowder.grip-editor.poses.v1";
 const LEGACY_STORAGE_KEY = "yeetpowder.grip-editor.v1";
 const axes = ["X", "Y", "Z"];
@@ -67,7 +67,7 @@ function readGripPresets(value: unknown, state = ""): GripPresets {
   return result;
 }
 
-function readEditorPresets(value: unknown): EditorPresets {
+export function readEditorPresets(value: unknown): EditorPresets {
   const source = value as Partial<EditorPresets> | undefined;
   const result: EditorPresets = { ready: readGripPresets(source?.ready), aimed: readGripPresets(source?.aimed) };
   for (const [state, bucket] of Object.entries(source?.special ?? {})) {
@@ -87,15 +87,16 @@ export function makeGripEditor(
   startWeapon: WeaponId,
   startAngle: number,
   operators: OperatorControls,
+  defaults?: EditorPresets,
 ) {
-  let poses: EditorPresets = { ready: {}, aimed: {} };
+  let poses: EditorPresets = defaults ? structuredClone(defaults) : { ready: {}, aimed: {} };
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       poses = readEditorPresets(JSON.parse(saved));
     } else {
       const legacy: GripPresets = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) ?? "{}") ?? {};
-      poses = { ready: legacy, aimed: structuredClone(legacy) };
+      if (Object.keys(legacy).length) poses = { ready: legacy, aimed: structuredClone(legacy) };
     }
   } catch { /* use defaults */ }
   let weapon = startWeapon;

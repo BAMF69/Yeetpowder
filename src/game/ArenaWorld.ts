@@ -273,7 +273,7 @@ export class ArenaWorld implements World {
     const winners = this.match.winners;
     if (this.replay) this.cinema.play(this.replay, done, winners);
     else this.cinema.showResult(captureReplayFrame(this.sim.time, this.sim.players, this.active),
-      this.profile(winners[0] ?? 0).name, winners, done);
+      this.profile(winners[0] ?? 0).name, winners, done, undefined, this.sim.players.map((_, i) => this.profile(i).operator));
   }
   private showToolbar(): void {
     this.toolbar.replaceChildren();

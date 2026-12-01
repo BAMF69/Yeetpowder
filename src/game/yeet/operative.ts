@@ -1,3 +1,6 @@
+import { calibratedGrip } from "./thirdPersonGrips";
+import { OPERATOR_MODELS } from "../../net/profile";
+import { loadOperatorArt, operatorArtEnabled } from "./operatorArt";
 // ---------------------------------------------------------------------------
 // operative.ts
 // Purpose : The third-person operative (GDD character design, the keyframes' navy operative): a segmented N64-style
@@ -104,11 +107,15 @@ function prism(rTop: number, rBot: number, h: number, sides: number, depth = 1, 
 /** bank: where materials come from (a test passes one without painted textures: Node has no canvas). */
 export function makeOperative(suit: string, bank = new MaterialBank()): Operative {
   let selectedOperator: OperatorId | null = null;
+  let requestedOperator: OperatorId | null = null;
+  let sourceSkin: THREE.Object3D | null = null;
+  let disposed = false;
   const tintSkin = () => {
     if (!worn || !selectedOperator) return;
     for (const m of worn.materials) {
       const base = (m.userData.operatorBase ??= m.color.clone()) as THREE.Color;
-      m.color.copy(base).multiply(new THREE.Color(OPERATORS[selectedOperator].color));
+      m.color.copy(base);
+      if (!OPERATOR_MODELS[selectedOperator]) m.color.multiply(new THREE.Color(OPERATORS[selectedOperator].color));
     }
   };
   const extraMats: THREE.Material[] = [];
@@ -255,6 +262,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   let input: PoseInput = { weapon: "pistol", speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 };
   let equipment: THREE.Object3D | null = null;
   let adjustedGrip: GripAdjustment | null = null;
+  let gripOverride: GripAdjustment | null | undefined;
   let rightAdjusted = false;
   let leftAdjusted = false;
   let time = 0;
@@ -333,7 +341,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const rotation = gun?.rotation ?? [0, 0, 0];
       const p = held.holder.position;
       p.x += (t.gun.pos[0] + offset[0] - p.x) * k;
-      p.y += (t.gun.pos[1] + offset[1] - p.y) * k;
+      p.y += (t.gun.pos[1] + offset[1] + (worn?.shoulderOffset.y ?? 0) - p.y) * k;
       p.z += (t.gun.pos[2] + offset[2] - p.z) * k;
       // pose pitch is + up; with the barrel along the holder's +Z, a positive x turn points it down: negate
       easeEuler(held.holder, [
@@ -392,17 +400,19 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     }
   };
 
-  return {
+  const api: Operative = {
     root,
     setOperator(operator) { if (selectedOperator === operator) return; selectedOperator = operator; cloth.color.set(OPERATORS[operator].color); tintSkin(); },
     setPose(p) {
       input = p;
+      adjustedGrip = gripOverride === undefined ? (p.weapon && hasWeaponArt(p.weapon) ? calibratedGrip(p) : null) : gripOverride;
     },
     useSkin(source) {
-      worn?.dispose();
-      worn = null;
+      if (sourceSkin === source) return;
+      worn?.dispose(); worn = null; sourceSkin = source;
       for (const p of parts) p.visible = !source;
-      if (!source) return;
+      hips.position.set(0, HIP_Y, 0);
+      if (!source) { first = true; return; }
       // the skin binds to the code figure at rest: its joints as built (no pose has run, or put them back)
       for (const j of [hips, torso, head, ...[armL, armR].flatMap((a) => [a.shoulder, a.elbow, a.wrist]), ...legs.flatMap((l) => [l.hip, l.knee, l.ankle])]) {
         j.quaternion.identity();
@@ -417,6 +427,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       equipment = model;
     },
     setGripAdjustment(value) {
+      gripOverride = value;
       adjustedGrip = value;
     },
     gripHandPosition(side, pinned) {
@@ -468,6 +479,12 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       alert = Math.max(0, Math.min(1, v));
     },
     update(dt, camera, frozen = false) {
+      if (operatorArtEnabled() && selectedOperator && requestedOperator !== selectedOperator) {
+        const id = selectedOperator; requestedOperator = id;
+        void loadOperatorArt(id).then(source => {
+          if (source && !disposed && selectedOperator === id && operatorArtEnabled()) api.useSkin(source);
+        });
+      }
       if (!frozen) {
         time += dt;
         stride += input.speed * POSE.runRate * dt;
@@ -498,11 +515,13 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       barRoot.quaternion.copy(root.quaternion).invert().multiply(camera.quaternion);
     },
     dispose() {
+      disposed = true;
       worn?.dispose();
       bank.dispose();
       for (const m of extraMats) m.dispose();
     },
   };
+  return api;
 }
 
 // ---- arms ----------------------------------------------------------------------

@@ -52,6 +52,7 @@ import type { World } from "./threeHost";
 import { makeDummy, makeStars, PIVOT, type DummyFigure, type Stars } from "./yeet/figures";
 import { makeOperative, type Operative } from "./yeet/operative";
 import { loadLevelArt } from "./yeet/levelArt";
+import { THIRD_PERSON_GRIPS } from "./yeet/thirdPersonGrips";
 import { makeGripEditor } from "./yeet/gripEditor";
 import { inputFromPlayer, type PoseInput } from "./yeet/operativePose";
 import { Effects } from "./yeet/effects";
@@ -305,7 +306,7 @@ export class YeetWorld implements World {
       const winners = link.match.winners;
       if (link.replay) this.cinema.play(link.replay, done, winners, link.slot);
       else this.cinema.showResult(captureReplayFrame(this.sim.time, this.sim.players, link.active),
-        link.name(winners[0] ?? 0), winners, done, link.slot);
+        link.name(winners[0] ?? 0), winners, done, link.slot, link.profiles.map((p) => p.operator));
     };
     this.scene.add(this.camera);
     this.camera.add(this.vm.root);
@@ -415,7 +416,7 @@ export class YeetWorld implements World {
         (side, pinned) => this.body.captureGripHand(side, pinned), this.sim.player.weapon, this.showcaseSide, {
           options: operators.map(({ id, name, scene }) => ({ id, name, available: id === "operative" || scene !== null })),
           select: (id) => this.body.useSkin(operators.find((operator) => operator.id === id)?.scene ?? skin),
-        });
+        }, THIRD_PERSON_GRIPS);
       } else if (!this.editingGrips && !this.previewControls) {
         this.addPreviewControls();
       }
@@ -1289,7 +1290,7 @@ export class YeetWorld implements World {
         ? { ...livePose, speed: 2.5 }
         : livePose;
     this.gripEditor?.setWeapon(pl.weapon);
-    this.body.setGripAdjustment(this.gripEditor ? this.gripEditor.adjustment(pl.weapon) ?? {} : null);
+    if (this.gripEditor) this.body.setGripAdjustment(this.gripEditor.adjustment(pl.weapon) ?? {});
     const previewPose = this.gripEditor ? { ...bodyIn, ...this.gripEditor.specialPose(this.time) } : bodyIn;
     this.body.setPose(this.posed(flipping ? { ...previewPose, flip: flipK, onGround: false } : previewPose));
     this.body.update(dt, this.camera, frozen);

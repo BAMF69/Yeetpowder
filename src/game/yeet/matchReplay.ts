@@ -31,9 +31,9 @@ export class MatchReplay {
     document.body.append(this.overlay);
   }
   get playing(): boolean { return !!this.clip; }
-  showResult(frame: ReplayFrame, name: string, winners: readonly number[], done: () => void, localSlot?: number): void {
+  showResult(frame: ReplayFrame, name: string, winners: readonly number[], done: () => void, localSlot?: number, operators?: ReplayClip["operators"]): void {
     const slot = winners[0] ?? Math.max(0, frame.actors.findIndex(Boolean));
-    this.play({ slot, speed: 0, peak: frame.time, frames: [], intro: frame, name }, done, winners, localSlot);
+    this.play({ slot, speed: 0, peak: frame.time, frames: [], intro: frame, name, operators }, done, winners, localSlot);
   }
 
   play(clip: ReplayClip, done: () => void, winners?: readonly number[], localSlot?: number): void {
@@ -47,7 +47,7 @@ export class MatchReplay {
       this.root.add(op.root); this.actors.push(op);
     }
     this.root.visible = true; this.overlay.style.display = "block";
-    this.actors[clip.slot]?.setOperator(clip.operator ?? "navy");
+    this.actors.forEach((actor, slot) => actor.setOperator(clip.operators?.[slot] ?? (slot === clip.slot ? clip.operator : undefined) ?? "navy"));
     this.overlay.replaceChildren();
     const flames = document.createElement("div");
     flames.className = shell.settings.access.reduce_motion ? "yeet-result-flames still" : "yeet-result-flames";
