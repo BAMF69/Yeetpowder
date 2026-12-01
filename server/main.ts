@@ -93,6 +93,14 @@ function onMessage(ws: WebSocket, raw: string): void {
     if (s && s.slot >= 0 && Array.isArray(msg.inputs)) s.room.push(s.slot, msg.inputs);
     return;
   }
+  if (msg.t === "start" || msg.t === "ready") {
+    const s = seats.get(ws);
+    if (s && s.slot >= 0) {
+      if (msg.t === "start") s.room.start(s.slot);
+      else s.room.ready(s.slot);
+    }
+    return;
+  }
   if (msg.t === "rematch") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.restart(s.slot); return; }
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
   if (seats.has(ws)) return; // already in a room

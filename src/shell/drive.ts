@@ -372,13 +372,13 @@ async function pseudoSteps(shell: Shell, d: Driver): Promise<void> {
   await d.screen("pause");
   await d.pseudoWait();
   await d.choose("pause", "pause.quit");
-  await d.toMenu();
+  await d.screen("menu");
   await d.choose("menu", "menu.play"); // the loading screen is checked on the way
   await d.screen("play");
   await d.pseudoWait();
   await d.press("pause");
   await d.choose("pause", "pause.quit");
-  await d.toMenu();
+  await d.screen("menu");
   await d.choose("menu", "menu.quit");
   await d.screen("quit");
   await d.pseudoWait();
@@ -560,7 +560,7 @@ async function access(shell: Shell, d: Driver, options: string): Promise<void> {
     await d.screen("pause");
   }
   await d.choose("pause", "pause.quit");
-  await d.pastConsent();
+  await d.screen("menu");
 }
 
 export async function runDrive(shell: Shell, scenario: string): Promise<void> {

@@ -547,6 +547,12 @@ export class Shell {
     this.input.clearPresses();
   }
 
+  quitToMenu(): void {
+    this.stopGame();
+    this.reset(screens.title(this));
+    this.push(screens.menu(this));
+  }
+
   quitToTitle(): void {
     this.stopGame();
     this.reset(screens.title(this));

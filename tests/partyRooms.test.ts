@@ -75,6 +75,43 @@ describe("eight-combatant matchmaking", () => {
   });
 });
 
+describe("Code lobbies", () => {
+  it("publishes the roster before play and starts the clock only after the host and guest load", () => {
+    const room = new Room("CODE", { level: "duel", capacity: 2, botFill: true, waitForHost: true });
+    const host = room.join();
+    room.start(host);
+    room.step();
+    expect(room.snapshot().match).toMatchObject({ phase: "waiting", elapsed: 0 });
+    expect(room.sim.time).toBe(0);
+
+    const guest = room.join();
+    room.start(guest);
+    room.step();
+    expect(room.snapshot().match?.launching).toBeUndefined();
+    expect(room.snapshot().present).toEqual([true, true]);
+    room.start(host);
+    room.ready(host);
+    room.push(host, [{ ...NO_INPUT, seq: 1, dYaw: 0, dPitch: 0, moveZ: 1 }]);
+    room.step();
+    expect(room.snapshot().match).toMatchObject({ phase: "waiting", launching: true, elapsed: 0 });
+    expect(room.acks[host]).toBe(0);
+    expect(room.sim.time).toBe(0);
+    room.ready(guest);
+    room.leave(guest);
+    room.step();
+    expect(room.snapshot().match?.phase).toBe("waiting");
+    expect(room.join()).toBe(guest);
+    room.step();
+    expect(room.snapshot().match?.phase).toBe("waiting");
+    room.ready(guest);
+    room.step();
+    const started = room.snapshot();
+    expect(started.match?.phase).toBe("playing");
+    expect(started.match?.launching).toBeUndefined();
+    expect(started.match?.elapsed).toBeCloseTo(TUNING.step);
+  });
+});
+
 describe("match modes", () => {
   it("drops pending prediction controls when a player is eliminated", () => {
     const room = new Room("LIFE", { ...quickOptions(), mode: "lives" }); room.join(); room.step();

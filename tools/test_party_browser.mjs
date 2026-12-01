@@ -9,8 +9,8 @@ const server = await preview({ logLevel: 'silent', preview: { host: '127.0.0.1',
 const base = server.resolvedUrls.local[0];
 const browser = await chromium.launch({ headless: true });
 const errors = [];
-async function page(query) {
-  const p = await browser.newPage({ viewport: { width: 960, height: 600 } });
+async function page(query, hasTouch = false) {
+  const p = await browser.newPage({ viewport: { width: 960, height: 600 }, hasTouch });
   p.setDefaultTimeout(90000);
   await p.bringToFront();
   p.on('pageerror', (e) => errors.push(String(e)));
@@ -53,9 +53,34 @@ try {
   await form.screenshot({ path: 'captures/progress/make-room-options.png' });
   await form.selectOption('select[name=mode]', 'ringout');
   await form.locator('button[type=submit]').click();
+  const roomCode = form.getByRole('textbox', { name: 'Room code' });
+  await roomCode.waitFor();
+  const lobbyCode = await roomCode.inputValue();
+  assert.match(lobbyCode, /^[A-Z]{4}$/);
+  const startMatch = form.getByRole('button', { name: 'Start match', exact: true });
+  assert(await startMatch.isDisabled());
+  const tablet = await page(`online=1&room=${lobbyCode}`, true);
+  await tablet.getByText(/Waiting for the host to start/).waitFor();
+  assert.equal(await tablet.locator('[data-screen="play"]').count(), 0);
+  assert.equal(await form.locator('[data-screen="play"]').count(), 0);
+  await form.bringToFront();
+  await startMatch.click();
   await playing(form);
+  await playing(tablet);
+  for (const player of [form, tablet]) {
+    await player.waitForFunction(() => document.querySelector('.yd-panel .yd-note')?.textContent.includes('First to 10'));
+  }
   assert.match(await form.locator('.yh-level').innerText(), /HP ∞/);
   await form.screenshot({ path: 'captures/progress/ring-out-room.png' });
+  await tablet.close();
+  await form.bringToFront();
+  await form.keyboard.press('Escape');
+  const pause = form.locator('[data-screen="pause"]');
+  await pause.waitFor();
+  assert.equal(await pause.getByText('What now?').count(), 0);
+  assert.equal(await pause.getByText('Dialogue history').count(), 0);
+  await pause.getByRole('button', { name: 'Quit to menu' }).click();
+  await form.locator('[data-screen="menu"]').waitFor();
   await form.close();
 
   const first = await page('quick'); await playing(first);
@@ -74,7 +99,11 @@ try {
   assert.match(roster, /Player 2 \(you\)/);
   assert.match(roster, /Easy bot/); assert.match(roster, /Medium bot/);
   await second.screenshot({ path: 'captures/progress/quick-play-online.png' });
-  await second.close({ runBeforeUnload: true });
+  await second.keyboard.press('Escape');
+  const secondPause = second.locator('[data-screen="pause"]');
+  await secondPause.getByRole('button', { name: 'Quit to menu' }).click();
+  await second.locator('[data-screen="menu"]').waitFor();
+  await second.close();
   await first.bringToFront();
   await first.waitForFunction(() => document.querySelector('.yd-panel h2')?.textContent.includes('1 player + 7 bots'), undefined, { polling: 100 });
   await first.close();
@@ -82,7 +111,7 @@ try {
   assert.match(await offline.locator('.yd-panel h2').innerText(), /Offline · 1 player \+ 7 bots/);
   await offline.screenshot({ path: 'captures/progress/quick-play-eight.png' });
   assert.deepEqual(errors, []);
-  console.log('PARTY_BROWSER_OK: four mode controls, authoritative map selection, two clients, bot labels, disconnect fill, offline eight-combatant match');
+  console.log('PARTY_BROWSER_OK: Code lobby, synchronized launch on PC and touch clients, pause menu, Quick Play, and offline mode');
 } catch (error) {
   let index = 0;
   for (const p of browser.contexts().flatMap((c) => c.pages())) {

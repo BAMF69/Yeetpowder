@@ -426,6 +426,7 @@ export class YeetWorld implements World {
       // the dummies only: your body is the code-built operative (operative.ts) since art pass 3
       await Promise.all(this.views.map((view) => view.fig.loadOperative?.()));
     }
+    this.link?.markLoaded();
     progress(1);
     Log.info("yeet", `YEET_LEVEL_READY ${this.sim.level.id}`);
   }

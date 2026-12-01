@@ -1,6 +1,6 @@
 // Native labelled controls for room setup; connection completes before the game constructs its arena.
 import type { Screen, Shell } from "./app";
-import { connectParty, prepareParty, localParty } from "../game/net/partySession";
+import { connectParty, prepareParty, localParty, type PartySession } from "../game/net/partySession";
 import { cleanCode, type ClientMsg } from "../net/protocol";
 import { DEFAULT_ROOM, roomOptions, type MatchMode, type RoomOptions } from "../net/roomOptions";
 import type { LevelId } from "../core/yeet/levels";
@@ -16,6 +16,9 @@ export function partyScreen(shell: Shell, kind: "quick" | "create" | "join" | "c
   const heading = document.createElement("h2"); heading.className = "heading"; heading.textContent = t(`room.${kind}`); panel.append(heading);
   const controller = new AbortController();
   let busy = false, handedOff = false;
+  let pending: PartySession | null = null;
+  let lobbyTimer = 0;
+  let offerOffline = false;
   const fields: Record<string, HTMLSelectElement | HTMLInputElement> = {};
   const addSelect = (name: string, values: [string, string][], value: string) => {
     const label = document.createElement("label"); label.textContent = t(`room.${name}`); label.style.display = "grid";
@@ -72,11 +75,76 @@ export function partyScreen(shell: Shell, kind: "quick" | "create" | "join" | "c
   status.textContent = kind === "quick" ? t("room.quickHelp") : kind === "couch" ? t("room.couchHelp") : kind === "spectate" ? t("room.spectateHelp") : t("room.help"); panel.append(status);
   const submit = document.createElement("button"); submit.type = "submit"; submit.textContent = t(`room.${kind}`); submit.style.cssText = "font:inherit;padding:12px;background:#ffd84a;border:0;border-radius:8px;font-weight:bold";
   panel.append(submit);
+  const copyCode = document.createElement("button"); copyCode.type = "button"; copyCode.hidden = true;
+  copyCode.textContent = t("room.copyCode");
+  copyCode.onclick = async () => {
+    if (!pending) return;
+    try {
+      await navigator.clipboard.writeText(pending.code);
+      copyCode.textContent = t("room.codeCopied");
+    } catch {
+      codeLabel.focus(); codeLabel.select();
+    }
+  };
+  const codeLabel = document.createElement("input"); codeLabel.readOnly = true; codeLabel.hidden = true;
+  codeLabel.setAttribute("aria-label", t("room.code"));
+  codeLabel.style.cssText = "font:900 2em system-ui;letter-spacing:.3em;text-align:center;color:#ffd84a;background:#101826";
+  panel.insertBefore(codeLabel, status);
+  panel.insertBefore(copyCode, submit);
   const back = document.createElement("button"); back.type = "button"; back.textContent = t("credits.back"); back.style.cssText = "font:inherit;padding:10px";
   back.onclick = () => shell.back(); panel.append(back);
   root.addEventListener("keydown", (event) => { if (event.key !== "Escape") event.stopPropagation(); });
 
+  function enterGame(session: PartySession): void {
+    if (handedOff) return;
+    handedOff = true;
+    window.clearInterval(lobbyTimer);
+    prepareParty(session);
+    shell.worldOption = session.options.level;
+    Log.info("net", `PARTY_JOINED ${session.code} slot=${session.slot} capacity=${session.options.capacity} mode=${session.options.mode}${session.offline ? " offline" : ""}`);
+    shell.startGame("main");
+  }
+
+  function waitInLobby(session: PartySession): void {
+    pending = session;
+    heading.textContent = t("room.lobby");
+    for (const input of Object.values(fields)) input.parentElement!.style.display = "none";
+    codeLabel.hidden = copyCode.hidden = false;
+    codeLabel.value = session.code;
+    status.textContent = t("room.waitGuest");
+    submit.textContent = t("room.startMatch");
+    submit.hidden = session.slot < 0;
+    submit.disabled = true;
+    lobbyTimer = window.setInterval(() => {
+      if (session.transport.status !== "closed") return;
+      window.clearInterval(lobbyTimer);
+      session.close(); pending = null;
+      status.textContent = session.transport.failReason || t("room.failed");
+      submit.disabled = true;
+    }, 250);
+    session.subscribe((message) => {
+      if (message.t !== "snap" || handedOff) return;
+      if (message.match?.launching || message.match?.phase === "playing") { enterGame(session); return; }
+      const host = message.owner === session.slot && session.slot >= 0;
+      const players = message.present.flatMap((present, slot) => present ? [message.profiles?.[slot]?.name ?? `Player ${slot + 1}`] : []);
+      submit.hidden = !host;
+      submit.disabled = players.length < 2;
+      const instruction = host && players.length < 2 ? t("room.waitGuest") : t(host ? "room.canStart" : "room.waitHost");
+      const label = players.join(", ");
+      const messageText = label ? `${instruction} ${shell.i18n.t("room.joinedPlayers", { names: label })}` : instruction;
+      if (status.textContent !== messageText) status.textContent = messageText;
+    });
+  }
+
   async function start(): Promise<void> {
+    if (offerOffline) { enterGame(localParty()); return; }
+    if (pending) {
+      if (!submit.hidden && !submit.disabled) {
+        submit.disabled = true;
+        pending.transport.send({ t: "start" });
+      }
+      return;
+    }
     if (busy) return;
     let request: ClientMsg;
     if (kind === "quick") request = { t: "quick" };
@@ -87,7 +155,9 @@ export function partyScreen(shell: Shell, kind: "quick" | "create" | "join" | "c
     } else {
       const options = Object.fromEntries(Object.entries(fields).map(([key, input]) => [key,
         ["capacity", "scoreLimit", "lives", "minutes"].includes(key) ? Number(input.value) : key === "botFill" ? input.value === "yes" : input.value]));
-      request = { t: "create", options: roomOptions(options as Partial<RoomOptions>) };
+      request = { t: "create", options: roomOptions({
+        ...(options as Partial<RoomOptions>), waitForHost: kind === "create" && options.visibility === "private",
+      }) };
       if (kind === "solo") {
         const session = localParty(request.options as RoomOptions); prepareParty(session); handedOff = true;
         shell.worldOption = session.options.level; shell.startGame("main"); return;
@@ -104,13 +174,20 @@ export function partyScreen(shell: Shell, kind: "quick" | "create" | "join" | "c
     try {
       const session = await connectParty(request, controller.signal, shell.params.has("offline"));
       if (controller.signal.aborted) { session.close(); return; }
-      handedOff = true; prepareParty(session);
-      shell.worldOption = session.options.level;
-      Log.info("net", `PARTY_JOINED ${session.code} slot=${session.slot} capacity=${session.options.capacity} mode=${session.options.mode}${session.offline ? " offline" : ""}`);
-      shell.startGame("main");
+      if (session.options.waitForHost && session.slot >= 0) {
+        waitInLobby(session);
+      } else {
+        enterGame(session);
+      }
     } catch (error) {
       if (controller.signal.aborted) return;
-      status.textContent = error instanceof Error ? error.message : t("room.failed");
+      if (kind === "quick") {
+        offerOffline = true;
+        status.textContent = t("room.quickOffline");
+        submit.textContent = t("room.playOffline");
+      } else {
+        status.textContent = error instanceof Error ? error.message : t("room.failed");
+      }
       busy = false; submit.disabled = false;
       for (const input of Object.values(fields)) input.disabled = false;
     }
@@ -122,5 +199,11 @@ export function partyScreen(shell: Shell, kind: "quick" | "create" | "join" | "c
       if (entered) return; entered = true;
       if (kind === "quick" || ((kind === "join" || kind === "spectate") && fields.code.value.length === 4)) void start();
       else (fields.code ?? fields.level ?? submit).focus();
-    }, leave: () => { if (!handedOff) controller.abort(); } };
+    }, leave: () => {
+      window.clearInterval(lobbyTimer);
+      if (!handedOff) {
+        controller.abort();
+        pending?.close();
+      }
+    } };
 }

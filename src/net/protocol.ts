@@ -37,6 +37,8 @@ export type ClientMsg =
   | { t: "create"; options?: Partial<RoomOptions>; profile?: PlayerProfile }
   | { t: "quick"; profile?: PlayerProfile }
   | { t: "next" }
+  | { t: "start" }
+  | { t: "ready" }
   | { t: "rematch" }
   | { t: "leave" }
   | { t: "join"; code: string; spectate?: boolean; profile?: PlayerProfile }

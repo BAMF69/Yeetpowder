@@ -315,10 +315,8 @@ export function pause(shell: Shell): Screen {
     const list = el("div", "list");
     list.append(
       m.add(buttonItem(shell.i18n, "pause.resume", () => shell.resumeGame())).el,
-      m.add(buttonItem(shell.i18n, "pause.help", () => shell.push(helpScreen(shell)))).el, // #167
-      m.add(buttonItem(shell.i18n, "pause.history", () => shell.push(historyScreen(shell)))).el,
       m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el,
-      m.add(buttonItem(shell.i18n, "pause.quit", () => shell.quitToTitle())).el,
+      m.add(buttonItem(shell.i18n, "pause.quit", () => shell.quitToMenu())).el,
     );
     p.append(list);
     root.append(p);

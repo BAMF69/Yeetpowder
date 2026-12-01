@@ -111,7 +111,12 @@ function connect(factory: (receive: (message: ServerMsg) => void) => Transport,
       if (signal.aborted) { aborted(); return; }
       if (transport.status === "closed") { fail(transport.failReason || "Connection closed"); return; }
       if (!sent && transport.status === "open") { sent = true; transport.send(request); }
-      if (performance.now() - started > timeoutMs) fail(sent ? "Joining the room timed out. Please try again." : "Online matchmaking is unavailable.", sent);
+      if (performance.now() - started > timeoutMs) {
+        const peerJoin = transport.joinProgress?.();
+        fail(peerJoin && sent
+          ? "The direct connection timed out. Keep the host’s game open and try again. If the tablet is hosting, try hosting from the PC."
+          : sent ? "The room server did not respond in time." : "Online matchmaking is unavailable.");
+      }
     }, 30);
     signal.addEventListener("abort", aborted, { once: true });
     if (signal.aborted) aborted();
@@ -126,12 +131,14 @@ export async function connectParty(request: ClientMsg, signal: AbortSignal, offl
       request.t === "quick" ? 5000 : 15000);
   } catch (error) {
     if (signal.aborted) throw error;
-    if (request.t === "quick") return localParty();
     if (error instanceof RoomResponseError && !(request.t === "join" && error.message.startsWith("No room"))) throw error;
     // Invite-only rooms also retain the existing browser-hosted connection when no room server is available.
     if (request.t === "create" && request.options?.visibility !== "public")
       return connect((receive) => new PeerHost(receive), request, signal, 12000);
-    if (request.t === "join") return connect((receive) => new PeerGuest(receive), request, signal, 16000);
+    if (request.t === "join") return connect((receive) => new PeerGuest(receive), request, signal, 30000);
+    if (request.t === "create" && request.options?.visibility === "public") {
+      throw new Error("Open rooms need the online room server, which is unavailable. Choose Code to invite players directly.");
+    }
     throw error;
   }
 }

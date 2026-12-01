@@ -50,10 +50,13 @@ export class Room {
   readonly legacy: boolean;
   private recorder = new HighlightRecorder();
   private replaySent = false;
+  private waitingForHost: boolean;
+  private readonly readySeats = new Set<number>();
 
   constructor(readonly code: string, options?: Partial<RoomOptions>) {
     this.legacy = options === undefined;
     this.options = roomOptions(options ?? { level: "duel", capacity: 2, botFill: false });
+    this.waitingForHost = this.options.waitForHost === true;
     const n = this.options.capacity;
     this.profiles = Array.from({ length: n }, (_, i) => playerProfile(undefined, `Player ${i + 1}`));
     this.sim = new YeetSim(TUNING, roomLevel(this.options), n);
@@ -102,14 +105,25 @@ export class Room {
   leave(slot: number): void {
     if (slot < 0 || slot >= this.present.length || !this.present[slot]) return;
     this.present[slot] = false;
+    this.readySeats.delete(slot);
     this.queues[slot].length = 0;
     this.last[slot] = { ...NO_INPUT, seq: 0, dYaw: 0, dPitch: 0 };
     this.sim.resetSlot(slot); this.sim.kos[slot] = 0;
     this.fill(slot);
   }
 
+  start(slot: number): void {
+    if (this.waitingForHost && this.owner === slot && this.present.filter(Boolean).length >= 2) {
+      this.match.launching = true;
+    }
+  }
+
+  ready(slot: number): void {
+    if (this.match.launching && this.present[slot]) this.readySeats.add(slot);
+  }
+
   push(slot: number, inputs: NetInput[]): void {
-    if (!this.present[slot]) return;
+    if (!this.present[slot] || this.waitingForHost) return;
     const q = this.queues[slot];
     for (const i of inputs.slice(-MAX_QUEUE)) {
       if ((i?.round ?? 1) !== this.round) continue;
@@ -133,6 +147,15 @@ export class Room {
         if (this.match.nextRoundIn === 0) this.nextRound(this.owner);
       }
       return;
+    }
+    if (this.waitingForHost) {
+      if (!this.match.launching || this.readySeats.size < 2 ||
+          this.present.some((human, slot) => human && !this.readySeats.has(slot))) return;
+      this.waitingForHost = false;
+      this.readySeats.clear();
+      delete this.match.launching;
+      this.match.phase = "playing";
+      this.startedAt = this.sim.time;
     }
     const active = this.active;
     if (this.match.phase === "waiting" && active.filter(Boolean).length >= 2 && !this.empty && (this.options.botFill || this.full)) {
