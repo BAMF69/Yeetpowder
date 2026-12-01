@@ -72,9 +72,12 @@ import { SceneryViews } from "./yeet/scenery";
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
-import { RespawnScreen } from "./respawnScreen";
+import { readAuto, RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { ScoreOverlay } from "./yeet/scoreOverlay";
+import { falloffDb } from "../core/soundFalloff";
+import { replaySoundNames } from "./yeet/replaySounds";
+import { matchCues, pickVariant, type CueMatch } from "../core/announcerCues";
 
 // ---- Tunables (presentation only; gameplay numbers are in tuning.ts) ----------
 const SUITS: Array<[string, string]> = [
@@ -127,7 +130,11 @@ const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45, hideBody: 2 }; // third
 const KICK = { out: 0.15, hold: 0.3, back: 0.25, cooldown: 6, minSpeed: 18, side: 1.15, distance: 4, up: 0.8, maxAim: 0.3 };
 const KICK_KEY = "yeetpowder.launchCamera";
 /** Crowd reactions: seconds of airtime that earn an "ooooh" (a Boomstick floor launch is about 1.5 s up and down). */
-const CROWD = { oohAir: 1.1 };
+// oohAir: seconds airborne before the crowd's "ooooh"; bigAirHeight: metres above the take-off point before the
+// announcer's "Look at that air!" (playtest 2026-11-30: at 1.1 s it fired constantly and stepped on "Hero landing")
+/** Seconds of silence between lines said in a row. */
+const ANNOUNCE_GAP = 0.25;
+const CROWD = { oohAir: 1.1, bigAirHeight: 12 };
 /** ?showcase camera: in front of you, a little to your right, close and at chest height. */
 const SHOWCASE = { side: Math.PI - 0.6, distance: 1.9, up: 0.1 };
 const AIM_KNOCK = 0.45; // s out of zoom after a shot (the recoil animation), then back in if right click is held // third-person camera: metres behind and above, seconds to swing out
@@ -287,6 +294,18 @@ export class YeetWorld implements World {
   private kickReady = 0;
   /** Seconds in the air this flight, and whether the crowd has ooh'd at it yet. */
   private airT = 0;
+  /** Announcer lines waiting their turn, and when the voice is next free (performance.now ms). */
+  private readonly voiceQueue: string[] = [];
+  private voiceFreeAt = 0;
+  private lastMatch: CueMatch | null = null;
+  private lastKos = 0;
+  /** SPAWN was locked last frame (for "Back in!" the moment it unlocks). */
+  private spawnLocked = false;
+  /** You were knocked out last frame (for the knocked-out and spawn-in lines). */
+  private wasDown = false;
+  /** Height the current flight started from, and whether it already earned "Look at that air!". */
+  private takeoffY = 0;
+  private bigAired = false;
   private oohed = false;
   private kickHold: number = KICK.hold;
   private kickOn = YeetWorld.loadKickSetting();
@@ -322,10 +341,19 @@ export class YeetWorld implements World {
     this.camera.rotation.order = "YXZ";
     this.grenadeGuide = new GrenadeGuide(this.scene, TUNING.projectile.grenade.blast.radius);
     this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
+    this.cinema.onSound = (s, at) => {
+      const db = at ? falloffDb(at.distanceTo(this.camera.position)) : 0;
+      for (const name of replaySoundNames(s)) this.sound.play(name, db);
+    };
+    if (this.link) this.link.onVoice = (id) => this.announce(id);
     if (this.link) this.link.onReplay = () => {
       if (!this.link?.replay) return;
       shell.resumeGame(); this.link.setReplayPlaying(true);
-      this.cinema.play(this.link.replay, () => { this.link?.setReplayPlaying(false); this.hud.setVisible(true); this.applyFov(); });
+      this.announceSeq([Math.random() < 1 / 3 ? "yotm_alt" : "yotm"]);
+      this.cinema.play(this.link.replay, () => {
+        this.link?.setReplayPlaying(false); this.hud.setVisible(true); this.applyFov();
+        this.announceSeq(["yotm_outro"]);
+      });
     };
     this.scene.add(this.camera);
     this.camera.add(this.vm.root);
@@ -525,6 +553,7 @@ export class YeetWorld implements World {
   }
 
   update(realDt: number): void {
+    this.announceQueue(); // the announcer talks over the replay too ("Yeet of the match!")
     if (this.cinema.playing) {
       this.grenadeGuide.root.visible = false;
       this.vm.root.visible = this.body.root.visible = false;
@@ -532,6 +561,7 @@ export class YeetWorld implements World {
       for (const view of this.views) view.fig.root.visible = false;
       this.hud.setVisible(false); this.cinema.update(realDt); return;
     }
+    this.matchVoice();
     if (shell.plantedCrash) {
       shell.plantedCrash = false;
       throw new Error("planted crash (dev.py smoke --drive crash)"); // proves the crash hook end to end
@@ -656,6 +686,7 @@ export class YeetWorld implements World {
     if (!stepped) this.carry = first; // nothing simulated this frame: keep its clicks for the next one
     if (endLock) this.shakeRun.cancelLock();
     this.crowdAirtime(pl, dt);
+    this.downVoice(pl);
     // ?tumble: trip a tumble 1 s in and mark it 0.4 s later (stills of the third-person camera)
     if (this.debugTumble && this.sim.time >= 1 && !this.tumbled) {
       this.tumbled = true;
@@ -821,6 +852,10 @@ export class YeetWorld implements World {
     if (!this.respawn) return false;
     const pl = this.sim.player;
     const down = !this.autoplay && pl.dead > 0 && pl.dead <= TUNING.player.respawnAuto && pl.sharkT === 0;
+    const locked = down && downFor(pl, TUNING) < TUNING.player.respawnUnlock;
+    // SPAWN just unlocked; with auto-spawn on you come back without pressing, so "ready" would only be noise
+    if (this.spawnLocked && down && !locked && !readAuto()) this.announce("respawn_ready");
+    this.spawnLocked = locked;
     const wasOpen = this.respawn.visible;
     const me = this.link?.slot ?? 0;
     const party = this.link?.party?.options;
@@ -1112,6 +1147,7 @@ export class YeetWorld implements World {
         if (this.sim.player.weapon !== "shotgun") this.startKick(e.speed);
         break;
       case "bonk":
+        if (e.who === "player" && pl.dead > 0) break; // a knocked-out body tumbling into a wall: no bonk (playtest)
         this.stats.bonks++;
         this.sound.play("bonk");
         if (e.who === "player") {
@@ -1131,6 +1167,7 @@ export class YeetWorld implements World {
         break;
       case "overheat":
         this.hud.pop("OVERYEATED!", true);
+        this.announce("overyeated");
         this.sound.play("sputter");
         break;
       case "crash":
@@ -1157,14 +1194,16 @@ export class YeetWorld implements World {
         this.vm.show(pl.weapon);
         this.hud.feedNote(`PICKED UP · ${TUNING.weapons[e.weapon].name}`);
         this.sound.play("pickup");
-        if (e.weapon === "copter") this.announce("copter_yeat");
+        if (e.weapon === "copter") this.announce("gatling_copter");
         break;
       case "dummyAim":
         this.sound.play("alert");
         break;
-      case "dummyFire":
-        this.sound.play("lob");
+      case "dummyFire": {
+        const d = this.sim.dummies[e.dummy]?.pos;
+        this.sound.play("lob", d ? falloffDb(this.camera.position.distanceTo(this.tmpA.set(d.x, d.y, d.z))) : 0);
         break;
+      }
       case "ballPop":
         this.sound.play("splat");
         this.fx.puff(this.tmpA.set(e.at.x, e.at.y, e.at.z));
@@ -1179,8 +1218,7 @@ export class YeetWorld implements World {
         this.killerOp = undefined;
         this.hud.feedLine("WAS KNOCKED OUT BY", this.killer);
         this.sound.play("ko");
-        this.sound.play("crowd_aww");
-        this.announce("wipeout");
+        this.sound.play("crowd_aww"); // the "you got knocked out" line comes from downVoice (every mode)
         break;
       case "playerRespawn":
         this.vm.setHold("none"); // respawning ends any hold move
@@ -1445,23 +1483,62 @@ export class YeetWorld implements World {
    * The announcer: plays voice event "vo_<id>" with its subtitle (data/dialogue.json "announcer.<id>"). Until the
    * voice files exist it stays silent and shows nothing, so it never doubles the HUD's own pops.
    */
-  private announce(id: string): void {
-    if (!this.sound.has(`vo_${id}`)) return;
-    this.sound.play(`vo_${id}`);
-    shell.subtitles.say(`announcer.${id}`, { typewriter: false });
+  /** Plays a line now (a variant picked at random); returns how long it lasts in seconds (0: no such line). */
+  private announce(id: string): number {
+    const pick = pickVariant(id, (v) => this.sound.has(`vo_${v}`), Math.random()); // "fight" -> fight_a / fight_b
+    if (!pick) return 0;
+    this.sound.play(`vo_${pick}`);
+    shell.subtitles.say(`announcer.${pick}`, { typewriter: false });
+    return this.sound.duration(`vo_${pick}`);
+  }
+
+  /** Lines in order, each after the last has finished ("TIME!" then "YOU WIN!"); stepped by announceQueue(). */
+  private announceSeq(ids: string[]): void {
+    this.voiceQueue.push(...ids);
+  }
+
+  private announceQueue(): void {
+    const now = performance.now();
+    if (!this.voiceQueue.length || now < this.voiceFreeAt) return;
+    this.voiceFreeAt = now + (this.announce(this.voiceQueue.shift()!) + ANNOUNCE_GAP) * 1000;
+  }
+
+  /** "Taken down!" when you are knocked out, "Respawn!" when you are back (solo, bots and rooms alike). */
+  private downVoice(pl: { dead: number }): void {
+    const down = pl.dead > 0;
+    if (down !== this.wasDown && !this.autoplay) this.announce(down ? "got_ko" : "spawn_in");
+    this.wasDown = down;
+  }
+
+  /** Match-flow and result lines from the room's match status (src/core/announcerCues.ts). */
+  private matchVoice(): void {
+    const link = this.link, party = link?.party?.options;
+    if (!link || !party || !link.match) return;
+    const m = link.match;
+    const next: CueMatch = { phase: m.phase, remaining: m.remaining, lives: [...m.lives], winners: [...m.winners] };
+    const kos = this.sim.kos[link.slot] ?? 0;
+    const cues = matchCues(this.lastMatch, next, { me: link.slot, mode: party.mode, scoreLimit: party.scoreLimit,
+      startLives: party.lives, minutes: party.minutes, kosBefore: this.lastKos, kosNow: kos });
+    this.lastMatch = next; this.lastKos = kos;
+    if (cues.length) this.announceSeq(cues);
   }
 
   /** The crowd's "ooooh": once per flight, when you have been in the air long enough to impress (GDD SFX). */
-  private crowdAirtime(pl: { onGround: boolean; dead: number }, dt: number): void {
+  private crowdAirtime(pl: { onGround: boolean; dead: number; pos: { y: number } }, dt: number): void {
     if (pl.onGround || pl.dead > 0) {
       this.airT = 0;
       this.oohed = false;
+      this.bigAired = false;
+      this.takeoffY = pl.pos.y;
       return;
     }
     this.airT += dt;
     if (!this.oohed && this.airT >= CROWD.oohAir) {
       this.oohed = true;
       this.sound.play("crowd_ooh");
+    }
+    if (!this.bigAired && pl.pos.y - this.takeoffY >= CROWD.bigAirHeight) {
+      this.bigAired = true;
       this.announce("big_air");
     }
   }
@@ -1743,6 +1820,8 @@ export class YeetWorld implements World {
         this.hud.feedLine(verb, this.playerName(e.target));
         // the authoritative YEETREAP (the predicted hook can miss online): its own stamp
         this.hud.pop(e.how === "yeetreap" ? "YEETREAP!" : "KNOCKOUT!", true);
+        // bots and players: the announcer only knew dummy knockouts (playtest 2026-11-30); YEETREAP has its own line
+        if (e.how !== "yeetreap") this.announce("knockout");
         this.sound.play("ko");
         this.sound.play("crowd_cheer");
       } else {
@@ -1762,15 +1841,19 @@ export class YeetWorld implements World {
     }
     if (anim && (e.type === "slash" || e.type === "ultraslash")) anim.slashT = start;
     switch (e.type) {
-      case "fire":
-        this.sound.play(FIRE_SOUND[e.weapon]);
+      case "fire": {
+        // their shot is quieter the farther away it is (playtest 2026-11-30: "always loud, even far away")
+        const shooter = this.others[e.p]?.root.position;
+        const db = shooter ? falloffDb(shooter.distanceTo(this.camera.position)) : 0;
+        this.sound.play(FIRE_SOUND[e.weapon], db);
         this.others[e.p]?.fire(e.weapon);
-        this.sound.play("fizz");
+        this.sound.play("fizz", db);
         for (const t of e.tracers) {
           this.fx.tracer(this.tmpA.set(t.from.x, t.from.y - 0.2, t.from.z), this.tmpB.set(t.to.x, t.to.y, t.to.z), t.hit);
           this.fx.puff(this.tmpB);
         }
         break;
+      }
       case "slash":
       case "ultraslash":
         if (this.others[e.p]) this.slashTrail(false, this.others[e.p].root);

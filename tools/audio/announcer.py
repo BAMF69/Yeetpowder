@@ -118,7 +118,7 @@ def process(path, pa, echo):
 def update_events(done):
     """Rewrites the vo_ event lines (one line each) just before the events object closes."""
     s = EVENTS.read_text(encoding="utf-8")
-    s = re.sub(r'\n  "vo_[a-z_]+": \{[^\n]*\},?(?=\n)', "", s)
+    s = re.sub(r'\n  "vo_[a-z0-9_]+": \{[^\n]*\},?(?=\n)', "", s)  # digits too: player_wins_1
     tail = "\n }\n}"
     if not s.rstrip().endswith("}\n}".strip()) or tail not in s:
         sys.exit("[FAIL] data/audio_events.json: could not find the end of the events object")

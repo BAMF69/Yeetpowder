@@ -111,6 +111,8 @@ export class DuelLink {
   profiles: PlayerProfile[] = [];
   replay: ReplayClip | null = null;
   onReplay: (() => void) | null = null;
+  /** The world's announcer: buttons that have a line (Rematch, Next match). */
+  onVoice: ((id: string) => void) | null = null;
   setReplayPlaying(playing: boolean): void { this.root.style.visibility = playing ? "hidden" : "visible"; }
   private owner = 0;
   private rosterStamp = "";
@@ -442,7 +444,7 @@ export class DuelLink {
       return b;
     };
     if (finished && this.replay) button("Yeet of the match", () => { shell.resumeGame(); this.onReplay?.(); });
-    if (finished && party.options.visibility === "public") button("Next match · new map", () => { this.net?.send({ t: "next" }); shell.resumeGame(); });
+    if (finished && party.options.visibility === "public") button("Next match · new map", () => { this.onVoice?.("new_map"); this.net?.send({ t: "next" }); shell.resumeGame(); });
     if (!finished) button("Players", () => { this.detailsOpen = !this.detailsOpen; this.showParty(true); }, true).classList.toggle("on", this.detailsOpen);
     if (this.detailsOpen || finished) {
       this.predictor.sim.players.forEach((_, slot) => {
@@ -474,7 +476,7 @@ export class DuelLink {
         box.append(head, qr, code, link, done); veil.append(box); veil.classList.add("yd"); document.body.append(veil); this.inviteEl = veil;
       }
     }
-    if (finished && this.slot === this.owner) button("Rematch", () => { this.net?.send({ t: "rematch" }); shell.resumeGame(); });
+    if (finished && this.slot === this.owner) button("Rematch", () => { this.onVoice?.("rematch"); this.net?.send({ t: "rematch" }); shell.resumeGame(); });
     if (finished) button("Back to menu", () => shell.quitToTitle());
     if (finished && document.pointerLockElement) void document.exitPointerLock();
   }

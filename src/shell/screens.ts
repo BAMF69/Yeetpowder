@@ -77,6 +77,7 @@ export function title(shell: Shell): Screen {
     // Art: public/assets/ui/title_metal.webp (docs/ASSET_LOG.md A-0023, chosen by BAMF69 2026-11-27).
     root.style.background = "#0e0c0a url(assets/ui/title_metal.webp) center / cover no-repeat";
     root.classList.add("yp-title");
+    shell.voice("title_card"); // "Welcome to YEETPOWDER!" (menuVoice.ts)
     root.style.alignItems = "flex-end";
     const col = el("div", "");
     col.style.textAlign = "center";
@@ -191,6 +192,7 @@ export function loading(shell: Shell, key: GameKey): Screen {
   const s = built("loading", "yp-loading", (root) => {
     // full-bleed art behind the bar, one of two pictures in turn (A-0023)
     root.style.backgroundImage = `url(assets/ui/${LOADING_ART[loadingTurn++ % LOADING_ART.length]})`;
+    shell.voice("loading");
     root.dataset.type = menuType(shell.params); // Blast Zone lettering (menuType.ts)
     const p = panel("narrow");
     const bar = el("div", "bar");

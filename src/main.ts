@@ -14,6 +14,7 @@
 // Updated : 2026-11-11 with Claude (Opus 5.5, claude-opus-5-5): the shell runs over the renderer (#175)
 // Updated : 2026-11-11 with Claude (Opus 5.5, claude-opus-5-5): the Dotwork load check before the shell (#56)
 // ---------------------------------------------------------------------------
+import { menuVoice } from "./game/yeet/menuVoice";
 import { shell } from "./shell/app";
 import * as THREE from "three";
 import { Backdrop } from "./game/Backdrop";
@@ -85,5 +86,6 @@ window.addEventListener("resize", () => game.resize(host.clientWidth, host.clien
 document.documentElement.style.setProperty("--bz-metal", `url("${new URL("assets/ui/dark_metal.webp", document.baseURI).href}")`);
 mountFullscreenButton(() => !!shell.top?.gameplay, shell.params.has("touch"));
 shell.warm = { start: () => startWarm(shell), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
+shell.voice = (cue) => menuVoice.say(cue); // the announcer on the title, Play and loading screens
 game.onFirstFrame = () => void dotworkCheck().finally(() => { shell.start(game); document.body.classList.add("yp-started"); });
 game.run();

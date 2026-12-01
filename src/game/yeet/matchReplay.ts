@@ -1,6 +1,6 @@
 // Presentation-only highlight playback; recorded transforms never feed the live simulation.
 import * as THREE from "three";
-import { replayFrame, type ReplayClip } from "../../net/highlight";
+import { replayFrame, type ReplayClip, type ReplaySound } from "../../net/highlight";
 import { makeOperative, type Operative } from "./operative";
 import { PIVOT } from "./figures";
 import { operativeArt } from "./meshyArt";
@@ -43,6 +43,10 @@ export class MatchReplay {
   private title: HTMLDivElement | null = null;
   private readonly overlay = document.createElement("div");
   private done: (() => void) | null = null;
+  /** The next of clip.sounds to play. */
+  private soundAt = 0;
+  /** Plays a recorded moment's sound (set by the world: it owns the sound player); `at` is where it happened. */
+  onSound: ((s: ReplaySound, at: THREE.Vector3 | null) => void) | null = null;
   constructor(scene: THREE.Scene, private readonly camera: THREE.PerspectiveCamera, private readonly arena: Arena) {
     scene.add(this.root); this.root.visible = false;
     this.overlay.style.cssText = "position:fixed;inset:0;z-index:60;pointer-events:none;display:none;color:white;font:bold 20px system-ui;text-align:center";
@@ -52,7 +56,7 @@ export class MatchReplay {
   play(clip: ReplayClip, done: () => void): void {
     if (!clip.frames.length) return;
     this.clip = clip; this.done = done; this.time = clip.frames[0].time;
-    this.introTime = 0;
+    this.introTime = 0; this.soundAt = 0;
     while (this.actors.length < clip.frames[0].actors.length) {
       const op = makeOperative(["#1e88e5", "#fb8c00", "#e53935", "#43a047"][this.actors.length % 4]);
       const skin = operativeArt(); if (skin) op.useSkin(skin);
@@ -79,6 +83,13 @@ export class MatchReplay {
     if (this.title) this.title.textContent = intro ? `${clip.winner?.name ?? clip.name ?? "Player " + (clip.slot + 1)} · ${clip.winner?.score ?? 0} KOs`
       : `Yeet of the match · ${clip.shooterName ? clip.shooterName + " yeeted " : ""}${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} yeters per second`;
     const frame = intro ? clip.intro ?? clip.frames.at(-1)! : replayFrame(clip, this.time);
+    // the match's sounds, as they happened (the intro orbit stays quiet for the announcer)
+    const sounds = clip.sounds ?? [];
+    while (!intro && this.soundAt < sounds.length && sounds[this.soundAt].time <= this.time) {
+      const s = sounds[this.soundAt++];
+      const a = s.at ?? (s.p !== undefined ? frame.actors[s.p] : null);
+      this.onSound?.(s, a ? new THREE.Vector3(a.x, a.y, a.z) : null);
+    }
     frame.actors.forEach((p, i) => {
       const op = this.actors[i]; op.root.visible = !!p && !p.hidden;
       if (!p) return;

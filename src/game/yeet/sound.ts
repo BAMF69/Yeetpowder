@@ -72,12 +72,23 @@ export function preloadSounds(progress: (v: number) => void = () => {}): Promise
 }
 /** A sound's caption ("[BOOM]") shows at most this often (s): a Gatling burst would flood the bar otherwise. */
 const CAPTION_EVERY = 1.2;
+/** Seconds the match sound takes to fade in when audio starts (playtest 2026-11-30: gunfire stepped on the welcome). */
+const FADE_IN = 2;
 
 export class YeetSound {
   private ctx: AudioContext | null = null;
   private player: AudioPlayer | null = null;
   private music: MusicPlayer | null = null;
   private musicStarted = false;
+  private buffers: Record<string, AudioBuffer> = {};
+  /** When the match sound started fading in (performance.now ms); see FADE_IN. */
+  private fadeFrom = -1e9;
+
+  /** Gain in dB for the match fade-in: -40 dB rising to 0 over FADE_IN s (equal steps in dB sound even). */
+  private fadeDb(): number {
+    const k = (performance.now() - this.fadeFrom) / (FADE_IN * 1000);
+    return k >= 1 ? 0 : -40 * (1 - Math.max(0, k));
+  }
   /** When each event last showed its caption (performance.now ms). */
   private readonly captionAt = new Map<string, number>();
 
@@ -93,17 +104,22 @@ export class YeetSound {
     const ctx = this.ctx;
     const buffers = await preloadSounds(progress);
     if (this.ctx !== ctx) return; // disposed while loading
+    this.buffers = buffers;
+    // a context made after a click can start already running (the title's drop-in): resume() never runs then,
+    // so the fade starts here too (playtest 2026-11-30: gunfire right after the title click)
+    this.fadeFrom = performance.now();
     this.player = new AudioPlayer(ctx, EVENTS, buffers);
     this.music = new MusicPlayer(ctx, { ...MUSIC, sample_rate: ctx.sampleRate }, buffers, this.player.bus("music"));
     Log.info("audio", `${Object.keys(buffers).length} sound files loaded, ${Object.keys(EVENTS.events).length} events`);
   }
 
   /** Call from a click or key press: browsers only start audio after one. */
-  resume(): void {
+  resume(music = true): void {
     if (this.ctx && this.ctx.state !== "running") {
       const ctx = this.ctx;
       void ctx.resume().then(() => {
-        this.startMusic();
+        if (music) this.startMusic();
+        this.fadeFrom = performance.now(); // fade the match in, so it does not step on the announcer's welcome
         const out = (ctx as AudioContext & { outputLatency?: number }).outputLatency ?? 0;
         Log.info("audio", `latency: base ${(ctx.baseLatency * 1000).toFixed(1)} ms, output ${(out * 1000).toFixed(1)} ms`);
       });
@@ -118,16 +134,29 @@ export class YeetSound {
     Log.info("audio", `music: ${MUSIC.start}`);
   }
 
-  play(name: string): void {
-    if (!this.player || this.ctx?.state !== "running") return;
-    this.player.play(name);
-    for (const layer of LAYERS[name] ?? []) this.player.play(layer); // no caption: the key's caption covers it
+  /** offsetDb: extra gain (e.g. falloffDb(distance) for a sound far from the listener); -Infinity skips it. */
+  play(name: string, offsetDb = 0): void {
+    if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return;
+    if (!name.startsWith("vo_")) offsetDb += this.fadeDb(); // the match fades in; the announcer never does
+    this.player.play(name, undefined, offsetDb);
+    for (const layer of LAYERS[name] ?? []) this.player.play(layer, undefined, offsetDb); // no caption: the key's covers it
     // sound captions (Settings: access.captions_sfx, off by default; SOP-20), throttled per sound
     const now = performance.now();
     if (now - (this.captionAt.get(name) ?? -1e9) >= CAPTION_EVERY * 1000) {
       this.captionAt.set(name, now);
       shell.subtitles.caption(name);
     }
+  }
+
+  /** Seconds the event's first file lasts (0 if unknown): voice lines said in a row wait for each other. */
+  duration(name: string): number {
+    const f = EVENTS.events[name]?.files[0];
+    return f ? this.buffers[f]?.duration ?? 0 : 0;
+  }
+
+  /** True once the browser lets this context play (after a click or key press). */
+  isRunning(): boolean {
+    return this.ctx?.state === "running";
   }
 
   /** True if the events file has this sound (voice lines exist only once they are recorded or generated). */
