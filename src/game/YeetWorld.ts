@@ -42,6 +42,9 @@ import { buildSurroundings, hazeFor } from "./yeet/surroundings";
 import { aimDir, len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { aimAssist, anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
 import { planShakeMove, ShakeRunner, type LookGoal, type ShakeDir } from "../core/yeet/shake";
+import { QuickTutorial, tutorialLevel, type TutorialStep } from "../core/yeet/tutorial";
+import { padFrame } from "../core/yeet/couch";
+import { tutorialPrompt } from "./yeet/tutorialPrompts";
 import { shell } from "../shell/app";
 import { FpsInput, type FpsFrame } from "./fpsInput";
 import { TouchControls, type TouchFrame } from "./touchControls";
@@ -168,10 +171,11 @@ export class YeetWorld implements World {
   readonly camera: THREE.PerspectiveCamera;
   private readonly cinema: MatchReplay;
   private readonly grenadeGuide: GrenadeGuide;
-  private readonly partySession = takeParty();
-  private readonly autoplay = !this.partySession && shell.params.has("autoplay");
-  private readonly editingFirstPerson = shell.params.get("grip-editor") === "first-person";
-  private readonly editingGrips = !this.partySession && isArtPreview(shell.params.get("art-preview"))
+  private readonly training = shell.tutorialLoading;
+  private readonly partySession = this.training ? null : takeParty();
+  private readonly autoplay = !this.training && !this.partySession && shell.params.has("autoplay");
+  private readonly editingFirstPerson = !this.training && shell.params.get("grip-editor") === "first-person";
+  private readonly editingGrips = !this.training && !this.partySession && isArtPreview(shell.params.get("art-preview"))
     && shell.params.has("grip-editor") && !shell.params.has("noart");
   private gripEditor: ReturnType<typeof makeGripEditor> | null = null;
   private gripPreviewTime = 0;
@@ -186,12 +190,17 @@ export class YeetWorld implements World {
     bot: this.editingGrips ? null : shell.params.get("bot"),
     opp: this.editingGrips ? "static" : shell.params.get("opp"),
   });
-  private readonly botSkill = this.partySession || this.autoplay ? null : this.match.bot;
-  private readonly levelId = this.partySession?.options.level ?? (this.autoplay ? "sandbox" : this.match.levelId);
+  private readonly botSkill = this.training || this.partySession || this.autoplay ? null : this.match.bot;
+  private readonly levelId = this.training ? "tutorial" : this.partySession?.options.level ?? (this.autoplay ? "sandbox" : this.match.levelId);
   /** Online duel: the connection, prediction and lobby (null in single player and against a bot). */
   private readonly link = this.partySession ? new DuelLink(shell.params, this.partySession)
     : this.levelId === "duel" && !this.botSkill ? new DuelLink(shell.params) : null;
-  private readonly sim = this.link ? this.link.predictor.sim : new YeetSim(TUNING, YeetWorld.levelFor(this.levelId, !!this.botSkill, this.match.stillDummies), this.botSkill ? 2 : 1);
+  private readonly sim = this.link ? this.link.predictor.sim : new YeetSim(TUNING,
+    this.training ? tutorialLevel() : YeetWorld.levelFor(this.levelId, !!this.botSkill, this.match.stillDummies), this.botSkill ? 2 : 1);
+  private readonly tutorial = this.training ? new QuickTutorial(this.sim) : null;
+  private drillResetAt = 0;
+  private padBefore: boolean[] = [];
+  private triedShake = false;
   /** The bot's brain (src/core/yeet/bot.ts). Its seed only varies matches (?botseed=N replays one). */
   private readonly brain = this.botSkill
     ? new BotBrain(TUNING, 1, this.botSkill, Number(shell.params.get("botseed") ?? Math.floor(Math.random() * 1e6)))
@@ -416,7 +425,7 @@ export class YeetWorld implements World {
     const host = document.getElementById("game")!;
     this.canvas = host.querySelector("canvas") ?? host;
     this.hud = new YeetHud(host, TUNING.weaponOrder);
-    this.respawn = shell.params.has("mapview") ? null : new RespawnScreen(host, {
+    this.respawn = this.training || shell.params.has("mapview") ? null : new RespawnScreen(host, {
       i18n: shell.i18n, noart: shell.params.has("noart"),
       onProfile: (p) => this.profileChanged(p),
       onLeave: () => shell.quitToTitle(),
@@ -425,7 +434,7 @@ export class YeetWorld implements World {
     this.hud.setVisible(!shell.params.has("mapview"));
     this.fps = new FpsInput(this.canvas);
     this.touch = TouchControls.wanted(shell.params) && !this.autoplay && !this.editingGrips
-      ? new TouchControls(host, () => this.sound.resume(), shell.params.has("debug"))
+      ? new TouchControls(host, () => this.sound.resume(), shell.params.has("debug"), this.training)
       : null;
     if (this.touch) {
       this.hud.setTouch((i) => (this.slotTap = i));
@@ -437,12 +446,13 @@ export class YeetWorld implements World {
     document.addEventListener("pointerlockchange", this.onLockChange);
     // ?weapon=0..3 starts with that gun in hand (stills of each gun at rest)
     const startGun = TUNING.weaponOrder[Number(shell.params.get("weapon"))];
-    if (shell.params.has("weapon") && startGun) {
+    if (!this.training && shell.params.has("weapon") && startGun) {
       if (!this.sim.player.owned.includes(startGun)) this.sim.player.owned.push(startGun);
       this.sim.player.weapon = startGun;
     }
     this.vm.show(this.sim.player.weapon);
     this.placeCamera(0);
+    if (this.tutorial) this.mountTutorial();
     Log.info("yeet", `level ${this.sim.level.id}${this.autoplay ? " (autoplay tour)" : ""}`);
   }
 
@@ -510,6 +520,7 @@ export class YeetWorld implements World {
 
   dispose(): void {
     this.disposed = true;
+    if (this.tutorial) shell.tutorial = null;
     this.respawn?.dispose();
     this.scoreOverlay?.dispose();
     this.grenadeGuide.dispose();
@@ -567,6 +578,7 @@ export class YeetWorld implements World {
       throw new Error("planted crash (dev.py smoke --drive crash)"); // proves the crash hook end to end
     }
     if (this.held) return;
+    if (this.drillResetAt && this.sim.time >= this.drillResetAt) this.resetTutorialDrill();
     const dt = realDt * shell.settings.access.game_speed;
     this.time += dt;
     const pl = this.sim.player;
@@ -577,17 +589,22 @@ export class YeetWorld implements World {
     this.touch?.holdMove(pl.stance || pl.hook >= 0);
     this.touch?.setZoneFires(pl.weapon === "copter"); // Gatling: hold anywhere on the right to fire, drag to aim
     this.mergeTouch(f);
+    const pad = this.tutorial ? this.tutorialPad(f, dt) : null;
+    if (this.tutorial && f.reset) {
+      this.resetTutorialDrill(!this.drillResetAt);
+      return;
+    }
     if (this.gripEditor) {
       f.firePressed = f.fireHeld = f.aimHeld = f.slash = f.slashHeld = f.reload = false;
     }
     if (this.tf?.shake) this.startShake(this.tf.shake);
-    if (this.debugBoom >= 0 && !this.shakeFired && this.sim.time >= 1) {
+    if (!this.training && this.debugBoom >= 0 && !this.shakeFired && this.sim.time >= 1) {
       this.shakeFired = true;
       for (const e of this.sim.debugExplode(this.debugBoom)) this.onEvent(e);
       this.marks.push([this.sim.time + 0.12, "boom"]);
       this.marks.sort((a, b) => a[0] - b[0]);
     }
-    if (this.debugShake && !this.shakeFired && this.sim.time >= 1) {
+    if (!this.training && this.debugShake && !this.shakeFired && this.sim.time >= 1) {
       this.shakeFired = true;
       this.startShake(this.debugShake);
       this.marks.push([this.sim.time + 0.35, "shake"]);
@@ -597,7 +614,7 @@ export class YeetWorld implements World {
     this.shakeRun.update(dt);
     // your own shot ends the lock-on (it was for that one easy shot; the look this frame still has it)
     const endLock = f.firePressed && !this.shakeRun.active && this.shakeRun.locking > 0;
-    if (this.forceAim) f.aimHeld = true;
+    if (!this.training && this.forceAim) f.aimHeld = true;
     this.aimKnock = Math.max(0, this.aimKnock - dt);
     // the Kaboomerax with F held is raised for the grenade slash: no scope zoom then (playtest 2026-11-24)
     const axeHeld = pl.weapon === "axe" && f.slashHeld;
@@ -631,6 +648,10 @@ export class YeetWorld implements World {
     const sens = TUNING.mouseSensitivity * this.zoomFactor();
     let dYaw = -f.dx * sens;
     let dPitch = -f.dy * sens * (shell.settings.input.invert_y ? -1 : 1);
+    if (pad) {
+      dYaw += pad.dYaw * this.zoomFactor();
+      dPitch += pad.dPitch * this.zoomFactor() * (shell.settings.input.invert_y ? -1 : 1);
+    }
     if (this.touch && this.tf) [dYaw, dPitch] = this.touchLook(dYaw, dPitch, f.fireHeld, dt);
     if (this.link) {
       // online, looking travels with the input so the server turns you exactly as your screen did
@@ -654,7 +675,7 @@ export class YeetWorld implements World {
         }
         input = { ...s.input, aiming };
       }
-      if (this.debugHero && !this.heroFired && this.sim.time >= 1) {
+      if (!this.training && this.debugHero && !this.heroFired && this.sim.time >= 1) {
         this.heroFired = true;
         pl.weapon = "reaper";
         this.vm.show("reaper");
@@ -676,6 +697,15 @@ export class YeetWorld implements World {
         this.botAiming = out.input.aiming;
         this.sim.look(out.dYaw, out.dPitch, 1);
         for (const e of this.sim.step([input, out.input])) this.routeBotMatch(e);
+      } else if (this.tutorial) {
+        const before = { onGround: pl.onGround, pitch: pl.pitch, pos: { ...pl.pos } };
+        const events = this.sim.step(input);
+        for (const e of events) this.onEvent(e);
+        if (!this.drillResetAt) {
+          const step = this.tutorial.step;
+          this.tutorial.observe(events, before);
+          if (step !== this.tutorial.step) this.drillResetAt = this.sim.time + 0.55;
+        }
       } else {
         for (const e of this.sim.step(input)) this.onEvent(e);
       }
@@ -688,7 +718,7 @@ export class YeetWorld implements World {
     this.crowdAirtime(pl, dt);
     this.downVoice(pl);
     // ?tumble: trip a tumble 1 s in and mark it 0.4 s later (stills of the third-person camera)
-    if (this.debugTumble && this.sim.time >= 1 && !this.tumbled) {
+    if (!this.training && this.debugTumble && this.sim.time >= 1 && !this.tumbled) {
       this.tumbled = true;
       const evs: YeetEvent[] = [];
       this.sim.startTumble(evs, shell.params.get("tumble") === "hit" ? "hit" : "self"); // ?tumble=hit: as if thrown
@@ -745,7 +775,7 @@ export class YeetWorld implements World {
     this.sound.update(shell.settings.audio);
     this.vm.setReload(pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0);
     this.vm.setTreatment(pl.healing > 0);
-    const hpShown = !this.sim.level.infiniteHp && !!(this.sim.level.dummiesFight || this.link || this.botSkill);
+    const hpShown = !this.sim.level.infiniteHp && !!(this.training || this.sim.level.dummiesFight || this.link || this.botSkill);
     this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, pl.hp >= TUNING.player.hp, hpShown);
     if (this.vm.weapon !== pl.weapon) this.vm.show(pl.weapon);
     if (this.gripEditor && this.editingFirstPerson) this.updateFirstPersonGrip(pl.weapon, dt);
@@ -764,7 +794,8 @@ export class YeetWorld implements World {
       showHeat: pl.weapon === "copter" || pl.heat > 0,
       speed,
       stunned: pl.stun > 0 && this.third < 0.5,
-      locked: this.editingGrips || this.fps.locked || this.touch !== null,
+      locked: this.editingGrips || this.fps.locked || this.touch !== null
+        || (this.training && shell.input.lastDevice.startsWith("pad")),
       autoplay: this.autoplay,
       rush: this.third > 0.5 ? 0 : Math.max(0, (speed - 10) / 14),
       reduceMotion: shell.settings.access.reduce_motion,
@@ -788,6 +819,126 @@ export class YeetWorld implements World {
       magSize: TUNING.weapons[firearmId(pl.weapon)].mag,
       reload: pl.reloading > 0 ? pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
     });
+  }
+
+  private mountTutorial(): void {
+    const guide = this.tutorial!;
+    const resume = (run: () => void) => () => {
+      run();
+      if (guide.step === "done") {
+        if (shell.topId === "pause") shell.rerender();
+        else shell.pauseGame();
+      }
+      else shell.resumeGame();
+    };
+    const go = (step: TutorialStep) => resume(() => {
+      guide.startOptional(step);
+      this.resetTutorialDrill();
+    });
+    const next = resume(() => {
+      guide.continue();
+      this.resetTutorialDrill();
+    });
+    const tryShake = async () => {
+      if (!this.touch) return;
+      const step = guide.step;
+      const station = guide.station;
+      const enabled = await this.touch.tryShake();
+      if (this.disposed || guide.step !== step || shell.topId !== "pause") return;
+      if (enabled) {
+        go(station === "sakura" ? "sakura-shake-lunge" : station === "reaper" ? "reaper-shake-hook" : "axe-shake")();
+        return;
+      }
+      this.triedShake = true;
+      shell.rerender();
+    };
+    const exit = { label: "tutorial.exit", run: () => shell.leaveTutorial("solo") };
+    const retry = { label: "tutorial.retry", run: () => shell.leaveTutorial("retry") };
+    shell.tutorial = {
+      prompt: () => {
+        const p = this.sim.player;
+        const shakeStatus = this.triedShake || guide.step.includes("-shake") ? this.touch?.shakeStatus : undefined;
+        return tutorialPrompt(shell, guide, {
+          touch: !!this.touch, boomstick: p.weapon === "shotgun", settling: !!this.drillResetAt,
+          stance: p.stance, dashed: p.stanceDashed && Math.hypot(p.vel.x, p.vel.z) >= TUNING.sakura.ultra.minSpeed,
+          latched: !!this.touch?.slashLatched, hooked: p.hook >= 0,
+          shakeStatus: shakeStatus === "ready" ? undefined : shakeStatus, demo: this.sim.helpless,
+        });
+      },
+      next: () => guide.canContinue && !this.drillResetAt ? next : null,
+      complete: () => guide.step === "done",
+      unlock: () => this.fps.unlock(),
+      actions: () => {
+        if (guide.step === "done") return [
+          { label: "tutorial.quick", run: () => shell.leaveTutorial("quick") }, retry,
+          { ...exit, label: "tutorial.solo" },
+        ];
+        const practice = guide.isPractice() && !this.drillResetAt;
+        return [
+          ...(guide.canContinue && !this.drillResetAt ? [{ label: "tutorial.continue", run: next }] : []),
+          { label: "pause.resume", run: () => shell.resumeGame() },
+          { label: guide.step === "launch" ? "tutorial.pad" : "tutorial.reset", run: resume(() => this.resetTutorialDrill(!this.drillResetAt)) },
+          retry, exit,
+          ...(guide.station && !guide.isPractice() ? [{ label: "tutorial.skip_station", run: resume(() => {
+            guide.skipStation();
+            this.resetTutorialDrill();
+          }) }] : []),
+          ...(practice && guide.station === "sakura" ? [{ label: "tutorial.try_finisher", run: go("sakura-finisher") }] : []),
+          ...(practice && guide.station === "reaper" ? [{ label: "tutorial.try_cartwheel", run: go("reaper-cartwheel") }] : []),
+          ...(practice && this.touch ? [{ label: "tutorial.try_shake", run: () => void tryShake() }] : []),
+          ...(this.touch && (practice || guide.step.includes("-shake")) ? [{
+            label: "tutorial.motion_settings", run: () => this.touch?.openSettings(),
+          }] : []),
+          ...(guide.step === "recovery" && !this.drillResetAt ? [{ label: "tutorial.demo", run: resume(() => {
+            this.resetTutorialDrill();
+            const events: YeetEvent[] = [];
+            this.sim.startTumble(events, "hit");
+            for (const e of events) this.onEvent(e);
+          }) }] : []),
+        ];
+      },
+    };
+  }
+
+  private resetTutorialDrill(keepBoomstick = false): void {
+    this.tutorial!.resetDrill(keepBoomstick);
+    this.triedShake = false;
+    this.drillResetAt = 0;
+    this.carry = this.tf = null;
+    this.slotTap = -1;
+    this.touch?.resetDrillInput();
+    this.fps.clear();
+    shell.input.clearPresses();
+    this.shakeRun.stop();
+    this.shake.trauma = 0;
+    this.fx.dispose();
+    this.third = this.flight = this.bodyRoll = this.aim = this.aimKnock = 0;
+    this.flipT = this.kickT = 99;
+    this.aimWeapon = "";
+    this.aimDropped = false;
+    this.aimFov = TUNING.aim.hipFov;
+    this.applyFov();
+    this.vm.setHold("none");
+    this.vm.show(this.sim.player.weapon);
+    this.vm.resetEditorMotion();
+    this.views[0].fig.setHp(1);
+  }
+
+  /** The single-seat tutorial uses the same right stick and combat buttons as couch play. */
+  private tutorialPad(f: FpsFrame, dt: number) {
+    const pad = Array.from(navigator.getGamepads?.() ?? []).find((p) => p?.connected) ?? null;
+    const frame = padFrame(pad, this.padBefore, dt);
+    this.padBefore = pad?.buttons.map((b) => b.pressed || b.value > 0.5) ?? [];
+    const p = frame.input;
+    f.firePressed ||= p.firePressed;
+    f.fireHeld ||= p.fireHeld;
+    f.aimHeld ||= p.aiming;
+    f.slash ||= p.slash;
+    f.slashHeld ||= p.slashHeld;
+    f.reload ||= p.reload;
+    f.sprintHeld ||= p.sprint;
+    if (frame.cycle) f.cycle = frame.cycle;
+    return frame;
   }
 
   /** Which way a hit came from, for the HUD's damage wedge (0 = ahead when the source is unknown). */

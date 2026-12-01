@@ -157,6 +157,11 @@ export class FpsInput {
     return f;
   }
 
+  clear(): void {
+    this.take();
+    this.fireHeld = this.aimHeld = this.sprintHeld = this.slashHeld = false;
+  }
+
   dispose(): void {
     this.unlock();
     for (const f of this.off) f();

@@ -3,9 +3,16 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-11-28 (TV couch)
-**Branch / commit:** claude/friendly-davinci-0fe9nl (cloud session); built on main 34e65a1
+**Last updated:** 2026-12-01 (Quick Tutorial)
+**Branch:** codex/quick-tutorial, based on public main 668654c
 **Engine version:** see `docs/ENGINE.md`
+
+## 2026-12-01: Quick Tutorial
+- Solo → Tutorial runs offline in Sandbox geometry. The recoil drills check an unbraced Pea Pistol shot, a Boomstick launch that lands on the 5 m ledge, and a hit that sends the ledge dummy off or knocks it out. Backspace, touch reset, and Menu return the player to the launch pad. Feet and walls covers movement, bonks and automatic get-up with an optional recovery demo.
+- Sakura, Reaper and Kaboomerax stations use existing move events and are skippable from Menu. Reset restores the current drill, including the blade, ammo and dummy. The finishing menu offers Quick Play, Retry tutorial and Back to Solo. Tutorial progress lasts only for the run.
+- Try shake starts optional practice via Touch controls and motion permission. Reaper gets a near dummy for Yeetreap and a far dummy for directional moves. Fire and Slash remain available when motion is off or denied.
+- Verified with the repo check, test and smoke commands and `node tools/test_tutorial_browser.mjs`. Simulation tests cover recoil and the required blade moves. Chromium covers keyboard and emulated controller and touch prompts, reset, demo recovery, station skips, retry, exit, offline Quick Play handoff and the standard Sandbox loadout.
+- Still to playtest on hardware: physical phone shake and permission prompts, Sakura release timing on touch, controller feel, and whether first-time players can read the Boomstick launch setup. Captures are in `captures/progress/01-tutorial-basics.png` and `02-tutorial-touch.png`.
 
 ## 2026-11-29: real gun sounds (A-0027), branch claude/inspiring-brown-k5lu51
 - SnakeF8's two free gun packs: 19 trimmed OGGs in public/assets/audio/sfx/snake (tools/audio/prepare_snake.py

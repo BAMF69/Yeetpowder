@@ -55,6 +55,11 @@ export class ShakeDetector {
 
   constructor(private readonly t: ShakeTuning) {}
 
+  reset(): void {
+    this.pending = null;
+    this.lastShake = this.lastJolt = -1e9;
+  }
+
   /** True for `quiet` s after any jolt past the threshold (the gyro's aiming pauses then). */
   jolting(now: number): boolean {
     return now - this.lastJolt < this.t.quiet;

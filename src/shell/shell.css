@@ -46,6 +46,19 @@
 .screen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
 .screen.dim { background: rgba(0, 0, 0, 0.5); }
 .screen.hud { pointer-events: none; align-items: flex-start; justify-content: flex-start; }
+.tutorial-guide {
+  position: absolute; top: max(0.6rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.65em; width: max-content; max-width: 68vw;
+  background: rgba(15, 13, 13, 0.93); color: #f4eee4; border: 1px solid #b78955; padding: 0.35em 0.65em;
+  font-size: calc(1rem * var(--text-scale)); line-height: 1.25;
+}
+.tutorial-menu {
+  pointer-events: auto; cursor: pointer; color: inherit; background: #33251d; border: 1px solid #b78955;
+  border-radius: 4px; font: inherit; min-height: 2.25em; flex: none;
+}
+body.yt-touch .tutorial-guide {
+  top: calc(3.7rem + env(safe-area-inset-top)); max-width: 75vw;
+}
 .screen.hidden { display: none; }
 
 .panel {

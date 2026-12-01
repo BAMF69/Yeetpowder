@@ -132,6 +132,17 @@ export function download(name: string, text: string, type = "application/json"):
 }
 
 export class Shell {
+  private loadingGame: GameKey | null = null;
+  get tutorialLoading(): boolean { return this.loadingGame === "tutorial"; }
+
+  tutorial: {
+    prompt: () => string;
+    next: () => (() => void) | null;
+    actions: () => { label: string; run: () => void }[];
+    unlock: () => void;
+    complete: () => boolean;
+  } | null = null;
+
   readonly params = new URLSearchParams(location.search);
   readonly debugBuild = import.meta.env.DEV || this.params.has("debug");
   /** The smoke scenario to run ("" = none, or refused: see driveRequest in drive.ts). */
@@ -524,6 +535,7 @@ export class Shell {
   // ---- gameplay --------------------------------------------------------------
   /** Loading screen, then the world with its HUD screen. */
   startGame(key: GameKey): void {
+    this.loadingGame = key;
     if (key === "main") this.recordRun();
     this.telemetry.event("play_start", key);
     this.replace(screens.loading(this, key));
@@ -531,6 +543,7 @@ export class Shell {
 
   /** Called by the loading screen once the world is up. */
   enterGame(key: GameKey): void {
+    this.loadingGame = null;
     this.scene = key;
     this.host?.backdrop(false);
     this.input.clearPresses();
@@ -541,6 +554,7 @@ export class Shell {
     if (!this.scene || !this.host || this.topId === "pause") return;
     this.host.pause(this.scene);
     this.push(screens.pause(this));
+    this.tutorial?.unlock();
     this.platform.flush(); // a checkpoint (PLATFORM.md section 3)
   }
 
@@ -561,6 +575,16 @@ export class Shell {
     this.reset(screens.title(this));
   }
 
+  leaveTutorial(destination: "solo" | "quick" | "retry"): void {
+    this.stopGame();
+    this.reset(screens.menu(this));
+    if (destination === "quick") this.push(screens.iconMenus.quickScreen(this));
+    else {
+      this.push(screens.iconMenus.soloHub(this));
+      if (destination === "retry") this.startGame("tutorial");
+    }
+  }
+
   stopGame(): void {
     try {
       if (this.scene && this.host) this.host.stop(this.scene);
@@ -569,6 +593,7 @@ export class Shell {
       Log.debug("core", `world stop failed (after a crash): ${String(err)}`);
     }
     this.scene = null;
+    this.loadingGame = null;
     this.subtitles.clear();
   }
 

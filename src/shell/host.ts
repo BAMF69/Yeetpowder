@@ -10,7 +10,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 
-export type GameKey = "main" | "juice";
+export type GameKey = "main" | "juice" | "tutorial";
 
 export interface GameHost {
   /** Starts world key: progress(0..1) while it loads, ready() once it is up and running. */
