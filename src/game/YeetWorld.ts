@@ -76,6 +76,7 @@ import { readAuto, RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { ScoreOverlay } from "./yeet/scoreOverlay";
 import { falloffDb } from "../core/soundFalloff";
+import { replaySoundNames } from "./yeet/replaySounds";
 import { matchCues, pickVariant, type CueMatch } from "../core/announcerCues";
 
 // ---- Tunables (presentation only; gameplay numbers are in tuning.ts) ----------
@@ -340,6 +341,10 @@ export class YeetWorld implements World {
     this.camera.rotation.order = "YXZ";
     this.grenadeGuide = new GrenadeGuide(this.scene, TUNING.projectile.grenade.blast.radius);
     this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
+    this.cinema.onSound = (s, at) => {
+      const db = at ? falloffDb(at.distanceTo(this.camera.position)) : 0;
+      for (const name of replaySoundNames(s)) this.sound.play(name, db);
+    };
     if (this.link) this.link.onVoice = (id) => this.announce(id);
     if (this.link) this.link.onReplay = () => {
       if (!this.link?.replay) return;
@@ -548,6 +553,7 @@ export class YeetWorld implements World {
   }
 
   update(realDt: number): void {
+    this.announceQueue(); // the announcer talks over the replay too ("Yeet of the match!")
     if (this.cinema.playing) {
       this.grenadeGuide.root.visible = false;
       this.vm.root.visible = this.body.root.visible = false;
@@ -555,7 +561,6 @@ export class YeetWorld implements World {
       for (const view of this.views) view.fig.root.visible = false;
       this.hud.setVisible(false); this.cinema.update(realDt); return;
     }
-    this.announceQueue();
     this.matchVoice();
     if (shell.plantedCrash) {
       shell.plantedCrash = false;
@@ -1142,6 +1147,7 @@ export class YeetWorld implements World {
         if (this.sim.player.weapon !== "shotgun") this.startKick(e.speed);
         break;
       case "bonk":
+        if (e.who === "player" && pl.dead > 0) break; // a knocked-out body tumbling into a wall: no bonk (playtest)
         this.stats.bonks++;
         this.sound.play("bonk");
         if (e.who === "player") {

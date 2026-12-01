@@ -105,6 +105,9 @@ export class YeetSound {
     const buffers = await preloadSounds(progress);
     if (this.ctx !== ctx) return; // disposed while loading
     this.buffers = buffers;
+    // a context made after a click can start already running (the title's drop-in): resume() never runs then,
+    // so the fade starts here too (playtest 2026-11-30: gunfire right after the title click)
+    this.fadeFrom = performance.now();
     this.player = new AudioPlayer(ctx, EVENTS, buffers);
     this.music = new MusicPlayer(ctx, { ...MUSIC, sample_rate: ctx.sampleRate }, buffers, this.player.bus("music"));
     Log.info("audio", `${Object.keys(buffers).length} sound files loaded, ${Object.keys(EVENTS.events).length} events`);

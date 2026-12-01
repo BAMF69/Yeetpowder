@@ -71,14 +71,14 @@ DELIVERY = {
     "loading_h": "DEADPAN",
     "respawn_ready_c": "HYPE", "respawn_ready_d": "PUNCH", "respawn_ready_e": "HYPE", "respawn_ready_f": "HYPE",
     "respawn_ready_g": "PUNCH", "respawn_ready_h": "SMUG",
-    "got_ko_b": "PUNCH", "got_ko_c": "PUNCH", "got_ko_d": "HYPE", "got_ko_e": "SMUG", "got_ko_f": "DEADPAN",
+    "got_ko_b": "PUNCH", "got_ko_c": "PUNCH", "got_ko_d": "HYPE", "got_ko_e": "SMUG",
     "got_ko_g": "HYPE", "got_ko_h": "SMUG",
     "rematch_a": "HYPE", "rematch_b": "HYPE", "new_map": "PUNCH",
 }
 # What the voice is given instead of the subtitle text: spelling for pronunciation, or tags mid-line
 SPOKEN = {
     "yeetreap": "YEET... REAP!",   # BAMF69 2026-11-30: "yeet-reap", not "yee-treep"
-    "overyeated": "OVER-YEATED!",   # BAMF69 2026-11-30: no pause, loud
+    "overyeated": "OVER-YEETED!",   # BAMF69 2026-11-30: no pause, loud, "yeet" not "yate"
     "title_alt": "Yeet-POWDER!",
     "yotm_alt": "And now... [shouting] [excited] the YEET of the MATCH!",
 }

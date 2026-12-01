@@ -58,6 +58,7 @@ import { localProfile, saveProfile } from "./playerProfile";
 import { CouchRespawnBadge, RespawnScreen, readAuto, writeAuto, type ScoreRow } from "./respawnScreen";
 import { ArenaOverlay } from "./arenaOverlay";
 import { pickVariant } from "../core/announcerCues";
+import { replaySoundNames } from "./yeet/replaySounds";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
 
 /** A TV couch game (ADR 0010): this screen hosts the room; phones join it as controllers. */
@@ -162,6 +163,7 @@ export class ArenaWorld implements World {
     const viewCount = this.mode === "tv" ? TV_SEATS : this.count;
     for (let v = 0; v < Math.max(1, viewCount); v++) this.views.push(this.makeView(aspect, v < viewCount));
     this.camera = this.views[0].camera; this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
+    this.cinema.onSound = (s) => { for (const name of replaySoundNames(s)) this.sound.play(name); };
     this.sim.players.forEach((_, i) => {
       const op = makeOperative(SEAT_COLORS[i % SEAT_COLORS.length]);
       this.actors.push(op); this.scene.add(op.root);

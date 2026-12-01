@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "14d23b2f95b1d0c4af7c5e26befb155bee9c9bd15d5aeb631cf30369408e5e28",
+ "source_sha256": "58a4123fa6c58c2c4cff03d5ef4a3ec4a4791a05c270685cb3038b4f3fa34b5f",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -551,69 +551,69 @@
    "speaker": "announcer",
    "name": "Announcer",
    "color": "#FF3FA4",
-   "text": "Over-YEATED!",
+   "text": "Over-YEETED!",
    "kind": "line",
    "priority": 50,
    "interrupt": "lower",
    "cooldown_s": 6,
-   "duration_s": 2.017,
+   "duration_s": 1.818,
    "reveal_source": "estimated",
    "reveal": [
     {
      "i": 0,
-     "t": 0.0387
+     "t": 0.0378
     },
     {
      "i": 1,
-     "t": 0.1401
+     "t": 0.13
     },
     {
      "i": 2,
-     "t": 0.2415
+     "t": 0.2223
     },
     {
      "i": 3,
-     "t": 0.3428
+     "t": 0.3145
     },
     {
      "i": 4,
-     "t": 0.4442
+     "t": 0.4067
     },
     {
      "i": 5,
-     "t": 0.5456
+     "t": 0.499
     },
     {
      "i": 6,
-     "t": 0.6469
+     "t": 0.5912
     },
     {
      "i": 7,
-     "t": 0.7483
+     "t": 0.6834
     },
     {
      "i": 8,
-     "t": 0.8496
+     "t": 0.7757
     },
     {
      "i": 9,
-     "t": 0.951
+     "t": 0.8679
     },
     {
      "i": 10,
-     "t": 1.0524
+     "t": 0.9601
     },
     {
      "i": 11,
-     "t": 1.1537
+     "t": 1.0524
     }
    ],
    "cues": [
     {
-     "start": 0.039,
-     "end": 2.017,
+     "start": 0.038,
+     "end": 1.818,
      "lines": [
-      "Over-YEATED!"
+      "Over-YEETED!"
      ]
     }
    ],
@@ -5474,82 +5474,6 @@
     }
    ],
    "audio": "vo/announcer_got_ko_e.wav"
-  },
-  "announcer.got_ko_f": {
-   "speaker": "announcer",
-   "name": "Announcer",
-   "color": "#FF3FA4",
-   "text": "Gravity wins.",
-   "kind": "line",
-   "priority": 40,
-   "interrupt": "lower",
-   "cooldown_s": 2,
-   "duration_s": 1.698,
-   "reveal_source": "estimated",
-   "reveal": [
-    {
-     "i": 0,
-     "t": 0.0375
-    },
-    {
-     "i": 1,
-     "t": 0.1186
-    },
-    {
-     "i": 2,
-     "t": 0.1997
-    },
-    {
-     "i": 3,
-     "t": 0.2808
-    },
-    {
-     "i": 4,
-     "t": 0.3619
-    },
-    {
-     "i": 5,
-     "t": 0.443
-    },
-    {
-     "i": 6,
-     "t": 0.5241
-    },
-    {
-     "i": 7,
-     "t": 0.6052
-    },
-    {
-     "i": 8,
-     "t": 0.6863
-    },
-    {
-     "i": 9,
-     "t": 0.7674
-    },
-    {
-     "i": 10,
-     "t": 0.8485
-    },
-    {
-     "i": 11,
-     "t": 0.9296
-    },
-    {
-     "i": 12,
-     "t": 1.0107
-    }
-   ],
-   "cues": [
-    {
-     "start": 0.037,
-     "end": 1.698,
-     "lines": [
-      "Gravity wins."
-     ]
-    }
-   ],
-   "audio": "vo/announcer_got_ko_f.wav"
   },
   "announcer.got_ko_g": {
    "speaker": "announcer",

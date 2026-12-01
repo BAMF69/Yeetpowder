@@ -12,7 +12,7 @@
   {"id": "announcer.knockout", "speaker": "announcer", "text": "Knockout!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_knockout.wav"},
   {"id": "announcer.got_ko_a", "speaker": "announcer", "text": "Wipeout!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_got_ko_a.wav"},
   {"id": "announcer.gatling_copter", "speaker": "announcer", "text": "GATLING COPTER!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 8, "audio": "vo/announcer_gatling_copter.wav"},
-  {"id": "announcer.overyeated", "speaker": "announcer", "text": "Over-YEATED!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_overyeated.wav"},
+  {"id": "announcer.overyeated", "speaker": "announcer", "text": "Over-YEETED!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_overyeated.wav"},
   {"id": "announcer.welcome", "speaker": "announcer", "text": "Welcome to YEETPOWDER!", "kind": "line", "priority": 30, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_welcome.wav"},
   {"id": "announcer.title_alt", "speaker": "announcer", "text": "Yeet-POWDER!", "kind": "line", "priority": 30, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_title_alt.wav"},
   {"id": "announcer.menu_play_a", "speaker": "announcer", "text": "Let's go!", "kind": "line", "priority": 30, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_menu_play_a.wav"},
@@ -72,7 +72,6 @@
   {"id": "announcer.got_ko_c", "speaker": "announcer", "text": "Knocked out!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_c.wav"},
   {"id": "announcer.got_ko_d", "speaker": "announcer", "text": "Yeeted!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_d.wav"},
   {"id": "announcer.got_ko_e", "speaker": "announcer", "text": "Out of powder!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_e.wav"},
-  {"id": "announcer.got_ko_f", "speaker": "announcer", "text": "Gravity wins.", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_f.wav"},
   {"id": "announcer.got_ko_g", "speaker": "announcer", "text": "Down goes the yeeter!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_g.wav"},
   {"id": "announcer.got_ko_h", "speaker": "announcer", "text": "Yeeted into next week!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_h.wav"}
  ],
