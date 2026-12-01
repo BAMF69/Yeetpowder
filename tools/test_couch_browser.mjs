@@ -61,7 +61,7 @@ try {
   await page.getByRole('button', { name: 'Skip replay', exact: true }).waitFor();
   await page.getByText(/Yeet of the match · Player 2/).waitFor();
   await page.screenshot({ path: 'captures/progress/yeet-of-the-match.png' });
-  assert.match(await page.locator('body').innerText(), /Yeet of the match · Player 2/);
+  assert.match(await page.locator('body').innerText(), /Yeet of the match · Player 2/i); // innerText follows the title's uppercase style
   await page.getByRole('button', { name: 'Skip replay', exact: true }).click();
   await page.getByRole('button', { name: 'Rematch', exact: true }).click();
   console.log('Fastest-player replay and skip passed');
