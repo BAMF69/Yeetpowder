@@ -82,6 +82,11 @@ describe("captions, announcer and music", () => {
     for (const [name, e] of Object.entries(ev)) if (e.caption) expect(captions[name], `${name}: rebuild the dialogue`).toBeDefined();
   });
 
+  it("no sound event is written twice (JSON.parse would silently keep only the last)", () => {
+    const keys = [...readFileSync("data/audio_events.json", "utf-8").matchAll(/^  "([a-z0-9_]+)": \{/gm)].map((m) => m[1]);
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
+  });
+
   it("the music loop is exactly its bars long", () => {
     const t = music.tracks.theme;
     const wav = readFileSync(`public/assets/audio/${t.stems.band}`);
