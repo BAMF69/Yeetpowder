@@ -21,15 +21,23 @@ const CSS = `
   box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -2px 0 rgba(0,0,0,.6), inset 0 0 0 1px #0d0d0e;
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
 .ya-sten { font-family: var(--stencil); letter-spacing: .06em; text-transform: uppercase; }
-.ya-bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 9; padding: 6px 16px 3px;
-  font: 500 calc(17px * var(--tk))/1.1 var(--num); letter-spacing: .06em; text-transform: uppercase; text-align: center;
+.ya-bar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 9; padding: 4px 12px 2px;
+  font: 500 calc(15px * var(--tk))/1.1 var(--num); letter-spacing: .06em; text-transform: uppercase; text-align: center;
   max-width: 92vw; max-height: 85vh; overflow: auto; }
-.ya-bar .ya-title { font-family: var(--stencil); font-size: calc(18px * var(--tk)); }
+.ya-bar .ya-title { font-family: var(--stencil); font-size: calc(14px * var(--tk)); }
 .ya-bar .ya-row { color: var(--dim); }
 .ya-bar button { font: 400 calc(15px * var(--tk))/1 var(--stencil); letter-spacing: .06em; text-transform: uppercase; color: var(--ink);
   background: var(--cream); border: 0; padding: 7px 12px 5px; margin: 6px 4px 2px; cursor: pointer;
   clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
-.ya-bar button:first-of-type { background: var(--pink); color: #fff; }
+.ya-bar button.cta { background: var(--pink); color: #fff; }
+/* compact bar (spectating): one row, the title then small icon chips; the keys say the same thing (arrows cycle) */
+.ya-bar.inline { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; }
+.ya-bar.inline .ya-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; padding-top: 2px; }
+.ya-bar.inline .ya-title i { font-style: normal; font-family: var(--num); color: var(--dim); margin-right: .5em; }
+.ya-bar button.ya-ic { width: calc(28px * var(--k)); height: calc(28px * var(--k)); padding: 0; margin: 0; display: inline-grid; place-items: center;
+  background: rgba(0,0,0,.35); color: var(--cream); box-shadow: inset 0 0 0 1px rgba(232,220,196,.45); }
+.ya-bar button.ya-ic:hover, .ya-bar button.ya-ic:focus-visible, .ya-bar button.ya-ic.on { background: var(--cream); color: var(--ink); outline: none; }
+.ya-bar button.ya-ic svg { width: 58%; height: 58%; fill: currentColor; }
 .ya-board { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; padding: 18px 26px 14px;
   min-width: min(360px, 80vw); font: 600 calc(22px * var(--tk))/1.25 var(--num); letter-spacing: .04em; }
 .ya-board h2 { margin: 0 0 8px; font: 400 calc(24px * var(--tk))/1 var(--stencil); letter-spacing: .08em; }
@@ -58,6 +66,17 @@ const CSS = `
 .ya-join.at-3 { left: 75%; top: 75%; transform: translate(-50%, -50%); }
 .ya-join.at-3 .qr { width: min(26vh, 22vw); height: min(26vh, 22vw); }
 `;
+
+/** A bar button: text (also the chip's name), what it does, and optionally an icon path (16x16) and a lit state. */
+export interface BarButton { text: string; action: () => void; icon?: string; on?: boolean }
+
+/** Icons for the spectator's chips (16x16). */
+export const BAR_ICONS = {
+  prev: "M11 2v12L3 8z",
+  next: "M5 2v12l8-6z",
+  overview: "M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z",
+  exit: "M3 1.5 8 6.5l5-5 1.5 1.5-5 5 5 5-1.5 1.5-5-5-5 5L1.5 13l5-5-5-5z",
+};
 
 export interface JoinState {
   /** The room code, or "" while the room is still opening. */
@@ -90,12 +109,29 @@ export class ArenaOverlay {
     document.body.append(this.barEl, this.boardEl, this.joinEl);
   }
 
-  /** The top bar: a title line, optional rows, then buttons (the first is the pink call to action). */
-  bar(title: string, rows: string[] = [], buttons: { text: string; action: () => void }[] = []): void {
+  /**
+   * The top bar: a title line, optional rows, then buttons (the first text button is the pink call to action).
+   * Buttons with an `icon` (16x16 path) become small icon chips named by their text, and the bar goes to one row.
+   */
+  bar(title: string, rows: string[] = [], buttons: BarButton[] = [], label = ""): void {
     this.barEl.replaceChildren();
+    const inline = buttons.some((b) => b.icon);
+    this.barEl.classList.toggle("inline", inline);
     const t = document.createElement("div"); t.className = "ya-title"; t.textContent = title; this.barEl.append(t);
+    if (label) { const i = document.createElement("i"); i.textContent = label; t.prepend(i); }
     for (const r of rows) { const d = document.createElement("div"); d.className = "ya-row"; d.textContent = r; this.barEl.append(d); }
-    for (const b of buttons) { const e = document.createElement("button"); e.textContent = b.text; e.onclick = b.action; this.barEl.append(e); }
+    let cta = false;
+    for (const b of buttons) {
+      const e = document.createElement("button"); e.type = "button"; e.onclick = b.action;
+      if (b.icon) {
+        e.className = `ya-ic${b.on ? " on" : ""}`; e.title = b.text; e.setAttribute("aria-label", b.text);
+        e.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${b.icon}"/></svg>`;
+      } else {
+        e.textContent = b.text;
+        if (!cta) { e.className = "cta"; cta = true; }
+      }
+      this.barEl.append(e);
+    }
   }
 
   /** Just the bar's title (the clock ticks every frame without rebuilding its buttons). */

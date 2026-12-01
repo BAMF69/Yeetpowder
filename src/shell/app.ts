@@ -174,6 +174,8 @@ export class Shell {
   plantedCrash = false;
   /** Set by a game with touch controls: opens its touch options (Settings > Controls shows a row for it). */
   touchSettings: (() => void) | null = null;
+  /** The front-end announcer (src/game/yeet/menuVoice.ts, set by main.ts): "title_card", "menu_play", "loading". */
+  voice: (cue: string) => void = () => {};
   /**
    * The landing page's warm start (src/game/warmStart.ts, set by main.ts: the shell imports no three): loads and
    * watches a Quick Play match behind the title; the title's first press drops in. Null: the title opens the menu.
@@ -487,6 +489,17 @@ export class Shell {
     } else if (!want && doc.fullscreenElement) {
       doc.exitFullscreen().catch(() => {});
     }
+  }
+
+  /**
+   * The fullscreen chip and the pause menu's Fullscreen item (2026-12-01: there was no way in on a PC during play):
+   * flips display.mode between windowed and fullscreen and applies it from this click. Not saved: a browser only
+   * enters fullscreen from a click, so a saved "fullscreen" could not come back by itself on the next visit anyway.
+   */
+  toggleFullscreen(): void {
+    const on = !!document.fullscreenElement;
+    this.settings.display.mode = on ? "windowed" : "fullscreen";
+    this.applyDisplayMode();
   }
 
   /** Writes settings.json atomically; logs SETTINGS_WRITTEN <name> (smoke maps it to a file path). */

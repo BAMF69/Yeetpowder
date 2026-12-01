@@ -74,11 +74,17 @@ describe("captions, announcer and music", () => {
     const called = [...world.matchAll(/this\.announce\("([a-z_]+)"\)/g)].map((m) => `announcer.${m[1]}`);
     expect(called.length).toBeGreaterThan(3);
     const written = dialogue.lines.map((l) => l.id);
-    for (const id of called) expect(written, id).toContain(id);
+    // a line may exist only as variants (announcer.fight_a, fight_b): the world picks one (announcerCues.pickVariant)
+    for (const id of called) expect(written.includes(id) || written.includes(`${id}_a`), id).toBe(true);
     const lines = built.lines as Record<string, { text: string }>;
     for (const l of dialogue.lines) expect(lines[l.id]?.text, `${l.id}: rebuild data/dialogue/en.built.json`).toBe(l.text);
     const captions = built.captions as Record<string, unknown>;
     for (const [name, e] of Object.entries(ev)) if (e.caption) expect(captions[name], `${name}: rebuild the dialogue`).toBeDefined();
+  });
+
+  it("no sound event is written twice (JSON.parse would silently keep only the last)", () => {
+    const keys = [...readFileSync("data/audio_events.json", "utf-8").matchAll(/^  "([a-z0-9_]+)": \{/gm)].map((m) => m[1]);
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
   });
 
   it("the music loop is exactly its bars long", () => {

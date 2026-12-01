@@ -56,7 +56,9 @@ import { renderBudget, splitScale } from "../core/quality";
 import { HUD_TUNING, hitBearing } from "./yeet/hudLayout";
 import { localProfile, saveProfile } from "./playerProfile";
 import { CouchRespawnBadge, RespawnScreen, readAuto, writeAuto, type ScoreRow } from "./respawnScreen";
-import { ArenaOverlay } from "./arenaOverlay";
+import { ArenaOverlay, BAR_ICONS } from "./arenaOverlay";
+import { pickVariant } from "../core/announcerCues";
+import { replaySoundNames } from "./yeet/replaySounds";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
 
 /** A TV couch game (ADR 0010): this screen hosts the room; phones join it as controllers. */
@@ -104,6 +106,7 @@ export class ArenaWorld implements World {
   private match: MatchStatus;
   private active: boolean[];
   private replay: ReplayClip | null = null;
+  private lastPhase: "waiting" | "playing" | "finished" = "waiting";
   private acc = 0;
   private seq: number[];
   private pending: CouchFrame[] = [];
@@ -160,6 +163,7 @@ export class ArenaWorld implements World {
     const viewCount = this.mode === "tv" ? TV_SEATS : this.count;
     for (let v = 0; v < Math.max(1, viewCount); v++) this.views.push(this.makeView(aspect, v < viewCount));
     this.camera = this.views[0].camera; this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
+    this.cinema.onSound = (s) => { for (const name of replaySoundNames(s)) this.sound.play(name); };
     this.sim.players.forEach((_, i) => {
       const op = makeOperative(SEAT_COLORS[i % SEAT_COLORS.length]);
       this.actors.push(op); this.scene.add(op.root);
@@ -516,18 +520,35 @@ export class ArenaWorld implements World {
   }
 
   private matchChanged(): void {
+    if (this.match.phase === "playing" && this.lastPhase === "waiting") this.voice("fight");
+    this.lastPhase = this.match.phase;
     if (this.match.phase === "finished" && !this.finished) {
-      this.finished = true; this.showBar(); if (this.replay) this.playReplay();
+      // the shared screen names the winner by seat: "Player three wins!" (couch and TV results)
+      const w = this.match.winners;
+      this.voice(w.length === 1 ? `player_wins_${w[0] + 1}` : "draw");
+      this.finished = true; this.showBar(); if (this.replay) this.playReplay(1.8);
     } else if (this.match.phase !== "finished" && this.finished) { this.finished = false; this.replay = null; this.showBar(); }
     if (this.session?.transport.status === "closed") this.overlay.barTitle("Room closed · All players left.");
   }
 
-  private playReplay(): void {
+  /** The announcer on the shared screen (results and match-flow lines only: ANNOUNCER_SCRIPT.md wiring notes). */
+  private voice(id: string, delay = 0): void {
+    const pick = pickVariant(id, (v) => this.sound.has(`vo_${v}`), Math.random());
+    if (!pick) return;
+    const say = () => { this.sound.play(`vo_${pick}`); shell.subtitles.say(`announcer.${pick}`, { typewriter: false }); };
+    if (delay > 0) window.setTimeout(say, delay * 1000); else say();
+  }
+
+  private playReplay(voiceDelay = 0): void {
     if (!this.replay) return;
+    this.voice(Math.random() < 1 / 3 ? "yotm_alt" : "yotm", voiceDelay);
     shell.resumeGame(); this.overlay.showBar(false); this.hudLayer.style.display = "none"; this.overlay.join(null);
     if (document.pointerLockElement) void document.exitPointerLock();
     for (const view of this.views) view.gun.root.visible = false;
-    this.cinema.play(this.replay, () => { this.overlay.showBar(true); this.hudLayer.style.display = "block"; this.resize(window.innerWidth / window.innerHeight); });
+    this.cinema.play(this.replay, () => {
+      this.overlay.showBar(true); this.hudLayer.style.display = "block"; this.resize(window.innerWidth / window.innerHeight);
+      this.voice("yotm_outro");
+    });
   }
 
   /** The bar's live line: map, mode and clock (TV: also the room code). */
@@ -540,7 +561,8 @@ export class ArenaWorld implements World {
   }
 
   private showBar(): void {
-    const button = (text: string, action: () => void) => ({ text, action: () => { this.sound.resume(); shell.resumeGame(); action(); } });
+    const button = (text: string, action: () => void, icon?: string, on?: boolean) =>
+      ({ text, icon, on, action: () => { this.sound.resume(); shell.resumeGame(); action(); } });
     if (this.finished) {
       const w = this.match.winners;
       const rows = this.sim.kos.flatMap((score, i) => this.active[i] || this.room?.present[i] || this.session?.latest?.present[i] ? [`${this.profile(i).name} · ${score} KOs`] : []);
@@ -550,9 +572,11 @@ export class ArenaWorld implements World {
       buttons.push(button("Back to menu", () => shell.quitToTitle()));
       this.overlay.bar(`Match complete · ${w.length === 1 ? `${this.profile(w[0]).name} wins` : "Draw"}`, rows, buttons);
     } else if (this.session) {
-      this.overlay.bar(`Spectating ${this.session.code} · ${this.overview ? "Arena overview" : this.profile(this.target).name}`, [], [
-        button("Next player", () => this.cycle(1)), button("Previous player", () => this.cycle(-1)),
-        button("Arena overview", () => { this.overview = true; this.showBar(); }), button("Back to menu", () => shell.quitToTitle())]);
+      // compact (2026-12-01): one row, the watched player's name and icon chips; the arrow keys also cycle
+      this.overlay.bar(this.overview ? "Arena overview" : this.profile(this.target).name, [], [
+        button("Previous player", () => this.cycle(-1), BAR_ICONS.prev), button("Next player", () => this.cycle(1), BAR_ICONS.next),
+        button("Arena overview", () => { this.overview = true; this.showBar(); }, BAR_ICONS.overview, this.overview),
+        button("Back to menu", () => shell.quitToTitle(), BAR_ICONS.exit)], `Watching ${this.session.code} ·`);
     } else this.overlay.bar(this.barLine());
   }
 

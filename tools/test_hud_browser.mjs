@@ -58,7 +58,7 @@ const offscreen = (page) => page.evaluate(() => {
 try {
   // desktop: plates, strip, no tap layer
   {
-    const page = await open("play&level=fightback&weapon=1", { width: 1280, height: 720 });
+    const page = await open("play&level=fight&weapon=1", { width: 1280, height: 720 });
     const s = await page.evaluate(() => ({
       plate: getComputedStyle(document.querySelector(".yh-wp")).display,
       hp: getComputedStyle(document.querySelector(".yh-hp")).display,
@@ -122,13 +122,13 @@ try {
 
   // portrait (playable, not recommended) and enlarged text: nothing off screen
   {
-    const page = await open("play&touch&level=fightback&weapon=1", { phone: true, width: 375, height: 667 });
+    const page = await open("play&touch&level=fight&weapon=1", { phone: true, width: 375, height: 667 });
     assert.deepEqual(await offscreen(page), []);
     await page.screenshot({ path: "captures/progress/hud-qa-phone-portrait.png" });
     await page.close();
   }
   {
-    const page = await open("play&touch&level=fightback&weapon=1", { phone: true, settings: { access: { text_scale: 1.5 } } });
+    const page = await open("play&touch&level=fight&weapon=1", { phone: true, settings: { access: { text_scale: 1.5 } } });
     assert.deepEqual(await offscreen(page), []);
     await page.screenshot({ path: "captures/progress/hud-qa-phone-bigtext.png" });
     await page.close();

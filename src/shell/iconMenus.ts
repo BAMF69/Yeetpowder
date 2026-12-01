@@ -104,7 +104,7 @@ export function home(shell: Shell, extras: (root: HTMLElement) => void = () => {
     logo.append(tl(i, "game.title", "mk-name", { name: GAME_NAME }), tl(i, "menu.tagline", "mk-tag"));
     const grid = el("div", "mk-grid mk-home");
     grid.append(
-      tile(m, i, { id: "play", icon: "bolt", label: "mk.play", sub: "mk.play_sub", hero: true, accept: () => shell.push(quickScreen(shell)) }).el,
+      tile(m, i, { id: "play", icon: "bolt", label: "mk.play", sub: "mk.play_sub", hero: true, accept: () => { shell.voice("menu_play"); shell.push(quickScreen(shell)); } }).el,
       tile(m, i, { id: "party", icon: "party", label: "mk.party", accept: () => shell.push(partyHub(shell)) }).el,
       tile(m, i, { id: "solo", icon: "bot", label: "mk.solo", accept: () => shell.push(soloHub(shell)) }).el,
       tile(m, i, { id: "couch", icon: "couch", label: "mk.couch", accept: () => shell.push(couchHub(shell)) }).el,

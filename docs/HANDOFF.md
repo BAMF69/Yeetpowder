@@ -106,6 +106,12 @@
   menus and pseudo drives pass. Run `git lfs pull` after checkout: the new scenery models are LFS.
 - Waiting on BAMF69: Junkyard glitch recheck, PLAY code/QR on real internet, whether the tablet runs smoothly.
 
+## 2026-12-01: couch/spectator polish and PC fullscreen (ADR 0009 addendum)
+- Split HUD plates smaller, seat tags restrained (stripe chips), spectator bar compact with icon chips.
+- PC fullscreen: a chip beside "Esc · Pause" in play (that prompt now in the Blast Zone look) and a pause menu item.
+- Verified: check, 757 tests, couch 2/4 and spectator stills (captures/couch/), fullscreen chip enters and leaves
+  fullscreen in Chromium, pause item present. Not verified: a real TV across the room, real browsers' fullscreen prompts.
+
 ## Next step (specific, first action)
 - BAMF69 plays the new menus on a phone and a laptop and dies a few times: is the respawn wait right, are any
   icons unclear? Then `/playtest-report` and tune `TUNING.player.respawnUnlock` / the icons one change at a time.

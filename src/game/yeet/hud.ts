@@ -340,11 +340,14 @@ export const HUD_CSS = `
 .yh.split .yh-feed { top: calc(12px * var(--k)); }
 .yh.split .yh-heal .k { display: none; } /* "V · HEAL" is a keyboard hint; split views are pads and phones */
 /* below the shell's "Esc Pause" prompt (top left of the screen) and the match bar (top centre), which sit over the top views */
-.yh.split .yh-tag { position: absolute; left: calc(14px * var(--k)); top: calc(66px * var(--k)); padding: 3px 10px 1px;
-  font: 400 calc(18px * var(--tk))/1 var(--stencil); letter-spacing: .06em; text-transform: uppercase; color: var(--ink);
-  background: var(--seat, var(--cream)); clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+.yh.split .yh-tag { position: absolute; left: calc(14px * var(--k)); top: 60px; /* fixed: the prompt chip above it does not shrink with the split */ padding: 3px 10px 1px;
+  font: 400 calc(16px * var(--tk))/1 var(--stencil); letter-spacing: .06em; text-transform: uppercase; color: var(--cream);
+  /* restrained (2026-12-01): a gunmetal chip with the seat colour as a stripe on its left edge, not a solid block */
+  background: linear-gradient(90deg, var(--seat, var(--cream)) 0 4px, transparent 4px), linear-gradient(180deg, rgba(40,42,46,.88), rgba(20,21,24,.88));
+  padding-left: 12px; box-shadow: inset 0 0 0 1px rgba(232,220,196,.2);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
 .yh.pad .yh-cross, .yh.pad .yh-scope, .yh.pad .yh-rush, .yh.pad .yh-stars, .yh.pad .yh-hint, .yh.pad .yh-click { display: none !important; }
-.yh.split .yh-tag em { font-style: normal; font-family: var(--num); font-weight: 600; margin-left: .5em; }
+.yh.split .yh-tag em { font-style: normal; font-family: var(--num); font-weight: 600; margin-left: .6em; color: var(--cream-dim); }
 `;
 
 /** Rubber-stamp erosion: noise pits the ink and roughens the edges (approved values, mockup v2). */

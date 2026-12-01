@@ -36,7 +36,12 @@ which put the scope's black mask above the touch buttons (z 6). The menus had mo
 ## Consequences
 - No new dependencies or bought/generated art: icons and bullet holes are original vector art in code
   (`weaponIcons.ts`, `bulletHole.ts`; ASSET_LOG A-0025). The mockup's button art is made by the same code.
-- `ArenaWorld` (couch split screen, spectators) still has its own simple overlay; restyling it is separate work.
+- `ArenaWorld` (couch split screen, TV, spectators) uses the same HUD in split mode and `arenaOverlay.ts` (ADR 0010).
+  2026-12-01 (BAMF69): split plates smaller (HUD_TUNING.split two 0.7, four 0.62), seat tags are gunmetal chips with
+  a seat-colour stripe instead of solid colour blocks, and the spectator bar is one compact row (name, then icon chips
+  for previous, next, overview and leave; the arrow keys still cycle).
+- Fullscreen on a PC (2026-12-01): the in-play prompt chip ("Esc · Pause", now in this look) carries a fullscreen
+  button, and the pause menu has "Fullscreen on / off" (`Shell.toggleFullscreen`). Touch keeps its own chip.
 - Guarded by `tests/hudLook.test.ts` (fonts, tread, colours, layer order, icons, holes, cascade and hit maths) and
   `node tools/test_hud_browser.mjs` (real play: scope under buttons, picker and strip switching, nothing off screen on
   a small phone in landscape and portrait, 150 % text). `?hud-demo` fires sample feedback for captures.
