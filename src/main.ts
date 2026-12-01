@@ -79,6 +79,9 @@ if (!navigator.webdriver) game.scaler = new AdaptiveScale(quality.pixelRatio);
 window.addEventListener("resize", () => game.resize(host.clientWidth, host.clientHeight));
 // smoke (an automated browser) loads every Dotwork manifest first: a missing image or broken asset fails the boot
 // the landing page's warm start: load and watch a Quick Play match behind the title (src/game/warmStart.ts)
+// the Blast Zone plates' metal (public/assets/ui/dark_metal.webp, a crop of title_metal, A-0023): set from code as an
+// absolute URL, since a url() in a custom property resolves against the stylesheet, not the page
+document.documentElement.style.setProperty("--bz-metal", `url("${new URL("assets/ui/dark_metal.webp", document.baseURI).href}")`);
 mountFullscreenButton(() => !!shell.top?.gameplay, shell.params.has("touch"));
 shell.warm = { start: () => startWarm(shell), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
 game.onFirstFrame = () => void dotworkCheck().finally(() => { shell.start(game); document.body.classList.add("yp-started"); });

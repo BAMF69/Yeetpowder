@@ -467,6 +467,8 @@
 @font-face { font-family: "Russo One"; src: url("./fonts/RussoOne-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
 
 :root, .mk, .rs, .yp-loading {
+  /* --bz-metal (set from src/main.ts, absolute URL): the title card's dark scratched, riveted metal behind every
+     plate and button (BAMF69, 2026-12-01); the old orange speckle stays as the fallback */
   --bz-speck:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='s'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .62  0 0 0 0 .3  0 0 0 0 .1  16 0 0 0 -11.4'/></filter><rect width='100%' height='100%' filter='url(%23s)'/></svg>");
   --bz-chip:polygon(0 4%, 6% 0, 52% 2%, 100% 0, 98% 48%, 100% 100%, 46% 98%, 0 100%, 2% 52%);
   --bz-chip-s:polygon(0 8%, 10% 0, 55% 4%, 100% 0, 96% 50%, 100% 100%, 45% 96%, 0 100%, 4% 50%);
@@ -489,10 +491,10 @@
 /* chipped plates */
 .mk .mk-tile, .mk .mk-back, .mk .mk-arrow, .mk .mk-step, .mk .mk-chip {
   clip-path:var(--bz-chip); border:2px solid #3b2f2a;
-  background:var(--bz-speck) 0 0 / 200px, var(--mk-grain), var(--mk-scratch), linear-gradient(165deg, rgba(48,38,34,.95), rgba(22,17,15,.97) 60%);
+  background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, var(--mk-grain), var(--mk-scratch), linear-gradient(165deg, rgba(48,38,34,.95), rgba(22,17,15,.97) 60%);
   box-shadow:0 6px 0 #000, inset 0 0 0 1px rgba(255,255,255,.04); }
 .mk .mk-back, .mk .mk-step, .mk .mk-chip, .mk .mk-arrow { clip-path:var(--bz-chip-s); }
-.mk .item.focused:not(.mk-hero):not([aria-pressed="true"]) { background:var(--bz-speck) 0 0 / 200px, var(--mk-grain), var(--mk-scratch), linear-gradient(165deg, rgba(70,40,50,.95), rgba(32,16,22,.97) 60%); }
+.mk .item.focused:not(.mk-hero):not([aria-pressed="true"]) { background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, var(--mk-grain), var(--mk-scratch), linear-gradient(165deg, rgba(70,40,50,.95), rgba(32,16,22,.97) 60%); }
 .mk .mk-tile.focused, .mk .mk-chip.focused, .mk .mk-back.focused, .mk .mk-arrow.focused, .mk .mk-go.focused {
   border-color:var(--mk-pink); box-shadow:0 6px 0 #000, inset 0 0 26px rgba(255,46,136,.45), 0 0 16px rgba(255,46,136,.35); }
 .mk .mk-tile .mk-icon, .mk .mk-back .mk-icon, .mk .mk-arrow .mk-icon { color:var(--mk-cream); filter:drop-shadow(2px 2px 0 #c2135f); }
@@ -544,13 +546,13 @@
 /* respawn and loading in Blast Zone */
 .rs { background:radial-gradient(ellipse at center, rgba(20,6,12,.45), rgba(11,9,8,.9) 80%), var(--mk-grain); }
 .rs-scores, .rs-portrait, .rs-btn, .rs-keys, .rs-couch, .rs-killer { clip-path:var(--bz-chip-s); }
-.yp-loading .panel { clip-path:var(--bz-chip-s); background:var(--bz-speck) 0 0 / 200px, rgba(22,17,15,.9); }
+.yp-loading .panel { clip-path:var(--bz-chip-s); background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, rgba(22,17,15,.9); }
 .yp-title .press { font-family:"Saira Stencil One", system-ui, sans-serif; font-style:normal; font-weight:400; text-shadow:2px 2px 0 rgba(194,19,95,.85); }
 /* respawn screen: every operator at once (tap the portrait) */
 .rs-picker { position:absolute; inset:0; z-index:5; display:grid; place-items:center; background:rgba(11,9,8,.82); padding:2vmin; box-sizing:border-box; }
 .rs-pickgrid { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:1.2vmin; max-width:min(96vw, 60em); width:100%; max-height:92%; overflow:auto; }
 .rs-pick { display:flex; flex-direction:column; align-items:center; gap:.2em; padding:.5em .3em; border:2px solid #3b2f2a; clip-path:var(--bz-chip-s);
-  background:var(--bz-speck) 0 0 / 200px, rgba(22,17,15,.95); color:#f2e4c8; cursor:pointer; font:inherit; }
+  background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, rgba(22,17,15,.95); color:#f2e4c8; cursor:pointer; font:inherit; }
 .rs-pick .op-icon { width:min(4.6em, 12vmin); height:min(4.6em, 12vmin); }
 .rs-pick.on { border-color:#ff2e88; box-shadow:inset 0 0 18px rgba(255,46,136,.4); }
 .rs-pick:hover, .rs-pick:focus-visible { border-color:#ff2e88; outline:none; }
@@ -561,7 +563,7 @@
 /* ---- Blast Zone panels (tablet playtest 2026-11-28): the pause menu, the room card and its results, the Tab
    scoreboards, the couch toolbar and kill banner, and Yeet of the match all wear the menus' chipped plates. ---- */
 .bz-plate, .yd .yd-panel, [data-screen="pause"] .panel {
-  background:var(--bz-speck) 0 0 / 200px, var(--mk-grain), var(--mk-scratch), linear-gradient(165deg, rgba(48,38,34,.96), rgba(22,17,15,.97) 60%) !important;
+  background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, var(--mk-grain), var(--mk-scratch), linear-gradient(165deg, rgba(48,38,34,.96), rgba(22,17,15,.97) 60%) !important;
   border:2px solid #3b2f2a !important; border-radius:0 !important; clip-path:var(--bz-chip-s); box-shadow:0 6px 0 #000, 0 0 22px rgba(255,46,136,.18) !important;
   color:#f2e4c8 !important; font-family:"Teko", system-ui, sans-serif !important; letter-spacing:.04em; }
 .bz-scoreboard { font-weight:700; font-size:calc(1.4em * var(--text-scale, 1)); line-height:1.25; }
@@ -575,7 +577,7 @@
 .yd .yd-panel button, .bz-btn, .bz-toolbar button, [data-screen="pause"] .list .item {
   font-family:"Teko", system-ui, sans-serif !important; font-weight:700 !important; font-size:calc(1.25em * var(--text-scale, 1)) !important; letter-spacing:.08em; text-transform:uppercase;
   color:#f2e4c8 !important; border:2px solid #3b2f2a !important; border-radius:0 !important; clip-path:var(--bz-chip-s);
-  background:var(--bz-speck) 0 0 / 200px, linear-gradient(165deg, #3a2f2a, #1c1714) !important; box-shadow:0 4px 0 #000; padding:.35em 1.1em !important; cursor:pointer; }
+  background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, linear-gradient(165deg, #3a2f2a, #1c1714) !important; box-shadow:0 4px 0 #000; padding:.35em 1.1em !important; cursor:pointer; }
 .yd .yd-panel button:hover, .yd .yd-panel button:focus-visible, .bz-btn:hover, .bz-btn:focus-visible, .bz-toolbar button:hover,
 [data-screen="pause"] .list .item.focused { border-color:#ff2e88 !important; box-shadow:0 4px 0 #000, inset 0 0 18px rgba(255,46,136,.45); outline:none; }
 [data-screen="pause"] .list .item::before { content:none; }
