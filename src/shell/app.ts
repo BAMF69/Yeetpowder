@@ -3,7 +3,7 @@
 // Purpose : The front end ("shell") around the game: the screen stack (boot, title, consent, menu, settings,
 //           credits, loading, play, pause, quit, crash), settings applied at runtime and saved atomically,
 //           the user-data folder (localStorage under one prefix), the game log, the crash hook, consent-gated
-//           telemetry, the F8 bug report, subtitles and the smoke driver.
+//           telemetry, bug reports, subtitles and the smoke driver.
 // Usage   : import { shell } from "./shell/app"   (first import in main.ts: the crash hook goes in early)
 //           shell.start(host) once the renderer is up (host.ts) ; the game reads shell.settings / shell.input /
 //           shell.palette()
@@ -11,7 +11,7 @@
 //           are HTML over the canvas (real text layout, so text scaling, wrapping and the pseudo-locale check work
 //           like any web page); the game itself runs in the host's worlds ("main" = play, "juice" = the juice
 //           demo) with a still backdrop behind the menus.
-//           URL parameters: ?debug (debug build: Juice demo, F8), ?locale=<id> (overrides the setting),
+//           URL parameters: ?debug (debug build: Juice demo), ?locale=<id> (overrides the setting),
 //           ?data-dir=<prefix> (user-data key prefix), ?drive=<scenario> (smoke, see drive.ts: only with its
 //           own ?data-dir= and in a dev server or an automated browser, so a crafted link changes nothing).
 //
@@ -188,6 +188,7 @@ export class Shell {
   touchSettings: (() => void) | null = null;
   /** The front-end announcer (src/game/yeet/menuVoice.ts, set by main.ts): "title_card", "menu_play", "loading". */
   voice: (cue: string) => void = () => {};
+  updateMenuAudio: () => void = () => {};
   /**
    * The landing page's warm start (src/game/warmStart.ts, set by main.ts: the shell imports no three): loads and
    * watches a Quick Play match behind the title; the title's first press drops in. Null: the title opens the menu.
@@ -244,9 +245,6 @@ export class Shell {
     );
     this.input.scripted = this.drive !== ""; // only the drive presses: no real keyboard, mouse or pad (#276)
     this.input.onPress = (binding, actions) => this.route(binding, actions);
-    this.input.onRawKey = (code) => {
-      if (code === "F8" && this.debugBuild) this.bugReport();
-    };
     this.telemetry = new Telemetry(this.store, () => telemetryAllowed(this.settings));
     this.platform = new PlatformService(this.store, achievementsText());
     this.saves = new SaveStore(this.store, (name) => this.platform.saved(name));
@@ -276,6 +274,16 @@ export class Shell {
   start(host: GameHost): void {
     this.host = host;
     this.input.attach(window);
+    const blockFunctionKey = (event: KeyboardEvent) => {
+      if (!/^F(?:[1-9]|1[0-9]|2[0-4])$/.test(event.code)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", blockFunctionKey, true);
+    window.addEventListener("keyup", blockFunctionKey, true);
+    window.addEventListener("contextmenu", (event) => {
+      if (this.scene) event.preventDefault();
+    }, true);
     window.addEventListener("blur", () => this.focusLost());
     document.addEventListener("visibilitychange", () => document.hidden && this.focusLost());
     this.apply();
@@ -313,6 +321,7 @@ export class Shell {
     this.input.poll();
     this.platform.update();
     this.subtitles.update(dt);
+    this.updateMenuAudio();
     this.top?.tick?.(dt);
     if (t - this.lastFlush > LOG_FLUSH_MS) {
       this.log.flush();
@@ -568,11 +577,24 @@ export class Shell {
     if (this.platform.overlay(active, this.topId) === "pause") this.pauseGame();
   }
 
+  restoreGameFullscreen(): void {
+    if (this.settings.display.mode === "windowed" || !navigator.userActivation?.isActive ||
+        matchMedia("(display-mode: fullscreen)").matches) return;
+    this.applyDisplayMode();
+  }
+
   resumeGame(): void {
     if (!this.scene || !this.host) return;
+    this.restoreGameFullscreen();
     if (this.topId === "pause") this.back();
     this.host.resume(this.scene);
     this.input.clearPresses();
+  }
+
+  quitToMenu(): void {
+    this.stopGame();
+    this.reset(screens.title(this));
+    this.push(screens.menu(this));
   }
 
   quitToTitle(): void {
@@ -660,7 +682,7 @@ export class Shell {
     if (this.drive === "crash") Log.info("drive", "DRIVE_DONE crash");
   }
 
-  /** F8 in debug builds: log tail, settings and a screenshot into bug_<ts>/, plus a download of the bundle. */
+  /** Collect a log tail, settings and a screenshot into bug_<ts>/, plus a download of the bundle. */
   bugReport(): void {
     const dir = `bug_${stamp()}/`;
     const tail = this.log.tail(TAIL_LINES).join("\n") + "\n";

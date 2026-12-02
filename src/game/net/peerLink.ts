@@ -49,18 +49,24 @@ export function reasonFor(type: string): string {
  * Calls `fn` about every 4 ms from a Web Worker's timer (made from a few lines of code, no file), which a hidden tab
  * slows far less than its own. Falls back to a page timer if workers are blocked.
  */
-function tickWorker(fn: () => void): Worker | null {
+function tickWorker(fn: () => void): () => void {
   try {
     const src = "setInterval(() => postMessage(0), 4);";
     const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
     const w = new Worker(url);
-    URL.revokeObjectURL(url);
-    w.onmessage = fn;
-    return w;
+    let fallback = 0;
+    const revoke = () => URL.revokeObjectURL(url);
+    w.onmessage = () => { revoke(); w.onmessage = fn; fn(); };
+    w.onerror = () => {
+      revoke();
+      w.terminate();
+      if (!fallback) fallback = window.setInterval(fn, 4);
+    };
+    return () => { revoke(); w.terminate(); window.clearInterval(fallback); };
   } catch (err) {
     Log.warn("net", `no worker clock (${String(err)}): the room slows while this tab is hidden`);
-    window.setInterval(fn, 4);
-    return null;
+    const timer = window.setInterval(fn, 4);
+    return () => window.clearInterval(timer);
   }
 }
 
@@ -75,7 +81,7 @@ export class PeerHost implements Transport {
   private hostSlot = -1;
   private readonly conns: Array<DataConnection | null> = Array(8).fill(null);
   private readonly watchers = new Set<DataConnection>();
-  private clock: Worker | null = null;
+  private stopClock: (() => void) | null = null;
   private last = 0;
   private acc = 0;
   private announcedRound = 1;
@@ -111,6 +117,8 @@ export class PeerHost implements Transport {
   }
 
   send(msg: ClientMsg): void {
+    if (msg.t === "start") { this.room?.start(this.hostSlot); return; }
+    if (msg.t === "ready") { this.room?.ready(this.hostSlot); return; }
     if (msg.t === "next") { this.room?.nextRound(this.hostSlot); return; }
     if (msg.t === "rematch") { this.room?.restart(this.hostSlot); return; }
     if (msg.t === "profile") { this.room?.setProfile(this.hostSlot, msg.profile); return; }
@@ -127,7 +135,8 @@ export class PeerHost implements Transport {
     this.hostSlot = msg.spectate ? -1 : this.room.join(msg.profile); // spectate: watch your own room until "claim"
     this.onMsg({ t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options });
     this.last = performance.now();
-    this.clock = tickWorker(() => this.tick());
+    this.stopClock = tickWorker(() => this.tick());
+    this.onMsg(this.room.snapshot(false));
   }
 
   queue(input: NetInput): void {
@@ -137,7 +146,8 @@ export class PeerHost implements Transport {
   flush(): void {}
 
   close(): void {
-    this.clock?.terminate();
+    this.stopClock?.();
+    this.stopClock = null;
     for (const c of this.conns) c?.close();
     for (const c of this.watchers) c.close();
     this.peer?.destroy();
@@ -154,6 +164,9 @@ export class PeerHost implements Transport {
       else if (msg.t === "profile" && slot >= 0) this.room.setProfile(slot, msg.profile);
       else if (msg.t === "in" && slot >= 0 && Array.isArray(msg.inputs)) this.room.push(slot, msg.inputs);
       else if (msg.t === "next" && slot >= 0) this.room.nextRound(slot);
+      else if (msg.t === "rematch" && slot >= 0) this.room.restart(slot);
+      else if (msg.t === "start" && slot >= 0) this.room.start(slot);
+      else if (msg.t === "ready" && slot >= 0) this.room.ready(slot);
       else if (msg.t === "join" && slot < 0 && !watching) {
         if (msg.spectate) {
           if (this.watchers.size >= 16) { conn.send(JSON.stringify({ t: "error", reason: "Too many spectators." } satisfies ServerMsg)); return; }
@@ -168,6 +181,8 @@ export class PeerHost implements Transport {
         }
         this.conns[slot] = conn;
         conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
+        conn.send(JSON.stringify(this.room.snapshot(false)));
+        this.onMsg(this.room.snapshot(false));
         Log.debug("net", `player ${slot + 1} joined`);
       }
     });
@@ -245,6 +260,10 @@ export class PeerGuest implements Transport {
       this.conn = conn;
       conn.on("open", () => conn.send(JSON.stringify(msg)));
       conn.on("data", (raw) => this.receive(raw));
+      conn.on("error", (error) => {
+        if (this.conn !== conn || conn.open) return;
+        Log.warn("net", `guest data connection: ${String(error)}`);
+      });
       conn.on("close", () => {
         if (this.conn !== conn) return;
         this.failReason = "The host left (their game closed).";

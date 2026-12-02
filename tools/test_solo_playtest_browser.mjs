@@ -11,6 +11,8 @@ const page = await browser.newPage({ viewport: process.argv.includes('--legacy-o
 page.setDefaultTimeout(120000);
 const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
 await page.addInitScript(() => {
+  window.replayAnnouncements = [];
+  speechSynthesis.speak = (line) => window.replayAnnouncements.push(line.text);
   localStorage.setItem('solo-report/settings.json', JSON.stringify({ version: 1, display: { frame_cap: 30 }, telemetry: { consent: 'no' } }));
   localStorage.setItem('yeetpowder.playerProfile', JSON.stringify({name:'BAMF69',operator:'mint'}));
 });
@@ -82,16 +84,33 @@ try {
 
   if (!process.argv.includes('--legacy-only')) {
   await go('quick&offline'); await ready();
+  await world(`
+    const onCue = w.cinema.onCue;
+    w.cinema.onCue = id => { window.replayAnnouncements.push(id); return onCue?.(id) ?? true; };
+  `);
   const firstMap = await world('return w.sim.level.id;');
   await world('const r=w.partySession.transport.room; r.brains.fill(null); r.options.scoreLimit=5; r.sim.players[0].vel={x:0,y:35,z:0}; return true;');
   await page.waitForTimeout(250);
   await world('const r=w.partySession.transport.room, ev=[]; r.sim.cur=0; r.sim.hitTarget(1001,{x:0,y:0,z:-1},1000,4,r.sim.players[1].pos,ev); r.recorder.record(r.sim.time,r.sim.players,r.active,ev); r.sim.kos[0]=5; return true;');
   await page.getByRole('button', { name: 'Skip replay', exact: true }).waitFor();
-  assert.match(await page.locator('body').innerText(), /BAMF69 · 5 KOs/);
+  await page.getByText('BAMF69 WINS', { exact: true }).waitFor();
+  assert(await page.locator('.yeet-result-flames').isVisible());
+  await world(`
+    const title = document.querySelector('.yeet-winner-stamp');
+    const observer = new MutationObserver(() => {
+      if (!title.textContent.startsWith('Yeet of the match')) return;
+      window.replayTransitionTime = w.cinema.introTime;
+      observer.disconnect();
+    });
+    observer.observe(title, { childList: true });
+  `);
   const introTime = await world('return w.sim.time;');
   await page.waitForTimeout(500); assert.equal(await world('return w.sim.time;'), introTime);
   await page.screenshot({ path: 'captures/progress/winner-introduction.png' });
-  await page.getByText(/Yeet of the match · BAMF69/).waitFor();
+  await page.getByText(/Yeet of the match · /).waitFor();
+  const transition = await page.evaluate(() => window.replayTransitionTime);
+  assert(transition >= 5 && transition < 5.25);
+  assert.deepEqual(await page.evaluate(() => window.replayAnnouncements), ['you_win', 'yotm']);
   await page.screenshot({ path: 'captures/progress/kill-qualified-highlight.png' });
   await page.getByRole('button', { name: 'Skip replay', exact: true }).click();
   assert.match(await page.locator('.yd-panel').innerText(), /Next match on a new map in \d+s/);
@@ -104,9 +123,12 @@ try {
   await world('const r=w.partySession.transport.room; r.sim.kos[0]=r.options.scoreLimit; return true;');
   await until('return w.partySession.transport.room.match.phase === "finished";');
   assert.equal(await world('return w.partySession.transport.room.snapshot(false).replay;'), null);
+  await page.getByText('BAMF69 WINS', { exact: true }).waitFor();
+  assert(await page.locator('.yeet-result-flames').isVisible());
+  assert(await page.getByRole('button', { name: 'Continue', exact: true }).isVisible());
   await world('w.partySession.transport.room.tick += 3600; return true;');
   await until('return w.partySession?.round === 3;'); await ready();
-  console.log('QUICK_ROTATION_REPLAY_OK: kill-qualified clip, frozen two-second winner introduction, name/score, new-map button, automatic countdown, retained profile, no-kill replay rejection');
+  console.log('QUICK_ROTATION_REPLAY_OK: kill-qualified clip, frozen five-second winner introduction and announcements, new-map button, automatic countdown, retained profile, no-kill replay rejection');
   }
   assert.deepEqual(errors, []);
   console.log('SOLO_PLAYTEST_BROWSER_OK');

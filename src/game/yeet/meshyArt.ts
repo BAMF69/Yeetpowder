@@ -86,6 +86,16 @@ const WEAPONS: Partial<Record<WeaponId, WeaponArt>> = {
 let operative: THREE.Object3D | null = null;
 let rocketPreview: THREE.Object3D | null = null;
 let grenadePreview: (() => WeaponModel) | null = null;
+let shieldPreview: THREE.Object3D | null = null;
+let healthPackPreview: THREE.Object3D | null = null;
+
+export function healthPackPreviewArt(): THREE.Object3D | null {
+  return healthPackPreview?.clone() ?? null;
+}
+
+export function shieldPreviewArt(): THREE.Object3D | null {
+  return shieldPreview?.clone() ?? null;
+}
 
 export function rocketPreviewArt(): THREE.Object3D | null {
   return rocketPreview?.clone() ?? null;
@@ -211,6 +221,22 @@ async function loadArtOnce(progress: (v: number) => void, skip: boolean, preview
       Log.warn("art", `AT-2X rocket did not load, the code-built one stays (${String(err)})`);
     }
   });
+  if (isArtPreview(preview)) {
+    jobs.push(async () => {
+      try {
+        shieldPreview = (await loader.loadAsync(RUNTIME_WEAPON_ROOT + "ballistic-shield.glb")).scene;
+      } catch (err) {
+        Log.warn("art", `Ballistic shield preview did not load (${String(err)})`);
+      }
+    });
+    jobs.push(async () => {
+      try {
+        healthPackPreview = (await loader.loadAsync("assets/models/approved/equipment/health-pack.glb")).scene;
+      } catch (err) {
+        Log.warn("art", `Health pack preview did not load (${String(err)})`);
+      }
+    });
+  }
   for (const [id, art] of Object.entries(weapons)) jobs.push(() => loadWeapon(loader, id as WeaponId, art));
   let done = 0;
   await Promise.all(jobs.map((job) => job().then(() => progress(++done / jobs.length))));

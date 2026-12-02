@@ -1,0 +1,74 @@
+YEETPOWDER — ELEVENLABS MUSIC BRIEFS
+
+Yeetpowder is a retro-styled party shooter where recoil is how you get around.
+The music should sound nimble, cocky, and a little out of control. The existing
+surf-rock and spy-jazz theme sets the vocabulary: clipped bass, cheeky minor-key
+turnarounds, and a short rising pickup followed by a downward answer.
+
+Use the paragraphs below as individual prompts. Generate all five as
+instrumentals. Durations are generation targets. For the arena cues, audition
+several repeats of the finished cut in-game and check that the downbeat, tails,
+and bass carry cleanly across the seam at gameplay volume.
+
+From gameplay/, run node tools/audio/compose-elevenlabs.mjs to generate any
+missing MP3 masters. The script accepts track IDs as optional arguments.
+Generated masters and loop WAVs are in the elevenlabs/ folder beside this file.
+The four WAVs use a 30 ms end-to-start crossfade and embedded loop markers.
+
+MAIN THEME — THE RECOIL RIFF
+168 BPM, 4/4, 24 bars, about 34.3 seconds.
+
+Instrumental title theme for a chaotic late-90s arcade party game. Fast surf
+rock and sly spy jazz in E harmonic minor, with tremolo-picked electric guitar,
+spring reverb, rubbery electric bass and tight kit drums. Start immediately with
+a climbing bass pickup and a sharp downward guitar reply. Give the lead riff
+eight bars to stick, then make room for a walking-bass spy bridge with clipped
+organ answers. Bring the riff back with an emphatic snare fill and finish with a
+minor-key turnaround into the first downbeat so it can also play on repeat.
+Punchy and mischievous, with a light retro sampler texture. No vocals or sound
+effects.
+
+SHARK ISLAND — LOW TIDE HIGH STAKES
+150 BPM, 4/4, 24 bars, 38.4 seconds.
+
+Instrumental surf-rock chase loop for a sunny sand-and-rock arena where one
+bad landing puts you in shark water. Bright spring-reverb guitar, palm-muted
+guitar scratches, hand percussion and a skipping bassline. For the middle
+eight bars make the low bass notes a little more menacing under the same sunny
+rhythm, then return to the opening groove. Playful beach danger with a steady
+pulse. Start on a clean downbeat and end with an unresolved pickup into bar
+one. No vocals, surf ambience, shark effects, intro, fade or final hit.
+
+COLISEUM — RING ROAR
+128 BPM, 4/4, 24 bars, 45 seconds.
+
+Instrumental arena funk for a circular stone stadium with stacked rings.
+Big syncopated floor toms, clipped brass chords, dry snare and a strutting
+electric bass. Make the toms and brass trade short phrases like rival teams
+showing off. Thin the middle eight bars to bass and drums, then bring back the
+brass in shorter bursts. Bold, competitive, and funny, with a steady groove and
+room for gameplay cues. Start on a clean downbeat and lead the last bar directly
+back into it. No crowd chants, vocals, cinematic swells, fade or final hit.
+
+INDUSTRIAL YARD — SHIFT CHANGE
+144 BPM, 4/4, 24 bars, 40 seconds.
+
+Instrumental breakbeat loop for a factory hall, catwalks and an outdoor loading
+yard. Use a tight kick-and-snare break, a muted analog bass sequence, tuned steel
+ticks and sparse spy-organ chords. Keep the rhythm locked to a machine pulse.
+For the middle eight bars, open up the bass filter and space out the metal ticks,
+then return to the dry opening pattern. Keep the upper midrange uncluttered for
+gameplay. Start on a clean downbeat and carry the sequencer pattern straight back
+into it. No voices, alarms, literal machinery, risers, fade or final hit.
+
+SCRAPYARD (JUNKYARD PARTY) — JUNKYARD JUMP
+120 BPM, 4/4, 24 bars, 48 seconds.
+
+Instrumental garage-funk loop for a messy playground of piled junk and patched
+together cover. Loose swung drums, overdriven bass, a wonky baritone slide-guitar
+riff and a few pitched hubcap taps. Let the bass and slide guitar needle each
+other with short phrases. In the middle eight bars, drop the guitar down an
+octave and let the percussion answer it, then bring the opening riff back.
+Lopsided swagger with a stable tempo and clear space between fills. Start on a
+clean downbeat and turn the last phrase back into the opening shuffle. No vocals,
+crash effects, intro, fade or final hit.

@@ -87,5 +87,6 @@ document.documentElement.style.setProperty("--bz-metal", `url("${new URL("assets
 mountFullscreenButton(() => !!shell.top?.gameplay, shell.params.has("touch"));
 shell.warm = { start: () => startWarm(shell), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
 shell.voice = (cue) => menuVoice.say(cue); // the announcer on the title, Play and loading screens
+shell.updateMenuAudio = () => menuVoice.update();
 game.onFirstFrame = () => void dotworkCheck().finally(() => { shell.start(game); document.body.classList.add("yp-started"); });
 game.run();

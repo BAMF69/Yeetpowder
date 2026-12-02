@@ -5823,6 +5823,12 @@
    "min_s": 1.0,
    "directional": true
   },
+  "low_health": {
+   "text": "[low health warning]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
   "ouch": {
    "text": "[you're hit]",
    "priority": 30,

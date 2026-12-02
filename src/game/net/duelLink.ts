@@ -195,9 +195,13 @@ export class DuelLink {
     return this.party ? this.active.every(Boolean) : this.present.every(Boolean);
   }
 
+  markLoaded(): void {
+    if (this.party?.options.waitForHost && this.match?.launching) this.net?.send({ t: "ready" });
+  }
+
   /** Predicts one step of your input and queues it for the server; returns the step's events to play now. */
   stepLocal(input: YeetInput, dYaw: number, dPitch: number): TaggedEvent[] {
-    if (!this.ready || this.net?.status !== "open" || this.party && (this.match?.phase === "finished" || !this.active[this.slot])) return [];
+    if (!this.ready || this.net?.status !== "open" || this.party && (this.match?.phase === "finished" || this.match?.launching || !this.active[this.slot])) return [];
     const { msg, events } = this.predictor.local(input, dYaw, dPitch);
     msg.round = this.party?.round ?? 1;
     this.net?.queue(msg);
@@ -270,7 +274,7 @@ export class DuelLink {
     this.owner = s.owner ?? 0;
     if (this.party) {
       this.showParty();
-      if (!wasFinished && this.match?.phase === "finished" && this.replay) this.onReplay?.();
+      if (!wasFinished && this.match?.phase === "finished") this.onReplay?.();
       return;
     }
     if (this.full !== wasFull) {
@@ -398,7 +402,7 @@ export class DuelLink {
     const bots = this.bots.filter(Boolean).length;
     const finished = this.match?.phase === "finished";
     const mode = { kills: "Deathmatch", lives: "Last player standing", timed: "Timed", ringout: "Ring Out · unlimited HP" }[party.options.mode];
-    const modeText = `${mode} · ${this.match?.phase === "waiting" ? "Waiting for players" : party.options.mode === "timed" ? Math.ceil(this.match?.remaining ?? party.options.minutes * 60) + "s left" : party.options.mode === "lives" ? party.options.lives + " lives" : "First to " + party.options.scoreLimit}`;
+    const modeText = `${mode} · ${this.match?.launching ? "Waiting for everyone to load" : this.match?.phase === "waiting" ? "Waiting for players" : party.options.mode === "timed" ? Math.ceil(this.match?.remaining ?? party.options.minutes * 60) + "s left" : party.options.mode === "lives" ? party.options.lives + " lives" : "First to " + party.options.scoreLimit}`;
     const countdownText = `Next match on a new map in ${Math.ceil(this.match?.nextRoundIn ?? 0)}s`;
     if (this.modeLine) this.modeLine.textContent = modeText;
     if (this.countdownLine) this.countdownLine.textContent = countdownText;

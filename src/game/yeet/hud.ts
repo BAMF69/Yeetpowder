@@ -42,7 +42,9 @@ export interface HudState {
   /** The Spin Doctor's scope covers the view. */
   scoped: boolean;
   /** Which sight: the Spin Doctor's round glass, or the rocket launcher's rectangular digital screen. */
-  scopeKind?: "round" | "digital";
+  scopeKind?: "round" | "digital" | "reaper";
+  tips?: string;
+  tipsEnabled?: boolean;
   /** Metres to what the crosshair is on (the digital sight's readout), if known. */
   scopeRange?: number;
   /** Which guns you own (slots of the others are hidden from the strip, dimmed in the picker). */
@@ -108,11 +110,13 @@ export const HUD_CSS = `
 .yh-rush { position: absolute; inset: 0; opacity: 0;
   background: repeating-conic-gradient(from 0deg, rgba(232,220,196,0.45) 0deg 1.2deg, transparent 1.2deg 9deg);
   -webkit-mask: radial-gradient(circle, transparent 38%, #000 75%); mask: radial-gradient(circle, transparent 38%, #000 75%); }
-.yh-scope { position: absolute; inset: 0; display: none; --r: min(44vh, 40vw);
-  background: radial-gradient(circle var(--r) at 50% 50%, transparent calc(var(--r) - 1px), #000 var(--r)); }
+.yh-scope { position: absolute; inset: 0; display: none; --r: min(44vh, 40vw); --cx: 50%; --cy: 50%; --angle: 0deg;
+  background: radial-gradient(circle var(--r) at var(--cx) var(--cy), transparent calc(var(--r) - 1px), #000 var(--r)); }
 .yh-scope::before, .yh-scope::after { content: ""; position: absolute; background: rgba(0, 0, 0, 0.85); }
-.yh-scope::before { left: 50%; top: calc(50% - var(--r)); width: 1px; height: calc(var(--r) * 2); }
-.yh-scope::after { top: 50%; left: calc(50% - var(--r)); height: 1px; width: calc(var(--r) * 2); }
+.yh-scope.reaper { --cx: 38%; --cy: 38%; --angle: 45deg; --r: min(33vh, 36vw); }
+.yh-scope::before, .yh-scope::after { left: var(--cx); top: var(--cy); height: 5px; width: calc(var(--r) * 2); }
+.yh-scope::before { transform: translate(-50%, -50%) rotate(var(--angle)); }
+.yh-scope::after { transform: translate(-50%, -50%) rotate(calc(var(--angle) + 90deg)); }
 /* the rocket launcher's digital sight (playtest 2026-11-29): a rectangular screen, black around it, green tint,
    scanlines, corner brackets, a chevron and a range readout */
 .yh-dscope { position: absolute; inset: 0; display: none; --w: min(78vw, 120vh); --h: min(62vh, 52vw);
@@ -406,6 +410,7 @@ export class YeetHud {
   private readonly drange: HTMLDivElement;
   private readonly cross: HTMLDivElement;
   private readonly hp: HTMLDivElement;
+  private readonly onboarding: HTMLDivElement;
   private readonly hpVal: HTMLDivElement;
   private readonly hpFill: HTMLElement;
   private readonly heal: HTMLDivElement;
@@ -481,6 +486,8 @@ export class YeetHud {
     this.speedNum = el("yh-num yh-shadow", this.speed);
     el("yh-sten", this.speed, "YETERS / S");
     this.banner = el("yh-banner", this.root);
+    this.onboarding = el("yh-tip", this.root);
+    this.onboarding.style.display = "none";
     this.tip = el("yh-tip", this.root);
     this.tip.innerHTML = "Plant your feet to avoid getting blown off balance by <em>YEETPOWDER</em>";
 
@@ -747,8 +754,8 @@ export class YeetHud {
     this.hp.style.display = s.hp === null ? "none" : "block";
     if (s.hp !== null) {
       const hp = Math.max(0, Math.min(1, s.hp));
-      setText(this.hpVal, String(Math.round(hp * TUNING.player.hp)));
-      this.hpFill.style.width = `${Math.round(hp * 100)}%`;
+      setText(this.hpVal, String(Math.ceil(hp * TUNING.player.hp)));
+      this.hpFill.style.width = `${Math.ceil(hp * 100)}%`;
       const low = hp <= HUD_TUNING.lowHp && hp > 0;
       this.hp.classList.toggle("low", low);
       this.low.classList.toggle("on", low);
@@ -819,7 +826,9 @@ export class YeetHud {
     this.speed.classList.toggle("on", this.speedT > 0 && !s.scoped);
     if (this.speedT > 0) setText(this.speedNum, s.speed.toFixed(1));
 
-    this.tip.style.display = s.tumbling ? "block" : "none";
+    this.tip.style.display = s.tumbling && s.tipsEnabled !== false ? "block" : "none";
+    this.onboarding.style.display = s.tips && s.locked && !s.scoped && !s.tumbling ? "block" : "none";
+    setText(this.onboarding, s.tips ?? "");
     this.banner.style.display = s.banner ? "block" : "none";
     this.banner.classList.toggle("knockout", !!s.knockoutStamp);
     setText(this.banner, s.banner);
@@ -830,6 +839,7 @@ export class YeetHud {
     this.scope.style.display = s.scoped && !digital ? "block" : "none";
     this.dscope.style.display = digital ? "block" : "none";
     if (digital) setText(this.drange, s.scopeRange !== undefined ? `RNG ${String(Math.round(s.scopeRange)).padStart(3, "0")} m` : "RNG --- m");
+    this.scope.classList.toggle("reaper", s.scopeKind === "reaper");
     this.cross.style.display = s.scoped ? "none" : "block";
     this.stars.style.display = s.stunned ? "block" : "none";
     if (s.stunned) {

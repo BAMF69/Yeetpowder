@@ -1,12 +1,16 @@
 {
  "version": 1,
- "sample_rate": 22050,
+ "sample_rate": 48000,
  "start": "theme",
  "tracks": {
   "theme": {
    "bpm": 168,
-   "bars": 24,
-   "stems": { "band": "music/theme.wav" }
-  }
+   "bars": 32,
+   "stems": { "band": "music/theme.mp3" }
+  },
+  "island": { "bpm": 150, "bars": 32, "stems": { "band": "music/island.mp3" } },
+  "coliseum": { "bpm": 128, "bars": 32, "stems": { "band": "music/coliseum.mp3" } },
+  "industrial": { "bpm": 144, "bars": 32, "stems": { "band": "music/industrial.mp3" } },
+  "junkyard": { "bpm": 120, "bars": 32, "stems": { "band": "music/junkyard.mp3" } }
  }
 }

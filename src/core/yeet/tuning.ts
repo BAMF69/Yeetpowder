@@ -204,7 +204,7 @@ export const TUNING = {
     shotgun: {
       name: "Boomstick", auto: false, cooldown: 0.75, recoil: 30, airRecoil: 1, airTwist: 1, airLiftCap: 999, mag: 2, reload: 1.4,
       twist: 3, aimedTwist: 0.15, hop: 0, damage: 9, pellets: 9,
-      spread: 0.15, knockback: 2.2, range: 30, trauma: 0.5,
+      spread: 0.065, knockback: 2.2, range: 55, trauma: 0.5,
     },
     sniper: {
       name: "Spin Doctor", auto: false, cooldown: 1.1, recoil: 16, airRecoil: 2, airTwist: 2, airLiftCap: SNIPER_AIR_LIFT, mag: 5, reload: 1.8,
@@ -212,7 +212,7 @@ export const TUNING = {
       spread: 0, knockback: 16, range: 200, trauma: 0.55,
     },
     copter: {
-      name: "Gatling Copter", auto: true, cooldown: 0.06, recoil: 0, airRecoil: 1, airTwist: 1, airLiftCap: 999, mag: 200, reload: 3, twist: 0, aimedTwist: 0, hop: 0, damage: 5,
+      name: "Gatling Copter", auto: true, cooldown: 0.06, recoil: 0, airRecoil: 1, airTwist: 1, airLiftCap: 999, mag: 200, reload: 3, twist: 0, aimedTwist: 0, hop: 0, damage: 7.5,
       pellets: 1, spread: 0.03, knockback: 1.2, range: 60, trauma: 0.06,
     },
     // ---- gunblades (vertical slice): Fire is the gun, F is the slash (see `reaper` and `sakura` below) ----
@@ -350,7 +350,7 @@ export const TUNING = {
     /** Screens narrower than this (width / height) widen the view so the sides stay in sight (view.ts). 4:3 keeps
      *  every landscape phone and tablet as it was; a phone held upright sees what a 4:3 screen sees. */
     minAspect: 4 / 3,
-    fov: { pistol: 55, shotgun: 60, sniper: 18, copter: 62, reaper: 30, sakura: 60, rocket: 24, grenade: 62, axe: 60, shield: 65 } satisfies Record<WeaponId, number>,
+    fov: { pistol: 55, shotgun: 60, sniper: 18, copter: 62, reaper: 18, sakura: 60, rocket: 24, grenade: 62, axe: 60, shield: 65 } satisfies Record<WeaponId, number>,
     // rocket 55 -> 24 (playtest 2026-11-29): aimed, the launcher looks through a zoomed digital sight
     time: 0.12,
     /**
@@ -448,6 +448,7 @@ export const TUNING = {
     decideEvery: 0.1, // s between decisions (aim and steering run every step)
     sightRange: 60, // m
     eyeMemory: 3, // s it keeps hunting where it last saw you
+    industrialGatlingRange: 30, // m: keep more Industrial Yard fights outside with the higher Gatling damage
     gatlingRange: 35, // m: goes for the Gatling pickup only from this close (tablet playtest 2026-11-28: from anywhere,
     //                   it pulled every bot into the Industrial warehouse)
     probe: 1.6, // m: wall check ahead when steering

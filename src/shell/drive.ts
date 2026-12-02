@@ -397,13 +397,13 @@ async function pseudoSteps(shell: Shell, d: Driver): Promise<void> {
   await d.screen("pause");
   await d.pseudoWait();
   await d.choose("pause", "pause.quit");
-  await d.toMenu();
+  await d.screen("menu");
   await d.playFightBack(); // the loading screen is checked on the way
   await d.screen("play");
   await d.pseudoWait();
   await d.press("pause");
   await d.choose("pause", "pause.quit");
-  await d.toMenu();
+  await d.screen("menu");
 }
 
 async function show(shell: Shell, d: Driver, what: string): Promise<void> {
@@ -577,7 +577,7 @@ async function access(shell: Shell, d: Driver, options: string): Promise<void> {
     await d.screen("pause");
   }
   await d.choose("pause", "pause.quit");
-  await d.pastConsent();
+  await d.screen("menu");
 }
 
 export async function runDrive(shell: Shell, scenario: string): Promise<void> {

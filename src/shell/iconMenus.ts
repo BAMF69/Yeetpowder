@@ -17,7 +17,8 @@ import { GAME_NAME } from "./meta";
 import { icon, mapScene } from "./icons";
 import { GridMenu, sr, bar, chip, goButton, group, pick, pictureTile, stepper, tile, toggle } from "./menuKit";
 import { el, tl, val } from "./ui";
-import { castToTv, launchRoom, type RoomKind } from "./launch";
+import { castToTv, enterParty, launchRoom, type RoomKind } from "./launch";
+import { localParty } from "../game/net/partySession";
 import { canCast } from "../game/net/tvCast";
 import { scanQr } from "./qrScan";
 import { roomOptions, type RoomOptions } from "../net/roomOptions";
@@ -426,7 +427,7 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false): Screen 
 export function quickScreen(shell: Shell): Screen {
   const i = shell.i18n;
   const controller = new AbortController();
-  let handedOff = false, status = i.t("room.connecting"), started = false;
+  let handedOff = false, status = i.t("room.connecting"), started = false, offerOffline = false;
   const s = mkScreen("quick", (root, m) => {
     const head = bar(m, i, "mk.find", () => shell.back());
     const body = el("div", "mk-group");
@@ -434,6 +435,10 @@ export function quickScreen(shell: Shell): Screen {
     const seats = el("div", "mk-people mk-seats");
     for (let k = 0; k < 8; k++) seats.append(icon("person", "mk-person"));
     body.append(seats, tl(i, "mk.quick_status", "mk-status", {}, "div"), val(status, "mk-status", "room.status"));
+    if (offerOffline) body.append(goButton(m, i, "room.playOffline", "bolt", () => {
+      handedOff = true;
+      enterParty(shell, localParty());
+    }).el);
     root.append(head.el, body);
   }, {
     cancel: () => shell.back(),
@@ -441,7 +446,7 @@ export function quickScreen(shell: Shell): Screen {
       if (started) return; started = true;
       void launchRoom(shell, "quick", { t: "quick" }, controller.signal).then((r) => {
         if (r.ok) { handedOff = true; return; }
-        status = r.reason; s.render?.();
+        if (!controller.signal.aborted) { offerOffline = true; status = i.t("room.quickOffline"); s.render?.(); }
       });
     },
     leave: () => { if (!handedOff) controller.abort(); },

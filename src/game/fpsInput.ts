@@ -62,7 +62,7 @@ export class FpsInput {
   private hintToggle = false;
   private readonly off: Array<() => void> = [];
 
-  constructor(private readonly canvas: HTMLElement) {
+  constructor(private readonly canvas: HTMLElement, gameSurface = canvas) {
     this.on(document, "pointerlockchange", () => {
       if (!this.locked) {
         this.fireHeld = this.aimHeld = false;
@@ -90,8 +90,8 @@ export class FpsInput {
       if (b === 0) this.fireHeld = false;
       if (b === 2) this.aimHeld = false;
     });
-    this.on(window, "contextmenu", (e) => {
-      if (this.locked) e.preventDefault(); // right click aims; no browser menu mid-fight
+    this.on(gameSurface, "contextmenu", (e) => {
+      e.preventDefault(); // the aim gesture can end after pointer lock is released
     });
     this.on(window, "keyup", (e) => {
       const c = (e as KeyboardEvent).code;

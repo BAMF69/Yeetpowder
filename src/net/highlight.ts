@@ -11,6 +11,14 @@ const SOUND_EVENTS = new Set(["fire", "bonk", "yeet", "crash", "pvpDown", "slash
 /** The match's best knockout. `slot` is the player knocked out (the camera follows them; `speed` is theirs, playtest
  *  2026-11-29), `shooter` who did it (kept in frame). */
 export interface ReplayClip { slot: number; shooter?: number; shooterName?: string; speed: number; peak: number; frames: ReplayFrame[]; killAt?: number; name?: string; operator?: OperatorId; operators?: OperatorId[]; winner?: { slot: number; name: string; score: number }; intro?: ReplayFrame; sounds?: ReplaySound[] }
+export function captureReplayFrame(time: number, players: PlayerState[], active: boolean[]): ReplayFrame {
+  return { time, actors: players.map((p, slot) => active[slot] ? {
+    x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch,
+    speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon,
+    dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed,
+  } : null) };
+}
+
 export const HIGHLIGHT = { interval: 0.1, before: 3, after: 2, minSpeed: 0.1 };
 export class HighlightRecorder {
   private history: ReplayFrame[] = [];
@@ -21,10 +29,7 @@ export class HighlightRecorder {
   private recent: ReplayFrame[] = [];
   private sounds: ReplaySound[] = [];
   record(time: number, players: PlayerState[], active: boolean[], events: TaggedEvent[] = []): void {
-    const frame: ReplayFrame = { time, actors: players.map((p, s) => active[s] ? {
-      x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch,
-      speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon, dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed,
-    } : null) };
+    const frame = captureReplayFrame(time, players, active);
     this.recent.push(frame); this.recent = this.recent.filter((f) => time - f.time <= HIGHLIGHT.after);
     const sampled = time >= this.next;
     if (sampled) { this.next = time + HIGHLIGHT.interval; this.history.push(frame); }

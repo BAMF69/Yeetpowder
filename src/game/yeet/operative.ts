@@ -64,6 +64,7 @@ export interface Operative extends DummyFigure {
    * which stay as its invisible skeleton (operativeSkin.ts). The gun and the muzzle flash stay as they are.
    */
   useSkin(source: THREE.Object3D | null): void;
+  setEquipment(model: THREE.Object3D | null): void;
   setGripAdjustment(value: GripAdjustment | null): void;
   gripHandPosition(side: "right" | "left", pinned: boolean): V3 | null;
   captureGripHand(side: "right" | "left", pinned: boolean): HandAdjustment | undefined;
@@ -265,6 +266,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
 
   // ---- pose state ----
   let input: PoseInput = { weapon: "pistol", speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 };
+  let equipment: THREE.Object3D | null = null;
   let adjustedGrip: GripAdjustment | null = null;
   let gripOverride: GripAdjustment | null | undefined;
   let rightAdjusted = false;
@@ -376,8 +378,10 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     if (input.weapon && t.gun) {
       held = gunFor(input.weapon === "shield" ? "pistol" : input.weapon);
       held.holder.visible = true;
+      held.mount.visible = !equipment;
       if (input.weapon === "pistol" && adjustedGrip) held.mount.position.set(0, 0, 0);
-      const gun = adjustedGrip?.gun;
+      if (equipment) held.holder.add(equipment);
+      const gun = equipment ? undefined : adjustedGrip?.gun;
       const offset = gun?.position ?? [0, 0, 0];
       const rotation = gun?.rotation ?? [0, 0, 0];
       const p = held.holder.position;
@@ -395,12 +399,12 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     }
     body.updateMatrixWorld(true);
     // arms: onto the gun (two-bone solve) or posed freely
-    const right = t.rightArm === "grip" ? adjustedGrip?.right : undefined;
-    const left = (t.leftArm === "fore" || t.rightArm === "grip") ? adjustedGrip?.left : undefined;
-    const rightElbow = adjustedGrip?.rightElbow;
-    const leftElbow = adjustedGrip?.leftElbow;
-    rightAdjusted = Boolean(held && t.rightArm === "grip" && adjustedGrip);
-    leftAdjusted = Boolean(held && (left || (adjustedGrip && t.leftArm === "fore" && held.fore)));
+    const right = !equipment && t.rightArm === "grip" ? adjustedGrip?.right : undefined;
+    const left = !equipment && (t.leftArm === "fore" || t.rightArm === "grip") ? adjustedGrip?.left : undefined;
+    const rightElbow = !equipment ? adjustedGrip?.rightElbow : undefined;
+    const leftElbow = !equipment ? adjustedGrip?.leftElbow : undefined;
+    rightAdjusted = Boolean(held && !equipment && t.rightArm === "grip" && adjustedGrip);
+    leftAdjusted = Boolean(held && !equipment && (left || (adjustedGrip && t.leftArm === "fore" && held.fore)));
     const setWrist = (arm: Arm, adjustment: HandAdjustment | undefined) => {
       const degrees = adjustment?.rotation ?? [0, 0, 0];
       arm.wrist.rotation.set(THREE.MathUtils.degToRad(degrees[0]), THREE.MathUtils.degToRad(degrees[1]), THREE.MathUtils.degToRad(degrees[2]));
@@ -416,7 +420,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const bend = rightElbow?.rotation[1];
       freeArm(armR, bend ? { ...t.rightArm, elbow: hingeAngle(t.rightArm.elbow, bend) } : t.rightArm, k);
     }
-    if (held && ((t.leftArm === "fore" && held.fore) || left)) {
+    if (held && !equipment && ((t.leftArm === "fore" && held.fore) || left)) {
       if (left?.pinned) {
         solveEditedArm(armL, torso.localToWorld(fitPoint(tmpA.set(...left.position))), leftElbow, !left.rotationSpace);
       } else {
@@ -468,6 +472,10 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       fitArms(worn);
       tintSkin();
       if (posed) first = true; // snap back into the current pose on the next update
+    },
+    setEquipment(model) {
+      equipment?.removeFromParent();
+      equipment = model;
     },
     setGripAdjustment(value) {
       gripOverride = value;

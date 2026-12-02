@@ -50,5 +50,5 @@ export function coliseumLevel(): Level {
       { weapon: "sakura", pos: { x: -8, y: 6, z: -46 } },
       { weapon: "grenade", pos: { x: -12, y: 0, z: 0 } },
       { weapon: "axe", pos: { x: 12, y: 0, z: 0 } },
-    ], dummiesFight: false, dummyRespawn: 5, seed: 144, outdoor: true };
+    ], dummiesFight: false, dummyRespawn: 5, seed: 144, outdoor: true, playerBoundaryRadius: 52 };
 }

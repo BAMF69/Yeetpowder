@@ -28,6 +28,8 @@ const FIREBALL = { grow: 0.18, life: 0.75 };
 
 export interface Props {
   group: THREE.Group;
+  replaceBox(index: number, model: THREE.Object3D): boolean;
+  replaceDecor(index: number, model: THREE.Object3D): void;
   update(dt: number): void;
   explode(at: { x: number; y: number; z: number }, radius: number): void;
   /** The weapon art arrived after the match started: rockets and grenades in flight are rebuilt with it. */
@@ -143,6 +145,7 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
   // a wreck: the prop squashed down to its wreck box and charred
   const charred = mat("#2a2522", 1, 0);
   const whole = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+  const replacements = new Map<number, THREE.Object3D>();
   const rememberMaterials = (g: THREE.Group) => g.traverse((o) => {
     if (o instanceof THREE.Mesh) whole.set(o, o.material);
   });
@@ -155,12 +158,14 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
   };
 
   // ---- scenery ----
+  const decorGroups: THREE.Group[] = [];
   const decor = (d: Decor) => {
     const g = new THREE.Group();
     g.position.set(d.pos.x, d.pos.y, d.pos.z);
     g.rotation.y = d.yaw ?? 0;
     g.scale.setScalar(d.scale ?? 1);
     group.add(g);
+    decorGroups.push(g);
     if (d.kind === "palm") {
       const trunk = part(g, new THREE.CylinderGeometry(0.16, 0.26, 6, 7), mat("#8a6a46", 0.95, 0), 0.5, 3, 0);
       trunk.rotation.z = -0.17; // a lean
@@ -281,6 +286,19 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
 
   return {
     group,
+    replaceBox(index, model) {
+      const fallback = views.get(index);
+      if (!fallback) return false;
+      fallback.visible = Boolean(fallback.userData.wrecked);
+      model.visible = !fallback.visible;
+      replacements.set(index, model);
+      group.add(model);
+      return true;
+    },
+    replaceDecor(index, model) {
+      decorGroups[index].visible = false;
+      group.add(model);
+    },
     update(dt) {
       // explosives: whole or a wreck, as the sim says
       explosives.forEach((ex) => {
@@ -296,6 +314,11 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
         if ((g.userData.wrecked ?? false) !== wrecked) {
           showWreck(g, level.arena.boxes[ex.box], ex, wrecked);
           g.userData.wrecked = wrecked;
+          const art = replacements.get(ex.box);
+          if (art) {
+            art.visible = !wrecked;
+            g.visible = wrecked;
+          }
         }
       });
       if (water) water.position.y = level.water!.y + Math.sin(performance.now() / 900) * 0.03; // a slow swell

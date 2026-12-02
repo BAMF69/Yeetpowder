@@ -4,7 +4,7 @@
 //           on the title card, "Let's go!" on Play, "Strap in." on the loading screen.
 // Usage   : main.ts sets shell.voice = (id) => menuVoice.say(id) (the shell imports no game code); screens call
 //           shell.voice("title_card" | "menu_play" | "loading").
-// Notes   : Its own YeetSound, so it plays before any world exists; the decoded files are shared (preloadSounds).
+// Notes   : Title audio and later menu cues load independently and share decoded assets with the world.
 //           Browsers keep audio off until a click or key press: a title card shown before one waits for the first
 //           press and plays then, so the welcome is never lost. One line at a time; a line asked for while another
 //           plays queues behind it (Play then loading), at most two waiting.
@@ -22,7 +22,9 @@ const TITLE_ALT_CHANCE = 0.25;
 const LOADING_ONCE = 20;
 
 class MenuVoice {
-  private sound: YeetSound | null = null;
+  private readonly titleSound = new YeetSound();
+  private readonly cueSound = new YeetSound();
+  private titleLoading: Promise<void> | null = null;
   private loading: Promise<void> | null = null;
   private freeAt = 0;
   private waiting = 0;
@@ -40,37 +42,37 @@ class MenuVoice {
       if (now - this.loadingAt < LOADING_ONCE * 1000) return;
       this.loadingAt = now;
     }
-    void this.ready().then(() => this.queue(cue));
+    this.loading ??= this.cueSound.loadMenu(false);
+    void Promise.all([this.loading, this.cueSound.resume(false)])
+      .then(() => this.queue(this.cueSound, cue))
+      .catch((err) => console.warn("Menu cue did not load", err));
   }
 
   private titleCard(): void {
-    void this.ready().then(() => {
-      if (this.running()) { this.titleLines(); return; }
-      if (this.titlePending) return;
-      this.titlePending = true; // audio is still locked: say it on the first press
-      const unlock = () => {
-        window.removeEventListener("pointerdown", unlock, true);
-        window.removeEventListener("keydown", unlock, true);
-        this.sound?.resume(false);
-        window.setTimeout(() => { this.titlePending = false; this.titleLines(); }, 60);
-      };
-      window.addEventListener("pointerdown", unlock, true);
-      window.addEventListener("keydown", unlock, true);
-    });
+    if (this.titlePending) return;
+    this.titlePending = true;
+    const ready = this.titleLoading ??= this.titleSound.loadMenu(true);
+    const unlock = () => {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+      // Resume during the gesture even if the intro is still downloading.
+      void Promise.all([ready, this.titleSound.resume()])
+        .then(() => this.queue(this.titleSound, Math.random() < TITLE_ALT_CHANCE ? "title_alt" : "welcome"))
+        .catch((err) => console.warn("Title audio did not load", err))
+        .finally(() => { this.titlePending = false; });
+    };
+    if (this.titleSound.isRunning()) { unlock(); return; }
+    window.addEventListener("pointerdown", unlock, true);
+    window.addEventListener("keydown", unlock, true);
   }
 
-  private titleLines(): void {
-    this.queue(Math.random() < TITLE_ALT_CHANCE ? "title_alt" : "welcome"); // no tagline (BAMF69 2026-11-30)
+  update(): void {
+    if (!this.titleLoading) return;
+    this.titleSound.setMusicAudible(!shell.scene && shell.topId !== "loading");
+    this.titleSound.update(shell.settings.audio);
   }
 
-  private running(): boolean {
-    this.sound?.resume(false);
-    return this.sound?.isRunning() ?? false;
-  }
-
-  private queue(id: string): void {
-    const s = this.sound;
-    if (!s) return;
+  private queue(s: YeetSound, id: string): void {
     let pick = pickVariant(id, (v) => s.has(`vo_${v}`), Math.random());
     // never the same line twice in a row (loading screens come often); a few rolls find another
     for (let i = 0; i < 6 && pick && pick === this.last.get(id); i++) pick = pickVariant(id, (v) => s.has(`vo_${v}`), Math.random());
@@ -81,24 +83,16 @@ class MenuVoice {
     if (at > now && this.waiting >= 2) return; // a pile-up of menu clicks: drop it
     this.freeAt = at + (s.duration(`vo_${pick}`) + LINE_GAP) * 1000; // the next line waits for this one to end
     this.waiting++;
-    window.setTimeout(() => { this.waiting--; this.play(pick); }, at - now);
+    window.setTimeout(() => { this.waiting--; this.play(s, pick); }, at - now);
   }
 
-  private play(pick: string): void {
-    const s = this.sound;
-    if (!s || shell.volume("voice") <= 0) return;
+  private play(s: YeetSound, pick: string): void {
+    if (shell.volume("voice") <= 0) return;
     s.update(shell.settings.audio);
     s.play(`vo_${pick}`);
     shell.subtitles.say(`announcer.${pick}`, { typewriter: false });
   }
 
-  private ready(): Promise<void> {
-    if (!this.loading) {
-      const s = new YeetSound();
-      this.loading = s.load().then(() => { this.sound = s; }, () => {});
-    }
-    return this.loading;
-  }
 }
 
 export const menuVoice = new MenuVoice();
