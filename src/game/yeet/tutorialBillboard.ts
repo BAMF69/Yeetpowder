@@ -24,7 +24,7 @@ export class TutorialBillboard {
   private readonly texture = new THREE.CanvasTexture(this.canvas);
   private readonly face = new THREE.Mesh(
     new THREE.PlaneGeometry(),
-    new THREE.MeshBasicMaterial({ map: this.texture, side: THREE.DoubleSide, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ map: this.texture, toneMapped: false }),
   );
   private readonly shards: THREE.Mesh[];
   private shown: TutorialBoard | null = null;
@@ -36,6 +36,10 @@ export class TutorialBillboard {
     this.canvas.height = HEIGHT;
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.face.visible = false;
+    const back = new THREE.Mesh(this.face.geometry, this.face.material);
+    back.rotation.y = Math.PI;
+    back.position.z = -0.002;
+    this.face.add(back);
     const fragment = new THREE.PlaneGeometry();
     const pink = new THREE.MeshBasicMaterial({ color: PINK, side: THREE.DoubleSide });
     const dark = new THREE.MeshBasicMaterial({ color: "#6b3155", side: THREE.DoubleSide });

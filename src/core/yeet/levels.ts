@@ -48,6 +48,10 @@ export interface Level {
   spawns?: Vec3[];
   spawnYaws?: number[];
   startWeapons: WeaponId[];
+  /** Training mode leaves selection up to the player when collecting pickups. */
+  manualWeaponPickups?: boolean;
+  /** Training revives at the current position with the player's current loadout. */
+  reviveInPlace?: boolean;
   pickups: Pickup[];
   dummiesFight: boolean;
   /** Seconds a knocked-out dummy stays down. */

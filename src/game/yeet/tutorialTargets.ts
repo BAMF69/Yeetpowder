@@ -32,15 +32,29 @@ export function tutorialTargets(scene: THREE.Scene) {
   takeoff.rotation.x = -Math.PI / 2;
   takeoff.position.set(pad.x + 0.6, 0.025, pad.z);
   launch.add(takeoff);
+  const standRing = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.33, 32), yellow);
+  standRing.rotation.x = -Math.PI / 2;
+  standRing.position.set(pad.x, 0.035, pad.z);
+  const aimDot = new THREE.Mesh(new THREE.CircleGeometry(0.075, 24), new THREE.MeshBasicMaterial({ color: "#fff1db" }));
+  aimDot.rotation.x = -Math.PI / 2;
+  aimDot.position.set(pad.x + 0.41, 0.035, pad.z);
+  const aimBorder = new THREE.Mesh(new THREE.CircleGeometry(0.115, 24), new THREE.MeshBasicMaterial({ color: "#29212a" }));
+  aimBorder.rotation.x = -Math.PI / 2;
+  aimBorder.position.set(pad.x + 0.41, 0.031, pad.z);
+  launch.add(standRing, aimBorder, aimDot);
 
   const dummyRing = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.14, 40), yellow);
   dummyRing.rotation.y = -Math.PI / 2;
-  scene.add(launch, dummyRing);
+  const recoveryRing = new THREE.Mesh(new THREE.RingGeometry(0.77, 0.85, 40),
+    new THREE.MeshBasicMaterial({ color: "#ff56b1", side: THREE.DoubleSide }));
+  recoveryRing.rotation.x = -Math.PI / 2;
+  recoveryRing.position.set(-14, ledge.height + 0.035, -15.5);
+  scene.add(launch, dummyRing, recoveryRing);
 
   return ({ step }: QuickTutorial, dummy: { pos: { x: number; y: number; z: number }; down: number }) => {
-    launch.visible = step === "launch" || step === "dummy" || step === "walls";
-    takeoff.visible = step === "launch";
+    launch.visible = step !== "intro" && step !== "pistol" && step !== "pistol-aim";
     dummyRing.visible = step === "dummy" && dummy.down === 0;
+    recoveryRing.visible = step === "recovery-demo";
     dummyRing.position.set(dummy.pos.x + 0.65, dummy.pos.y + 1, dummy.pos.z);
   };
 }

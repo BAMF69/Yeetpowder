@@ -51,6 +51,11 @@
   pointer-events: auto; cursor: pointer; color: #fff0f8; background: #21141e; border: 1px solid #ff56b1;
   border-radius: 4px; font: inherit; min-height: 2.25em; padding-inline: 0.6em;
 }
+.tutorial-route {
+  position: absolute; top: max(0.6rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  max-width: 57vw; text-align: center; padding: 0.2em 0.6em; color: #fff0f8; background: #21141e; border-bottom: 2px solid #ff56b1;
+}
+body.yt-touch .tutorial-route { top: calc(3.15rem + env(safe-area-inset-top)); }
 body.yt-touch .tutorial-menu {
   top: calc(3.15rem + env(safe-area-inset-top));
 }

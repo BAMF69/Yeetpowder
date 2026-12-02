@@ -1,5 +1,5 @@
 import { glyphName, glyphSet, promptBinding } from "../../core/bindings";
-import type { QuickTutorial } from "../../core/yeet/tutorial";
+import type { QuickTutorial, TutorialStep } from "../../core/yeet/tutorial";
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
 import type { Shell } from "../../shell/app";
 import { glyphText } from "../../shell/ui";
@@ -13,8 +13,8 @@ const controls = {
 } as const;
 
 export function tutorialPrompt(shell: Shell, tutorial: QuickTutorial, opts: {
-  touch: boolean; weapon: WeaponId; settling: boolean; stance: boolean; dashed: boolean; latched: boolean;
-  hooked: boolean; shakeStatus?: "off" | "unavailable"; demo: boolean;
+  step: TutorialStep; touch: boolean; weapon: WeaponId; latched: boolean;
+  hooked: boolean; shakeStatus?: "off" | "unavailable" | "pending"; demo: boolean;
 }): string {
   const { i18n, input, settings } = shell;
   const pad = input.lastDevice.startsWith("pad");
@@ -29,33 +29,34 @@ export function tutorialPrompt(shell: Shell, tutorial: QuickTutorial, opts: {
       .map((action) => glyphText(i18n, glyphName(set, promptBinding(settings.input.bindings, action, set)))).join(" / ");
     return glyphText(i18n, glyphName(set, pad ? button : key));
   };
-  const wanted = tutorial.step === "pistol" || tutorial.step === "pistol-aim" ? "pistol"
-    : tutorial.step === "launch" || tutorial.step === "dummy" ? "shotgun"
-      : tutorial.isPractice() ? null : tutorial.station;
+  const wanted = opts.step === "pistol" || opts.step === "pistol-aim" ? "pistol"
+    : opts.step === "launch" || opts.step === "dummy" ? "shotgun"
+      : opts.step !== tutorial.step ? null : tutorial.station;
   const weapon = wanted ? TUNING.weapons[wanted].name : "";
   const equipKey = wanted ? `key:${TUNING.weaponOrder.indexOf(wanted) + 1}` : "";
   const fire = label("fire");
   const aim = label("aim");
-  let step: string = tutorial.step;
-  if (opts.settling) step = "success";
-  else if (opts.shakeStatus) step = `shake_${opts.shakeStatus}`;
-  else if (wanted && opts.weapon !== wanted) step = touch ? "equip_touch" : "equip";
-  else if (step === "recovery" && opts.demo) step = "demo_running";
-  else if (step === "sakura-ultra" && opts.stance) {
-    const latched = touch && opts.latched;
-    if (opts.dashed) step = latched ? "sakura-tap-release" : "sakura-release";
-    else step = latched ? "sakura-dash-latched" : "sakura-dash";
-  }
+  const shortcut = glyphText(i18n, glyphName(set, equipKey));
+  const equip = touch ? i18n.t("tutorial.picker") : pad ? i18n.t("tutorial.bumpers") : i18n.t("tutorial.wheel", { shortcut });
+  let step: string = opts.step;
+  if (opts.step === tutorial.step && opts.shakeStatus && opts.shakeStatus !== "pending") step = `shake_${opts.shakeStatus}`;
+  else if (step !== "pistol" && step !== "launch" && wanted && opts.weapon !== wanted) step = "equip";
+  else if (step === "recovery-demo" && opts.demo) step = "demo_running";
   else if (step === "reaper-hook" && opts.hooked) step = "reaper-drag";
+  else if (step === "pistol" && (touch || pad)) step = "pistol_bound";
+  else if (step === "sakura-ultra" && touch && opts.latched) step = "sakura-tap-release";
   const text = i18n.t(`tutorial.${step}`, {
     fire, aim, shoot: pad || touch ? i18n.t(touch ? "tutorial.tap" : "tutorial.press", { input: fire }) : i18n.t("tutorial.mouse_shoot"),
     aimAction: i18n.t(touch ? "tutorial.tap" : "tutorial.hold", { input: aim }),
-    weapon, equip: glyphText(i18n, glyphName(set, pad ? "pad:r1" : equipKey)),
+    weapon, equip,
     look: label("look"), move: label("move"), slash: label("slash"),
   });
   if (step === "intro") return `${text}\n${i18n.t("tutorial.board_intro")}`;
-  if (tutorial.readingBoard && !opts.settling && step !== "demo_running") {
-    return `${text}\n${i18n.t(opts.weapon === "axe" ? "tutorial.board_axe" : "tutorial.board_shoot")}`;
+  if (opts.step === tutorial.step && tutorial.readingBoard && step !== "demo_running") {
+    const projectile = "projectile" in TUNING.weapons[opts.weapon];
+    return `${text}\n${i18n.t(projectile ? "tutorial.board_axe" : opts.shakeStatus === "pending" ? "tutorial.shake_pending" : "tutorial.board_shoot", {
+      equip: touch ? i18n.t("tutorial.picker") : pad ? i18n.t("tutorial.bumpers") : i18n.t("tutorial.wheel", { shortcut: "2" }),
+    })}`;
   }
   return text;
 }

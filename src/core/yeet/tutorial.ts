@@ -1,13 +1,13 @@
 import { sandboxLevel } from "./levels";
-import type { PlayerState, SimState, Tracer, YeetEvent, YeetSim } from "./sim";
+import type { PlayerState, Tracer, YeetEvent, YeetSim } from "./sim";
 import { TUNING, type WeaponId } from "./tuning";
 import { addScaled, aimDir, copy, vec, type Vec3 } from "./vec";
-import { rayArena } from "./arena";
+import { PRACTICE_PICKUPS, TUTORIAL_BOARDS, TUTORIAL_DUMMY, TUTORIAL_SPAWN, TUTORIAL_TARGET_SPAWNS } from "./tutorialLayout";
 
-export type TutorialStep = "intro" | "pistol" | "pistol-aim" | "launch" | "dummy" | "feet" | "walls" | "recovery"
-  | "sakura-lunge" | "sakura-ultra" | "sakura-practice" | "sakura-finisher" | "sakura-shake-lunge" | "sakura-shake-ultra"
-  | "reaper-flip" | "reaper-hook" | "reaper-practice" | "reaper-cartwheel" | "reaper-shake-hook" | "reaper-shake-far"
-  | "axe-rocket" | "axe-grenade" | "axe-practice" | "axe-shake" | "done";
+export type TutorialStep = "intro" | "pistol" | "pistol-aim" | "launch" | "dummy" | "feet" | "walls" | "recovery" | "recovery-demo"
+  | "sakura-combo" | "sakura-lunge" | "sakura-dash" | "sakura-ultra" | "sakura-finisher" | "sakura-shake-lunge" | "sakura-shake-ultra"
+  | "reaper-flip" | "reaper-hook" | "reaper-cartwheel" | "reaper-shake-hook" | "reaper-shake-far"
+  | "axe-rocket" | "axe-grenade" | "axe-shake" | "done" | "free-practice";
 
 export type Station = "sakura" | "reaper" | "axe";
 
@@ -21,18 +21,14 @@ export interface TutorialBoard {
   height: number;
 }
 const LEDGE = TUTORIAL_LEDGE;
-const PAD = TUTORIAL_PAD;
-const LEDGE_TARGET = { x: -10, y: LEDGE.height, z: -16 };
-const EAST = -Math.PI / 2;
-const STATION_PAD = { x: -7, y: 0, z: 11 };
-const FAR = TUNING.reaper.hook.range + TUNING.player.halfWidth + TUNING.touch.shake.reapReach + 4;
 const NEXT: Record<Station, TutorialStep> = { sakura: "reaper-flip", reaper: "axe-rocket", axe: "done" };
 
 export function tutorialLevel() {
   const level = sandboxLevel();
   return {
-    ...level, name: "Quick Tutorial", spawn: { ...PAD }, spawnYaw: EAST,
-    startWeapons: ["pistol", "shotgun"] as WeaponId[], arena: { ...level.arena, dummySpawns: [LEDGE_TARGET] },
+    ...level, name: "Quick Tutorial", spawn: { ...TUTORIAL_SPAWN }, spawnYaw: 0,
+    manualWeaponPickups: true, reviveInPlace: true,
+    startWeapons: ["pistol"] as WeaponId[], arena: { ...level.arena, dummySpawns: [TUTORIAL_DUMMY] },
   };
 }
 
@@ -42,46 +38,30 @@ const onLedge = ({ x, y, z }: PlayerState["pos"]) => y === LEDGE.height
 const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
 const difference = (a: Vec3, b: Vec3) => vec(a.x - b.x, a.y - b.y, a.z - b.z);
 
-/** A run watches resolved moves. Starting a drill restores the same clean Sandbox state with its own setup. */
+/** Tutorial progress watches resolved moves and leaves the player in control of movement and loadout. */
 export class QuickTutorial {
   step: TutorialStep = "intro";
-  private readonly baseline: SimState;
   private launched = false;
   private hitLedgeDummy = false;
   private bigFlip = false;
-  private placement: { step: TutorialStep; board: TutorialBoard } | null = null;
+  private dashes = 0;
+  private demoStarted = false;
+  private finisherLoaded = false;
+  includeShakeDrills = false;
 
   get shootBoard(): boolean {
     return this.readingBoard || this.step === "pistol" || this.step === "pistol-aim";
   }
 
   get board(): TutorialBoard {
-    if (this.placement?.step === this.step) return this.placement.board;
-    const eye = this.sim.eye();
-    const player = this.sim.player;
-    // Targets sit on the sightline. Move instructions sit higher so the floor or dummy is in view.
-    const pitch = this.shootBoard ? Math.max(-0.25, Math.min(0.25, player.pitch))
-      : Math.max(-1.23, Math.min(1.1, player.pitch + 0.37));
-    // Nearby reading signs stay clear of the practice dummy after a reset.
-    const range = this.readingBoard && this.step !== "intro" ? 2.25 : this.shootBoard ? 5.6 : 4.8;
-    let yaw = player.yaw;
-    let distance = 0;
-    for (const turn of [0, -0.55, 0.55, -1.1, 1.1, Math.PI]) {
-      const direction = aimDir(player.yaw + turn, pitch);
-      const clear = Math.max(0.55, rayArena(this.sim.arena, eye, direction, range + 0.45) - 0.45);
-      if (clear > distance) { distance = clear; yaw = player.yaw + turn; }
-      if (distance >= Math.min(2.4, range) || (!this.shootBoard && this.step === "launch")) break;
-    }
-    const center = addScaled(copy(eye), aimDir(yaw, pitch), distance);
-    const board = { center, yaw, pitch, width: distance * 1.19, height: distance * 0.44 };
-    this.placement = { step: this.step, board };
-    return board;
+    return this.step === "done" || this.step === "free-practice" ? TUTORIAL_BOARDS.intro : TUTORIAL_BOARDS[this.step];
   }
 
   /** A resolved tracer ends at the first arena or dummy hit, so it cannot break a sign through cover. */
   boardHit({ from, to }: Tracer): Vec3 | null {
     if (!this.shootBoard) return null;
     const { center, yaw, pitch, width, height } = this.board;
+    if (Math.hypot(from.x - center.x, from.z - center.z) > 8 || Math.abs(from.y - center.y) > 2.8) return null;
     const normal = aimDir(yaw, pitch);
     const segment = difference(to, from);
     const length = dot(segment, normal);
@@ -100,101 +80,145 @@ export class QuickTutorial {
     return prefix === "sakura" || prefix === "reaper" || prefix === "axe" ? prefix : null;
   }
 
-  constructor(private readonly sim: YeetSim) {
-    this.baseline = sim.exportState();
+  constructor(private readonly sim: YeetSim) {}
+
+  startStep(step: TutorialStep): void {
+    const previousStation = this.station;
+    this.step = step;
+    const station = this.station;
+    const weapon = step === "launch" ? "shotgun" : station;
+    const owned = this.sim.player.owned;
+    if (weapon && !owned.includes(weapon)) owned.push(weapon);
+    this.launched = this.hitLedgeDummy = this.bigFlip = false;
+    this.dashes = 0;
+    this.demoStarted = this.finisherLoaded = false;
+    if ((station && station !== previousStation) || step === "reaper-hook"
+      || step === "reaper-shake-hook" || step === "reaper-shake-far" || step === "sakura-finisher") this.resetTarget();
+  }
+
+  takeRecoveryDemo(): boolean {
+    if (this.step !== "recovery-demo" || this.demoStarted || this.sim.helpless) return false;
+    const p = this.sim.player;
+    const near = Math.hypot(p.pos.x + 14, p.pos.z + 15.5) < 2;
+    if (!near || !onLedge(p.pos) || !p.onGround || Math.hypot(p.vel.x, p.vel.z) > 1.2) return false;
+    this.demoStarted = true;
+    return true;
   }
 
   resetDrill(): void {
-    const { sim, baseline } = this;
-    sim.importState({ ...baseline, time: sim.time });
-    this.placement = null;
-    const pl = sim.player;
     this.launched = this.hitLedgeDummy = this.bigFlip = false;
-    if (this.step === "launch") {
-      pl.weapon = "shotgun";
-      pl.pitch = -Math.PI * 0.42;
-    } else if (this.step === "dummy" || this.step === "walls" || this.step === "feet" || this.step === "recovery") {
-      pl.pos = { x: -12.8, y: LEDGE.height, z: -16 };
-      pl.weapon = this.step === "dummy" ? "shotgun" : "pistol";
-    }
-    const station = this.station;
-    if (!station) return;
-    pl.pos = { ...STATION_PAD };
-    pl.weapon = station;
-    pl.owned = [station, "shotgun"];
-    const distance = this.step === "reaper-hook" || this.step === "reaper-shake-hook" ? 1.8
-      : this.step === "reaper-shake-far" ? FAR : this.step === "sakura-finisher" ? 2.7 : 3.5;
-    const dummy = sim.dummies[0];
-    dummy.spawn = { ...STATION_PAD, x: STATION_PAD.x + distance };
-    dummy.pos = { ...dummy.spawn };
-    if (this.step === "sakura-finisher") pl.mag.sakura = 1;
+    this.dashes = 0;
+    this.resetTarget();
+    const weapon = this.station ?? this.sim.player.weapon;
+    this.sim.player.mag[weapon] = this.step === "sakura-finisher" ? 1 : TUNING.weapons[weapon].mag;
   }
 
-  /** Run after each fixed step, before a drill reset can change the player or dummy. */
+  private resetTarget(): void {
+    const station = this.station;
+    const spawn = station ? TUTORIAL_TARGET_SPAWNS[station] : TUTORIAL_DUMMY;
+    const pos = this.step === "reaper-shake-far" ? { x: 1.2, y: 0, z: 14 }
+      : this.step === "reaper-shake-hook" || this.step === "reaper-hook" ? { x: -13.3, y: 0, z: 14 }
+        : this.step === "sakura-finisher" ? { x: 9.5, y: 0, z: 14 } : spawn;
+    const target = this.sim.dummies[0];
+    Object.assign(target, {
+      pos: copy(pos), spawn: copy(pos), vel: vec(), hp: TUNING.dummy.hp,
+      onGround: true, stun: 0, down: 0, tumble: 0, aiming: 0,
+    });
+  }
+
+  continuePracticing(): boolean {
+    if (this.step !== "done") return false;
+    const { dummies, player, pickups } = this.sim;
+    // Keep the active drill dummy and add the Sandbox set for free practice.
+    if (dummies.length === 1) {
+      for (const spawn of sandboxLevel().arena.dummySpawns) {
+        if (Math.hypot(spawn.x - dummies[0].pos.x, spawn.y - dummies[0].pos.y, spawn.z - dummies[0].pos.z) > 1) this.sim.addDummy(spawn);
+      }
+    }
+    for (const pickup of PRACTICE_PICKUPS) {
+      if (pickup.weapon !== "health" && !player.owned.includes(pickup.weapon)) pickups.push({ ...pickup, taken: false });
+    }
+    this.startStep("free-practice");
+    return true;
+  }
+
+  /** Run after each fixed step with the position immediately before the shot. */
   observe(events: readonly YeetEvent[], before: Pick<PlayerState, "onGround" | "pitch" | "pos">): void {
     const shot = events.find((e) => e.type === "fire");
     const { player, dummies: [dummy] } = this.sim;
     const has = (type: YeetEvent["type"]) => events.some((event) => event.type === type);
-    if (this.readingBoard) {
-      if (shot?.tracers.some((trace) => this.boardHit(trace))) this.advanceBoard();
+    if (this.readingBoard && shot?.tracers.some((trace) => this.boardHit(trace))) {
+      this.advanceBoard();
     } else if (this.step === "pistol" || this.step === "pistol-aim") {
       if (shot?.weapon === "pistol" && shot.aimed === (this.step === "pistol-aim") && shot.tracers.some((trace) => this.boardHit(trace))) {
-        this.step = shot.aimed ? "launch" : "pistol-aim";
+        this.startStep(shot.aimed ? "launch" : "pistol-aim");
       }
     } else if (this.step === "launch") {
       if (shot?.weapon === "shotgun" && !shot.aimed && before.pos.y < LEDGE.height && before.pitch < 0 && player.vel.y > 0) this.launched = true;
       if (!before.onGround && player.onGround) {
-        if (this.launched && onLedge(player.pos)) this.step = "dummy";
+        if (this.launched && onLedge(player.pos)) this.startStep("dummy");
         this.launched = false;
       }
     } else if (this.step === "dummy") {
       this.hitLedgeDummy ||= shot?.weapon === "shotgun" && events.some((e) => e.type === "hit" && e.dummy === 0);
       if (this.hitLedgeDummy && (dummy.down > 0 || (dummy.pos.y < LEDGE.height && !onLedge(dummy.pos)))) {
-        this.step = "walls";
-        // Keep the launch and bonk intact, then use the gentler pistol for the signs near the back wall.
-        player.weapon = "pistol";
+        this.startStep("walls");
       }
-    } else if (this.step === "sakura-lunge" && has("lunge")) this.step = "sakura-ultra";
-    else if (this.step === "sakura-ultra" && has("ultraslash")) this.step = "sakura-practice";
-    else if (this.step === "sakura-finisher" && has("finisher")) this.step = "sakura-practice";
-    else if (this.step === "sakura-shake-lunge" && has("lunge")) this.step = "sakura-shake-ultra";
-    else if (this.step === "sakura-shake-ultra" && has("ultraslash")) this.step = "sakura-practice";
+    } else if (this.step === "recovery-demo" && this.demoStarted && has("recover")) this.startStep("sakura-combo");
+    else if (this.step === "sakura-combo" && this.nearStation(before.pos)
+      && events.some((e) => e.type === "slash" && e.weapon === "sakura" && e.combo >= 2)) this.startStep("sakura-lunge");
+    else if (this.step === "sakura-lunge" && has("lunge")) this.startStep("sakura-dash");
+    else if (this.step === "sakura-dash") {
+      if (!player.stance) this.dashes = 0;
+      else if (has("dash") && ++this.dashes >= 2) this.startStep("sakura-ultra");
+    } else if (this.step === "sakura-ultra" && has("ultraslash")) this.startStep("sakura-finisher");
+    else if (this.step === "sakura-finisher") {
+      if (!this.finisherLoaded && player.ultraLeft === 0 && player.reloading === 0) {
+        player.mag.sakura = 1;
+        this.finisherLoaded = true;
+      }
+      if (has("finisher")) this.startStep(this.includeShakeDrills ? "sakura-shake-lunge" : "reaper-flip");
+      else if (shot?.weapon === "sakura") this.finisherLoaded = false;
+    } else if (this.step === "sakura-shake-lunge" && has("lunge")) this.startStep("sakura-shake-ultra");
+    else if (this.step === "sakura-shake-ultra" && has("ultraslash")) this.startStep("reaper-flip");
     else if (this.step === "reaper-flip") {
       const flip = events.find((e) => e.type === "flip");
-      if (flip) this.bigFlip = flip.kind === "backflip" && flip.big;
-      if (this.bigFlip && events.some((e) => e.type === "slash" && e.weapon === "reaper" && e.reap)) this.step = "reaper-hook";
-    } else if (this.step === "reaper-hook" && has("yeetreap")) this.step = "reaper-practice";
-    else if (this.step === "reaper-cartwheel" && events.some((e) => e.type === "flip" && e.kind === "cartwheel")) this.step = "reaper-practice";
-    else if (this.step === "reaper-shake-hook" && has("yeetreap")) this.step = "reaper-shake-far";
-    else if (this.step === "axe-rocket" && shot?.weapon === "axe" && !shot.aimed) this.launched = true;
+      if (flip) this.bigFlip = flip.kind === "backflip" && flip.big && this.nearStation(before.pos);
+      if (this.bigFlip && events.some((e) => e.type === "slash" && e.weapon === "reaper" && e.reap)) this.startStep("reaper-hook");
+    } else if (this.step === "reaper-hook" && has("yeetreap")) this.startStep("reaper-cartwheel");
+    else if (this.step === "reaper-cartwheel" && events.some((e) => e.type === "flip" && e.kind === "cartwheel")) {
+      this.startStep(this.includeShakeDrills ? "reaper-shake-hook" : "axe-rocket");
+    } else if (this.step === "reaper-shake-hook" && has("yeetreap")) this.startStep("reaper-shake-far");
+    else if (this.step === "axe-rocket" && shot?.weapon === "axe" && !shot.aimed && this.nearStation(before.pos)) this.launched = true;
     else if (this.step === "axe-rocket" && this.launched && !player.onGround && player.vel.y > 0
-      && events.some((e) => e.type === "blast" && e.kind === "rocket")) this.step = "axe-grenade";
-    else if (this.step === "axe-grenade" && has("grenadeSlash")) this.step = "axe-practice";
-    else if (this.step === "axe-shake" && has("grenadeSlash")) this.step = "axe-practice";
+      && events.some((e) => e.type === "blast" && e.kind === "rocket")) this.startStep("axe-grenade");
+    else if (this.step === "axe-grenade" && has("grenadeSlash")) this.startStep(this.includeShakeDrills ? "axe-shake" : "done");
+    else if (this.step === "axe-shake" && has("grenadeSlash")) this.startStep("done");
   }
 
-  startOptional(step: TutorialStep): void {
-    this.step = step;
+  private nearStation(pos: Vec3): boolean {
+    const station = this.station;
+    if (!station) return false;
+    const target = TUTORIAL_TARGET_SPAWNS[station];
+    return Math.hypot(pos.x - target.x, pos.y - target.y, pos.z - target.z) < 10;
   }
 
   skipStation(): void {
-    if (this.station) this.step = NEXT[this.station];
-  }
-
-  isPractice(): boolean {
-    return this.step.endsWith("-practice");
+    if (this.station) this.startStep(NEXT[this.station]);
   }
 
   get readingBoard(): boolean {
-    return this.step === "intro" || this.step === "feet" || this.step === "walls" || this.step === "recovery" || this.isPractice()
-      || this.step === "reaper-shake-far";
+    return this.step === "intro" || this.step === "feet" || this.step === "walls" || this.step === "recovery"
+      || this.step.includes("-shake");
   }
 
   private advanceBoard(): void {
-    if (this.step === "intro") this.step = "pistol";
-    else if (this.step === "walls") this.step = "feet";
-    else if (this.step === "feet") this.step = "recovery";
-    else if (this.step === "recovery") this.step = "sakura-lunge";
-    else if (this.isPractice() || this.step === "reaper-shake-far") this.skipStation();
+    if (this.step === "intro") this.startStep("pistol");
+    else if (this.step === "walls") this.startStep("feet");
+    else if (this.step === "feet") this.startStep("recovery");
+    else if (this.step === "recovery") this.startStep("recovery-demo");
+    else if (this.step === "sakura-shake-lunge") this.startStep("sakura-shake-ultra");
+    else if (this.step === "reaper-shake-hook") this.startStep("reaper-shake-far");
+    else if (this.step.includes("-shake")) this.skipStation();
   }
 }

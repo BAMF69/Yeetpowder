@@ -412,12 +412,12 @@ export class TouchControls {
 
   get slashLatched(): boolean { return this.latched; }
 
-  get shakeStatus(): "off" | "unavailable" | "ready" {
+  get shakeStatus(): "off" | "unavailable" | "pending" | "ready" {
     if (!this.settings.shake) return "off";
-    return this.gyro.blockedReason ? "unavailable" : "ready";
+    return this.gyro.blockedReason ? "unavailable" : this.deferShake ? "pending" : "ready";
   }
 
-  /** Called by the tutorial's Try shake button on the user gesture. */
+  /** Requests motion from the tutorial's Enable shake moves action. */
   async tryShake(): Promise<boolean> {
     if (!this.settings.shake) return false;
     if ((!this.gyro.running || this.gyro.blockedReason) && !await this.gyro.enable()) return false;

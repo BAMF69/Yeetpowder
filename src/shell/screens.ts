@@ -238,6 +238,7 @@ export function loading(shell: Shell, key: GameKey): Screen {
 export function gameplay(shell: Shell, key: GameKey): Screen {
   let lastSet = "";
   let lastPrompt = "";
+  let route: HTMLElement | undefined;
   let menuLocked = false;
   const s = built(key === "juice" ? "juice" : "play", "hud", (root) => {
     const hud = el("div", "hudbar");
@@ -271,7 +272,8 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
       menu.hidden = menuLocked;
       menu.textContent = shell.i18n.t("tutorial.menu");
       menu.addEventListener("click", () => shell.pauseGame());
-      root.append(prompt, menu);
+      route = el("div", "tutorial-route");
+      root.append(prompt, route, menu);
     }
   }, {
     gameplay: true,
@@ -281,6 +283,11 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
       return true;
     },
     tick: () => {
+      if (route && shell.tutorial) {
+        const text = shell.tutorial.route();
+        if (route.textContent !== text) route.textContent = text;
+        route.hidden = !text;
+      }
       // prompts follow the last device used (keyboard <-> gamepad)
       if (glyphSet(shell.settings.input.glyphs, shell.input.lastDevice) !== lastSet
         || (shell.tutorial?.prompt() ?? "") !== lastPrompt

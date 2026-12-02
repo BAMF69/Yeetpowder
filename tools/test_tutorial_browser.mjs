@@ -17,10 +17,7 @@ async function menu(page) {
   else await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.locator('[data-screen="pause"]:not(.hidden)').waitFor();
 }
-const world = (page, read) => page.evaluate(async (source) => {
-  const { game } = await import("/src/main.ts");
-  return new Function("world", source)(game.world);
-}, read);
+const world = (page, read) => page.evaluate((source) => new Function("world", source)(window.tutorialTestGame.world), read);
 
 async function enter(page, url = base) {
   page.setDefaultTimeout(45_000);
@@ -31,24 +28,24 @@ async function enter(page, url = base) {
   await visible(page, "solo").click();
   await visible(page, "tutorial").click();
   await prompt(page, /violent repercussions/);
+  await page.evaluate(async () => { window.tutorialTestGame = (await import("/src/main.ts")).game; });
   await prompt(page, /\(Destroy me to move on\)/);
   assert.equal(await page.getByRole("button", { name: "Continue", exact: true }).count(), 0);
   assert.equal(await world(page, "return world.link"), null);
-  assert.equal(await world(page, 'return world.sim.player.owned.includes("shotgun")'), true);
+  assert.equal(await world(page, 'return world.sim.player.owned.includes("shotgun")'), false);
 }
 
 async function tapTouch(page, control, event, pointerId = 7) {
   await page.locator(`.yt-${control}`).dispatchEvent(event, { pointerId, pointerType: "touch" });
 }
 
-async function aimAtSign(page) {
-  await page.waitForFunction(async () => {
-    const { game } = await import("/src/main.ts");
-    const { sim } = game.world, p = sim.player;
-    return p.cooldown === 0 && p.reloading === 0 && p.onGround && !sim.helpless;
+async function aimAtSign(page, target = "world.tutorial.board.center") {
+  await page.waitForFunction(() => {
+    const { sim } = window.tutorialTestGame.world, p = sim.player;
+    return p.cooldown === 0 && p.reloading === 0 && p.onGround && !sim.helpless && Math.hypot(p.vel.x, p.vel.z) < 0.25;
   });
   await world(page, `
-    const { center } = world.tutorial.board, eye = world.sim.eye();
+    const center = ${target}, eye = world.sim.eye();
     const x = center.x - eye.x, y = center.y - eye.y, z = center.z - eye.z;
     world.sim.player.yaw = Math.atan2(-x, -z);
     world.sim.player.pitch = Math.atan2(y, Math.hypot(x, z));
@@ -64,7 +61,37 @@ async function lockMouse(page) {
 async function shootSign(page) {
   await lockMouse(page);
   await aimAtSign(page);
-  await page.mouse.click(480, 300);
+  await fire(page);
+}
+
+// Avoid Playwright moving the synthetic cursor when the game has already locked it.
+async function fire(page, aiming = false) {
+  await world(page, `
+    if (${aiming}) window.dispatchEvent(new MouseEvent("mousedown", { button: 2 }));
+    window.dispatchEvent(new MouseEvent("mousedown", { button: 0 }));
+    window.dispatchEvent(new MouseEvent("mouseup", { button: 0 }));
+  `);
+}
+
+async function walkTo(page, x, z) {
+  await page.keyboard.down("KeyW");
+  try {
+    await page.waitForFunction(({ x, z }) => {
+      const p = window.tutorialTestGame.world.sim.player;
+      const dx = x - p.pos.x, dz = z - p.pos.z;
+      if (Math.hypot(dx, dz) < 0.35) return true;
+      p.yaw = Math.atan2(-dx, -dz);
+      p.pitch = 0;
+      return false;
+    }, { x, z });
+  } finally {
+    await page.keyboard.up("KeyW");
+  }
+}
+
+// Stage the later shots on the marked spots. Real key movement is exercised on the opening route and on collection.
+async function placeAt(page, x, y, z) {
+  await world(page, `Object.assign(world.sim.player, { pos: { x: ${x}, y: ${y}, z: ${z} }, vel: { x: 0, y: 0, z: 0 }, onGround: true, spin: 0 });`);
 }
 
 try {
@@ -81,65 +108,72 @@ try {
   await desktop.keyboard.press("Enter");
   await prompt(desktop, /violent repercussions/);
   await lockMouse(desktop);
-  assert.equal(await world(desktop, "return world.tutorialSign.face.visible"), true);
+  assert(await world(desktop, "return world.tutorialSign.face.visible && world.tutorialPistolSign.face.visible"));
   await desktop.screenshot({ path: "captures/progress/01-tutorial-basics.png" });
   await desktop.mouse.click(480, 300);
-  await prompt(desktop, /Left-click to break this sign from the hip/i);
+  await prompt(desktop, /Pea Pistol - Left click to fire\. Brace for the kick!/i);
   assert(await world(desktop, "return Number.isFinite(world.tutorialSign.age)"));
+  await walkTo(desktop, 1.5, 12.4);
   await shootSign(desktop);
   await prompt(desktop, /Hold right-click to aim and reduce kickback/i);
+  await placeAt(desktop, 7.3, 0, 8.3);
   await aimAtSign(desktop);
-  await desktop.mouse.down({ button: "right" });
-  await desktop.mouse.click(480, 300);
-  await prompt(desktop, /Look down with the mouse\. Left-click to launch backwards onto the ledge\./);
-  await desktop.mouse.up({ button: "right" });
+  await fire(desktop, true);
+  await prompt(desktop, /yellow ring.*2 or the scroll wheel/i);
+  await world(desktop, 'window.dispatchEvent(new MouseEvent("mouseup", { button: 2 }));');
+  assert.equal(await world(desktop, "return world.sim.player.weapon"), "pistol");
+  assert(await world(desktop, "return world.tutorialLaunchSign.face.visible"));
+  await placeAt(desktop, -6, 0, -16);
+  await desktop.mouse.wheel(0, 120);
+  await desktop.waitForFunction(() => window.tutorialTestGame.world.sim.player.weapon === "shotgun");
+  await aimAtSign(desktop);
   await desktop.screenshot({ path: "captures/progress/03-tutorial-launch.png" });
-  await desktop.keyboard.press("Backspace");
-  await desktop.waitForFunction(async () => {
-    const { game } = await import("/src/main.ts");
-    const p = game.world.sim.player;
-    return p.weapon === "shotgun" && p.cooldown === 0 && p.pos.y === 0;
-  });
-  await desktop.mouse.click(480, 300);
+  await aimAtSign(desktop, "{ x: -5.59, y: 0.035, z: -16 }");
+  await fire(desktop);
   await prompt(desktop, /Left-click to shoot the dummy off the ledge!/);
-  await desktop.evaluate(() => window.tutorialTestPad(7, true));
-  await desktop.waitForFunction(async () => {
-    const { game } = await import("/src/main.ts");
-    return game.world.sim.player.mag.shotgun === 1 || game.world.tutorial.step === "walls";
-  });
-  await desktop.evaluate(() => window.tutorialTestPad(7, false));
-  await prompt(desktop, /hard wall bonk/i);
   assert.equal(await world(desktop, "return world.sim.player.pos.y"), 5);
-  await desktop.screenshot({ path: "captures/progress/04-tutorial-bonk.png" });
+  assert.equal(await world(desktop, "return world.tutorialLaunchSign.age"), Infinity);
+  await placeAt(desktop, -12.8, 5, -15);
+  await aimAtSign(desktop, "{ x: -9.4, y: 6, z: -15 }");
+  await fire(desktop);
+  await prompt(desktop, /hard wall bonk/i);
+  assert.equal(await world(desktop, "return world.sim.player.weapon"), "shotgun");
+  await desktop.keyboard.press("Digit1");
+  await placeAt(desktop, -12, 5, -16.7);
   await shootSign(desktop);
   await prompt(desktop, /less likely to get yeeted off your feet/i);
-  assert(await world(desktop, "return world.sim.player.pos.y >= 5"));
+  await placeAt(desktop, -16.1, 5, -16.5);
   await shootSign(desktop);
-  await prompt(desktop, /strong (?:enemy )?hit or blast/i);
-  await desktop.waitForFunction(async () => {
-    const { game } = await import("/src/main.ts");
-    return !game.world.sim.helpless;
-  });
-  await desktop.keyboard.press("Escape");
-  await visible(desktop, "tutorial.demo").waitFor();
-  await action(desktop, "demo");
-  await prompt(desktop, /Watch the get-up/i);
-  await prompt(desktop, /strong (?:enemy )?hit or blast/i);
+  await prompt(desktop, /A strong enemy hit or blast can knock you down even when still\./);
+  await placeAt(desktop, -16.1, 5, -15.1);
   await shootSign(desktop);
-  await prompt(desktop, /Sakura.*during the swing/i);
+  await prompt(desktop, /Stand still in the pink ring/);
+  await placeAt(desktop, -14, 5, -15.5);
+  await prompt(desktop, /Equip .*Sakura.*scroll wheel/i);
+  await placeAt(desktop, 10.5, 0, 9.2);
+  await desktop.keyboard.press("Digit6");
+  await prompt(desktop, /Sakura combos.*Tap F/i);
   await desktop.evaluate(() => window.tutorialTestPad(3, true));
-  await prompt(desktop, /Sakura.*Y.*RT/i);
+  await prompt(desktop, /Sakura combos.*Tap Y/i);
   await desktop.evaluate(() => window.tutorialTestPad(3, false));
+  for (const label of [/Equip Reaper.*scroll wheel/i, /Equip Kaboomerax/i]) {
+    await menu(desktop);
+    await action(desktop, "skip_station");
+    await prompt(desktop, label);
+  }
   await menu(desktop);
   await action(desktop, "skip_station");
-  await prompt(desktop, /Reaper.*big backflip/i);
+  await visible(desktop, "tutorial.free_practice").waitFor();
+  const loadout = await world(desktop, "return { pos: world.sim.player.pos, weapon: world.sim.player.weapon }");
+  await action(desktop, "free_practice");
+  await prompt(desktop, /Walk over weapon pickups/);
+  assert.deepEqual(await world(desktop, "return { pos: world.sim.player.pos, weapon: world.sim.player.weapon }"), loadout);
+  assert(await world(desktop, "return world.sim.dummies.length > 1 && world.views.length === world.sim.dummies.length"));
+  assert.equal(await world(desktop, "return world.sim.pickups.length"), 5);
+  await walkTo(desktop, 5.4, 4.5);
+  assert(await world(desktop, 'return world.sim.player.owned.includes("sniper")'));
+  assert.equal(await world(desktop, "return world.sim.player.weapon"), loadout.weapon);
   await menu(desktop);
-  await action(desktop, "skip_station");
-  await prompt(desktop, /Kaboomerax.*rocket jump/i);
-  await menu(desktop);
-  await action(desktop, "skip_station");
-  await visible(desktop, "tutorial.quick").waitFor();
-  await visible(desktop, "tutorial.solo").waitFor();
   await action(desktop, "retry");
   await prompt(desktop, /violent repercussions/);
   await menu(desktop);
@@ -164,20 +198,14 @@ try {
   await tapTouch(touch, "fire", "pointerdown");
   await tapTouch(touch, "fire", "pointerup");
   await prompt(touch, /Tap FIRE/);
-  // The engine tests cover the preceding recoil drills. Start the touch-only sequence at Sakura's hold drill.
-  await world(touch, 'world.tutorial.startOptional("sakura-ultra"); world.resetTutorialDrill();');
-  await prompt(touch, /Hold SLASH/);
+  await world(touch, 'world.tutorial.startStep("sakura-ultra"); world.slotTap = 5;');
+  await prompt(touch, /Release SLASH while dashing/);
   await tapTouch(touch, "slash", "pointerdown");
-  await prompt(touch, /Tap FIRE to dash/);
+  await touch.waitForFunction(() => window.tutorialTestGame.world.touch.holdActive);
   await tapTouch(touch, "slash", "pointerup");
-  await touch.getByText("LET GO", { exact: true }).waitFor();
-  await tapTouch(touch, "fire", "pointerdown", 8);
-  await prompt(touch, /Tap LET GO/);
-  await touch.screenshot({ path: "captures/progress/02-tutorial-touch.png" });
-  // Reset to avoid a slow screenshot letting the live dash end before the release.
-  await tapTouch(touch, "fire", "pointerup", 8);
-  await world(touch, 'world.tutorial.startOptional("sakura-practice"); world.resetTutorialDrill();');
-  await prompt(touch, /Sakura complete/);
+  await prompt(touch, /Tap LET GO while dashing/);
+  await world(touch, 'world.tutorial.startStep("sakura-shake-lunge");');
+  await prompt(touch, /Shake left or right/);
   await menu(touch);
   assert.equal(await touch.evaluate(() => window.tutorialMotionRequests), 0);
   await action(touch, "motion_settings");
@@ -194,11 +222,7 @@ try {
   assert.equal(await touch.evaluate(() => window.tutorialMotionRequests), 1);
   await visible(touch, "pause.resume").click();
   await touch.locator(".yt-fire").waitFor();
-  await aimAtSign(touch);
-  await tapTouch(touch, "fire", "pointerdown");
-  await tapTouch(touch, "fire", "pointerup");
-  await prompt(touch, /Reaper.*FIRE/);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     await menu(touch);
     await action(touch, "skip_station");
   }
@@ -206,7 +230,7 @@ try {
   await touch.locator('[data-screen="play"]:not(.hidden)').waitFor();
   assert.equal(await world(touch, "return world.partySession.offline"), true);
   assert.deepEqual(errors, []);
-  console.log("Tutorial routes, keyboard and controller play, touch latch and motion denial, Sandbox and Quick Play passed.");
+  console.log("Fixed tutorial route, manual switching and launch, free-practice pickups, control prompts, Sandbox and Quick Play passed.");
 } finally {
   await browser?.close();
   await server.close();

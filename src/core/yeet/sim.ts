@@ -325,12 +325,17 @@ export class YeetSim {
     this.players = [];
     for (let i = 0; i < Math.max(1, playerCount); i++) this.players.push(this.makePlayer(i));
     this.kos = this.players.map(() => 0);
-    this.dummies = level.arena.dummySpawns.map((sp, i) => ({
-      pos: copy(sp), vel: vec(), spawn: copy(sp), hp: t.dummy.hp, onGround: true, stun: 0, down: 0, tumble: 0,
-      face: 0, aiming: 0, aiCooldown: 1.5 + i * 0.45,
-    }));
+    this.dummies = [];
+    for (const spawn of level.arena.dummySpawns) this.addDummy(spawn);
     this.pickups = level.pickups.map((p) => ({ weapon: p.weapon, pos: copy(p.pos), taken: false }));
     this.explosives = makeExplosives(level.arena, t);
+  }
+
+  addDummy(spawn: Vec3): void {
+    this.dummies.push({
+      pos: copy(spawn), vel: vec(), spawn: copy(spawn), hp: this.t.dummy.hp, onGround: true, stun: 0, down: 0, tumble: 0,
+      face: 0, aiming: 0, aiCooldown: 1.5 + this.dummies.length * 0.45,
+    });
   }
 
   /** The player being stepped (between steps: the local player). */
@@ -1671,7 +1676,7 @@ export class YeetSim {
       p.respawn = p.weapon === "grenade" ? this.t.supplies.grenadeRespawn : this.t.supplies.weaponRespawn;
       if (!pl.owned.includes(p.weapon)) pl.owned.push(p.weapon);
       pl.mag[p.weapon] = this.t.weapons[p.weapon].mag;
-      if (!pl.crashing) {
+      if (!pl.crashing && !this.level.manualWeaponPickups) {
         pl.weapon = p.weapon;
         pl.cooldown = Math.max(pl.cooldown, 0.15);
       }
@@ -1688,11 +1693,12 @@ export class YeetSim {
       .filter(({ i }) => Math.hypot((lv.spawns?.[i] ?? lv.spawn).x - pl.pos.x, (lv.spawns?.[i] ?? lv.spawn).z - pl.pos.z) > 1);
     const safe = candidates.filter((c) => c.distance >= 8);
     const choices = safe.length ? safe : candidates.sort((a, b) => b.distance - a.distance).slice(0, 2);
-    const sp = this.spawnOf(choices.length ? choices[Math.floor(this.rand() * choices.length)].i : this.cur);
+    const sp = lv.reviveInPlace ? { pos: pl.pos, yaw: pl.yaw }
+      : this.spawnOf(choices.length ? choices[Math.floor(this.rand() * choices.length)].i : this.cur);
     pl.pos = sp.pos;
     pl.vel = vec();
     pl.yaw = sp.yaw;
-    pl.pitch = 0;
+    if (!lv.reviveInPlace) pl.pitch = 0;
     pl.spin = 0;
     pl.stun = 0;
     pl.crashing = false;
@@ -1705,7 +1711,7 @@ export class YeetSim {
     pl.sharkT = 0; pl.swimT = 0; pl.damage = 0; pl.swallowed = false; pl.sharkBy = -1; pl.shielding = false;
     pl.hp = this.t.player.hp;
     pl.healing = 0; pl.healCooldown = 0;
-    pl.onGround = true;
+    if (!lv.reviveInPlace) pl.onGround = true;
     pl.stamina = this.t.sprint.stamina;
     pl.winded = false;
     pl.reloading = 0;
@@ -1720,7 +1726,7 @@ export class YeetSim {
     pl.holdT = 0;
     pl.backflipAir = false;
     pl.heroLand = 0;
-    if (fullReset) {
+    if (fullReset && !lv.reviveInPlace) {
       pl.healthUses = 0;
       pl.owned = [...lv.startWeapons];
       if (!pl.owned.includes(pl.weapon)) pl.weapon = pl.owned[0];

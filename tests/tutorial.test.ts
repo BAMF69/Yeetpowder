@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { NO_INPUT, YeetSim, type YeetInput } from "../src/core/yeet/sim";
-import { QuickTutorial, tutorialLevel } from "../src/core/yeet/tutorial";
-import { TUNING } from "../src/core/yeet/tuning";
 import { sandboxLevel } from "../src/core/yeet/levels";
+import { NO_INPUT, YeetSim, type YeetInput } from "../src/core/yeet/sim";
+import { QuickTutorial, tutorialLevel, TUTORIAL_PAD } from "../src/core/yeet/tutorial";
+import { TUTORIAL_BOARDS, TUTORIAL_DUMMY } from "../src/core/yeet/tutorialLayout";
+import { TUNING, type WeaponId } from "../src/core/yeet/tuning";
+import type { Vec3 } from "../src/core/yeet/vec";
 
 function run() {
   const sim = new YeetSim(TUNING, tutorialLevel());
@@ -11,103 +13,141 @@ function run() {
     const { onGround, pos, pitch } = sim.player;
     const before = { onGround, pitch, pos: { ...pos } };
     const events = sim.step({ ...NO_INPUT, ...input });
+    const resolved = { pos: { ...sim.player.pos }, weapon: sim.player.weapon };
     guide.observe(events, before);
+    expect(sim.player.pos).toEqual(resolved.pos);
+    expect(sim.player.weapon).toBe(resolved.weapon);
     return events;
   }
-  function shootBoard(aiming = false) {
-    const { center } = guide.board;
+  function wait(steps: number, input: Partial<YeetInput> = {}) {
+    for (let i = 0; i < steps; i++) tick(input);
+  }
+  function place(pos: Vec3, yaw = 0, pitch = 0) {
+    Object.assign(sim.player, { pos: { ...pos }, vel: { x: 0, y: 0, z: 0 }, spin: 0, yaw, pitch, onGround: true, stun: 0 });
+  }
+  function equip(weapon: WeaponId) {
+    tick({ select: TUNING.weaponOrder.indexOf(weapon) });
+    wait(180);
+    expect(sim.player.weapon).toBe(weapon);
+  }
+  function aimAt(target: Vec3) {
     const eye = sim.eye();
-    const x = center.x - eye.x, y = center.y - eye.y, z = center.z - eye.z;
+    const x = target.x - eye.x, y = target.y - eye.y, z = target.z - eye.z;
     sim.player.yaw = Math.atan2(-x, -z);
     sim.player.pitch = Math.atan2(y, Math.hypot(x, z));
+  }
+  function shootBoard(aiming = false) {
+    aimAt(guide.board.center);
     tick({ firePressed: true, aiming });
   }
-  return { sim, guide, tick, shootBoard };
+  function approachBoard(y = 0) {
+    const { center, yaw } = guide.board;
+    place({ x: center.x + Math.sin(yaw) * 3, y, z: center.z + Math.cos(yaw) * 3 });
+  }
+  return { sim, guide, tick, wait, place, equip, aimAt, shootBoard, approachBoard };
 }
 
 describe("Quick Tutorial", () => {
-  it("requires a hip hit and an aimed hit on the practice boards, then a ledge landing and dummy hit", () => {
-    const { sim, guide, tick, shootBoard } = run();
-    expect(sim.player.owned).toEqual(["pistol", "shotgun"]);
+  it("uses fixed signs, unlocks the Boomstick and waits for a manual launch and dummy shot", () => {
+    const { sim, guide, tick, wait, place, equip, aimAt, shootBoard, approachBoard } = run();
+    expect(sim.player.owned).toEqual(["pistol"]);
     const intro = guide.board;
     sim.player.yaw += Math.PI;
     tick({ firePressed: true });
     expect(guide.step).toBe("intro");
     expect(guide.board).toBe(intro);
-    guide.resetDrill();
+    wait(55);
+    approachBoard();
     shootBoard();
-    expect(guide.step).toBe("pistol");
-    guide.resetDrill();
+    expect(guide.board).toBe(TUTORIAL_BOARDS.pistol);
+    wait(55);
+    approachBoard();
     shootBoard(true);
     expect(guide.step).toBe("pistol");
-    guide.resetDrill();
+    wait(55);
+    approachBoard();
     shootBoard();
-    expect(guide.step).toBe("pistol-aim");
-    guide.resetDrill();
-    shootBoard();
-    expect(guide.step).toBe("pistol-aim");
-    guide.resetDrill();
+    expect(guide.board).toBe(TUTORIAL_BOARDS["pistol-aim"]);
+    wait(55);
+    approachBoard();
     shootBoard(true);
     expect(guide.step).toBe("launch");
-    guide.resetDrill();
-    expect(sim.player.weapon).toBe("shotgun");
+    expect(sim.player.owned).toEqual(["pistol", "shotgun"]);
+    expect(sim.player.weapon).toBe("pistol");
+    expect(guide.shootBoard).toBe(false);
+    equip("shotgun");
+    place(TUTORIAL_PAD, -Math.PI / 2, -Math.PI * 0.42);
     tick({ firePressed: true });
     for (let i = 0; i < 420 && guide.step === "launch"; i++) tick();
     expect(guide.step).toBe("dummy");
     expect(sim.player.pos.y).toBe(5);
-    guide.resetDrill();
+    place({ x: -12.8, y: 5, z: TUTORIAL_DUMMY.z });
+    aimAt({ ...TUTORIAL_DUMMY, y: TUTORIAL_DUMMY.y + 0.9 });
     tick({ firePressed: true });
     for (let i = 0; i < 240 && guide.step === "dummy"; i++) tick();
     expect(guide.step).toBe("walls");
-    expect(sim.player.pos.y).toBe(5);
-    guide.resetDrill();
-    shootBoard();
-    expect(guide.step).toBe("feet");
-    guide.resetDrill();
-    shootBoard();
-    expect(guide.step).toBe("recovery");
-    guide.resetDrill();
-    shootBoard();
+    for (const next of ["feet", "recovery", "recovery-demo"]) {
+      wait(180);
+      const pos = { ...sim.player.pos };
+      guide.resetDrill();
+      expect(sim.player.pos).toEqual(pos);
+      expect(sim.player.weapon).toBe("shotgun");
+      approachBoard(5);
+      shootBoard(true);
+      expect(guide.step).toBe(next);
+    }
+    place({ x: -14, y: 5, z: -15.5 });
+    expect(guide.takeRecoveryDemo()).toBe(true);
+    sim.startTumble([], "hit");
+    wait(550);
+    expect(guide.step).toBe("sakura-combo");
+    expect(sim.player.owned).toEqual(["pistol", "shotgun", "sakura"]);
+  });
+
+  it("uses separate combo, lunge, chained dash and Ultraslash results", () => {
+    const { sim, guide, tick, wait, place, equip } = run();
+    guide.startStep("sakura-combo");
+    expect(sim.player.weapon).toBe("pistol");
+    equip("sakura");
+    place({ x: 11, y: 0, z: 10 });
+    tick({ slash: true });
+    wait(48);
+    tick({ slash: true });
     expect(guide.step).toBe("sakura-lunge");
-  });
-
-  it("keeps the Sandbox loadout and dummies", () => {
-    expect(sandboxLevel().startWeapons).toEqual(TUNING.weaponOrder);
-    expect(sandboxLevel().arena.dummySpawns).toHaveLength(5);
-  });
-
-  it("uses the resolved lunge, Ultraslash, big Reap, Yeetreap, rocket launch and grenade slash", () => {
-    const { sim, guide, tick, shootBoard } = run();
-    const wait = (steps: number, input: Partial<YeetInput> = {}) => {
-      for (let i = 0; i < steps; i++) tick(input);
-    };
-    guide.startOptional("sakura-lunge");
-    guide.resetDrill();
+    wait(48);
     tick({ slash: true });
     tick({ firePressed: true });
-    expect(guide.step).toBe("sakura-ultra");
-    guide.resetDrill();
+    expect(guide.step).toBe("sakura-dash");
+    wait(100);
+    place({ x: -9, y: 0, z: 13 }, -Math.PI / 2);
     tick({ slash: true, slashHeld: true });
     wait(27, { slashHeld: true });
     expect(sim.player.stance).toBe(true);
     tick({ slashHeld: true, firePressed: true });
+    expect(guide.step).toBe("sakura-dash");
+    wait(60, { slashHeld: true });
+    tick({ slashHeld: true, firePressed: true });
     expect(guide.step).toBe("sakura-ultra");
     tick();
-    expect(guide.step).toBe("sakura-practice");
-
-    guide.startOptional("sakura-finisher");
-    guide.resetDrill();
+    expect(guide.step).toBe("sakura-finisher");
+    wait(330);
     expect(sim.player.mag.sakura).toBe(1);
+    place({ x: 7.2, y: 0, z: 14 }, -Math.PI / 2);
     tick({ firePressed: true });
-    expect(guide.step).toBe("sakura-practice");
-    guide.resetDrill();
-    shootBoard();
-    guide.resetDrill();
-    sim.player.pitch = -1.25;
+    expect(guide.step).toBe("reaper-flip");
+    expect(sim.player.weapon).toBe("sakura");
+  });
+
+  it("uses resolved Reap, Yeetreap, rocket jump and grenade slash without changing selection", () => {
+    const { sim, guide, tick, wait, place, equip } = run();
+    guide.startStep("reaper-flip");
+    equip("reaper");
+    place({ x: -13, y: 0, z: 11 }, 0, -1.25);
     tick({ firePressed: true });
     tick({ slash: true });
     expect(guide.step).toBe("reaper-hook");
-    guide.resetDrill();
+    wait(250);
+    place({ x: -15.1, y: 0, z: 14 }, -Math.PI / 2);
     tick({ slash: true, slashHeld: true });
     wait(28, { slashHeld: true });
     expect(sim.player.hook).toBe(0);
@@ -115,43 +155,50 @@ describe("Quick Tutorial", () => {
     wait(24, { slashHeld: true, moveZ: 1 });
     expect(sim.dummies[0].pos.x).toBeGreaterThan(start);
     tick({ slashHeld: true, firePressed: true });
-    expect(guide.step).toBe("reaper-practice");
-    guide.resetDrill();
-    shootBoard();
-    guide.resetDrill();
+    expect(guide.step).toBe("reaper-cartwheel");
+    wait(150);
+    place({ x: -14, y: 0, z: 11 });
+    wait(30, { moveX: 1 });
+    tick({ moveX: 1, firePressed: true });
+    expect(guide.step).toBe("axe-rocket");
+    expect(sim.player.weapon).toBe("reaper");
+    equip("axe");
+    place({ x: 10.1, y: 0, z: -13 });
     tick({ firePressed: true });
     wait(25);
     expect(guide.step).toBe("axe-grenade");
-    guide.resetDrill();
+    wait(220);
+    place({ x: 11, y: 0, z: -13 });
     tick({ slashHeld: true, firePressed: true });
-    expect(guide.step).toBe("axe-practice");
-    guide.resetDrill();
-    tick({ select: TUNING.weaponOrder.indexOf("shotgun") });
-    wait(20);
-    shootBoard();
     expect(guide.step).toBe("done");
   });
 
-  it("skips whole stations and resets blade, ammo, projectiles and both Reaper shake distances", () => {
-    const { sim, guide } = run();
-    guide.startOptional("sakura-lunge");
-    guide.skipStation();
-    guide.resetDrill();
-    expect(sim.player.owned).toEqual(["reaper", "shotgun"]);
-    const distance = () => Math.abs(sim.dummies[0].pos.x - sim.player.pos.x);
-    const shakeRange = TUNING.reaper.hook.range + TUNING.player.halfWidth + TUNING.touch.shake.reapReach;
-    guide.startOptional("reaper-shake-hook");
-    guide.resetDrill();
-    expect(distance()).toBeLessThan(shakeRange);
-    guide.startOptional("reaper-shake-far");
-    guide.resetDrill();
-    expect(distance()).toBeGreaterThan(shakeRange);
-    guide.skipStation();
-    guide.resetDrill();
-    expect(sim.player.owned).toEqual(["axe", "shotgun"]);
-    expect(sim.player.mag.axe).toBe(TUNING.weapons.axe.mag);
-    expect(sim.projectiles).toHaveLength(0);
-    guide.skipStation();
-    expect(guide.step).toBe("done");
+  it("adds free-practice pickups and dummies in place and keeps weapons on collection and revive", () => {
+    const { sim, guide, tick, place, equip } = run();
+    guide.startStep("launch");
+    equip("shotgun");
+    place({ x: 3, y: 0, z: 12 }, 1);
+    guide.startStep("done");
+    expect(guide.continuePracticing()).toBe(true);
+    expect(guide.continuePracticing()).toBe(false);
+    expect(guide.step).toBe("free-practice");
+    expect(guide.shootBoard).toBe(false);
+    expect(sim.player.pos).toEqual({ x: 3, y: 0, z: 12 });
+    expect(sim.player.weapon).toBe("shotgun");
+    expect(sim.dummies.length).toBeGreaterThan(1);
+    expect(sim.pickups.map((p) => p.weapon).sort())
+      .toEqual(TUNING.weaponOrder.filter((weapon) => !sim.player.owned.includes(weapon)).sort());
+    const pickup = sim.pickups[0];
+    place(pickup.pos);
+    tick();
+    expect(sim.player.owned).toContain(pickup.weapon);
+    expect(sim.player.weapon).toBe("shotgun");
+    const pos = { ...sim.player.pos };
+    sim.respawnPlayer(true);
+    expect(sim.player.pos).toEqual(pos);
+    expect(sim.player.owned).toContain(pickup.weapon);
+    expect(sim.player.weapon).toBe("shotgun");
+    expect(sandboxLevel().startWeapons).toEqual(TUNING.weaponOrder);
+    expect(sandboxLevel().arena.dummySpawns).toHaveLength(5);
   });
 });

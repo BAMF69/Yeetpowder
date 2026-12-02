@@ -137,6 +137,7 @@ export class Shell {
 
   tutorial: {
     prompt: () => string;
+    route: () => string;
     actions: () => { label: string; run: () => void }[];
     unlock: () => void;
     complete: () => boolean;
