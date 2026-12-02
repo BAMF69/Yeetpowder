@@ -125,6 +125,7 @@ const SHAKE_TO_RAD = 0.0025; // shake offset pixels -> camera wobble radians
 const HARD_LANDING = 14; // m/s
 const CHASE = { back: 5, up: 2.2, blend: 0.18 };
 const CAMERA_CLEARANCE_RECOVERY = 0.18; // seconds to recover most of the pullback after clearing a corner
+const TUTORIAL_MOUSE_PITCH_STEP = Math.PI / 12; // 15 degrees per rendered frame for batched mouse input
 /** Gatling Copter flight (playtest 2026-11-29): `rise` m above where you last stood, the camera pulls out `back` m
  *  behind your aim and `up` m above, over `blend` s; you keep steering and aiming with it. */
 const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45, hideBody: 2 }; // third-person camera: metres behind and above, seconds to swing out
@@ -295,6 +296,7 @@ export class YeetWorld implements World {
   /** 0 = first person .. 1 = the chase camera (tumbling or knocked out). */
   private third = 0;
   private cameraClearance: number | null = null;
+  private pendingTutorialPitch = 0;
   /** The copter flight camera's blend (0 first person .. 1 pulled out) and the height you last stood at. */
   private flight = 0;
   private groundY = 0;
@@ -348,6 +350,7 @@ export class YeetWorld implements World {
     if (!this.fps.locked && shell.top?.gameplay) this.fps.lock();
   };
   private readonly onLockChange = () => {
+    this.pendingTutorialPitch = 0;
     // Esc frees the mouse: open the pause menu so the game never runs on without you
     if (!this.editingGrips && !this.fps.locked && !this.autoplay && !this.cinema.playing && !this.respawn?.visible
       && !this.showSelfKnockout && shell.top?.gameplay) shell.pauseGame();
@@ -655,6 +658,7 @@ export class YeetWorld implements World {
     const sens = TUNING.mouseSensitivity * this.zoomFactor();
     let dYaw = -f.dx * sens;
     let dPitch = -f.dy * sens * (shell.settings.input.invert_y ? -1 : 1);
+    if (this.training && !this.touch) dPitch = this.tutorialMousePitch(dPitch);
     if (pad) {
       dYaw += pad.dYaw * this.zoomFactor();
       dPitch += pad.dPitch * this.zoomFactor() * (shell.settings.input.invert_y ? -1 : 1);
@@ -904,8 +908,25 @@ export class YeetWorld implements World {
     this.slotTap = -1;
     this.touch?.resetDrillInput();
     this.fps.clear();
+    this.pendingTutorialPitch = 0;
     shell.input.clearPresses();
     this.shakeRun.stop();
+  }
+
+  private tutorialMousePitch(delta: number): number {
+    if (!this.fps.locked || this.third >= 0.5) {
+      this.pendingTutorialPitch = 0;
+      return 0;
+    }
+    // Let reversing the mouse take effect as soon as the next frame is drawn.
+    if (delta * this.pendingTutorialPitch < 0) this.pendingTutorialPitch = 0;
+    const { pitch } = this.sim.player;
+    const limit = TUNING.player.maxPitch;
+    const target = Math.max(-limit, Math.min(limit, pitch + this.pendingTutorialPitch + delta));
+    const wanted = target - pitch;
+    const applied = Math.max(-TUTORIAL_MOUSE_PITCH_STEP, Math.min(TUTORIAL_MOUSE_PITCH_STEP, wanted));
+    this.pendingTutorialPitch = wanted - applied;
+    return applied;
   }
 
   private tutorialText(step = this.tutorial!.step): string {

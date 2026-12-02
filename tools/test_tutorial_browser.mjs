@@ -94,6 +94,36 @@ async function placeAt(page, x, y, z) {
   await world(page, `Object.assign(world.sim.player, { pos: { x: ${x}, y: ${y}, z: ${z} }, vel: { x: 0, y: 0, z: 0 }, onGround: true, spin: 0 });`);
 }
 
+async function checkBatchedMousePitch(page) {
+  const pitch = await page.evaluate(() => {
+    const world = window.tutorialTestGame.world;
+    const player = world.sim.player;
+    const original = player.pitch;
+    const move = (movementY) => window.dispatchEvent(new MouseEvent("mousemove", { movementY }));
+    const frame = () => { world.update(0.08); return player.pitch; };
+    try {
+      player.pitch = 0;
+      move(-10);
+      const small = frame();
+      for (let i = 0; i < 8; i++) move(-65);
+      const steps = Array.from({ length: 6 }, frame);
+      move(-600);
+      const beforeReverse = frame();
+      move(10);
+      const afterReverse = frame();
+      const afterIdle = frame();
+      return { small, steps, beforeReverse, afterReverse, afterIdle };
+    } finally {
+      player.pitch = original;
+      world.placeCamera(0);
+    }
+  });
+  assert(Math.abs(pitch.small - 0.022) < 0.0001, JSON.stringify(pitch));
+  assert(pitch.steps.every((step, i) => step - (pitch.steps[i - 1] ?? pitch.small) <= Math.PI / 12 + 1e-6), JSON.stringify(pitch));
+  assert(Math.abs(pitch.steps.at(-1) - 1.166) < 0.0001, JSON.stringify(pitch));
+  assert(pitch.afterReverse < pitch.beforeReverse && pitch.afterReverse === pitch.afterIdle, JSON.stringify(pitch));
+}
+
 async function checkCrateCornerCamera(page) {
   await placeAt(page, 6.8, 0, -6.9);
   const pullback = await page.evaluate(async () => {
@@ -160,6 +190,7 @@ try {
   await desktop.keyboard.press("Enter");
   await prompt(desktop, /violent repercussions/);
   await lockMouse(desktop);
+  await checkBatchedMousePitch(desktop);
   assert(await world(desktop, "return world.tutorialSign.face.visible && world.tutorialPistolSign.face.visible"));
   await desktop.screenshot({ path: "captures/progress/01-tutorial-basics.png" });
   await desktop.mouse.click(480, 300);
@@ -315,7 +346,7 @@ try {
   await touch.locator('[data-screen="play"]:not(.hidden)').waitFor();
   assert.equal(await world(touch, "return world.partySession.offline"), true);
   assert.deepEqual(errors, []);
-  console.log("Opening Tutorial button, tutorial route, fullscreen, healing, retry, manual respawn, camera clearance, pickups, control prompts, Sandbox and Quick Play passed.");
+  console.log("Opening Tutorial button, tutorial route, fullscreen, healing, retry, manual respawn, mouse pitch, camera clearance, pickups, control prompts, Sandbox and Quick Play passed.");
 } finally {
   await browser?.close();
   await server.close();
