@@ -103,7 +103,7 @@ describe("industrial explosives", () => {
       expect(machines.length).toBe(art.length);
       expect(art.every((p) => p.prop === "machine")).toBe(true);
       const { e, i } = machines[0];
-      const ev = sim.debugExplode(i);
+      const ev = sim.detonateProp(i);
       expect(ev.some((x) => x.type === "explode" && x.kind === "machine")).toBe(true);
       const b = sim.arena.boxes[e.box];
       expect(b.max.y - b.min.y).toBeLessThanOrEqual(TUNING.explosive.machine.wreck + 1e-9);

@@ -34,7 +34,7 @@ describe("agreed shield rules", () => {
     const blast = (weapon: "shield" | "pistol", aimed: boolean, yaw = 0) => {
       const level = arena(); level.arena.boxes.push({ ...box(-0.4, 0, -4.4, 0.4, 1.2, -3.6), prop: "drum" });
       const sim = new YeetSim(TUNING, level); sim.player.weapon = weapon; sim.player.yaw = yaw;
-      sim.step({ ...NO_INPUT, aiming: aimed }); sim.debugExplode(0);
+      sim.step({ ...NO_INPUT, aiming: aimed }); sim.detonateProp(0);
       return { damage: 100 - sim.player.hp, force: sim.player.vel.z };
     };
     const plain = blast("pistol", false), hip = blast("shield", false), aimed = blast("shield", true), rear = blast("shield", true, Math.PI);

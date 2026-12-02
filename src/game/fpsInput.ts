@@ -64,7 +64,10 @@ export class FpsInput {
 
   constructor(private readonly canvas: HTMLElement, gameSurface = canvas) {
     this.on(document, "pointerlockchange", () => {
-      if (!this.locked) this.fireHeld = this.aimHeld = false;
+      if (!this.locked) {
+        this.fireHeld = this.aimHeld = false;
+        this.dx = this.dy = 0;
+      }
       Log.debug("fps", `pointer lock ${this.locked ? "on" : "off"}`);
     });
     this.on(window, "mousemove", (e) => {
@@ -155,6 +158,11 @@ export class FpsInput {
     this.cameraToggle = false;
     this.hintToggle = false;
     return f;
+  }
+
+  clear(): void {
+    this.take();
+    this.fireHeld = this.aimHeld = this.sprintHeld = this.slashHeld = false;
   }
 
   dispose(): void {

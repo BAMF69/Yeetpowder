@@ -237,17 +237,20 @@ export function loading(shell: Shell, key: GameKey): Screen {
  */
 export function gameplay(shell: Shell, key: GameKey): Screen {
   let lastSet = "";
-  const s = built(key === "main" ? "play" : "juice", "hud", (root) => {
+  let lastPrompt = "";
+  let route: HTMLElement | undefined;
+  let menuLocked = false;
+  const s = built(key === "juice" ? "juice" : "play", "hud", (root) => {
     const hud = el("div", "hudbar");
     const set = glyphSet(shell.settings.input.glyphs, shell.input.lastDevice);
     lastSet = set;
-    for (const action of key === "main" ? ["pause"] : HUD_ACTIONS) {
+    for (const action of key === "juice" ? HUD_ACTIONS : ["pause"]) {
       const pr = el("span", "prompt");
       pr.append(glyph(shell.i18n, glyphName(set, promptBinding(shell.settings.input.bindings, action, set))), tl(shell.i18n, `action.${action}`, ""));
       hud.append(pr);
     }
     // a PC has no touch bar: this chip is its way into fullscreen during play (hidden on touch with the bar itself)
-    if (key === "main" && document.fullscreenEnabled) {
+    if (key !== "juice" && document.fullscreenEnabled) {
       const fs = el("button", "hud-fs") as HTMLButtonElement;
       fs.type = "button";
       const label = () => shell.i18n.t(document.fullscreenElement ? "hud.fullscreen_exit" : "hud.fullscreen");
@@ -259,6 +262,19 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
       hud.append(fs);
     }
     root.append(hud);
+    if (shell.tutorial) {
+      lastPrompt = shell.tutorial.prompt();
+      const prompt = el("div", "visually-hidden");
+      prompt.setAttribute("role", "status");
+      prompt.textContent = lastPrompt;
+      const menu = el("button", "tutorial-menu");
+      menuLocked = !!document.pointerLockElement;
+      menu.hidden = menuLocked;
+      menu.textContent = shell.i18n.t("tutorial.menu");
+      menu.addEventListener("click", () => shell.pauseGame());
+      route = el("div", "tutorial-route");
+      root.append(prompt, route, menu);
+    }
   }, {
     gameplay: true,
     onAction: (a) => {
@@ -267,14 +283,41 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
       return true;
     },
     tick: () => {
+      if (route && shell.tutorial) {
+        const text = shell.tutorial.route();
+        if (route.textContent !== text) route.textContent = text;
+        route.hidden = !text;
+      }
       // prompts follow the last device used (keyboard <-> gamepad)
-      if (glyphSet(shell.settings.input.glyphs, shell.input.lastDevice) !== lastSet) shell.rerender();
+      if (glyphSet(shell.settings.input.glyphs, shell.input.lastDevice) !== lastSet
+        || (shell.tutorial?.prompt() ?? "") !== lastPrompt
+        || (shell.tutorial && !!document.pointerLockElement !== menuLocked)) shell.rerender();
     },
   });
   return s;
 }
 
 export function pause(shell: Shell): Screen {
+  if (shell.tutorial) {
+    const tutorial = shell.tutorial;
+    return built("pause", "dim", (root, m) => {
+      const p = panel("narrow");
+      p.append(tl(shell.i18n, tutorial.complete() ? "tutorial.done" : "mk.tutorial", "heading", {}, "div"));
+      if (!tutorial.complete()) {
+        const prompt = el("div", "text");
+        prompt.textContent = tutorial.prompt();
+        p.append(prompt);
+      }
+      const list = el("div", "list");
+      for (const action of tutorial.actions()) list.append(m.add(buttonItem(shell.i18n, action.label, action.run)).el);
+      if (!tutorial.complete()) {
+        list.append(m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el);
+        if (document.fullscreenEnabled) list.append(m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el);
+      }
+      p.append(list);
+      root.append(p);
+    }, { cancel: () => { if (!tutorial.complete()) shell.resumeGame(); } });
+  }
   return built("pause", "dim", (root, m) => {
     const p = panel("narrow");
     p.append(tl(shell.i18n, "pause.title", "heading", {}, "div"));

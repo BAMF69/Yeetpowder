@@ -150,6 +150,7 @@ export function partyHub(shell: Shell): Screen {
 export function soloHub(shell: Shell): Screen {
   const start = (option: string) => () => { shell.worldOption = option; shell.startGame("main"); };
   const tiles: Parameters<typeof tile>[2][] = [
+    { id: "tutorial", icon: "star", label: "mk.tutorial", sub: "mk.tutorial_sub", accept: () => shell.startGame("tutorial") },
     { id: "bots", icon: "bot", label: "mk.bots", sub: "mk.bots_sub", accept: () => shell.push(roomSetup(shell, "solo")) },
     { id: "duel", icon: "vs", label: "mk.duel", sub: "mk.duel_sub", accept: () => shell.push(duelSetup(shell)) },
     { id: "fight", icon: "target", label: "mk.fight", sub: "mk.fight_sub", accept: start("") },

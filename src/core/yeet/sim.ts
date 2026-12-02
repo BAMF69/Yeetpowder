@@ -28,13 +28,12 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // Updated : 2026-11-21 with Claude (Opus 5.5, claude-opus-5-5): playtest 3: levels, pickups, twist, tumbles, AI
 // ---------------------------------------------------------------------------
-import { moveBody, rayArena, rayBox } from "./arena";
+import { moveBody, rayArena, rayBox, type Box, type ExplosiveKind } from "./arena";
 import type { Level } from "./levels";
 import { getUpSeconds, pickGetUp, type TumbleCause } from "./operatorMoves";
 import { GUNBLADES, type Tuning, type WeaponId, type WeaponTuning } from "./tuning";
 import { addScaled, aimDir, copy, len, lenXZ, normalize, spreadDir, vec, type Vec3 } from "./vec";
-import type { ExplosiveKind } from "./arena";
-import { blast, centerOf, makeExplosives, tickWrecks, wreck, type BlastSpec, type ExplosiveState } from "./hazards";
+import { blast, centerOf, makeExplosives, restoreExplosive, tickWrecks, wreck, type BlastSpec, type ExplosiveState } from "./hazards";
 
 export interface YeetInput {
   /** -1..1: strafe right is +x, forward is +z (WASD / stick). */
@@ -111,6 +110,7 @@ export type YeetEvent =
   | { type: "pickup"; weapon: WeaponId }
   | { type: "heal"; amount: number }
   | { type: "healthPack" }
+  | { type: "selfDown"; target: number; cause: "bonk" | "explosion" }
   | { type: "healing" }
   | { type: "sharkApproach"; at: Vec3 }
   | { type: "dummyAim"; dummy: number }
@@ -325,12 +325,17 @@ export class YeetSim {
     this.players = [];
     for (let i = 0; i < Math.max(1, playerCount); i++) this.players.push(this.makePlayer(i));
     this.kos = this.players.map(() => 0);
-    this.dummies = level.arena.dummySpawns.map((sp, i) => ({
-      pos: copy(sp), vel: vec(), spawn: copy(sp), hp: t.dummy.hp, onGround: true, stun: 0, down: 0, tumble: 0,
-      face: 0, aiming: 0, aiCooldown: 1.5 + i * 0.45,
-    }));
+    this.dummies = [];
+    for (const spawn of level.arena.dummySpawns) this.addDummy(spawn);
     this.pickups = level.pickups.map((p) => ({ weapon: p.weapon, pos: copy(p.pos), taken: false }));
     this.explosives = makeExplosives(level.arena, t);
+  }
+
+  addDummy(spawn: Vec3): void {
+    this.dummies.push({
+      pos: copy(spawn), vel: vec(), spawn: copy(spawn), hp: this.t.dummy.hp, onGround: true, stun: 0, down: 0, tumble: 0,
+      face: 0, aiming: 0, aiCooldown: 1.5 + this.dummies.length * 0.45,
+    });
   }
 
   /** The player being stepped (between steps: the local player). */
@@ -500,10 +505,30 @@ export class YeetSim {
     return this.players.some((p) => inside(p.pos)) || this.dummies.some((d) => inside(d.pos));
   }
 
-  /** Debug (?boom): blows explosive `i` up now; returns its events. */
-  debugExplode(i: number): YeetEvent[] {
+  /** Place a live explosive in the arena during a run. Replace the box list to rebuild its spatial index. */
+  addExplosive(box: Box, kind: ExplosiveKind): number {
+    const index = this.explosives.length;
+    this.explosives.push({ box: this.arena.boxes.length, kind, hp: this.t.explosive[kind].hp, wreckT: 0, top: box.max.y });
+    this.arena.boxes = [...this.arena.boxes, { ...box, prop: kind }];
+    return index;
+  }
+
+  resetProp(i: number): void {
+    const ex = this.explosives[i];
+    if (ex && !this.someoneIn(ex.box, ex.top)) restoreExplosive(ex, this.arena, this.t);
+  }
+
+  /** Scripted detonation, used by the healing lesson and ?boom. */
+  detonateProp(i: number, localHealthAfter?: number): YeetEvent[] {
     const ev: YeetEvent[] = [];
-    this.damageExplosive(i, 1e9, ev);
+    const ex = this.explosives[i];
+    if (!ex) return ev;
+    if (ex.wreckT > 0 || ex.hp <= 0) {
+      if (localHealthAfter === undefined) return ev;
+      restoreExplosive(ex, this.arena, this.t);
+    }
+    this.blastEvents = ev;
+    this.explode(i, ev, localHealthAfter);
     return ev;
   }
 
@@ -517,12 +542,12 @@ export class YeetSim {
   }
 
   /** The blast: everyone in reach is pushed away and up and hurt; other explosives in reach take the hit too. */
-  private explode(i: number, ev: YeetEvent[]): void {
+  private explode(i: number, ev: YeetEvent[], localHealthAfter?: number): void {
     const ex = this.explosives[i];
     const at = centerOf(ex, this.arena);
     wreck(ex, this.arena, this.t);
     ev.push({ type: "explode", index: i, kind: ex.kind, at });
-    this.blastAt(at, this.t.explosive[ex.kind], this.cur, null, i);
+    this.blastAt(at, this.t.explosive[ex.kind], this.cur, null, i, localHealthAfter);
   }
 
   /**
@@ -531,7 +556,7 @@ export class YeetSim {
    * them (a rocket jump: less damage, more push; null = full, as for a vehicle they shot). `skip`: an explosive
    * that is the blast itself.
    */
-  private blastAt(at: Vec3, spec: BlastSpec, by: number, self: { damage: number; force: number } | null, skip = -1): void {
+  private blastAt(at: Vec3, spec: BlastSpec, by: number, self: { damage: number; force: number } | null, skip = -1, localHealthAfter?: number): void {
     const ev = this.blastEvents;
     const mid = this.t.player.height * 0.55;
     this.players.forEach((v, j) => {
@@ -547,7 +572,8 @@ export class YeetSim {
         this.knocked[j].by = by;
       }
       v.onGround = false;
-      if (!this.level.infiniteHp) v.hp -= r.damage * (mine && self ? self.damage : 1) *
+      if (j === this.localIndex && localHealthAfter !== undefined) v.hp = localHealthAfter;
+      else if (!this.level.infiniteHp) v.hp -= r.damage * (mine && self ? self.damage : 1) *
         (guarded ? (v.shielding ? this.t.shield.aimedBlastScale : this.t.shield.hipBlastScale) : 1);
       if (!mine) {
         v.lastHitBy = by; // whoever set it off gets the knockout (and a later fall in the water)
@@ -558,7 +584,7 @@ export class YeetSim {
         if (!mine && by >= 0) {
           this.kos[by]++;
           ev.push({ type: "pvpDown", by, target: j, how: "blast" });
-        }
+        } else if (mine) ev.push({ type: "selfDown", target: j, cause: "explosion" });
       }
     });
     this.dummies.forEach((d, k) => {
@@ -666,6 +692,7 @@ export class YeetSim {
     const by = pl.lastHitBy >= 0 && pl.lastHitBy !== this.cur && recent ? pl.lastHitBy : -1;
     this.knockOut(pl);
     if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "bonk" }); }
+    else ev.push({ type: "selfDown", target: this.cur, cause: "bonk" });
   }
 
   /** Feet below the surface while alive: paddling (swim) instead of running and jumping. */
@@ -863,8 +890,9 @@ export class YeetSim {
       return;
     }
     if (pl.dead > 0) {
-      pl.dead -= dt;
-      if (pl.dead <= 0 || (input.spawn && canSpawn(pl, t))) {
+      const manual = this.level.manualRespawn;
+      pl.dead = manual ? Math.max(dt, pl.dead - dt) : pl.dead - dt;
+      if (pl.dead <= 0 || (input.spawn && (manual || canSpawn(pl, t)))) {
         this.respawnPlayer(true);
         ev.push({ type: "playerRespawn" });
         return;
@@ -1706,11 +1734,12 @@ export class YeetSim {
       .filter(({ i }) => Math.hypot((lv.spawns?.[i] ?? lv.spawn).x - pl.pos.x, (lv.spawns?.[i] ?? lv.spawn).z - pl.pos.z) > 1);
     const safe = candidates.filter((c) => c.distance >= 8);
     const choices = safe.length ? safe : candidates.sort((a, b) => b.distance - a.distance).slice(0, 2);
-    const sp = this.spawnOf(choices.length ? choices[Math.floor(this.rand() * choices.length)].i : this.cur);
+    const sp = lv.reviveInPlace ? { pos: pl.pos, yaw: pl.yaw }
+      : this.spawnOf(choices.length ? choices[Math.floor(this.rand() * choices.length)].i : this.cur);
     pl.pos = sp.pos;
     pl.vel = vec();
     pl.yaw = sp.yaw;
-    pl.pitch = 0;
+    if (!lv.reviveInPlace) pl.pitch = 0;
     pl.spin = 0;
     pl.stun = 0;
     pl.crashing = false;
@@ -1723,7 +1752,7 @@ export class YeetSim {
     pl.sharkT = 0; pl.swimT = 0; pl.damage = 0; pl.swallowed = false; pl.sharkBy = -1; pl.shielding = false;
     pl.hp = this.t.player.hp;
     pl.healing = 0; pl.healCooldown = 0;
-    pl.onGround = true;
+    if (!lv.reviveInPlace) pl.onGround = true;
     pl.stamina = this.t.sprint.stamina;
     pl.winded = false;
     pl.reloading = 0;
@@ -1738,7 +1767,7 @@ export class YeetSim {
     pl.holdT = 0;
     pl.backflipAir = false;
     pl.heroLand = 0;
-    if (fullReset) {
+    if (fullReset && !lv.reviveInPlace) {
       pl.healthUses = 0;
       pl.owned = [...lv.startWeapons];
       if (!pl.owned.includes(pl.weapon)) pl.weapon = pl.owned[0];

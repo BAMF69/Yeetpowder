@@ -53,6 +53,7 @@ export interface HudState {
   hp: number | null;
   /** Shown big in the middle while knocked out ("" when not). */
   banner: string;
+  knockoutStamp?: boolean;
   /** Dummies knocked out this run (Tab shows it; kept for callers), or null. */
   kos: number | null;
   /** The level or match line: shown as a notice whenever it changes (Tab and pause hold the score). */
@@ -181,6 +182,9 @@ export const HUD_CSS = `
 .yh-banner { position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%); display: none; text-align: center;
   font: 400 calc(34px * var(--tk))/1.1 var(--stencil); letter-spacing: .06em; text-transform: uppercase; color: var(--pink);
   text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,.8); white-space: nowrap; }
+.yh-banner.knockout { top: 33%; padding: .15em .5em .1em; background: rgba(20,20,22,.86);
+  border: .08em solid currentColor; font-family: var(--stamp); white-space: pre-line;
+  transform: translate(-50%, -50%) rotate(-5deg); }
 .yh-tip { position: absolute; left: 50%; top: 72%; transform: translateX(-50%); display: none; max-width: 80vw; text-align: center;
   font: 500 calc(18px * var(--tk))/1.15 var(--num); letter-spacing: .05em; text-transform: uppercase; padding: 8px 14px 5px;
   background: rgba(14,14,16,.82); border-left: 3px solid var(--pink); }
@@ -826,6 +830,7 @@ export class YeetHud {
     this.onboarding.style.display = s.tips && s.locked && !s.scoped && !s.tumbling ? "block" : "none";
     setText(this.onboarding, s.tips ?? "");
     this.banner.style.display = s.banner ? "block" : "none";
+    this.banner.classList.toggle("knockout", !!s.knockoutStamp);
     setText(this.banner, s.banner);
     this.rush.style.opacity = s.reduceMotion ? "0" : String(Math.min(0.85, s.rush));
     this.click.style.display = s.locked || s.autoplay ? "none" : "block";

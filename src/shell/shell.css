@@ -86,6 +86,19 @@
 .screen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
 .screen.dim { background: rgba(0, 0, 0, 0.5); }
 .screen.hud { pointer-events: none; align-items: flex-start; justify-content: flex-start; }
+.tutorial-menu {
+  position: absolute; top: max(0.6rem, env(safe-area-inset-top)); right: max(0.65rem, env(safe-area-inset-right));
+  pointer-events: auto; cursor: pointer; color: #fff0f8; background: #21141e; border: 1px solid #ff56b1;
+  border-radius: 4px; font: inherit; min-height: 2.25em; padding-inline: 0.6em;
+}
+.tutorial-route {
+  position: absolute; top: max(0.6rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  max-width: 57vw; text-align: center; padding: 0.2em 0.6em; color: #fff0f8; background: #21141e; border-bottom: 2px solid #ff56b1;
+}
+body.yt-touch .tutorial-route { top: calc(3.15rem + env(safe-area-inset-top)); }
+body.yt-touch .tutorial-menu {
+  top: calc(3.15rem + env(safe-area-inset-top));
+}
 .screen.hidden { display: none; }
 
 .panel {
@@ -491,6 +504,12 @@
 .rs-gun, .rs-yeeted { color:var(--mk-pink); }
 .rs-scores, .rs-portrait, .rs-btn, .rs-keys, .rs-couch { border-radius:0; background:var(--mk-grain), rgba(21,18,15,.88); border-color:var(--mk-line); }
 .rs-btn:hover, .rs-btn:focus-visible { border-color:var(--mk-pink); }
+.rs-entry { display:grid; justify-items:center; gap:clamp(6px, 1.4vh, 16px); }
+.rs .rs-tutorial { width:100%; min-width:7.5em; min-height:48px; padding:.45em 1em;
+  border-color:var(--mk-pink); background:var(--mk-grain), #621234; color:#fff0f8; }
+.rs .rs-tutorial .rs-btnword { font:400 calc(1.35em * var(--text-scale, 1))/1.1 "Saira Stencil One", system-ui, sans-serif; }
+.rs .rs-tutorial:hover:not(:disabled), .rs .rs-tutorial:focus-visible { background:#fff0f8; color:#45102b; }
+.rs .rs-tutorial:disabled { opacity:.55; cursor:default; }
 .rs-row.me, .rs-toggle[aria-pressed="true"] { color:#ff7ab3; }
 .rs-toggle[aria-pressed="true"] { border-color:var(--mk-pink); }
 .rs-arc { stroke:var(--mk-cream); }

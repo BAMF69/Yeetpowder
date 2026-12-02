@@ -189,7 +189,7 @@ export class TouchControls {
   private reset = false;
   private pause = false;
 
-  constructor(host: HTMLElement, private readonly onTouch: () => void, debug = false) {
+  constructor(host: HTMLElement, private readonly onTouch: () => void, debug = false, private deferShake = false) {
     this.debug = debug;
     this.style = document.createElement("style");
     this.style.textContent = CSS;
@@ -277,7 +277,7 @@ export class TouchControls {
     this.syncMotion();
     // iOS only grants motion from a tap: the first touch anywhere asks, if gyro aiming or shake moves want it
     const ask = () => {
-      if ((this.settings.gyro || this.settings.shake) && !this.gyro.running) void this.gyro.enable();
+      if ((this.settings.gyro || this.gyro.shakes) && !this.gyro.running) void this.gyro.enable();
     };
     this.on(window, "pointerup", ask);
 
@@ -359,9 +359,9 @@ export class TouchControls {
   private syncMotion(): void {
     const s = this.settings;
     this.gyro.aim = s.gyro;
-    this.gyro.shakes = s.shake;
+    this.gyro.shakes = s.shake && !this.deferShake;
     this.gyro.detector.strength = s.shakeStrength;
-    const wanted = s.gyro || s.shake;
+    const wanted = s.gyro || this.gyro.shakes;
     if (wanted && !this.gyro.running) void this.gyro.enable();
     if (!wanted && this.gyro.running) this.gyro.disable();
   }
@@ -408,6 +408,29 @@ export class TouchControls {
   /** Opens the touch options (the ⚙ panel); the Settings screen's "Touch controls" row calls it. */
   openSettings(): void {
     this.openPanel();
+  }
+
+  get slashLatched(): boolean { return this.latched; }
+
+  get shakeStatus(): "off" | "unavailable" | "pending" | "ready" {
+    if (!this.settings.shake) return "off";
+    return this.gyro.blockedReason ? "unavailable" : this.deferShake ? "pending" : "ready";
+  }
+
+  /** Requests motion from the tutorial's Enable shake moves action. */
+  async tryShake(): Promise<boolean> {
+    if (!this.settings.shake) return false;
+    if ((!this.gyro.running || this.gyro.blockedReason) && !await this.gyro.enable()) return false;
+    this.deferShake = false;
+    this.gyro.shakes = this.settings.shake;
+    return this.gyro.shakes;
+  }
+
+  resetDrillInput(): void {
+    this.letGo();
+    this.clearAim();
+    this.take();
+    this.gyro.detector.reset();
   }
 
   dispose(): void {
