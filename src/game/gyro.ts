@@ -20,6 +20,8 @@ type MotionPermission = { requestPermission?: () => Promise<"granted" | "denied"
 
 export class Gyro {
   private on = false;
+  private enabling: Promise<boolean> | null = null;
+  private disposed = false;
   private yaw = 0;
   private pitch = 0;
   private last = 0;
@@ -89,8 +91,12 @@ export class Gyro {
   }
 
   /** Starts listening. Call from a tap: iOS shows its permission prompt then. Returns whether it is on. */
-  async enable(): Promise<boolean> {
-    if (this.hardBlock) return false;
+  enable(): Promise<boolean> {
+    if (this.disposed || this.hardBlock) return Promise.resolve(false);
+    return this.enabling ??= this.requestMotion().finally(() => { this.enabling = null; });
+  }
+
+  private async requestMotion(): Promise<boolean> {
     this.blockedReason = ""; // a refusal or a silent sensor last time: this tap asks again
     this.events = 0;
     const perm = DeviceMotionEvent as unknown as MotionPermission;
@@ -105,6 +111,7 @@ export class Gyro {
         return false;
       }
     }
+    if (this.disposed) return false;
     if (!this.on) window.addEventListener("devicemotion", this.onMotion);
     this.on = true;
     this.last = 0;
@@ -138,6 +145,7 @@ export class Gyro {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.disable();
   }
 }

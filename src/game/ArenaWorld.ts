@@ -126,7 +126,7 @@ export class ArenaWorld implements World {
   private readonly canvas: HTMLElement;
   private readonly resumeSound = () => this.sound.resume();
   private readonly key = (e: KeyboardEvent) => {
-    if (e.code === "Tab" && shell.top?.gameplay) { e.preventDefault(); this.scoresHeld = true; return; }
+    if (e.code === "Tab" && shell.top?.gameplay && !this.joinScreen?.visible) { e.preventDefault(); this.scoresHeld = true; return; }
     if (!this.session || !shell.top?.gameplay || this.joinScreen) return; // the join screen uses the arrows (operator)
     if (e.code === "ArrowRight") this.cycle(1);
     if (e.code === "ArrowLeft") this.cycle(-1);
@@ -177,6 +177,11 @@ export class ArenaWorld implements World {
         i18n: shell.i18n, noart: shell.params.has("noart"), join: true,
         onProfile: () => {}, // not seated yet: the profile goes with the claim
         onLeave: () => shell.quitToTitle(),
+        onTutorial: () => {
+          if (this.claiming) return;
+          shell.stopGame();
+          shell.startGame("tutorial");
+        },
       });
     }
     this.showBar();

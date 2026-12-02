@@ -42,6 +42,12 @@ import { buildSurroundings, hazeFor } from "./yeet/surroundings";
 import { aimDir, len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { aimAssist, anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
 import { planShakeMove, ShakeRunner, type LookGoal, type ShakeDir } from "../core/yeet/shake";
+import { QuickTutorial, tutorialLevel, TUTORIAL_PAD } from "../core/yeet/tutorial";
+import { TUTORIAL_BOARDS } from "../core/yeet/tutorialLayout";
+import { padFrame } from "../core/yeet/couch";
+import { tutorialPrompt } from "./yeet/tutorialPrompts";
+import { tutorialTargets } from "./yeet/tutorialTargets";
+import { TutorialBillboard } from "./yeet/tutorialBillboard";
 import { shell } from "../shell/app";
 import { FpsInput, type FpsFrame } from "./fpsInput";
 import { TouchControls, type TouchFrame } from "./touchControls";
@@ -120,6 +126,8 @@ const FLIP_AXIS = { backflip: [1, 0], frontflip: [-1, 0], cartwheel: [0, 1] } as
 const SHAKE_TO_RAD = 0.0025; // shake offset pixels -> camera wobble radians
 const HARD_LANDING = 14; // m/s
 const CHASE = { back: 5, up: 2.2, blend: 0.18 };
+const CAMERA_CLEARANCE_RECOVERY = 0.18; // seconds to recover most of the pullback after clearing a corner
+const TUTORIAL_MOUSE_PITCH_STEP = Math.PI / 12; // 15 degrees per rendered frame for batched mouse input
 /** Gatling Copter flight (playtest 2026-11-29): `rise` m above where you last stood, the camera pulls out `back` m
  *  behind your aim and `up` m above, over `blend` s; you keep steering and aiming with it. */
 const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45, hideBody: 2 }; // third-person camera: metres behind and above, seconds to swing out
@@ -136,7 +144,7 @@ const KICK_KEY = "yeetpowder.launchCamera";
 // announcer's "Look at that air!" (playtest 2026-11-30: at 1.1 s it fired constantly and stepped on "Hero landing")
 /** Seconds of silence between lines said in a row. */
 const ANNOUNCE_GAP = 0.25;
-const CROWD = { oohAir: 1.1, bigAirHeight: 12 };
+const CROWD = { oohAir: 1.1, bigAirHeight: 12, bigAirVoiceMs: 15_000 };
 /** ?showcase camera: in front of you, a little to your right, close and at chest height. */
 const SHOWCASE = { side: Math.PI - 0.6, distance: 1.9, up: 0.1 };
 const AIM_KNOCK = 0.45; // s out of zoom after a shot (the recoil animation), then back in if right click is held // third-person camera: metres behind and above, seconds to swing out
@@ -170,9 +178,10 @@ export class YeetWorld implements World {
   readonly camera: THREE.PerspectiveCamera;
   private readonly cinema: MatchReplay;
   private readonly grenadeGuide: GrenadeGuide;
-  private readonly partySession = takeParty();
-  private readonly autoplay = !this.partySession && shell.params.has("autoplay");
-  private readonly artPreview = !this.partySession && isArtPreview(shell.params.get("art-preview"));
+  private readonly training = shell.tutorialLoading;
+  private readonly partySession = this.training ? null : takeParty();
+  private readonly autoplay = !this.training && !this.partySession && shell.params.has("autoplay");
+  private readonly artPreview = !this.training && !this.partySession && isArtPreview(shell.params.get("art-preview"));
   private readonly editingGrips = this.artPreview && shell.params.has("grip-editor") && !shell.params.has("noart");
   private previewControls: HTMLDivElement | null = null;
   private gripEditor: ReturnType<typeof makeGripEditor> | null = null;
@@ -185,7 +194,7 @@ export class YeetWorld implements World {
     event.preventDefault();
     button.click();
   };
-  private readonly editingFirstPerson = shell.params.get("grip-editor") === "first-person";
+  private readonly editingFirstPerson = !this.training && shell.params.get("grip-editor") === "first-person";
   private gripPreviewTime = 0;
   private gripPreviewWeapon: WeaponId | null = null;
   /** Duel vs bot (menu "Duel vs bot", or ?level=duel&bot=easy|medium|hard): offline, the bot is player 2. */
@@ -198,12 +207,19 @@ export class YeetWorld implements World {
     bot: this.artPreview ? null : shell.params.get("bot"),
     opp: this.artPreview ? "static" : shell.params.get("opp"),
   });
-  private readonly botSkill = this.partySession || this.autoplay ? null : this.match.bot;
-  private readonly levelId = this.partySession?.options.level ?? (this.autoplay ? "sandbox" : this.match.levelId);
+  private readonly botSkill = this.training || this.partySession || this.autoplay ? null : this.match.bot;
+  private readonly levelId = this.training ? "tutorial" : this.partySession?.options.level ?? (this.autoplay ? "sandbox" : this.match.levelId);
   /** Online duel: the connection, prediction and lobby (null in single player and against a bot). */
   private readonly link = this.partySession ? new DuelLink(shell.params, this.partySession)
     : this.levelId === "duel" && !this.botSkill ? new DuelLink(shell.params) : null;
-  private readonly sim = this.link ? this.link.predictor.sim : new YeetSim(TUNING, YeetWorld.levelFor(this.levelId, !!this.botSkill, this.match.stillDummies), this.botSkill ? 2 : 1);
+  private readonly sim = this.link ? this.link.predictor.sim : new YeetSim(TUNING,
+    this.training ? tutorialLevel() : YeetWorld.levelFor(this.levelId, !!this.botSkill, this.match.stillDummies), this.botSkill ? 2 : 1);
+  private readonly tutorial = this.training ? new QuickTutorial(this.sim) : null;
+  private readonly showTutorialTargets = this.training ? tutorialTargets(this.scene) : null;
+  private readonly tutorialSign = this.training ? new TutorialBillboard(this.scene) : null;
+  private readonly tutorialPistolSign = this.training ? new TutorialBillboard(this.scene) : null;
+  private readonly tutorialLaunchSign = this.training ? new TutorialBillboard(this.scene) : null;
+  private padBefore: boolean[] = [];
   /** The bot's brain (src/core/yeet/bot.ts). Its seed only varies matches (?botseed=N replays one). */
   private readonly brain = this.botSkill
     ? new BotBrain(TUNING, 1, this.botSkill, Number(shell.params.get("botseed") ?? Math.floor(Math.random() * 1e6)))
@@ -227,7 +243,8 @@ export class YeetWorld implements World {
   private readonly scenery = new SceneryViews(this.sim.level, this.sim.explosives, this.props);
   private readonly views: DummyView[] = [];
   private readonly body: Operative; // you, seen from outside (tumbles, the launch camera, hero landings)
-  private readonly pickups: PickupViews;
+  private pickups: PickupViews;
+  private pickupCount = 0;
   private readonly balls: THREE.Mesh[] = [];
   private readonly ballGeo = new THREE.SphereGeometry(TUNING.ai.ballRadius, 12, 8);
   private readonly ballMat = new THREE.MeshStandardMaterial({ color: "#ff5722", emissive: "#ff3d00", emissiveIntensity: 0.6 });
@@ -292,6 +309,8 @@ export class YeetWorld implements World {
   private tumbled = false;
   /** 0 = first person .. 1 = the chase camera (tumbling or knocked out). */
   private third = 0;
+  private cameraClearance: number | null = null;
+  private pendingTutorialPitch = 0;
   /** The copter flight camera's blend (0 first person .. 1 pulled out) and the height you last stood at. */
   private flight = 0;
   private groundY = 0;
@@ -320,6 +339,7 @@ export class YeetWorld implements World {
   /** Height the current flight started from, and whether it already earned "Look at that air!". */
   private takeoffY = 0;
   private bigAired = false;
+  private lastBigAirVoiceAt = -Infinity;
   private oohed = false;
   private kickHold: number = KICK.hold;
   private kickSide: number = KICK.side;
@@ -328,6 +348,7 @@ export class YeetWorld implements World {
   /** +1 cartwheel to the right (D), -1 to the left (A). */
   private flipSide = 1;
   private killer = "";
+  private selfKnockout = false;
   private autoplayDone = false;
   /** ?hold=<mark>: the tour stopped at that moment (everything frozen, still drawn). */
   private held = false;
@@ -345,8 +366,10 @@ export class YeetWorld implements World {
     shell.restoreGameFullscreen();
   };
   private readonly onLockChange = () => {
+    this.pendingTutorialPitch = 0;
     // Esc frees the mouse: open the pause menu so the game never runs on without you
-    if (!this.editingGrips && !this.fps.locked && !this.autoplay && !this.cinema.playing && !this.respawn?.visible && shell.top?.gameplay) shell.pauseGame();
+    if (!this.editingGrips && !this.fps.locked && !this.autoplay && !this.cinema.playing && !this.respawn?.visible
+      && !this.showSelfKnockout && shell.top?.gameplay) shell.pauseGame();
   };
 
   constructor(aspect: number) {
@@ -404,16 +427,7 @@ export class YeetWorld implements World {
     }
     if (shell.params.has("mapview")) this.scene.fog = null;
 
-    this.sim.dummies.forEach((_d, i) => {
-      const [color, name] = SUITS[i % SUITS.length];
-      const fig = makeDummy(color);
-      const stars = makeStars();
-      stars.root.position.y = 1.85 - PIVOT;
-      fig.root.add(stars.root);
-      fig.setHp(1);
-      this.scene.add(fig.root);
-      this.views.push({ fig, stars, quat: facing(0), name: `${name} Dummy`, lastWeapon: "pistol" });
-    });
+    this.syncDummyViews();
     if (this.link || this.brain) {
       this.sim.players.forEach((_p, j) => {
         const fig = makeOperative(DUEL_SUITS[j % DUEL_SUITS.length]);
@@ -430,6 +444,7 @@ export class YeetWorld implements World {
     this.body.root.visible = false;
     this.scene.add(this.body.root);
     this.pickups = new PickupViews(this.scene, this.sim.pickups);
+    this.pickupCount = this.sim.pickups.length;
 
     this.fx = new Effects(this.scene);
     const host = document.getElementById("game")!;
@@ -437,15 +452,17 @@ export class YeetWorld implements World {
     this.hud = new YeetHud(host, TUNING.weaponOrder);
     this.respawn = shell.params.has("mapview") ? null : new RespawnScreen(host, {
       i18n: shell.i18n, noart: shell.params.has("noart"),
+      manualRespawn: this.sim.level.manualRespawn,
       onProfile: (p) => this.profileChanged(p),
-      onLeave: () => shell.quitToTitle(),
+      onLeave: () => this.training ? shell.leaveTutorial("solo") : shell.quitToTitle(),
     });
     this.scoreOverlay = this.link ? null : new ScoreOverlay(() => this.sim.players.map((_, i) => `${i === 0 ? localProfile().name : this.playerName(i)} · ${this.sim.kos[i] + (i === 0 ? this.kos : 0)} KOs`));
     this.hud.setVisible(!shell.params.has("mapview"));
     this.fps = new FpsInput(this.canvas, host);
     this.touch = TouchControls.wanted(shell.params) && !this.autoplay && !this.editingGrips
-      ? new TouchControls(host, () => this.sound.resume(), shell.params.has("debug"))
+      ? new TouchControls(host, () => this.sound.resume(), shell.params.has("debug"), this.training)
       : null;
+    if (this.tutorial) this.tutorial.includeShakeDrills = !!this.touch;
     if (this.touch) {
       this.hud.setTouch((i) => (this.slotTap = i));
       const touch = this.touch;
@@ -456,12 +473,16 @@ export class YeetWorld implements World {
     document.addEventListener("pointerlockchange", this.onLockChange);
     // ?weapon=0..3 starts with that gun in hand (stills of each gun at rest)
     const startGun = TUNING.weaponOrder[Number(shell.params.get("weapon"))];
-    if (shell.params.has("weapon") && startGun) {
+    if (!this.training && shell.params.has("weapon") && startGun) {
       if (!this.sim.player.owned.includes(startGun)) this.sim.player.owned.push(startGun);
       this.sim.player.weapon = startGun;
     }
     this.vm.show(this.sim.player.weapon);
     this.placeCamera(0);
+    if (this.tutorial) {
+      this.mountTutorial();
+      this.drawTutorialSigns(0);
+    }
     Log.info("yeet", `level ${this.sim.level.id}${this.autoplay ? " (autoplay tour)" : ""}`);
   }
 
@@ -536,6 +557,7 @@ export class YeetWorld implements World {
 
   dispose(): void {
     this.disposed = true;
+    if (this.tutorial) shell.tutorial = null;
     this.respawn?.dispose();
     this.scoreOverlay?.dispose();
     this.grenadeGuide.dispose();
@@ -615,19 +637,24 @@ export class YeetWorld implements World {
     this.mergeTouch(f);
     const padLook = shell.input.lookStick();
     const usingPad = shell.input.lastDevice.startsWith("pad_");
-    if (!this.autoplay && !this.editingGrips) this.mergePad(f, pl.dead === 0);
+    if (!this.tutorial && !this.autoplay && !this.editingGrips) this.mergePad(f, pl.dead === 0);
+    const pad = this.tutorial ? this.tutorialPad(f, dt) : null;
+    if (this.tutorial && f.reset) {
+      if (this.tutorial.step !== "free-practice") this.resetTutorialDrill();
+      f.reset = false;
+    }
     if (this.equipment && (f.select >= 0 || f.cycle)) this.equipPreview(null);
     if (this.equipment || this.gripEditor) {
       f.firePressed = f.fireHeld = f.aimHeld = f.slash = f.slashHeld = f.reload = false;
     }
     if (this.tf?.shake) this.startShake(this.tf.shake);
-    if (this.debugBoom >= 0 && !this.shakeFired && this.sim.time >= 1) {
+    if (!this.training && this.debugBoom >= 0 && !this.shakeFired && this.sim.time >= 1) {
       this.shakeFired = true;
-      for (const e of this.sim.debugExplode(this.debugBoom)) this.onEvent(e);
+      for (const e of this.sim.detonateProp(this.debugBoom)) this.onEvent(e);
       this.marks.push([this.sim.time + 0.12, "boom"]);
       this.marks.sort((a, b) => a[0] - b[0]);
     }
-    if (this.debugShake && !this.shakeFired && this.sim.time >= 1) {
+    if (!this.training && this.debugShake && !this.shakeFired && this.sim.time >= 1) {
       this.shakeFired = true;
       this.startShake(this.debugShake);
       this.marks.push([this.sim.time + 0.35, "shake"]);
@@ -637,7 +664,7 @@ export class YeetWorld implements World {
     this.shakeRun.update(dt);
     // your own shot ends the lock-on (it was for that one easy shot; the look this frame still has it)
     const endLock = f.firePressed && !this.shakeRun.active && this.shakeRun.locking > 0;
-    if (this.forceAim) f.aimHeld = true;
+    if (!this.training && this.forceAim) f.aimHeld = true;
     this.aimKnock = Math.max(0, this.aimKnock - dt);
     // the Kaboomerax with F held is raised for the grenade slash: no scope zoom then (playtest 2026-11-24)
     const axeHeld = pl.weapon === "axe" && f.slashHeld;
@@ -671,7 +698,11 @@ export class YeetWorld implements World {
     const sens = TUNING.mouseSensitivity * this.zoomFactor();
     let dYaw = -f.dx * sens;
     let dPitch = -f.dy * sens * (shell.settings.input.invert_y ? -1 : 1);
-    if (!this.editingGrips) {
+    if (this.training && !this.touch) dPitch = this.tutorialMousePitch(dPitch);
+    if (pad) {
+      dYaw += pad.dYaw * this.zoomFactor();
+      dPitch += pad.dPitch * this.zoomFactor() * (shell.settings.input.invert_y ? -1 : 1);
+    } else if (!this.editingGrips) {
       const zoom = this.zoomFactor();
       dYaw -= padLook.x * 2.8 * realDt * zoom;
       dPitch -= padLook.y * 2.2 * realDt * zoom;
@@ -699,7 +730,7 @@ export class YeetWorld implements World {
         }
         input = { ...s.input, aiming };
       }
-      if (this.debugHero && !this.heroFired && this.sim.time >= 1) {
+      if (!this.training && this.debugHero && !this.heroFired && this.sim.time >= 1) {
         this.heroFired = true;
         pl.weapon = "reaper";
         this.vm.show("reaper");
@@ -721,6 +752,23 @@ export class YeetWorld implements World {
         this.botAiming = out.input.aiming;
         this.sim.look(out.dYaw, out.dPitch, 1);
         for (const e of this.sim.step([input, out.input])) this.routeBotMatch(e);
+      } else if (this.tutorial) {
+        if (this.tutorial.takeRecoveryDemo()) {
+          const demo: YeetEvent[] = [];
+          this.sim.startTumble(demo, "hit");
+          for (const event of demo) this.onEvent(event);
+        }
+        const before = { onGround: pl.onGround, pitch: pl.pitch, pos: { ...pl.pos } };
+        const events = this.sim.step(input);
+        for (const e of events) this.onEvent(e);
+        const step = this.tutorial.step;
+        for (const e of this.tutorial.observe(events, before) ?? []) this.onEvent(e);
+        if (step !== this.tutorial.step) {
+          if (step === "pistol") this.tutorialPistolSign?.break();
+          else if (step !== "launch") this.tutorialSign?.break();
+          if (step === "dummy" && this.tutorial.ledgeCleared) this.tutorialLaunchSign?.break();
+          if (this.tutorial.step === "done" && shell.top?.gameplay) shell.pauseGame();
+        }
       } else {
         for (const e of this.sim.step(input)) this.onEvent(e);
       }
@@ -729,11 +777,12 @@ export class YeetWorld implements World {
       this.stats.top = Math.max(this.stats.top, pl.pos.y);
     }
     if (!stepped) this.carry = first; // nothing simulated this frame: keep its clicks for the next one
+    if (this.tutorial) this.drawTutorialSigns(dt);
     if (endLock) this.shakeRun.cancelLock();
     this.crowdAirtime(pl, dt);
     this.downVoice(pl);
     // ?tumble: trip a tumble 1 s in and mark it 0.4 s later (stills of the third-person camera)
-    if (this.debugTumble && this.sim.time >= 1 && !this.tumbled) {
+    if (!this.training && this.debugTumble && this.sim.time >= 1 && !this.tumbled) {
       this.tumbled = true;
       const evs: YeetEvent[] = [];
       this.sim.startTumble(evs, shell.params.get("tumble") === "hit" ? "hit" : "self"); // ?tumble=hit: as if thrown
@@ -775,6 +824,11 @@ export class YeetWorld implements World {
     this.others.forEach((op, i) => { const profile = this.link?.profiles[i]; if (profile) op.setOperator(profile.operator); });
     if (pl.swallowed) { this.vm.root.visible = false; this.body.root.visible = false; }
     this.drawBalls();
+    if (this.pickupCount !== this.sim.pickups.length) {
+      this.pickups.dispose();
+      this.pickups = new PickupViews(this.scene, this.sim.pickups);
+      this.pickupCount = this.sim.pickups.length;
+    }
     this.pickups.update(dt, this.sim.pickups);
     this.props.update(dt);
     this.scenery.update(dt);
@@ -792,7 +846,7 @@ export class YeetWorld implements World {
     this.sound.warnLowHealth(realDt, !this.sim.level.infiniteHp && pl.dead === 0 && pl.hp > 0 && pl.hp <= TUNING.player.hp * 0.5);
     this.vm.setReload(pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0);
     this.vm.setTreatment(pl.healing > 0);
-    const hpShown = !this.sim.level.infiniteHp && !!(this.sim.level.dummiesFight || this.link || this.botSkill);
+    const hpShown = !this.sim.level.infiniteHp && !!(this.training || this.sim.level.dummiesFight || this.link || this.botSkill);
     this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, pl.hp >= TUNING.player.hp, hpShown);
     if (this.vm.weapon !== pl.weapon) this.vm.show(pl.weapon);
     if (this.gripEditor && this.editingFirstPerson) this.updateFirstPersonGrip(pl.weapon, dt);
@@ -824,9 +878,12 @@ export class YeetWorld implements World {
       tips: tipsEnabled ? this.gameplayTip(pl) : "",
       owned: TUNING.weaponOrder.map((w) => pl.owned.includes(w)),
       hp: hpShown ? pl.hp / TUNING.player.hp : null,
-      banner: pl.swimT > 0 && pl.dead === 0 ? `SHARK INCOMING! GET OUT: ${Math.max(0, TUNING.shark.approach - pl.swimT).toFixed(1)} s` : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
+      banner: this.showSelfKnockout ? `${shell.i18n.t("hud.knocked_out_by")}\n${this.killer}`
+        : pl.swimT > 0 && pl.dead === 0 ? `SHARK INCOMING! GET OUT: ${Math.max(0, TUNING.shark.approach - pl.swimT).toFixed(1)} s`
+          : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
+      knockoutStamp: this.showSelfKnockout,
       kos: fight ? this.kos : null,
-      level: duel?.party ? `${this.sim.level.name} · ${duel.party.options.mode === "ringout" ? `DAMAGE ${Math.round(pl.damage)}% · ` : ""}You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
+      level: this.training ? "" : duel?.party ? `${this.sim.level.name} · ${duel.party.options.mode === "ringout" ? `DAMAGE ${Math.round(pl.damage)}% · ` : ""}You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
         ? `Duel · room ${duel.code} · You ${this.sim.kos[duel.slot]} – ${this.sim.kos[other]} Player ${other + 1}`
         : vsBot ? `Duel vs ${this.playerName(1)} · You ${this.sim.kos[0]} – ${this.sim.kos[1]}` : this.sim.level.name,
       stamina: pl.stamina / TUNING.sprint.stamina,
@@ -839,6 +896,146 @@ export class YeetWorld implements World {
       magSize: TUNING.weapons[firearmId(pl.weapon)].mag,
       reload: pl.reloading > 0 ? pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
     });
+  }
+
+  private mountTutorial(): void {
+    const guide = this.tutorial!;
+    const resume = (run: () => void) => () => {
+      run();
+      if (guide.step === "done") {
+        if (shell.topId === "pause") shell.rerender();
+        else shell.pauseGame();
+      }
+      else shell.resumeGame();
+    };
+    const tryShake = async () => {
+      if (!this.touch) return;
+      const step = guide.step;
+      const enabled = await this.touch.tryShake();
+      if (this.disposed || guide.step !== step || shell.topId !== "pause") return;
+      if (enabled) shell.resumeGame();
+      else shell.rerender();
+    };
+    const exit = { label: "tutorial.exit", run: () => shell.leaveTutorial("solo") };
+    const retry = { label: "tutorial.retry", run: () => shell.leaveTutorial("retry") };
+    shell.tutorial = {
+      prompt: () => this.tutorialText(),
+      route: () => this.tutorialRoute(),
+      complete: () => guide.step === "done",
+      unlock: () => this.fps.unlock(),
+      actions: () => {
+        if (guide.step === "done") return [
+          { label: "tutorial.free_practice", run: resume(() => {
+            if (!guide.continuePracticing()) return;
+            this.syncDummyViews();
+            this.hud.notice(shell.i18n.t("tutorial.free-practice"));
+          }) },
+          { label: "tutorial.quick", run: () => shell.leaveTutorial("quick") }, retry,
+          { ...exit, label: "tutorial.solo" },
+        ];
+        const shake = this.touch && guide.step.includes("-shake");
+        return [
+          { label: "pause.resume", run: () => shell.resumeGame() },
+          ...(guide.step === "free-practice" ? [{ label: "tutorial.quick", run: () => shell.leaveTutorial("quick") }]
+            : [{ label: "tutorial.reset", run: resume(() => this.resetTutorialDrill()) }]),
+          retry, exit,
+          ...(guide.station ? [{ label: "tutorial.skip_station", run: resume(() => {
+            guide.skipStation();
+          }) }] : []),
+          ...(shake ? [
+            { label: "tutorial.try_shake", run: () => void tryShake() },
+            { label: "tutorial.motion_settings", run: () => this.touch?.openSettings() },
+          ] : []),
+        ];
+      },
+    };
+  }
+
+  private resetTutorialDrill(): void {
+    this.tutorial!.resetDrill();
+    this.carry = this.tf = null;
+    this.slotTap = -1;
+    this.touch?.resetDrillInput();
+    this.fps.clear();
+    this.pendingTutorialPitch = 0;
+    shell.input.clearPresses();
+    this.shakeRun.stop();
+  }
+
+  private tutorialMousePitch(delta: number): number {
+    if (!this.fps.locked || this.third >= 0.5) {
+      this.pendingTutorialPitch = 0;
+      return 0;
+    }
+    // Let reversing the mouse take effect as soon as the next frame is drawn.
+    if (delta * this.pendingTutorialPitch < 0) this.pendingTutorialPitch = 0;
+    const { pitch } = this.sim.player;
+    const limit = TUNING.player.maxPitch;
+    const target = Math.max(-limit, Math.min(limit, pitch + this.pendingTutorialPitch + delta));
+    const wanted = target - pitch;
+    const applied = Math.max(-TUTORIAL_MOUSE_PITCH_STEP, Math.min(TUTORIAL_MOUSE_PITCH_STEP, wanted));
+    this.pendingTutorialPitch = wanted - applied;
+    return applied;
+  }
+
+  private tutorialText(step = this.tutorial!.step): string {
+    const p = this.sim.player;
+    const shakeStatus = step.includes("-shake") ? this.touch?.shakeStatus : undefined;
+    return tutorialPrompt(shell, this.tutorial!, {
+      step, touch: !!this.touch, weapon: p.weapon, latched: !!this.touch?.slashLatched,
+      hooked: p.hook >= 0, shakeStatus: shakeStatus === "ready" ? undefined : shakeStatus, demo: this.sim.helpless,
+    });
+  }
+
+  private tutorialRoute(): string {
+    const guide = this.tutorial!;
+    if (guide.step === "done" || guide.step === "free-practice") return "";
+    if (guide.step === "completion-delay") return this.tutorialText();
+    const { pos, yaw } = this.sim.player;
+    const ledge = ["dummy", "walls", "feet", "recovery", "recovery-demo"].includes(guide.step);
+    const returnToPad = ledge && pos.y < 4;
+    const center = returnToPad ? TUTORIAL_PAD : guide.board.center;
+    if (guide.step === "launch" && Math.hypot(pos.x - center.x, pos.z - center.z) < 6) return "";
+    if (returnToPad && guide.ledgeCleared && Math.hypot(pos.x - center.x, pos.z - center.z) < 6) return this.tutorialText("launch");
+    if (!returnToPad && Math.abs(pos.y - center.y) < 2.8 && Math.hypot(pos.x - center.x, pos.z - center.z) < 5) return "";
+    const angle = Math.atan2(center.x - pos.x, -(center.z - pos.z)) + yaw;
+    const directions = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
+    const index = (Math.round(angle / (Math.PI / 4)) % 8 + 8) % 8;
+    const place = guide.station ?? (returnToPad ? "return_ledge" : guide.step === "launch" ? "launch"
+      : ledge ? "ledge" : guide.step === "health-pickup" ? "health" : "sign");
+    return shell.i18n.t(`tutorial.route_${place}`, { arrow: directions[index] });
+  }
+
+  private drawTutorialSigns(dt: number): void {
+    const guide = this.tutorial!;
+    const step = guide.step;
+    this.showTutorialTargets?.(guide, this.sim.dummies[0]);
+    this.tutorialPistolSign?.update(dt);
+    this.tutorialPistolSign?.show(step === "intro" || step === "pistol" ? TUTORIAL_BOARDS.pistol : null, this.tutorialText("pistol"));
+    const launchUnlocked = !guide.ledgeCleared && this.sim.player.owned.includes("shotgun");
+    this.tutorialLaunchSign?.update(dt);
+    this.tutorialLaunchSign?.show(launchUnlocked ? TUTORIAL_BOARDS.launch : null, launchUnlocked ? this.tutorialText("launch") : "");
+    this.tutorialSign?.update(dt);
+    const show = step !== "pistol" && step !== "launch" && step !== "done" && step !== "free-practice" && step !== "completion-delay";
+    this.tutorialSign?.show(show ? guide.board : null, show ? this.tutorialText() : "");
+  }
+
+  /** The single-seat tutorial uses the same right stick and combat buttons as couch play. */
+  private tutorialPad(f: FpsFrame, dt: number) {
+    const pad = Array.from(navigator.getGamepads?.() ?? []).find((p) => p?.connected) ?? null;
+    const frame = padFrame(pad, this.padBefore, dt);
+    this.padBefore = pad?.buttons.map((b) => b.pressed || b.value > 0.5) ?? [];
+    const p = frame.input;
+    f.firePressed ||= p.firePressed;
+    f.fireHeld ||= p.fireHeld;
+    f.aimHeld ||= p.aiming;
+    f.slash ||= p.slash;
+    f.slashHeld ||= p.slashHeld;
+    f.reload ||= p.reload;
+    f.heal ||= p.heal;
+    f.sprintHeld ||= p.sprint;
+    if (frame.cycle) f.cycle = frame.cycle;
+    return frame;
   }
 
   private addPreviewControls(): void {
@@ -900,7 +1097,7 @@ export class YeetWorld implements World {
   }
 
   private gameplayTip(pl: PlayerState): string {
-    if (pl.dead > 0) return "";
+    if (this.training || pl.dead > 0) return "";
     if (shell.input.lastDevice.startsWith("pad_")) {
       if (pl.hp <= TUNING.player.hp * 0.5 && pl.healthUses > 0) return "D-pad Up to use a health pack";
       if (this.tipTime < 7) return "Left stick to move · Right stick to look";
@@ -981,14 +1178,14 @@ export class YeetWorld implements World {
     if (!this.respawn) return false;
     const pl = this.sim.player;
     const down = !this.autoplay && pl.dead > 0 && pl.dead <= TUNING.player.respawnAuto && pl.sharkT === 0;
-    const locked = down && downFor(pl, TUNING) < TUNING.player.respawnUnlock;
+    const locked = down && !this.sim.level.manualRespawn && downFor(pl, TUNING) < TUNING.player.respawnUnlock;
     // SPAWN just unlocked; with auto-spawn on you come back without pressing, so "ready" would only be noise
     if (this.spawnLocked && down && !locked && !readAuto()) this.announce("respawn_ready");
     this.spawnLocked = locked;
     const wasOpen = this.respawn.visible;
     const me = this.link?.slot ?? 0;
     const party = this.link?.party?.options;
-    const press = this.respawn.update(down ? {
+    const press = this.respawn.update(down && !this.showSelfKnockout ? {
       downFor: downFor(pl, TUNING),
       killer: this.killer,
       killerOperator: this.killerOp,
@@ -1000,6 +1197,11 @@ export class YeetWorld implements World {
     if (this.respawn.visible !== wasOpen) { this.hud.setVisible(!this.respawn.visible); this.link?.cover(this.respawn.visible); } // one screen at a time
     if (this.respawn.visible && !wasOpen) this.fps.unlock(); // the pause handler skips this (respawn.visible)
     return press;
+  }
+
+  private get showSelfKnockout(): boolean {
+    const p = this.sim.player;
+    return this.selfKnockout && p.dead > 0 && downFor(p, TUNING) < 5;
   }
 
   /** Your name or operator changed on the respawn screen: your own body now, everyone else via the room. */
@@ -1260,11 +1462,19 @@ export class YeetWorld implements World {
         this.camera.updateMatrixWorld(true);
         if (!e.tracers.length) break; // a rocket or grenade: no tracers (the projectile is drawn in flight)
         const from = Math.max(this.third, this.flight) > 0.5 ? this.tmpA.set(e.tracers[0].from.x, e.tracers[0].from.y, e.tracers[0].from.z) : this.vm.muzzleWorld(this.tmpA);
+        let hitBoard = false;
         for (const t of e.tracers) {
-          const to = this.tmpB.set(t.to.x, t.to.y, t.to.z);
-          this.fx.tracer(from, to, t.hit);
-          const dist = Math.hypot(t.to.x - t.from.x, t.to.y - t.from.y, t.to.z - t.from.z);
+          const board = this.tutorial?.boardHit(t) ?? null;
+          const end = board ?? t.to;
+          hitBoard ||= board !== null;
+          const to = this.tmpB.set(end.x, end.y, end.z);
+          this.fx.tracer(from, to, t.hit || board !== null);
+          const dist = Math.hypot(end.x - t.from.x, end.y - t.from.y, end.z - t.from.z);
           if (dist < w.range - 0.01) this.fx.puff(to);
+        }
+        if (hitBoard) {
+          this.hud.hitMarker();
+          this.sound.play("thwack");
         }
         break;
       }
@@ -1372,7 +1582,14 @@ export class YeetWorld implements World {
         this.sound.play("ko");
         this.sound.play("crowd_aww"); // the "you got knocked out" line comes from downVoice (every mode)
         break;
+      case "selfDown":
+        if (e.target !== this.sim.localIndex) break;
+        this.selfKnockout = true;
+        this.killer = shell.i18n.t(`hud.ko_${e.cause}`);
+        this.killerOp = undefined;
+        break;
       case "playerRespawn":
+        this.selfKnockout = false;
         this.vm.setHold("none"); // respawning ends any hold move
         this.vm.show(pl.weapon);
         break;
@@ -1549,7 +1766,10 @@ export class YeetWorld implements World {
     const out = Math.max(this.third, kick, flightCam ? this.flight : 0);
     this.vm.root.visible = out < 0.5;
     this.body.root.visible = out > 0.05;
-    if (out === 0) return;
+    if (out === 0) {
+      this.cameraClearance = null;
+      return;
+    }
     const kicking = this.third === 0;
 
     // your body: facing where you face, flipping head over heels at the sim's tumble rate
@@ -1587,7 +1807,7 @@ export class YeetWorld implements World {
       const full = len(dv);
       // only what is drawn stops it: the walls' invisible tops (solid far up, to keep the copter in) pulled the
       // camera into your back high over Industrial Yard (playtest 2026-11-29)
-      const dist = Math.max(0.5, Math.min(full, rayArena(this.drawnArena(), mid, normalize(dv), full) - 0.3));
+      const dist = this.clearCameraDistance(this.drawnArena(), mid, normalize(dv), full, dt);
       if (dist < FLIGHT.hideBody) this.body.root.visible = false; // still squeezed in: never your back filling the view
       const t = this.flight * this.flight * (3 - 2 * this.flight);
       this.camera.position.lerp(this.tmpA.set(mid.x + dv.x * dist / full, mid.y + dv.y * dist / full, mid.z + dv.z * dist / full), t);
@@ -1603,7 +1823,7 @@ export class YeetWorld implements World {
     const want = vec(mid.x + Math.sin(cy) * back, mid.y + up, mid.z + Math.cos(cy) * back);
     const d = vec(want.x - mid.x, want.y - mid.y, want.z - mid.z);
     const full = len(d);
-    const dist = Math.max(0.5, Math.min(full, rayArena(this.sim.arena, mid, normalize(d), full) - 0.3));
+    const dist = this.clearCameraDistance(this.sim.arena, mid, normalize(d), full, dt);
     const k = dist / full;
     const chase = this.tmpA.set(mid.x + d.x * k, mid.y + d.y * k, mid.z + d.z * k);
     const t3 = kicking ? kick : this.third;
@@ -1613,6 +1833,14 @@ export class YeetWorld implements World {
     this.lookM.lookAt(this.camera.position, this.tmpB.set(mid.x, mid.y, mid.z), Y_AXIS);
     this.qA.setFromRotationMatrix(this.lookM);
     this.camera.quaternion.copy(this.qB).slerp(this.qA, blend);
+  }
+
+  private clearCameraDistance(arena: Arena, origin: Vec3, direction: Vec3, reach: number, dt: number): number {
+    const clear = Math.max(0.5, rayArena(arena, origin, direction, reach) - 0.3);
+    const previous = this.cameraClearance ?? clear;
+    // Pull in immediately to avoid looking through a wall. Ease out so a crate edge can't send the camera metres back in one frame.
+    this.cameraClearance = Math.min(clear, clear + (previous - clear) * Math.exp(-dt / CAMERA_CLEARANCE_RECOVERY));
+    return this.cameraClearance;
   }
 
   /** ?pose=...: replaces the live pose with a fixed one (art review stills of moments that are hard to catch). */
@@ -1691,7 +1919,11 @@ export class YeetWorld implements World {
     }
     if (!this.bigAired && pl.pos.y - this.takeoffY >= CROWD.bigAirHeight) {
       this.bigAired = true;
-      this.announce("big_air");
+      const now = performance.now();
+      if (now - this.lastBigAirVoiceAt >= CROWD.bigAirVoiceMs) {
+        this.lastBigAirVoiceAt = now;
+        this.announce("big_air");
+      }
     }
   }
 
@@ -1848,12 +2080,26 @@ export class YeetWorld implements World {
     return 1 - (t - KICK.out - hold) / KICK.back;
   }
 
+  private syncDummyViews(): void {
+    for (let i = this.views.length; i < this.sim.dummies.length; i++) {
+      const [color, name] = SUITS[i % SUITS.length];
+      const fig = makeDummy(color);
+      const stars = makeStars();
+      stars.root.position.y = 1.85 - PIVOT;
+      fig.root.add(stars.root);
+      fig.setHp(1);
+      this.scene.add(fig.root);
+      this.views.push({ fig, stars, quat: facing(0), name: `${name} Dummy`, lastWeapon: "pistol" });
+    }
+  }
+
   private drawDummies(dt: number): void {
     const axis = this.tmpA;
     const q = new THREE.Quaternion();
     const up = new THREE.Quaternion();
     this.sim.dummies.forEach((d, i) => {
       const v = this.views[i];
+      if (this.tutorial) v.fig.setHp(d.hp / TUNING.dummy.hp);
       v.fig.root.position.set(d.pos.x, d.pos.y + PIVOT, d.pos.z);
       const flying = !d.onGround || Math.abs(d.tumble) > 1.5;
       if (flying) {

@@ -73,7 +73,7 @@ export const game = new ThreeHost(
     if (shell.params.has("couch")) return new ArenaWorld(a, { options: roomOptions({ level: "coliseum" }),
       players: Math.max(2, Math.min(4, Number(shell.params.get("couch")) || 2)), keyboard: true });
     return new YeetWorld(a);
-  }, juice: (a) => new JuiceWorld(a) },
+  }, tutorial: (a) => new YeetWorld(a), juice: (a) => new JuiceWorld(a) },
   (err) => shell.crash(err),
 );
 // adaptive resolution while playing; never under Playwright (smoke screenshots compare at fixed sizes)

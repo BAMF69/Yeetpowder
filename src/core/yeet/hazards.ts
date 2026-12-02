@@ -69,6 +69,12 @@ export function wreck(ex: ExplosiveState, arena: Arena, t: Tuning): void {
   ex.wreckT = t.explosive.respawn;
 }
 
+export function restoreExplosive(ex: ExplosiveState, arena: Arena, t: Tuning): void {
+  arena.boxes[ex.box].max.y = ex.top;
+  ex.hp = t.explosive[ex.kind].hp;
+  ex.wreckT = 0;
+}
+
 /**
  * Counts wrecks down; one whose time is up is whole again, unless `occupied(box index)` says someone stands where
  * its full box would be (it waits for them). Returns the explosives that came back this step.
@@ -83,8 +89,7 @@ export function tickWrecks(list: ExplosiveState[], arena: Arena, dt: number, occ
       ex.wreckT = 1; // someone is standing in it: try again in a second
       continue;
     }
-    arena.boxes[ex.box].max.y = ex.top;
-    ex.hp = t.explosive[ex.kind].hp;
+    restoreExplosive(ex, arena, t);
     back.push(ex);
   }
   return back;

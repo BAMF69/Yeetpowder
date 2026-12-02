@@ -3,9 +3,21 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-11-28 (TV couch)
-**Branch / commit:** claude/friendly-davinci-0fe9nl (cloud session); built on main 34e65a1
+**Last updated:** 2026-12-01 (Quick Tutorial)
+**Branch:** codex/quick-tutorial, based on public main 668654c
 **Engine version:** see `docs/ENGINE.md`
+
+## 2026-12-01: Quick Tutorial
+- The opening spectate screen links straight to Tutorial alongside Join. Solo → Tutorial is also available. The first two pink signs are visible at spawn. The Boomstick sign explains the yellow ring and white aim dot, then shatters when the ledge dummy is cleared. The route still guides players back to the pad. Weapons unlock into inventory for manual selection, and the tutorial HUD has a fullscreen chip.
+- The ledge lesson covers bonks, settled feet and knockdown recovery. Stand in the pink ring to experience the get-up. Targets and ammo can be reset in place. A knockout revives the player in place with their loadout. The big-air voice line is capped at once per 15 seconds.
+- Pullback cameras ease out after rounding obstacles. The tutorial regression follows a grenade slash past the crate stack, where clearing the corner used to jump the camera nearly 3 m in one step.
+- The tutorial spreads large vertical mouse batches across frames. Normal pitch adjustments apply immediately, and reversing direction clears pending movement.
+- Sakura teaches lunge, two chained lunges, the last-round finisher, two chained dashes and Ultraslash. Reaper teaches the backflip Reap-slash, Yeetreap and cartwheels. Kaboomerax teaches the rocket jump and grenade slash. Touch runs include shake signs with a button fallback. Menu offers Skip station and Retry this stage.
+- After the gunblades, picking up the health pack detonates the truck and leaves the player at 15 HP. The completion menu waits at least three seconds after healing and ten seconds after the last grenade slash. Self-knockouts show BONK or EXPLOSION for five seconds. Spawn is ready when the tutorial respawn screen opens, and the player stays down until they press it.
+- Continue practicing adds stationary dummies and places remaining weapons as pickups. Walking over a weapon adds it to inventory and equips it. The ending also offers Quick Play, Retry tutorial and Back to Solo.
+- The game-wide crash handler now skips page errors attributed to browser extensions by their source filename or first stack frame. Game errors still produce a crash report. Regression coverage includes the MetaMask trace from LAN playtesting.
+- Verification uses the repo check, test and smoke commands and `node tools/test_tutorial_browser.mjs`. Simulation assertions check that progress never changes position or weapon selection. Chromium covers the opening walk, wheel switching, the marked launch and ledge shots, free-practice collection, Sandbox and the Quick Play handoff.
+- Still to playtest on hardware: physical phone shake, Sakura release timing on touch, controller feel, and how first-time players navigate the full route. Captures in `captures/progress/` show the opening signs and launch instructions.
 
 ## 2026-11-29: real gun sounds (A-0027), branch claude/inspiring-brown-k5lu51
 - SnakeF8's two free gun packs: 19 trimmed OGGs in public/assets/audio/sfx/snake (tools/audio/prepare_snake.py

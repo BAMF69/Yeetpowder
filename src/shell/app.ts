@@ -39,6 +39,7 @@ import { deepCopy } from "../core/jsonUtil";
 import { I18n, PSEUDO_LOCALE, matureWords, type Tables } from "../core/i18n";
 import { Log } from "../core/log";
 import { PlatformService } from "../core/platform";
+import { isExtensionFailure } from "../core/pageFailure";
 import { SaveStore } from "../core/saveStore";
 import { defaultSettings, settingsLoad, settingsText, telemetryAllowed, type Settings } from "../core/settings";
 import { DEFAULT_DATA_PREFIX, MemoryStore, WebStorageStore, dataPrefix, type TextStore } from "../core/textStore";
@@ -132,6 +133,17 @@ export function download(name: string, text: string, type = "application/json"):
 }
 
 export class Shell {
+  private loadingGame: GameKey | null = null;
+  get tutorialLoading(): boolean { return this.loadingGame === "tutorial"; }
+
+  tutorial: {
+    prompt: () => string;
+    route: () => string;
+    actions: () => { label: string; run: () => void }[];
+    unlock: () => void;
+    complete: () => boolean;
+  } | null = null;
+
   readonly params = new URLSearchParams(location.search);
   readonly debugBuild = import.meta.env.DEV || this.params.has("debug");
   /** The smoke scenario to run ("" = none, or refused: see driveRequest in drive.ts). */
@@ -205,8 +217,12 @@ export class Shell {
     this.store = openStore();
     this.log = new GameLog(this.store, `${GAME_NAME} ${GAME_VERSION}`);
     Log.addSink((line) => this.log.append(line));
-    window.addEventListener("error", (e) => this.crash(e.error ?? e.message));
-    window.addEventListener("unhandledrejection", (e) => this.crash(e.reason));
+    window.addEventListener("error", (e) => {
+      if (!isExtensionFailure(e.error, e.filename)) this.crash(e.error ?? e.message);
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      if (!isExtensionFailure(e.reason)) this.crash(e.reason);
+    });
     window.addEventListener("pagehide", () => this.log.flush());
     const drive = driveRequest(location.search, DEFAULT_DATA_PREFIX, import.meta.env.DEV || navigator.webdriver === true);
     this.drive = drive.scenario;
@@ -533,6 +549,7 @@ export class Shell {
   // ---- gameplay --------------------------------------------------------------
   /** Loading screen, then the world with its HUD screen. */
   startGame(key: GameKey): void {
+    this.loadingGame = key;
     if (key === "main") this.recordRun();
     this.telemetry.event("play_start", key);
     this.replace(screens.loading(this, key));
@@ -540,6 +557,7 @@ export class Shell {
 
   /** Called by the loading screen once the world is up. */
   enterGame(key: GameKey): void {
+    this.loadingGame = null;
     this.scene = key;
     this.host?.backdrop(false);
     this.input.clearPresses();
@@ -550,6 +568,7 @@ export class Shell {
     if (!this.scene || !this.host || this.topId === "pause") return;
     this.host.pause(this.scene);
     this.push(screens.pause(this));
+    this.tutorial?.unlock();
     this.platform.flush(); // a checkpoint (PLATFORM.md section 3)
   }
 
@@ -583,6 +602,16 @@ export class Shell {
     this.reset(screens.title(this));
   }
 
+  leaveTutorial(destination: "solo" | "quick" | "retry"): void {
+    this.stopGame();
+    this.reset(screens.menu(this));
+    if (destination === "quick") this.push(screens.iconMenus.quickScreen(this));
+    else {
+      this.push(screens.iconMenus.soloHub(this));
+      if (destination === "retry") this.startGame("tutorial");
+    }
+  }
+
   stopGame(): void {
     try {
       if (this.scene && this.host) this.host.stop(this.scene);
@@ -591,6 +620,7 @@ export class Shell {
       Log.debug("core", `world stop failed (after a crash): ${String(err)}`);
     }
     this.scene = null;
+    this.loadingGame = null;
     this.subtitles.clear();
   }
 

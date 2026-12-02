@@ -146,7 +146,10 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
   const charred = mat("#2a2522", 1, 0);
   const whole = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
   const replacements = new Map<number, THREE.Object3D>();
-  for (const g of views.values()) g.traverse((o) => o instanceof THREE.Mesh && whole.set(o, o.material));
+  const rememberMaterials = (g: THREE.Group) => g.traverse((o) => {
+    if (o instanceof THREE.Mesh) whole.set(o, o.material);
+  });
+  for (const g of views.values()) rememberMaterials(g);
   const showWreck = (g: THREE.Group, b: Box, ex: ExplosiveState, on: boolean) => {
     g.scale.y = on ? Math.max(0.05, (b.max.y - b.min.y) / (ex.top - b.min.y)) : 1;
     g.traverse((o) => {
@@ -299,7 +302,13 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
     update(dt) {
       // explosives: whole or a wreck, as the sim says
       explosives.forEach((ex) => {
-        const g = views.get(ex.box);
+        let g = views.get(ex.box);
+        if (!g && ex.kind === "truck") {
+          const b = level.arena.boxes[ex.box];
+          g = truck({ ...b, max: { ...b.max, y: ex.top } }); // tutorial trucks are placed during play
+          views.set(ex.box, g);
+          rememberMaterials(g);
+        }
         if (!g) return;
         const wrecked = ex.wreckT > 0;
         if ((g.userData.wrecked ?? false) !== wrecked) {

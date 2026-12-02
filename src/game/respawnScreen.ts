@@ -50,6 +50,8 @@ export interface RespawnOptions {
   onLeave: () => void;
   /** Join mode: over a watched match, SPAWN takes a seat (the landing page's drop-in). */
   join?: boolean;
+  onTutorial?: () => void;
+  manualRespawn?: boolean;
 }
 
 /** The auto-spawn setting (this device): the single-player respawn screen, couch seats and TV phones share it. */
@@ -82,7 +84,8 @@ export class RespawnScreen {
   private readonly pic: HTMLElement;
   private readonly opName: HTMLElement;
   private readonly name: HTMLInputElement;
-  private readonly autoBtn: HTMLButtonElement;
+  private readonly autoBtn?: HTMLButtonElement;
+  private readonly tutorialBtn?: HTMLButtonElement;
   private lastScores = "";
 
   constructor(host: HTMLElement, private readonly o: RespawnOptions) {
@@ -121,7 +124,15 @@ export class RespawnScreen {
     this.spawnLabel = div("rs-count", face);
     this.spawnBtn.append(svg, face);
     this.spawnBtn.addEventListener("click", () => { this.pressed = true; });
-    main.append(this.spawnBtn);
+    if (o.onTutorial) {
+      const entry = div("rs-entry", main);
+      this.tutorialBtn = this.iconButton("star", t("mk.tutorial"), "tutorial", o.onTutorial, true);
+      this.tutorialBtn.classList.add("rs-tutorial");
+      this.tutorialBtn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") e.stopPropagation(); // keep the native button activation
+      });
+      entry.append(this.spawnBtn, this.tutorialBtn);
+    } else main.append(this.spawnBtn);
     // right: operator carousel and name
     const right = div("rs-side", main);
     const car = div("rs-car", right);
@@ -145,17 +156,19 @@ export class RespawnScreen {
 
     // bottom row: auto-spawn, control hints, leave
     const bottom = div("rs-bottom", this.root);
-    this.autoBtn = this.iconButton("auto", t("mk.autospawn"), "auto", () => this.setAuto(!this.auto), true);
-    this.autoBtn.classList.add("rs-toggle");
+    if (!o.join && !o.manualRespawn) {
+      this.autoBtn = this.iconButton("auto", t("mk.autospawn"), "auto", () => this.setAuto(!this.auto), true);
+      this.autoBtn.classList.add("rs-toggle");
+      bottom.append(this.autoBtn);
+      this.setAuto(this.auto);
+    }
     const hints = div("rs-hints", bottom);
     for (const [keys, word] of [["Space · A", o.join ? "mk.join" : "mk.spawn"], ["A D · ◀ ▶", "mk.operator"], ["E · Y", "mk.name"]] as const) {
       const h = div("rs-hint", hints); div("rs-keys", h, keys); div("", h, t(word));
     }
     const leave = this.iconButton(o.join ? "back" : "door", t(o.join ? "mk.menu" : "mk.leave"), "leave", () => o.onLeave(), true);
-    bottom.prepend(this.autoBtn); bottom.append(leave);
-    this.setAuto(this.auto);
+    bottom.append(leave);
     if (o.join) {
-      this.autoBtn.style.display = "none"; // nothing counts down while watching
       this.root.classList.add("rs-join");
       this.spawnBtn.setAttribute("aria-label", t("mk.join"));
     }
@@ -174,7 +187,7 @@ export class RespawnScreen {
 
   private setAuto(on: boolean): void {
     this.auto = on; writeAuto(on);
-    this.autoBtn.setAttribute("aria-pressed", String(on));
+    this.autoBtn?.setAttribute("aria-pressed", String(on));
   }
 
   /** The full operator picker over the respawn screen: tap one to wear it, tap outside to close. */
@@ -216,8 +229,12 @@ export class RespawnScreen {
   /** Call every frame with the down state (null while alive). Returns true when SPAWN should be pressed. */
   update(state: DownState | null): boolean {
     if (!state) { if (this.open) this.close(); return false; }
-    if (!this.open) this.show();
-    const v = respawnView(state.downFor, TUNING.player, this.auto);
+    if (!this.open) {
+      if (this.o.manualRespawn) shell.input.clearPresses();
+      this.show();
+    }
+    const v = this.o.manualRespawn ? { locked: false, ring: 1, seconds: 0, spawnNow: false }
+      : respawnView(state.downFor, TUNING.player, this.auto);
     this.killer.textContent = state.killer;
     this.killer.hidden = !state.killer; // a fall or the shark: no name, just "yeeted you"
     if (state.killerOperator !== this.shownKiller) {
@@ -227,7 +244,7 @@ export class RespawnScreen {
     this.spawnBtn.classList.toggle("ready", !v.locked);
     this.spawnBtn.disabled = v.locked;
     this.ring.setAttribute("stroke-dasharray", `${(v.ring * 100).toFixed(1)} 100`);
-    this.spawnLabel.textContent = v.locked ? String(v.seconds) : this.o.i18n.t("mk.auto_in", { n: v.seconds });
+    this.spawnLabel.textContent = this.o.manualRespawn ? "" : v.locked ? String(v.seconds) : this.o.i18n.t("mk.auto_in", { n: v.seconds });
     const rows = JSON.stringify(state.scores);
     if (rows !== this.lastScores) {
       this.lastScores = rows;
@@ -261,6 +278,7 @@ export class RespawnScreen {
     if (this.shownKiller !== undefined) { this.shownKiller = undefined; this.killerPic.replaceChildren(); }
     this.spawnBtn.classList.toggle("ready", !state.busy);
     this.spawnBtn.disabled = state.busy;
+    if (this.tutorialBtn) this.tutorialBtn.disabled = state.busy;
     this.ring.setAttribute("stroke-dasharray", "100 100");
     this.spawnLabel.textContent = state.note;
     const rows = JSON.stringify(state.scores);
@@ -269,7 +287,7 @@ export class RespawnScreen {
       this.scores.replaceChildren(...state.scores.map((r) => { const row = div(r.me ? "rs-row me" : "rs-row"); div("", row, r.name); div("rs-score", row, String(r.score)); return row; }));
     }
     this.goal.textContent = state.goal;
-    if (document.activeElement !== this.name) {
+    if (document.activeElement !== this.name && document.activeElement !== this.tutorialBtn) {
       const input = shell.input;
       if (input.takePress("move_left")) this.stepOperator(-1);
       if (input.takePress("move_right")) this.stepOperator(1);
