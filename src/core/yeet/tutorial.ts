@@ -25,6 +25,7 @@ const LEDGE = TUTORIAL_LEDGE;
 const NEXT: Record<Station, TutorialStep> = { sakura: "reaper-flip", reaper: "axe-rocket", axe: "health-pickup" };
 const HEALING_LESSON_HP = 15;
 const GRENADE_COMPLETION_DELAY = 10;
+const HEAL_COMPLETION_DELAY = 3;
 
 export function tutorialLevel() {
   const level = sandboxLevel();
@@ -240,7 +241,10 @@ export class QuickTutorial {
       return this.sim.detonateProp(this.truckIndex, HEALING_LESSON_HP);
     } else if (this.step === "heal") {
       if (has("playerRespawn")) this.prepareHealingAttempt();
-      if (has("heal")) this.startStep(player.dead === 0 && this.sim.time >= this.completeAfter ? "done" : "completion-delay");
+      if (has("heal")) {
+        this.completeAfter = Math.max(this.completeAfter, this.sim.time + HEAL_COMPLETION_DELAY);
+        this.startStep("completion-delay");
+      }
     } else if (this.step === "completion-delay" && player.dead === 0 && this.sim.time >= this.completeAfter) {
       this.startStep("done");
     }

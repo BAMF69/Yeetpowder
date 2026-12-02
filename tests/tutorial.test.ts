@@ -272,4 +272,21 @@ describe("Quick Tutorial", () => {
     expect(sim.player.pos).toEqual(pos);
     expect(sim.player.hp).toBe(TUNING.player.hp);
   });
+
+  it("waits three seconds after healing even if the grenade drill was skipped", () => {
+    const { sim, guide, tick, wait, place } = run();
+    guide.startStep("axe-grenade");
+    guide.skipStation();
+    place(TUTORIAL_HEALTH_PICKUP);
+    tick();
+    wait(120);
+    tick({ heal: true });
+    while (guide.step === "heal" && sim.player.healing > 0) tick();
+    expect(guide.step).toBe("completion-delay");
+    const healedAt = sim.time;
+    while (sim.time < healedAt + 3 - 2 * TUNING.step) tick();
+    expect(guide.step).toBe("completion-delay");
+    wait(4);
+    expect(guide.step).toBe("done");
+  });
 });
