@@ -32,7 +32,7 @@ import type { ReplayClip } from "../../net/highlight";
 import type { PlayerProfile } from "../../net/profile";
 
 const CSS = `
-.yd { position: fixed; inset: 0; z-index: 8; /* over the touch controls (6) and HUD (7): the lobby needs taps */ display: flex; align-items: center; justify-content: center;
+.yd { position: fixed; inset: var(--play-top, 0px) auto auto var(--play-left, 0px); width: var(--play-width, 100%); height: var(--play-height, 100%); box-sizing: border-box; z-index: 8; /* over the touch controls (6) and HUD (7): the lobby needs taps */ display: flex; align-items: center; justify-content: center;
   pointer-events: none; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; }
 .yd-panel { pointer-events: auto; background: rgba(20, 24, 34, 0.92); border: 3px solid #ffd84a; border-radius: 18px;
   padding: 22px 26px; min-width: 300px; max-width: 90vw; text-align: center; }
@@ -47,8 +47,12 @@ const CSS = `
 .yd-err { color: #ff8a80; min-height: 1.3em; margin-top: 8px; }
 /* waiting for player 2: tucked in the top right (under the kill feed's row) so you can warm up with a clear view */
 .yd.corner { align-items: flex-start; justify-content: flex-end; padding: 56px 14px 0 0; box-sizing: border-box; }
-/* with touch controls the weapon slots fill the top middle: sit below them */
-body.yt-touch .yd.corner { padding-top: 66px; }
+/* Keep room controls below the top-left tools and off the right-hand combat cluster. */
+body.yt-touch .yd.corner {
+  justify-content: flex-start;
+  padding: calc(14px + 76px * var(--ui-scale, 1) + env(safe-area-inset-top, 0px)) 0 0
+    calc(10px + env(safe-area-inset-left, 0px));
+}
 .yd.corner .yd-panel { padding: 10px 14px; min-width: 0; max-width: min(320px, 46vw); text-align: left; }
 .yd.corner h2 { font-size: 16px; margin: 0 0 2px; }
 .yd.corner .yd-code { font-size: 28px; letter-spacing: 5px; margin: 0 0 4px; }
@@ -73,7 +77,13 @@ body.yt-touch .yd.corner { padding-top: 66px; }
 .yd .yd-invitebox { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 92vw; max-height: 94vh; overflow: auto; text-align: center; padding: 14px 22px; }
 body .yd-qr.yd-qrbig, body.yt-touch .yd-qr.yd-qrbig { width: min(48vmin, 240px); height: auto; aspect-ratio: 1; flex: none; }
 body .yd-qr.yd-qrbig svg { width: 100%; height: 100%; display: block; }
-body.yt-touch .yd.corner .yd-panel { max-width: min(340px, 46vw); padding: 6px 10px; }
+body.yt-touch .yd.corner .yd-panel.yd-bare {
+  display: flex !important; flex-direction: column; align-items: flex-start;
+  max-width: min(310px, calc(var(--play-width, 100vw) / 2 - 20px - env(safe-area-inset-left, 0px))) !important;
+  text-align: left; pointer-events: none;
+}
+body.yt-touch .yd.corner .yd-bare .yd-row { flex-direction: row; align-items: center; gap: 4px; }
+body.yt-touch .yd.corner .yd-bare .yd-row button { min-width: 0; min-height: 32px; margin: 0; pointer-events: auto; }
 body.yt-touch .yd.corner h2 { font-size: 13px; }
 body.yt-touch .yd.corner .yd-panel button { font-size: 13px !important; padding: 2px 10px !important; margin: 3px; }
 .yd-qr { width: 132px; height: 132px; margin: 6px 0 2px; border-radius: 4px; overflow: hidden; }

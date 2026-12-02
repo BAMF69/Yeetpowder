@@ -186,6 +186,7 @@ export const TUNING = {
     torque: 6,
     /** While firing, the aim wanders (rad/s of drift on yaw and pitch): hard to aim on purpose. */
     wobble: 1.4,
+    airWobble: 0.45,
     /** Heat gained per second of fire; at heatMax the copter overheats and crashes. */
     heatPerSecond: 1,
     heatMax: 5,

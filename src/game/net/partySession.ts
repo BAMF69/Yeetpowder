@@ -7,6 +7,7 @@ import { Room } from "../../net/room";
 import { quickOptions, type RoomOptions } from "../../net/roomOptions";
 import { TUNING } from "../../core/yeet/tuning";
 import { shell } from "../../shell/app";
+import { trackLocalWeaponKos } from "../weaponKos";
 import { localProfile } from "../playerProfile";
 import { Log } from "../../core/log";
 import type { PlayerProfile } from "../../net/profile";
@@ -86,7 +87,9 @@ class LocalParty implements Transport {
   onMessage: (message: ServerMsg) => void = () => {};
   slot: number;
   constructor(options = quickOptions(), spectate = false) {
-    this.room = new Room("LOCAL", options); this.slot = spectate ? -1 : this.room.join(localProfile());
+    this.room = new Room("LOCAL", options);
+    trackLocalWeaponKos(this.room, shell.store);
+    this.slot = spectate ? -1 : this.room.join(localProfile());
     this.timer = window.setInterval(() => {
       const now = performance.now();
       this.accumulator = Math.min(0.25, this.accumulator + (now - this.last) / 1000); this.last = now;

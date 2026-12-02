@@ -25,6 +25,7 @@ import { OPERATOR_IDS } from "../shell/portrait";
 import { operatorIcon } from "../shell/operatorIcons";
 import { menuType } from "../shell/menuType";
 import { shell } from "../shell/app";
+import { openRoomCodeEntry } from "../shell/iconMenus";
 import { requireFreshClick } from "./freshClick";
 import { cleanCode } from "../net/protocol";
 import { localProfile, saveProfile } from "./playerProfile";
@@ -145,8 +146,17 @@ export class RespawnScreen {
         const form = document.createElement("form");
         form.className = "rs-room-code";
         const input = this.roomCode = document.createElement("input");
-        input.placeholder = t("room.enterCode");
-        input.setAttribute("aria-label", input.placeholder);
+        const label = document.createElement("label");
+        label.htmlFor = input.id = "spectate-room-code";
+        label.textContent = t("room.enterCode");
+        input.dataset.padEntry = "";
+        input.addEventListener("click", (event) => {
+          if (event.detail !== 0 || !shell.input.lastDevice.startsWith("pad_")) return;
+          openRoomCodeEntry(shell, input.value, (code) => {
+            input.value = code;
+            form.requestSubmit();
+          });
+        });
         input.autocomplete = "off";
         input.autocapitalize = "characters";
         input.spellcheck = false;
@@ -164,7 +174,7 @@ export class RespawnScreen {
           event.preventDefault();
           if (input.value.length === 4 && !go.disabled) o.onRoomCode?.(input.value);
         });
-        form.append(input, go);
+        form.append(label, input, go);
         entry.append(form);
       }
     } else main.append(this.spawnBtn);

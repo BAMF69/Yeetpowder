@@ -39,6 +39,7 @@
  "room.botsOn": "Fill with easy and medium bots",
  "room.botsOff": "Wait for human players",
  "room.code": "Room code",
+ "room.eraseCode": "Delete letter",
  "room.enterCode": "Enter room code to join",
  "room.quickHelp": "Eight combatants every match. Easy and medium bots fill empty seats; players replace bots as they join.",
  "room.lobby": "Room lobby",

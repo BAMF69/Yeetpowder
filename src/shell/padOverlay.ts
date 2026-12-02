@@ -22,7 +22,7 @@ export function handlePadOverlay(binding: string, actions: string[], allowRespaw
   const picker = root.querySelector<HTMLElement>('[data-screen="respawn-operators"]');
   const portrait = root.querySelector<HTMLElement>('[data-item="op-all"]');
   const current = document.activeElement;
-  const choices = Array.from((picker ?? root).querySelectorAll<HTMLElement>('button, [role="button"][tabindex]'))
+  const choices = Array.from((picker ?? root).querySelectorAll<HTMLElement>('button, [role="button"][tabindex], input[data-pad-entry]'))
     .filter((button) => visible(button) && !button.matches(":disabled, [aria-disabled=true]"));
   const index = choices.findIndex((choice) => choice === current);
   if (picker && navigation === "ui_cancel") {

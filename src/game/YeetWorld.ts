@@ -40,12 +40,12 @@ import { NO_INPUT, PLAYER_CODE, YeetSim, downFor, type PlayerState, type TaggedE
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import { buildSurroundings, hazeFor } from "./yeet/surroundings";
 import { aimDir, len, normalize, vec, type Vec3 } from "../core/yeet/vec";
-import { aimAssist } from "../core/yeet/aimAssist";
 import { ShakeRunner, type ShakeDir } from "../core/yeet/shake";
 import { QuickTutorial, tutorialLevel, TUTORIAL_PAD } from "../core/yeet/tutorial";
 import { TUTORIAL_BOARDS } from "../core/yeet/tutorialLayout";
 import { COMBAT_PAD_BUTTONS, stickShakeDirection } from "../core/yeet/couch";
-import { combatShake, combatShakeLook, combatSight } from "./combatAssistance";
+import { recordLocalWeaponKo } from "./weaponKos";
+import { combatAimAssist, combatShake, combatShakeLook, combatSight, sakuraComboTurn } from "./combatAssistance";
 import { padButtonName } from "../shell/input";
 import { tutorialPrompt } from "./yeet/tutorialPrompts";
 import { tutorialTargets } from "./yeet/tutorialTargets";
@@ -330,8 +330,9 @@ export class YeetWorld implements World {
   /** Seconds in the air this flight, and whether the crowd has ooh'd at it yet. */
   private airT = 0;
   /** Announcer lines waiting their turn, and when the voice is next free (performance.now ms). */
-  private readonly voiceQueue: string[] = [];
+  private voiceQueue: string[] = [];
   private voiceFreeAt = 0;
+  private matchPointAt = 0;
   private lastMatch: CueMatch | null = null;
   private lastKos = 0;
   /** SPAWN was locked last frame (for "Back in!" the moment it unlocks). */
@@ -391,6 +392,8 @@ export class YeetWorld implements World {
     if (this.link) this.link.onMatchReset = () => {
       this.cinema.stop();
       this.padSprint = false;
+      this.voiceQueue = this.voiceQueue.filter((cue) => cue !== "match_point");
+      this.matchPointAt = 0;
       this.carry = null;
       this.lookYaw = this.lookPitch = 0;
       this.fps.take();
@@ -400,6 +403,7 @@ export class YeetWorld implements World {
     if (this.link) this.link.onReplay = () => {
       const link = this.link;
       if (!link?.match) return;
+      this.voiceQueue = this.voiceQueue.filter((cue) => cue !== "match_point");
       shell.resumeGame(); link.setReplayPlaying(true);
       const done = () => { link.setReplayPlaying(false); this.hud.setVisible(true); this.applyFov(); if (link.replay) this.announce("yotm_outro"); };
       this.lastMatch = link.match;
@@ -714,7 +718,10 @@ export class YeetWorld implements World {
       const turning = padLook.x !== 0 || padLook.y !== 0;
       dYaw -= padLook.x * 2.8 * scale;
       dPitch -= padLook.y * 2.2 * scale;
-      [dYaw, dPitch] = this.assistedLook(dYaw, dPitch, turning || aiming || f.fireHeld, dt, shell.settings.input.pad_aim_assist);
+      const comboFire = first.firePressed && (pl.slashRecover > 0 || pl.stance);
+      const combo = pl.weapon === "sakura" && (comboFire || first.slash || this.shakeRun.active);
+      [dYaw, dPitch] = this.assistedLook(dYaw, dPitch, turning || aiming || f.fireHeld || combo, dt,
+        shell.settings.input.pad_aim_assist, combo, combo && comboFire);
     } else if (this.touch && this.tf) {
       [dYaw, dPitch] = this.touchLook(dYaw, dPitch, f.fireHeld, dt);
     }
@@ -1282,22 +1289,20 @@ export class YeetWorld implements World {
     return this.assistedLook(dYaw, dPitch, firing || moving || dYaw !== 0 || dPitch !== 0, dt, this.touch!.assist);
   }
 
-  private assistedLook(dYaw: number, dPitch: number, active: boolean, dt: number, enabled: boolean): [number, number] {
+  private assistedLook(dYaw: number, dPitch: number, active: boolean, dt: number, enabled: boolean, combo = false, lunge = false): [number, number] {
     if (this.third >= 0.5 || this.sim.helpless) return [dYaw, dPitch];
     // a shake move's look (homing in, the lock-on, the down shake's dip) comes before aim assist
     if (!this.shakeRun.look() && (!enabled || !active)) return [dYaw, dPitch];
     const pl = this.sim.player;
     const eye = this.sim.eye();
     const { targets, visible } = this.enemiesInView();
+    const look = { eye, yaw: pl.yaw, pitch: pl.pitch, dYaw, dPitch, active, dt };
+    const comboTurn = enabled && combo ? sakuraComboTurn(look, targets, visible, lunge) : null;
+    if (comboTurn) return [dYaw + comboTurn.dYaw, dPitch];
     const turn = combatShakeLook(this.shakeRun, pl, eye, targets, visible, dt);
     if (turn) return [dYaw + turn.dYaw, dPitch + turn.dPitch];
     if (!enabled || !active || !targets.length) return [dYaw, dPitch];
-    const out = aimAssist(
-      { eye, yaw: pl.yaw, pitch: pl.pitch, dYaw, dPitch, active, dt },
-      targets,
-      visible,
-      TUNING.touch.assist,
-    );
+    const out = combatAimAssist(look, targets, visible, pl.weapon === "copter" && !pl.onGround);
     return [out.dYaw, out.dPitch];
   }
 
@@ -1835,9 +1840,13 @@ export class YeetWorld implements World {
   private announce(id: string): number {
     const pick = pickVariant(id, (v) => this.sound.has(`vo_${v}`), Math.random()); // "fight" -> fight_a / fight_b
     if (!pick) return 0;
+    const duration = this.sound.duration(`vo_${pick}`);
+    if (id === "knockout" || id === "yeetreap") {
+      this.matchPointAt = Math.max(this.matchPointAt, performance.now() + (duration + .35) * 1000);
+    }
     this.sound.play(`vo_${pick}`);
     shell.subtitles.say(`announcer.${pick}`, { typewriter: false });
-    return this.sound.duration(`vo_${pick}`);
+    return duration;
   }
 
   /** Lines in order, each after the last has finished ("TIME!" then "YOU WIN!"); stepped by announceQueue(). */
@@ -1848,6 +1857,7 @@ export class YeetWorld implements World {
   private announceQueue(): void {
     const now = performance.now();
     if (!this.voiceQueue.length || now < this.voiceFreeAt) return;
+    if (this.voiceQueue[0] === "match_point" && now < this.matchPointAt) return;
     this.voiceFreeAt = now + (this.announce(this.voiceQueue.shift()!) + ANNOUNCE_GAP) * 1000;
   }
 
@@ -1868,6 +1878,8 @@ export class YeetWorld implements World {
     const cues = matchCues(this.lastMatch, next, { me: link.slot, mode: party.mode, scoreLimit: party.scoreLimit,
       startLives: party.lives, minutes: party.minutes, kosBefore: this.lastKos, kosNow: kos });
     this.lastMatch = next; this.lastKos = kos;
+    if (m.phase === "finished") this.voiceQueue = this.voiceQueue.filter((cue) => cue !== "match_point");
+    if (cues.includes("match_point")) this.matchPointAt = Math.max(this.matchPointAt, performance.now() + 350);
     if (cues.length) this.announceSeq(cues);
   }
 
@@ -1948,6 +1960,9 @@ export class YeetWorld implements World {
 
   /** A bot match's events: yours play as always; the bot's and the hits between you go the way a remote player's do. */
   private routeBotMatch(e: TaggedEvent): void {
+    if (e.type === "pvpDown" && e.weapon && e.by >= 0 && e.by !== e.target) {
+      recordLocalWeaponKo(shell.store, e.weapon, e.by === 0);
+    }
     if (this.onWorldEvent(e)) return;
     if (e.type === "pvpHit" || e.type === "pvpDown" || e.p === 1) this.onServerEvent(e);
     else this.onEvent(e);

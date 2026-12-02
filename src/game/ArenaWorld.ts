@@ -20,15 +20,15 @@ import { shell } from "../shell/app";
 import { Log } from "../core/log";
 import { couchViews, splitFov, type CouchFrame } from "../core/yeet/couch";
 import { YeetSim, downFor, NO_INPUT, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
-import { aimAssist } from "../core/yeet/aimAssist";
 import { ShakeRunner } from "../core/yeet/shake";
 import { vec } from "../core/yeet/vec";
-import { combatShake, combatShakeLook, combatSight } from "./combatAssistance";
+import { combatAimAssist, combatShake, combatShakeLook, combatSight, sakuraComboTurn } from "./combatAssistance";
 import { TUNING, firearmId } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { buildSurroundings } from "./yeet/surroundings";
 import { SceneryViews } from "./yeet/scenery";
 import { Room } from "../net/room";
+import { trackLocalWeaponKos } from "./weaponKos";
 import { SNAP_EVERY } from "../net/protocol";
 import { roomLevel, type MatchStatus, type RoomOptions } from "../net/roomOptions";
 import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_MAX_LAG, TV_SEATS } from "../net/tvCouch";
@@ -145,6 +145,7 @@ export class ArenaWorld implements World {
     const options = source.options;
     const kept = !this.session && "tv" in source ? source.keep : undefined;
     this.room = this.session ? null : kept?.room ?? new Room(this.mode === "tv" ? "TV" : "COUCH", options);
+    if (this.room) trackLocalWeaponKos(this.room, shell.store);
     this.count = source instanceof PartySession ? 0 : "tv" in source ? 0 : source.players;
     this.sim = this.room?.sim ?? new YeetSim(TUNING, roomLevel(options), options.capacity);
     this.match = this.room?.match ?? { phase: "waiting", elapsed: 0, remaining: 0, lives: [], winners: [] };
@@ -165,7 +166,7 @@ export class ArenaWorld implements World {
     this.surroundings = buildSurroundings(this.sim.level); this.scene.add(this.surroundings.group);
     this.scenery = new SceneryViews(this.sim.level, this.sim.explosives, this.props); this.scene.add(this.scenery.group);
     this.pickups = new PickupViews(this.scene, this.sim.pickups); this.fx = new Effects(this.scene);
-    this.hudLayer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:5";
+    this.hudLayer.style.cssText = "position:fixed;inset:var(--play-top, 0px) auto auto var(--play-left, 0px);width:var(--play-width, 100%);height:var(--play-height, 100%);pointer-events:none;z-index:5";
     document.body.append(this.hudLayer);
     const viewCount = this.mode === "tv" ? TV_SEATS : this.count;
     for (let v = 0; v < Math.max(1, viewCount); v++) this.views.push(this.makeView(aspect, v < viewCount));
@@ -338,7 +339,9 @@ export class ArenaWorld implements World {
       runner.stop();
       return;
     }
-    const active = frame.dYaw !== 0 || frame.dPitch !== 0 || frame.input.aiming || frame.input.fireHeld;
+    const comboFire = frame.input.firePressed && (p.slashRecover > 0 || p.stance);
+    const combo = p.weapon === "sakura" && (comboFire || frame.input.slash || frame.shake || runner.active);
+    const active = frame.dYaw !== 0 || frame.dPitch !== 0 || frame.input.aiming || frame.input.fireHeld || !!combo;
     const enabled = shell.settings.input.pad_aim_assist;
     if (!frame.shake && !runner.active && !runner.look() && !(enabled && active)) return;
     const eye = vec(p.pos.x, p.pos.y + TUNING.player.eyeHeight, p.pos.z);
@@ -350,16 +353,17 @@ export class ArenaWorld implements World {
       if (move) runner.start(move);
     }
     runner.update(dt);
-    const turn = combatShakeLook(runner, p, eye, targets, visible, dt);
+    const look = { eye, yaw: p.yaw, pitch: p.pitch, dYaw: frame.dYaw, dPitch: frame.dPitch, active, dt };
+    const comboTurn = enabled && combo ? sakuraComboTurn(look, targets, visible, comboFire) : null;
+    const turn = comboTurn ?? combatShakeLook(runner, p, eye, targets, visible, dt);
     if (turn) {
       frame.dYaw += turn.dYaw;
       frame.dPitch += turn.dPitch;
       if (frame.input.firePressed && !runner.active) runner.cancelLock();
     } else if (enabled && active) {
-      const look = aimAssist({ eye, yaw: p.yaw, pitch: p.pitch, dYaw: frame.dYaw, dPitch: frame.dPitch, active, dt },
-        targets, visible, TUNING.touch.assist);
-      frame.dYaw = look.dYaw;
-      frame.dPitch = look.dPitch;
+      const assisted = combatAimAssist(look, targets, visible, p.weapon === "copter" && !p.onGround);
+      frame.dYaw = assisted.dYaw;
+      frame.dPitch = assisted.dPitch;
     }
   }
 
@@ -368,7 +372,7 @@ export class ArenaWorld implements World {
     const room = this.room!, tv = this.tv!;
     tv.tick(); // a phone gone silent frees its seat
     const slots = tvViewSlots(room.present);
-    if (slots.join() !== this.slots.join()) { this.layout(slots); this.resize(window.innerWidth / Math.max(1, window.innerHeight)); this.showBar(); }
+    if (slots.join() !== this.slots.join()) { this.layout(slots); this.resize(this.hudLayer.clientWidth / Math.max(1, this.hudLayer.clientHeight)); this.showBar(); }
     // never put "localhost" in a phone's QR; the same-browser test link must stay on this origin (one channel)
     const { base, warning } = shell.params.has("local-link") ? { base: location.origin + location.pathname, warning: "" } : joinBase(location.href, LAN_HOSTS);
     const waiting = room.match.phase === "waiting" && !room.options.botFill;
@@ -597,7 +601,7 @@ export class ArenaWorld implements World {
     if (document.pointerLockElement) void document.exitPointerLock();
     for (const view of this.views) view.gun.root.visible = false;
     const done = () => {
-      this.overlay.showBar(true); this.hudLayer.style.display = "block"; this.resize(window.innerWidth / window.innerHeight);
+      this.overlay.showBar(true); this.hudLayer.style.display = "block"; this.resize(this.hudLayer.clientWidth / Math.max(1, this.hudLayer.clientHeight));
       if (this.replay) this.voice("yotm_outro");
     };
     const winners = this.match.winners;

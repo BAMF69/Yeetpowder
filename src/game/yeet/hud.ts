@@ -86,7 +86,7 @@ export const HUD_CSS = `
   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   --stencil: "Saira Stencil One", "Black Ops One", Impact, sans-serif; --num: Teko, "Arial Narrow", sans-serif;
   --stamp: "Black Ops One", "Saira Stencil One", Impact, sans-serif;
-  position: fixed; inset: 0; pointer-events: none; color: var(--cream); font-family: var(--num); }
+  position: fixed; inset: var(--play-top, 0px) auto auto var(--play-left, 0px); width: var(--play-width, 100%); height: var(--play-height, 100%); pointer-events: none; color: var(--cream); font-family: var(--num); }
 .yh { z-index: 5; }
 /* the shell's subtitle bar (announcer, sound captions) sits above the bottom plates while playing */
 #subtitles { bottom: calc(6vh + 64px); }
@@ -339,7 +339,7 @@ export const HUD_CSS = `
 
 /* ---- split: one HUD per couch view on a shared screen (ArenaWorld, ADR 0010). Sized to its view, not the window:
    container units replace vw/vh, safe areas are the TV's edge (none), and --split-k scales it for TV distance. ---- */
-.yh.split { position: absolute; overflow: hidden; container-type: size; --sl: 0px; --sr: 0px; --st: 0px; --sb: 0px;
+.yh.split { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; container-type: size; --sl: 0px; --sr: 0px; --st: 0px; --sb: 0px;
   --k: calc(var(--ui-scale, 1) * var(--split-k, .85)); --tk: calc(var(--ui-scale, 1) * var(--text-scale, 1) * var(--split-k, .85)); }
 .yh.split .yh-scope { --r: min(44cqh, 40cqw); }
 .yh.split .yh-notice, .yh.split .yh-tip { max-width: 80cqw; }
@@ -657,7 +657,7 @@ export class YeetHud {
 
   private placeStamps(): void {
     // the sideways step follows the screen width, so wide stamps on a laptop clear each other and fit on a phone
-    const width = this.root.classList.contains("split") ? this.root.clientWidth || window.innerWidth : window.innerWidth;
+    const width = this.root.clientWidth || window.innerWidth;
     const t = { ...HUD_TUNING.stamp, stepX: Math.min(width * HUD_TUNING.stamp.stepVw, HUD_TUNING.stamp.stepMax) };
     this.stamps.forEach((s, age) => {
       const p = stampSlot(age, s.side, t);

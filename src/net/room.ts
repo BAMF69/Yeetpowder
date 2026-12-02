@@ -68,6 +68,7 @@ export class Room {
   private readonly last: NetInput[];
   private readonly queuedSeq: number[];
   private events: TaggedEvent[] = [];
+  onWeaponKo?: (event: Extract<TaggedEvent, { type: "pvpDown" }>) => void;
   private startedAt: number | null = null;
   readonly match: MatchStatus;
   tick = 0;
@@ -260,6 +261,11 @@ export class Room {
       inputs.push(inp);
     }
     const stepEvents = this.sim.step(inputs); this.events.push(...stepEvents);
+    if (this.legacy || this.match.phase === "playing") {
+      for (const event of stepEvents) {
+        if (event.type === "pvpDown" && event.weapon && event.by >= 0 && event.by !== event.target) this.onWeaponKo?.(event);
+      }
+    }
     if (this.legacy) return; // Keep the original unbounded duel flow; configured rooms own match rules.
     if (this.match.phase !== "playing") return;
     this.recorder.record(this.sim.time, this.sim.players, active, stepEvents);

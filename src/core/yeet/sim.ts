@@ -134,7 +134,7 @@ export type YeetEvent =
   | { type: "ultraslash"; hits: number; round: number; last: boolean }
   | { type: "pvpHit"; by: number; target: number; damage: number; at: Vec3 }
   /** A player knocked out another. `how`: the weapon, or "yeetreap", "blast", "bonk", "shark" (the kill feed's verb). */
-  | { type: "pvpDown"; by: number; target: number; how?: string }
+  | { type: "pvpDown"; by: number; target: number; how?: string; weapon?: WeaponId }
   | { type: "heroLanding" }
   | { type: "explode"; index: number; kind: ExplosiveKind; at: Vec3 }
   | { type: "blast"; kind: "rocket" | "grenade"; at: Vec3; radius: number }
@@ -210,6 +210,7 @@ export interface PlayerState {
   axeGrenadeReload: number;
   /** The player who last hurt this one (-1 = none) and when (s): a knockout by water or blast credits them. */
   lastHitBy: number;
+  lastHitWeapon?: WeaponId;
   lastHitAt: number;
   slashCd: number;
   slashRecover: number;
@@ -279,6 +280,7 @@ export interface Projectile {
   vel: Vec3;
   /** Player index who fired it (credited for its knockouts; its own blast hurts them less). */
   owner: number;
+  weapon?: WeaponId;
   age: number;
 }
 
@@ -533,21 +535,21 @@ export class YeetSim {
   }
 
   /** A shot or a blast wears an explosive down; at 0 it blows up. */
-  private damageExplosive(i: number, damage: number, ev: YeetEvent[]): void {
+  private damageExplosive(i: number, damage: number, ev: YeetEvent[], by: number, weapon?: WeaponId): void {
     this.blastEvents = ev;
     const ex = this.explosives[i];
     if (!ex || ex.wreckT > 0 || ex.hp <= 0) return;
     ex.hp -= damage;
-    if (ex.hp <= 0) this.explode(i, ev);
+    if (ex.hp <= 0) this.explode(i, ev, undefined, by, weapon);
   }
 
   /** The blast: everyone in reach is pushed away and up and hurt; other explosives in reach take the hit too. */
-  private explode(i: number, ev: YeetEvent[], localHealthAfter?: number): void {
+  private explode(i: number, ev: YeetEvent[], localHealthAfter?: number, by = this.cur, weapon?: WeaponId): void {
     const ex = this.explosives[i];
     const at = centerOf(ex, this.arena);
     wreck(ex, this.arena, this.t);
     ev.push({ type: "explode", index: i, kind: ex.kind, at });
-    this.blastAt(at, this.t.explosive[ex.kind], this.cur, null, i, localHealthAfter);
+    this.blastAt(at, this.t.explosive[ex.kind], by, null, i, localHealthAfter, weapon);
   }
 
   /**
@@ -556,7 +558,7 @@ export class YeetSim {
    * them (a rocket jump: less damage, more push; null = full, as for a vehicle they shot). `skip`: an explosive
    * that is the blast itself.
    */
-  private blastAt(at: Vec3, spec: BlastSpec, by: number, self: { damage: number; force: number } | null, skip = -1, localHealthAfter?: number): void {
+  private blastAt(at: Vec3, spec: BlastSpec, by: number, self: { damage: number; force: number } | null, skip = -1, localHealthAfter?: number, weapon?: WeaponId): void {
     const ev = this.blastEvents;
     const mid = this.t.player.height * 0.55;
     this.players.forEach((v, j) => {
@@ -578,12 +580,13 @@ export class YeetSim {
       if (!mine) {
         v.lastHitBy = by; // whoever set it off gets the knockout (and a later fall in the water)
         v.lastHitAt = this.time;
+        v.lastHitWeapon = weapon;
       }
       if (v.hp <= 0) {
         this.knockOut(v);
         if (!mine && by >= 0) {
           this.kos[by]++;
-          ev.push({ type: "pvpDown", by, target: j, how: "blast" });
+          ev.push({ type: "pvpDown", by, target: j, how: "blast", weapon });
         } else if (mine) ev.push({ type: "selfDown", target: j, cause: "explosion" });
       }
     });
@@ -595,7 +598,7 @@ export class YeetSim {
     this.explosives.forEach((other, k) => {
       if (k === skip || other.wreckT > 0) return;
       const r = blast(at, centerOf(other, this.arena), spec);
-      if (r.damage > 0) this.damageExplosive(k, r.damage, ev); // a chain reaction
+      if (r.damage > 0) this.damageExplosive(k, r.damage, ev, by, weapon); // a chain reaction
     });
   }
 
@@ -605,7 +608,7 @@ export class YeetSim {
   // ---- projectiles: rockets and grenades ----------------------------------------------
   /** Fires a projectile from `from` along `dir` (unit), owned by the current player. */
   private launch(kind: Projectile["kind"], from: Vec3, dir: Vec3, speed: number, up = 0): void {
-    this.projectiles.push({ kind, pos: copy(from), vel: vec(dir.x * speed, dir.y * speed + up, dir.z * speed), owner: this.cur, age: 0 });
+    this.projectiles.push({ kind, pos: copy(from), vel: vec(dir.x * speed, dir.y * speed + up, dir.z * speed), owner: this.cur, weapon: this.player.weapon, age: 0 });
   }
 
   /** Moves rockets (straight) and grenades (falling, bouncing); a hit, a body or the fuse sets them off. */
@@ -653,7 +656,7 @@ export class YeetSim {
       if (!boom) continue;
       this.projectiles.splice(i, 1);
       ev.push({ type: "blast", kind: p.kind, at: boom, radius: spec.blast.radius, p: p.owner } as YeetEvent);
-      this.blastAt(boom, spec.blast, p.owner, spec.self);
+      this.blastAt(boom, spec.blast, p.owner, spec.self, -1, undefined, p.weapon ?? p.kind);
     }
   }
 
@@ -691,7 +694,7 @@ export class YeetSim {
     const recent = this.time - pl.lastHitAt <= this.t.water.credit;
     const by = pl.lastHitBy >= 0 && pl.lastHitBy !== this.cur && recent ? pl.lastHitBy : -1;
     this.knockOut(pl);
-    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "bonk" }); }
+    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "bonk", weapon: pl.lastHitWeapon }); }
     else ev.push({ type: "selfDown", target: this.cur, cause: "bonk" });
   }
 
@@ -754,7 +757,7 @@ export class YeetSim {
     ev.push({ type: "eaten", who: "player", by, at: copy(pl.pos) });
     this.knockOut(pl); pl.swallowed = true;
     pl.pos.y = w.y - this.t.water.sink; pl.vel = vec();
-    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "shark" }); }
+    if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "shark", weapon: pl.lastHitWeapon }); }
   }
 
   private waterDummy(d: DummyState, i: number, ev: YeetEvent[]): void {
@@ -822,6 +825,7 @@ export class YeetSim {
     let upward = this.t.dummy.lift * Math.min(1, knockback / 4);
     if (this.guarded(v, dir) && bullet) { damage = 0; knockback *= this.t.shield.forceScale; lift *= this.t.shield.forceScale; upward *= this.t.shield.forceScale; }
     v.lastHitBy = this.cur;
+    v.lastHitWeapon = this.players[this.cur].weapon;
     v.lastHitAt = this.time;
     const thrown = this.ringOutScale(v, damage);
     addScaled(v.vel, dir, knockback * thrown);
@@ -836,7 +840,7 @@ export class YeetSim {
     if (v.hp <= 0) {
       this.knockOut(v);
       this.kos[this.cur]++;
-      ev.push({ type: "pvpDown", by: this.cur, target: j, how: this.hitHow ?? this.players[this.cur].weapon });
+      ev.push({ type: "pvpDown", by: this.cur, target: j, how: this.hitHow ?? v.lastHitWeapon, weapon: v.lastHitWeapon });
     }
   }
 
@@ -880,7 +884,7 @@ export class YeetSim {
         const by = pl.sharkBy;
         ev.push({ type: "eaten", who: "player", by, at: copy(pl.pos) });
         this.knockOut(pl); pl.swallowed = true;
-        if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "shark" }); }
+        if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "shark", weapon: pl.lastHitWeapon }); }
       }
       return;
     }
@@ -1124,7 +1128,7 @@ export class YeetSim {
       const tr = input.touch ? t.touch.recoil : null; // a thumb cannot fight it like a mouse hand
       pl.spin -= t.copter.torque * (input.aiming ? b.copterTurn : 1) * (tr ? tr.copterTurn : 1) * dt;
       const n = this.time;
-      const wob = t.copter.wobble * (input.aiming ? b.copterWobble : 1) * (tr ? tr.wobble : 1) * dt;
+      const wob = t.copter.wobble * (input.aiming ? b.copterWobble : 1) * (tr ? tr.wobble : 1) * (pl.onGround ? 1 : t.copter.airWobble) * dt;
       this.look(Math.cos(n * 5.7 + 1) * wob, (Math.sin(n * 7.3) + Math.sin(n * 12.1) * 0.5) * wob, this.cur);
       pl.heat += t.copter.heatPerSecond * dt;
       if (pl.heat >= t.copter.heatMax) {
@@ -1641,7 +1645,7 @@ export class YeetSim {
       // the wall the shot stopped at is an explosive's box: it takes the hit
       if (ex.wreckT > 0) return;
       const b = this.arena.boxes[ex.box];
-      if (Math.abs(rayBox(from, dir, b.min, b.max) - dist) < 0.02) this.damageExplosive(i, w.damage, ev);
+      if (Math.abs(rayBox(from, dir, b.min, b.max) - dist) < 0.02) this.damageExplosive(i, w.damage, ev, this.cur, this.player.weapon);
     });
     return { from, to, hit: target >= 0 };
   }

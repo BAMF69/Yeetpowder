@@ -306,7 +306,9 @@ body.yt-touch .tutorial-menu {
 .mk-go .mk-icon { width:1.5em; height:1.5em; }
 .mk-goword { font-size:calc(1.3em * var(--text-scale)); font-weight:950; letter-spacing:.04em; }
 .mk-lobby { flex: 1; align-items: center; justify-content: safe center; overflow: auto; padding: .75em; }
-.mk-lobby-code input { width: 7em; height: 1.8em; letter-spacing: .22em; }
+.mk-lobby-code { width: min(100%, 16rem); flex: none; }
+.mk-code.mk-lobby-code input { box-sizing:border-box; width:100%; height:auto; padding:.24em .4em;
+  font-size:clamp(1.4rem, 7vw, 2.5rem); line-height:1.2; letter-spacing:.15em; }
 .mk-lobby-qr { display: block; flex: none; width: min(36vh, 65vw, 220px); background: #fff; padding: 6px; }
 .mk-lobby-qr svg { display: block; width: 100%; height: auto; }
 .mk-status { text-align:center; color:var(--mk-mute); font-weight:800; letter-spacing:.06em; white-space:normal; }
@@ -361,6 +363,12 @@ body.yt-touch .tutorial-menu {
   .mk-home > :last-child { grid-column:1 / 3; }
 }
 .mk-bignum { font-size:calc(2.4em * var(--text-scale)); font-weight:950; }
+
+/* Keep the camera and its full-screen gameplay layers on the same visible rectangle. */
+#game {
+  inset: var(--play-top, 0px) auto auto var(--play-left, 0px);
+  width: var(--play-width, 100%); height: var(--play-height, 100%);
+}
 
 /* ---- Respawn screen (game/respawnScreen.ts): over the live game while you are knocked out ---------------- */
 .rs { --mk-ink:#070d1c; --mk-tile:#12203a; --mk-line:#2d4d70; --mk-cyan:#5ce3ef; --mk-yellow:#ffd84a; --mk-pink:#ff56b1; --rs-red:#ff6b5e; z-index:60 !important;
@@ -508,9 +516,16 @@ body.yt-touch .tutorial-menu {
 .rs-gun, .rs-yeeted { color:var(--mk-pink); }
 .rs-scores, .rs-portrait, .rs-btn, .rs-keys, .rs-couch { border-radius:0; background:var(--mk-grain), rgba(21,18,15,.88); border-color:var(--mk-line); }
 .rs-btn:hover, .rs-btn:focus-visible { border-color:var(--mk-pink); }
-.rs-room-code { display:flex; align-items:stretch; gap:.4rem; max-width:min(75vw, 17rem); }
+.rs-room-code { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:.3rem .4rem; width:min(55vw, 13rem); }
+.rs-room-code label { grid-column:1 / -1; font:700 clamp(.72rem, 2vw, .9rem)/1.25 system-ui, sans-serif; text-align:center; }
+.rs-room-code input:focus { outline:2px solid var(--mk-cyan); }
+.mk-code-entry { align-items:center; justify-content:safe center; flex:1; overflow:auto; padding:.65em; }
+.mk-code-preview { font:900 2em/1.2 system-ui,sans-serif; letter-spacing:.25em; }
+.mk-code-keys { display:grid; width:min(92vw, 29rem); grid-template-columns:repeat(7, minmax(0, 1fr)); gap:.3em; }
+.mk-code-keys button { min-width:0; padding:.35em .15em; }
+.mk-code-keys button.focused { outline:2px solid var(--mk-cyan); }
 .rs-room-code input { min-width:0; width:100%; border:1px solid var(--mk-line); background:#15120f; color:#f5e7cd;
-  padding:.45em .6em; font:inherit; text-transform:uppercase; }
+  box-sizing:border-box; padding:.35em .5em; font:800 1rem/1.25 system-ui,sans-serif; letter-spacing:.16em; text-transform:uppercase; }
 .rs-room-code button { flex:none; padding:.25em .5em; }
 .rs-room-code button svg { display:block; width:1.1em; height:1.1em; }
 .rs-entry { display:grid; justify-items:center; gap:clamp(6px, 1.4vh, 16px); }

@@ -54,7 +54,7 @@ try {
   throw new Error(`WebGL renderer could not start: ${String(err)}`);
 }
 renderer.setPixelRatio(quality.pixelRatio);
-renderer.setSize(host.clientWidth, host.clientHeight);
+renderer.setSize(host.clientWidth, host.clientHeight, false);
 renderer.shadowMap.enabled = quality.shadows;
 host.appendChild(renderer.domElement);
 
@@ -78,7 +78,33 @@ export const game = new ThreeHost(
 );
 // adaptive resolution while playing; never under Playwright (smoke screenshots compare at fixed sizes)
 if (!navigator.webdriver) game.scaler = new AdaptiveScale(quality.pixelRatio);
-window.addEventListener("resize", () => game.resize(host.clientWidth, host.clientHeight));
+const viewport = window.visualViewport;
+const touchViewport = matchMedia("(any-pointer: coarse)").matches || shell.params.has("touch")
+  || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+const syncViewport = () => {
+  const css = document.documentElement.style;
+  if (touchViewport && viewport && viewport.width > 0 && viewport.height > 0 && viewport.scale === 1) {
+    css.setProperty("--play-top", `${viewport.offsetTop}px`);
+    css.setProperty("--play-left", `${viewport.offsetLeft}px`);
+    css.setProperty("--play-width", `${viewport.width}px`);
+    css.setProperty("--play-height", `${viewport.height}px`);
+    css.setProperty("--play-vmin", `${Math.min(viewport.width, viewport.height) / 100}px`);
+  }
+  game.resize(host.clientWidth, host.clientHeight);
+};
+let viewportFrame = 0;
+const scheduleViewportSync = () => {
+  if (viewportFrame) return;
+  viewportFrame = requestAnimationFrame(() => { viewportFrame = 0; syncViewport(); });
+};
+window.addEventListener("resize", scheduleViewportSync);
+window.addEventListener("pageshow", scheduleViewportSync);
+document.addEventListener("visibilitychange", scheduleViewportSync);
+document.addEventListener("fullscreenchange", scheduleViewportSync);
+viewport?.addEventListener("resize", scheduleViewportSync);
+viewport?.addEventListener("scroll", scheduleViewportSync);
+new ResizeObserver(scheduleViewportSync).observe(host);
+syncViewport();
 // smoke (an automated browser) loads every Dotwork manifest first: a missing image or broken asset fails the boot
 // the landing page's warm start: load and watch a Quick Play match behind the title (src/game/warmStart.ts)
 // the Blast Zone plates' metal (public/assets/ui/dark_metal.webp, a crop of title_metal, A-0023): set from code as an

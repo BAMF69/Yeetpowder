@@ -69,14 +69,14 @@ export interface TouchFrame {
 }
 
 /** Button size: the original layout's (about 56 px on a 375 px tall phone), capped on tablets. */
-const B = "min(15vmin, 96px)";
+const B = "min(calc(15 * var(--play-vmin, 1vmin)), 96px)";
 /** How far from the right edge the HUD's weapon strip ends, so it clears Jump (hud.ts uses it). */
 export const TOUCH_STRIP_RIGHT = `calc(4vmin + ${B} * 1.9 + 6px)`;
 /** The HUD's touch health chip width (it grows with text size); Heal sits right after it. */
 export const TOUCH_HP_WIDTH = "calc(52px * var(--ui-scale, 1) * var(--text-scale, 1) + 98px * var(--ui-scale, 1))";
 
 const CSS = `
-.yt { position: fixed; inset: 0; z-index: 6; touch-action: none; user-select: none; -webkit-user-select: none;
+.yt { position: fixed; inset: var(--play-top, 0px) auto auto var(--play-left, 0px); width: var(--play-width, 100%); height: var(--play-height, 100%); z-index: 6; touch-action: none; user-select: none; -webkit-user-select: none;
   -webkit-touch-callout: none; font-family: "Saira Stencil One", "Black Ops One", Impact, sans-serif; --b: ${B};
   --k: var(--ui-scale, 1); --cream: #e8dcc4; --pink: #ff2e88;
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
@@ -207,8 +207,9 @@ export class TouchControls {
       this.stickId = e.pointerId;
       this.stickX = e.clientX;
       this.stickY = e.clientY;
-      this.stick.style.left = `${e.clientX}px`;
-      this.stick.style.top = `${e.clientY}px`;
+      const bounds = this.root.getBoundingClientRect();
+      this.stick.style.left = `${e.clientX - bounds.left}px`;
+      this.stick.style.top = `${e.clientY - bounds.top}px`;
       this.stick.style.display = "block";
       this.moveStick(e);
     });

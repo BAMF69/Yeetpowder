@@ -100,7 +100,10 @@ export class ThreeHost implements GameHost {
   }
 
   resize(width: number, height: number): void {
-    this.renderer.setSize(width, height);
+    if (width <= 0 || height <= 0) return;
+    const size = this.renderer.getSize(new THREE.Vector2());
+    if (width === size.x && height === size.y) return;
+    this.renderer.setSize(width, height, false);
     this.backdropWorld.resize(this.aspect);
     this.world?.resize(this.aspect);
   }

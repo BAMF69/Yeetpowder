@@ -1,9 +1,25 @@
-import { anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
+import { aimAssist, anglesTo, pickTarget, turnToward, type AssistIn } from "../core/yeet/aimAssist";
 import { rayArena, type Arena } from "../core/yeet/arena";
 import { planShakeMove, type ShakeDir, type ShakeRunner } from "../core/yeet/shake";
 import { TUNING } from "../core/yeet/tuning";
 import { len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { PIVOT } from "./yeet/figures";
+
+export function combatAimAssist(look: AssistIn, targets: Vec3[], visible: (index: number) => boolean, airborneCopter: boolean) {
+  const tuning = TUNING.touch.assist;
+  return aimAssist(look, targets, visible, airborneCopter
+    ? { ...tuning, cone: .23, friction: .62, pull: 1.55 }
+    : tuning);
+}
+
+/** Keep a controller Sakura combo pointed toward a nearby opponent inside the player's forward view. */
+export function sakuraComboTurn(look: AssistIn, targets: Vec3[], visible: (index: number) => boolean, lunge: boolean) {
+  const index = pickTarget(look.eye, look.yaw + look.dYaw, look.pitch + look.dPitch, targets, visible, .62, 10);
+  if (index < 0) return null;
+  const desired = anglesTo(look.eye, targets[index]);
+  return turnToward(look.yaw + look.dYaw, look.pitch, { yaw: desired.yaw, pitch: look.pitch },
+    lunge ? .38 : 5 * look.dt);
+}
 
 export function combatSight(arena: Arena, eye: Vec3, targets: Vec3[]): (index: number) => boolean {
   return (index) => {

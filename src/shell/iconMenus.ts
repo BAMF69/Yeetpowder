@@ -359,6 +359,50 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
   return s;
 }
 
+/** A controller-accessible alphabet for the same four-letter codes accepted by keyboard. */
+export function openRoomCodeEntry(shell: Shell, initial: string, submit: (code: string) => void): void {
+  const i = shell.i18n;
+  let code = cleanCode(initial);
+  const screen = mkScreen("room-code-entry", (root, menu) => {
+    const head = bar(menu, i, "room.code", () => shell.back());
+    const body = el("div", "mk-group mk-code-entry");
+    const display = el("output");
+    display.className = "mk-code-preview";
+    display.setAttribute("aria-live", "polite");
+    const keyboard = el("div", "mk-code-keys");
+    const refresh = () => {
+      display.textContent = code.padEnd(4, "·");
+      join.el.setAttribute("aria-disabled", String(code.length !== 4));
+      join.el.classList.toggle("mk-off", code.length !== 4);
+    };
+    for (const letter of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+      const key = el("button", "bz-btn");
+      key.type = "button";
+      key.textContent = letter;
+      keyboard.append(menu.add({ id: letter, el: key, accept: () => {
+        if (code.length < 4) code += letter;
+        refresh();
+        if (code.length === 4) menu.focusId("enter-code");
+      } }).el);
+    }
+    const actions = el("div", "row");
+    const erase = goButton(menu, i, "room.eraseCode", "back", () => { code = code.slice(0, -1); refresh(); }, "erase-code");
+    const join = goButton(menu, i, "room.join", "door", () => {
+      if (code.length !== 4) return;
+      shell.back();
+      submit(code);
+    }, "enter-code");
+    actions.append(erase.el, join.el);
+    refresh();
+    body.append(display, keyboard, actions);
+    root.append(head.el, body);
+  }, {
+    enter: () => { screen.menu?.focusId(code.length === 4 ? "enter-code" : "A"); },
+    cancel: () => shell.back(),
+  });
+  shell.push(screen);
+}
+
 // ---- join / watch -----------------------------------------------------------------------------------------
 /**
  * `tv`: join a TV couch game as a controller (ADR 0010) by its code, or by scanning its QR code with the camera
@@ -405,7 +449,11 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
       boxes.append(box);
       return box;
     });
-    const codeItem = m.add({ id: "code", el: boxes, accept: () => inputs[Math.min(code.length, 3)].focus() });
+    const codeItem = m.add({ id: "code", el: boxes, accept: () => {
+      if (shell.input.lastDevice.startsWith("pad_")) {
+        openRoomCodeEntry(shell, code, (entered) => { code = entered; void go(); });
+      } else inputs[Math.min(code.length, 3)].focus();
+    } });
     codeItem.el.classList.add("mk-codeitem");
     const goItem = goButton(m, i, spectate ? "mk.watch" : "mk.join", spectate ? "eye" : "door", () => void go());
     body.append(boxes, goItem.el);
@@ -415,7 +463,7 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
     }
     if (status) body.append(val(status, "mk-status", "room.status"));
     root.append(head.el, body);
-    queueMicrotask(() => { if (!busy && root.isConnected) inputs[Math.min(code.length, 3)].focus(); });
+    queueMicrotask(() => { if (!busy && root.isConnected && !shell.input.lastDevice.startsWith("pad_")) inputs[Math.min(code.length, 3)].focus(); });
   }, {
     cancel: () => shell.back(),
     enter: () => { if (code.length === 4) void go(); },

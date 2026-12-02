@@ -10,6 +10,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 /// <reference types="node" />
+import { appendFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { WebSocketServer, type WebSocket } from "ws";
 import { TUNING } from "../src/core/yeet/tuning";
@@ -21,6 +22,22 @@ import type { PlayerProfile } from "../src/net/profile";
 const STEP_MS = TUNING.step * 1000;
 const MAX_STEPS_PER_TICK = 30; // after a long stall, catch up this much and drop the rest
 const debug = process.env.YEET_DEBUG === "1";
+const balanceLog = process.env.YEET_WEAPON_KO_LOG || "weapon-kos.jsonl";
+let balanceWriteFailed = false;
+
+function trackWeaponKos(room: Room): void {
+  room.onWeaponKo ??= ({ weapon, how, by, target }) => {
+    const row = { at: new Date().toISOString(), weapon, how, mode: room.options.mode, map: room.options.level,
+      attacker: room.present[by] ? "player" : "bot", victim: room.present[target] ? "player" : "bot" };
+    try {
+      appendFileSync(balanceLog, JSON.stringify(row) + "\n", "utf8");
+      balanceWriteFailed = false;
+    } catch (error) {
+      if (!balanceWriteFailed) console.error("[duel] could not write weapon KO log", error);
+      balanceWriteFailed = true;
+    }
+  };
+}
 
 interface Seat {
   room: Room;
@@ -39,6 +56,7 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
 };
 
 function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfile): void {
+  trackWeaponKos(room);
   if (spectate) {
     const watchers = spectators.get(room) ?? new Set<WebSocket>();
     if (watchers.size >= 16) { send(ws, { t: "error", reason: "That room has enough spectators." }); return; }

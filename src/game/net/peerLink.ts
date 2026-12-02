@@ -19,6 +19,8 @@ import { Peer, type DataConnection } from "peerjs";
 import { Log } from "../../core/log";
 import { TUNING } from "../../core/yeet/tuning";
 import { makeCode, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
+import { shell } from "../../shell/app";
+import { trackLocalWeaponKos } from "../weaponKos";
 import { Room } from "../../net/room";
 import type { NetStatus, Transport } from "./transport";
 
@@ -132,6 +134,7 @@ export class PeerHost implements Transport {
     }
     if (msg.t !== "create" || this.room) return; // the host only ever makes its own room
     this.room = new Room(this.code, msg.options);
+    trackLocalWeaponKos(this.room, shell.store);
     this.hostSlot = msg.spectate ? -1 : this.room.join(msg.profile); // spectate: watch your own room until "claim"
     this.onMsg({ t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options });
     this.last = performance.now();

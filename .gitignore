@@ -69,6 +69,7 @@ node_modules/
 playwright-report/
 test-results/
 npm-debug.log*
+/weapon-kos.jsonl
 
 # ---- Yeetpowder concept material: videos and the original zip are too big for Git (kept locally) ----
 docs/concept/*.mp4
