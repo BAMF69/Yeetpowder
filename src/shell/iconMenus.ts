@@ -18,11 +18,13 @@ import { icon, mapScene } from "./icons";
 import { GridMenu, sr, bar, chip, goButton, group, pick, pictureTile, stepper, tile, toggle } from "./menuKit";
 import { el, tl, val } from "./ui";
 import { castToTv, enterParty, launchRoom, type RoomKind } from "./launch";
-import { localParty } from "../game/net/partySession";
+import { localParty, type PartySession } from "../game/net/partySession";
 import { canCast } from "../game/net/tvCast";
 import { scanQr } from "./qrScan";
+import { roomQrSvg } from "../game/net/roomQr";
+import LAN_HOSTS from "virtual:lan-hosts";
 import { roomOptions, type RoomOptions } from "../net/roomOptions";
-import { padLink, tvOptions } from "../net/tvCouch";
+import { joinBase, padLink, tvOptions } from "../net/tvCouch";
 import { settingsScreen } from "./settingsScreen";
 import { TABS } from "./settingsScreen";
 import { creditsScreen, title } from "./screens";
@@ -420,6 +422,96 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false): Screen 
   });
   typingGuard(s.root);
   return s;
+}
+
+/** The invite is a normal online join link, using the same LAN address selection as the couch QR. */
+export function codeLobby(shell: Shell, session: PartySession, play: () => void): Screen {
+  const i = shell.i18n;
+  const { base, warning } = joinBase(location.href, LAN_HOSTS);
+  const invite = new URL(base);
+  invite.search = new URLSearchParams({ online: "1", room: session.code }).toString();
+  const qr = roomQrSvg(invite.href);
+  let handedOff = false, copied = false, starting = false, timer = 0;
+  let host = session.slot === (session.latest?.owner ?? 0);
+  let names: string[] = [];
+  let connectionError = "";
+  const screen = mkScreen("code-lobby", (root, menu) => {
+    const head = bar(menu, i, "room.lobby", () => shell.back());
+    if (host && !connectionError) {
+      const start = goButton(menu, i, "room.startMatch", "bolt", () => {
+        if (starting || session.transport.status !== "open") return;
+        starting = true;
+        screen.render?.();
+        session.transport.send({ t: "start" });
+      }, "start-match");
+      start.el.setAttribute("aria-disabled", String(starting));
+      start.el.classList.toggle("mk-off", starting);
+      head.right.append(start.el);
+    }
+
+    const panel = el("div", "mk-group mk-lobby");
+    const codeRow = el("div", "mk-code mk-lobby-code");
+    const code = document.createElement("input");
+    code.readOnly = true;
+    code.value = session.code;
+    code.setAttribute("aria-label", i.t("room.code"));
+    codeRow.append(code);
+    const copy = goButton(menu, i, copied ? "room.codeCopied" : "room.copyCode", "lock", () => {
+      const select = () => { code.focus(); code.select(); };
+      if (navigator.clipboard) void navigator.clipboard.writeText(session.code).then(() => {
+        copied = true;
+        screen.render?.();
+      }, select);
+      else select();
+    }, "copy-code");
+
+    const inviteLink = document.createElement("a");
+    inviteLink.href = invite.href;
+    inviteLink.target = "_blank";
+    inviteLink.rel = "noopener";
+    inviteLink.className = "mk-lobby-qr";
+    inviteLink.setAttribute("aria-label", i.t("room.scanToJoin"));
+    inviteLink.innerHTML = qr;
+    if (!qr) inviteLink.textContent = i.t("room.scanToJoin");
+
+    const status = val(connectionError || i.t(host ? "room.canStart" : "room.waitHost"), "mk-status");
+    status.setAttribute("role", "status");
+    panel.append(codeRow, inviteLink, tl(i, "room.scanToJoin", "mk-status"), copy.el, status);
+    if (warning) panel.append(val(warning, "mk-status"));
+    if (names.length) panel.append(tl(i, "room.joinedPlayers", "mk-status", { names: names.join(", ") }));
+    root.append(head.el, panel);
+  }, {
+    cancel: () => shell.back(),
+    enter: () => {
+      timer = window.setInterval(() => {
+        if (session.transport.status !== "closed") return;
+        window.clearInterval(timer);
+        connectionError = session.transport.failReason || i.t("room.failed");
+        screen.render?.();
+      }, 250);
+      session.subscribe((message) => {
+        if (message.t !== "snap" || handedOff) return;
+        if (message.match?.launching || message.match?.phase === "playing") {
+          handedOff = true;
+          queueMicrotask(play);
+          return;
+        }
+        const nextHost = message.owner === session.slot;
+        const nextNames = message.present.flatMap((present, slot) => present ? [message.profiles?.[slot]?.name ?? `Player ${slot + 1}`] : []);
+        if (host === nextHost && names.join("\n") === nextNames.join("\n")) return;
+        host = nextHost;
+        names = nextNames;
+        starting = false;
+        screen.render?.();
+      });
+    },
+    leave: () => {
+      window.clearInterval(timer);
+      if (!handedOff) session.close();
+    },
+  });
+  typingGuard(screen.root);
+  return screen;
 }
 
 // ---- PLAY: Quick Play ---------------------------------------------------------------------------------------

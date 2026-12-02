@@ -47,6 +47,21 @@ describe("ShellInput analog", () => {
     expect(inv.stick().y).toBeCloseTo(1, 5);
   });
 
+  it("keeps right-stick aim independent and retains button taps between gameplay frames", () => {
+    const i = input({ invertY: true });
+    i.poll([pad({ axes: [0, 0, 0, -0.6], values: { 7: 0.8 } })]);
+    expect(i.stick()).toEqual({ x: 0, y: 0 });
+    expect(i.lookStick().y).toBeCloseTo(0.5);
+    expect(i.padHeld("r2")).toBe(true);
+    i.poll([pad({})]);
+    expect(i.padHeld("r2")).toBe(false);
+    expect(i.takePadPress("r2")).toBe(true);
+    expect(i.takePadPress("r2")).toBe(false);
+    i.poll([pad({ pressed: [5] })]);
+    i.poll([]);
+    expect(i.takePadPress("r1")).toBe(false);
+  });
+
   it("reads the triggers 0 to 1", () => {
     const i = input();
     i.poll([pad({ values: { 6: 0.525, 7: 1 } })]);

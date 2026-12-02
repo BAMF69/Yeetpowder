@@ -75,6 +75,7 @@ export class Room {
   private recorder = new HighlightRecorder();
   private replaySent = false;
   private waitingForHost: boolean;
+  private soloLivesWaiting = false;
   private readonly readySeats = new Set<number>();
   /** TV couch: the owner pressed START, so the match may begin without every seat filled (begin()). */
   private startAsked = false;
@@ -133,7 +134,7 @@ export class Room {
 
   join(profile?: PlayerProfile): number {
     if (!this.legacy && this.match.phase === "finished") return -1;
-    if (!this.legacy && this.options.mode === "lives" && !this.options.botFill && this.match.phase === "playing") return -1;
+    if (!this.legacy && this.options.mode === "lives" && !this.options.botFill && this.match.phase === "playing" && !this.soloLivesWaiting) return -1;
     const liveSeat = this.present.findIndex((human, s) => !human && (this.options.mode !== "lives" || this.match.lives[s] > 0));
     const slot = liveSeat >= 0 ? liveSeat : this.present.indexOf(false);
     if (slot < 0) return -1;
@@ -144,6 +145,7 @@ export class Room {
     this.last[slot] = { ...NO_INPUT, seq: 0, dYaw: 0, dPitch: 0 };
     this.sim.resetSlot(slot); this.sim.kos[slot] = 0;
     this.rebalance();
+    if (this.soloLivesWaiting && this.active.filter(Boolean).length > 1) this.soloLivesWaiting = false;
     return slot;
   }
 
@@ -180,7 +182,7 @@ export class Room {
   }
 
   start(slot: number): void {
-    if (this.waitingForHost && this.owner === slot && this.present.filter(Boolean).length >= 2) {
+    if (this.waitingForHost && this.present[slot] && this.owner === slot) {
       this.match.launching = true;
     }
   }
@@ -216,8 +218,9 @@ export class Room {
       return;
     }
     if (this.waitingForHost) {
-      if (!this.match.launching || this.readySeats.size < 2 ||
+      if (!this.match.launching || this.readySeats.size === 0 ||
           this.present.some((human, slot) => human && !this.readySeats.has(slot))) return;
+      this.soloLivesWaiting = this.options.mode === "lives" && this.active.filter(Boolean).length === 1;
       this.waitingForHost = false;
       this.readySeats.clear();
       delete this.match.launching;
@@ -262,7 +265,7 @@ export class Room {
     if (this.options.mode === "lives") {
       this.sim.players.forEach((p, s) => { if (alive[s] && p.dead > 0) this.match.lives[s] = Math.max(0, this.match.lives[s] - 1); });
       const remaining = this.active.flatMap((yes, s) => yes ? [s] : []);
-      if (remaining.length <= 1) this.finish(remaining);
+      if (remaining.length === 0 || (remaining.length === 1 && !this.soloLivesWaiting)) this.finish(remaining);
     } else if (this.options.mode === "timed") {
       if (this.match.remaining <= 0) {
         const best = Math.max(...this.sim.kos.filter((_, s) => active[s]));
@@ -313,7 +316,7 @@ export class Room {
     this.match.phase = "waiting"; this.match.elapsed = 0; this.match.remaining = this.options.minutes * 60;
     this.match.winners = []; this.match.lives.fill(this.options.lives); this.startedAt = null; this.events = [];
     delete this.match.nextRoundIn;
-    this.recorder = new HighlightRecorder(); this.replaySent = false; this.startAsked = false;
+    this.recorder = new HighlightRecorder(); this.replaySent = false; this.startAsked = false; this.soloLivesWaiting = false;
     for (let s = 0; s < this.present.length; s++) {
       this.queues[s].length = 0;
       this.last[s] = { ...NO_INPUT, seq: this.acks[s], dYaw: 0, dPitch: 0 };

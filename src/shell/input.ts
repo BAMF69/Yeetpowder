@@ -103,10 +103,11 @@ export class ShellInput {
 
   private readonly down = new Set<string>(); // bindings held now
   private readonly presses = new Map<string, number>(); // action -> presses not yet taken
+  private readonly padPresses = new Set<string>();
   private padPrev = new Map<string, boolean>();
   private captureCb: ((binding: string | null) => void) | null = null;
   private captureTimer = 0;
-  private raw = { x: 0, y: 0, left: 0, right: 0 }; // the pads' analog values as the hardware reports them
+  private raw = { x: 0, y: 0, lookX: 0, lookY: 0, left: 0, right: 0 }; // the pads' analog values as the hardware reports them
 
   constructor(
     private readonly bindings: () => Bindings,
@@ -157,6 +158,18 @@ export class ShellInput {
     return stick(this.raw.x, this.raw.y, this.deadzone(), this.invertY());
   }
 
+  lookStick(): Vec2 {
+    return stick(this.raw.lookX, this.raw.lookY, this.deadzone(), this.invertY());
+  }
+
+  padHeld(button: string): boolean {
+    return this.padPrev.has("pad:" + button);
+  }
+
+  takePadPress(button: string): boolean {
+    return this.padPresses.delete("pad:" + button);
+  }
+
   /** The analog triggers, 0 at rest to 1 fully in (TRIGGER_DEADZONE applied): gas and brake. */
   triggers(): { left: number; right: number } {
     return { left: trigger(this.raw.left), right: trigger(this.raw.right) };
@@ -177,6 +190,7 @@ export class ShellInput {
   /** Forget queued gameplay presses (on scene start, after a menu closes). */
   clearPresses(): void {
     this.presses.clear();
+    this.padPresses.clear();
   }
 
   /** The next press of any key or button goes to cb instead of the game; Escape or a timeout cancel (null). */
@@ -220,12 +234,13 @@ export class ShellInput {
    * passed ones): any pad binding still held is released and the stick and triggers rest. */
   poll(pads?: ArrayLike<Gamepad | null>): void {
     const now = new Map<string, boolean>();
-    const raw = { x: 0, y: 0, left: 0, right: 0 };
+    const raw = { x: 0, y: 0, lookX: 0, lookY: 0, left: 0, right: 0 };
     const list = this.scripted ? [] : Array.from(pads ?? connectedPads());
     for (const pad of list) {
       if (!pad || !pad.connected) continue;
-      const [x = 0, y = 0] = pad.axes;
+      const [x = 0, y = 0, lookX = 0, lookY = 0] = pad.axes;
       if (Math.hypot(x, y) > Math.hypot(raw.x, raw.y)) Object.assign(raw, { x, y });
+      if (Math.hypot(lookX, lookY) > Math.hypot(raw.lookX, raw.lookY)) Object.assign(raw, { lookX, lookY });
       raw.left = Math.max(raw.left, pad.buttons[PAD_TRIGGER_BUTTONS.left]?.value ?? 0);
       raw.right = Math.max(raw.right, pad.buttons[PAD_TRIGGER_BUTTONS.right]?.value ?? 0);
       pad.buttons.forEach((btn, i) => {
@@ -240,7 +255,12 @@ export class ShellInput {
       });
       if ([...now.keys()].some((k) => !this.padPrev.get(k))) this.lastDevice = padDevice(pad.id);
     }
-    for (const b of now.keys()) if (!this.padPrev.get(b)) this.press(b);
+    if (list.every((pad) => !pad?.connected)) this.padPresses.clear();
+    for (const b of now.keys()) {
+      if (this.padPrev.has(b)) continue;
+      if (!this.captureCb && b.startsWith("pad:")) this.padPresses.add(b);
+      this.press(b);
+    }
     for (const b of this.padPrev.keys()) if (!now.has(b)) this.release(b);
     this.padPrev = now;
     this.raw = raw;

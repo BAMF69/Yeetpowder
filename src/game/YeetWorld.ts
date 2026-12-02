@@ -613,6 +613,9 @@ export class YeetWorld implements World {
     this.touch?.holdMove(pl.stance || pl.hook >= 0);
     this.touch?.setZoneFires(pl.weapon === "copter"); // Gatling: hold anywhere on the right to fire, drag to aim
     this.mergeTouch(f);
+    const padLook = shell.input.lookStick();
+    const usingPad = shell.input.lastDevice.startsWith("pad_");
+    if (!this.autoplay && !this.editingGrips) this.mergePad(f, pl.dead === 0);
     if (this.equipment && (f.select >= 0 || f.cycle)) this.equipPreview(null);
     if (this.equipment || this.gripEditor) {
       f.firePressed = f.fireHeld = f.aimHeld = f.slash = f.slashHeld = f.reload = false;
@@ -659,7 +662,7 @@ export class YeetWorld implements World {
     if (this.carry) {
       const c = this.carry;
       first = { ...first, firePressed: first.firePressed || c.firePressed, jump: first.jump || c.jump,
-        reset: first.reset || c.reset, reload: first.reload || c.reload, heal: first.heal || c.heal, slash: first.slash || c.slash, slashHeld: first.slashHeld,
+        spawn: first.spawn || c.spawn, reset: first.reset || c.reset, reload: first.reload || c.reload, heal: first.heal || c.heal, slash: first.slash || c.slash, slashHeld: first.slashHeld,
         select: first.select >= 0 ? first.select : c.select };
       this.carry = null;
     }
@@ -668,6 +671,11 @@ export class YeetWorld implements World {
     const sens = TUNING.mouseSensitivity * this.zoomFactor();
     let dYaw = -f.dx * sens;
     let dPitch = -f.dy * sens * (shell.settings.input.invert_y ? -1 : 1);
+    if (!this.editingGrips) {
+      const zoom = this.zoomFactor();
+      dYaw -= padLook.x * 2.8 * realDt * zoom;
+      dPitch -= padLook.y * 2.2 * realDt * zoom;
+    }
     if (this.touch && this.tf) [dYaw, dPitch] = this.touchLook(dYaw, dPitch, f.fireHeld, dt);
     if (this.link) {
       // online, looking travels with the input so the server turns you exactly as your screen did
@@ -796,7 +804,7 @@ export class YeetWorld implements World {
     const other = duel ? (duel.slot === 0 ? 1 : 0) : 0;
     const vsBot = this.botSkill;
     const tipsEnabled = shell.settings.access.gameplay_tips && !this.autoplay && !this.artPreview;
-    if (tipsEnabled && (this.fps.locked || this.touch)) this.tipTime += realDt;
+    if (tipsEnabled && (this.fps.locked || this.touch || usingPad)) this.tipTime += realDt;
     if (this.hudDemo) { this.hudDemoT -= dt; if (this.hudDemoT <= 0) { this.hudDemoT = 2; this.hud.demo(); } }
     this.hud.update(dt, {
       weapon: this.equipment ? -1 : TUNING.weaponOrder.indexOf(pl.weapon),
@@ -805,7 +813,7 @@ export class YeetWorld implements World {
       showHeat: pl.weapon === "copter" || pl.heat > 0,
       speed,
       stunned: pl.stun > 0 && this.third < 0.5,
-      locked: this.editingGrips || this.fps.locked || this.touch !== null,
+      locked: this.editingGrips || this.fps.locked || this.touch !== null || usingPad,
       autoplay: this.autoplay,
       rush: this.third > 0.5 ? 0 : Math.max(0, (speed - 10) / 14),
       reduceMotion: shell.settings.access.reduce_motion,
@@ -893,6 +901,13 @@ export class YeetWorld implements World {
 
   private gameplayTip(pl: PlayerState): string {
     if (pl.dead > 0) return "";
+    if (shell.input.lastDevice.startsWith("pad_")) {
+      if (pl.hp <= TUNING.player.hp * 0.5 && pl.healthUses > 0) return "D-pad Up to use a health pack";
+      if (this.tipTime < 7) return "Left stick to move · Right stick to look";
+      if (this.tipTime < 14) return "Left trigger to aim · Right trigger to fire";
+      if (this.tipTime < 21) return "Bumpers switch weapons · West button reloads";
+      return "";
+    }
     if (pl.hp <= TUNING.player.hp * 0.5 && pl.healthUses > 0) {
       return this.touch ? "Tap Heal to use a health pack" : "Press V to use a health pack";
     }
@@ -991,6 +1006,29 @@ export class YeetWorld implements World {
   private profileChanged(p: PlayerProfile): void {
     this.body.setOperator(p.operator);
     this.link?.sendProfile(p);
+  }
+
+  private mergePad(f: FpsFrame, alive: boolean): void {
+    const pad = shell.input;
+    const fire = pad.takePadPress("r2");
+    const aim = pad.takePadPress("l2");
+    const reload = pad.takePadPress("west");
+    const slash = pad.takePadPress("north");
+    const heal = pad.takePadPress("dpad_up");
+    const previous = pad.takePadPress("l1");
+    const next = pad.takePadPress("r1");
+    if (!alive) return;
+    if (fire || reload || slash || heal || previous || next || aim) this.sound.resume();
+    f.firePressed ||= fire;
+    f.fireHeld ||= pad.padHeld("r2");
+    f.aimHeld ||= pad.padHeld("l2");
+    f.reload ||= reload;
+    f.slash ||= slash;
+    f.slashHeld ||= pad.padHeld("north");
+    f.heal ||= heal;
+    f.sprintHeld ||= pad.padHeld("l3");
+    if (!f.cycle) f.cycle = Number(next && !pad.actionsFor("pad:r1").includes("jump"))
+      - Number(previous && !pad.actionsFor("pad:l1").includes("jump"));
   }
 
   private frameInput(f: FpsFrame, aiming: boolean): YeetInput {

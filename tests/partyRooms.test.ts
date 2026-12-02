@@ -76,10 +76,26 @@ describe("eight-combatant matchmaking", () => {
 });
 
 describe("Code lobbies", () => {
+  it("lets the host launch alone and keeps a solo elimination match open for a challenger", () => {
+    const room = new Room("CODE", { level: "duel", capacity: 2, mode: "lives", botFill: false, waitForHost: true });
+    const host = room.join();
+    room.start(host);
+    room.step();
+    expect(room.match).toMatchObject({ phase: "waiting", launching: true });
+    room.ready(host);
+    room.step();
+    expect(room.match.phase).toBe("playing");
+    expect(room.join()).toBe(1);
+    room.step();
+    expect(room.match.phase).toBe("playing");
+    room.leave(1);
+    room.step();
+    expect(room.match.winners).toEqual([host]);
+  });
+
   it("publishes the roster before play and starts the clock only after the host and guest load", () => {
     const room = new Room("CODE", { level: "duel", capacity: 2, botFill: true, waitForHost: true });
     const host = room.join();
-    room.start(host);
     room.step();
     expect(room.snapshot().match).toMatchObject({ phase: "waiting", elapsed: 0 });
     expect(room.sim.time).toBe(0);
@@ -98,8 +114,6 @@ describe("Code lobbies", () => {
     expect(room.sim.time).toBe(0);
     room.ready(guest);
     room.leave(guest);
-    room.step();
-    expect(room.snapshot().match?.phase).toBe("waiting");
     expect(room.join()).toBe(guest);
     room.step();
     expect(room.snapshot().match?.phase).toBe("waiting");

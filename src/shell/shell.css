@@ -292,6 +292,10 @@
   background:linear-gradient(115deg, var(--mk-pink), var(--mk-yellow)); color:#160c1c; cursor:pointer; }
 .mk-go .mk-icon { width:1.5em; height:1.5em; }
 .mk-goword { font-size:calc(1.3em * var(--text-scale)); font-weight:950; letter-spacing:.04em; }
+.mk-lobby { flex: 1; align-items: center; justify-content: safe center; overflow: auto; padding: .75em; }
+.mk-lobby-code input { width: 7em; height: 1.8em; letter-spacing: .22em; }
+.mk-lobby-qr { display: block; flex: none; width: min(36vh, 65vw, 220px); background: #fff; padding: 6px; }
+.mk-lobby-qr svg { display: block; width: 100%; height: auto; }
 .mk-status { text-align:center; color:var(--mk-mute); font-weight:800; letter-spacing:.06em; white-space:normal; }
 .mk-code { display:flex; gap:.7em; justify-content:center; }
 .mk-code input { width:2.2em; height:2.7em; text-align:center; font:950 calc(2em * var(--text-scale)) system-ui, sans-serif; background:var(--mk-tile); color:var(--mk-yellow);

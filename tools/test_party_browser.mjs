@@ -66,8 +66,13 @@ try {
   const lobbyCode = await roomCode.inputValue();
   assert.match(lobbyCode, /^[A-Z]{4}$/);
   const startMatch = form.getByRole('button', { name: 'Start match', exact: true });
-  assert(await startMatch.isDisabled());
-  const tablet = await page(`online=1&room=${lobbyCode}`, true);
+  assert(await startMatch.isEnabled());
+  const qr = form.getByRole('link', { name: 'Scan to join' });
+  await qr.locator('svg').waitFor();
+  const invite = new URL(await qr.getAttribute('href'));
+  assert.equal(invite.searchParams.get('room'), lobbyCode);
+  assert.equal(invite.searchParams.get('online'), '1');
+  const tablet = await page(invite.search.slice(1), true);
   await tablet.getByText(/Waiting for the host to start/).waitFor();
   assert.equal(await tablet.locator('[data-screen="play"]').count(), 0);
   assert.equal(await form.locator('[data-screen="play"]').count(), 0);
