@@ -105,7 +105,7 @@ describe("Quick Tutorial", () => {
     expect(sim.player.owned).toEqual(["pistol", "shotgun", "sakura"]);
   });
 
-  it("uses separate combo, lunge, chained dash and Ultraslash results", () => {
+  it("teaches lunge, combo, last-round finisher, chained dash and Ultraslash in order", () => {
     const { sim, guide, tick, wait, place, equip } = run();
     guide.startStep("sakura-lunge");
     expect(sim.player.weapon).toBe("pistol");
@@ -128,8 +128,13 @@ describe("Quick Tutorial", () => {
     wait(16);
     tick({ slash: true });
     tick({ firePressed: true });
+    expect(guide.step).toBe("sakura-finisher");
+    wait(120);
+    expect(sim.player.mag.sakura).toBe(1);
+    place({ x: 7.2, y: 0, z: 14 }, -Math.PI / 2);
+    tick({ firePressed: true });
     expect(guide.step).toBe("sakura-dash");
-    wait(100);
+    wait(330);
     place({ x: -9, y: 0, z: 13 }, -Math.PI / 2);
     tick({ slash: true, slashHeld: true });
     wait(27, { slashHeld: true });
@@ -140,11 +145,6 @@ describe("Quick Tutorial", () => {
     tick({ slashHeld: true, firePressed: true });
     expect(guide.step).toBe("sakura-ultra");
     tick();
-    expect(guide.step).toBe("sakura-finisher");
-    wait(330);
-    expect(sim.player.mag.sakura).toBe(1);
-    place({ x: 7.2, y: 0, z: 14 }, -Math.PI / 2);
-    tick({ firePressed: true });
     expect(guide.step).toBe("reaper-flip");
     expect(sim.player.weapon).toBe("sakura");
   });
@@ -250,5 +250,26 @@ describe("Quick Tutorial", () => {
     expect(guide.step).toBe("heal");
     expect(sim.player.hp).toBe(15);
     expect(sim.player.healthUses).toBeGreaterThan(0);
+  });
+
+  it("allows manual tutorial respawn right away and stays down past the normal timeout", () => {
+    const { sim, tick, wait, place } = run();
+    function bonk() {
+      place({ x: 19.5, y: 0, z: 10 });
+      sim.player.hp = 1;
+      sim.player.vel.x = 40;
+      wait(4);
+      expect(sim.player.dead).toBeGreaterThan(0);
+    }
+    bonk();
+    expect(tick({ spawn: true })).toContainEqual(expect.objectContaining({ type: "playerRespawn" }));
+    bonk();
+    wait(Math.ceil(TUNING.player.respawnAuto / TUNING.step) + 120);
+    expect(sim.player.dead).toBeGreaterThan(0);
+    expect(sim.player.hp).toBe(0);
+    const pos = { ...sim.player.pos };
+    expect(tick({ spawn: true })).toContainEqual(expect.objectContaining({ type: "playerRespawn" }));
+    expect(sim.player.pos).toEqual(pos);
+    expect(sim.player.hp).toBe(TUNING.player.hp);
   });
 });

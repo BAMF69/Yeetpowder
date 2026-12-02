@@ -890,8 +890,9 @@ export class YeetSim {
       return;
     }
     if (pl.dead > 0) {
-      pl.dead -= dt;
-      if (pl.dead <= 0 || (input.spawn && canSpawn(pl, t))) {
+      const manual = this.level.manualRespawn;
+      pl.dead = manual ? Math.max(dt, pl.dead - dt) : pl.dead - dt;
+      if (pl.dead <= 0 || (input.spawn && (manual || canSpawn(pl, t)))) {
         this.respawnPlayer(true);
         ev.push({ type: "playerRespawn" });
         return;

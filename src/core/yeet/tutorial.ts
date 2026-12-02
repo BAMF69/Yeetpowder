@@ -30,7 +30,7 @@ export function tutorialLevel() {
   const level = sandboxLevel();
   return {
     ...level, name: "Quick Tutorial", spawn: { ...TUTORIAL_SPAWN }, spawnYaw: 0,
-    reviveInPlace: true,
+    reviveInPlace: true, manualRespawn: true,
     startWeapons: ["pistol"] as WeaponId[], arena: { ...level.arena, dummySpawns: [TUTORIAL_DUMMY] },
   };
 }
@@ -203,20 +203,21 @@ export class QuickTutorial {
     } else if (this.step === "recovery-demo" && this.demoStarted && has("recover")) this.startStep("sakura-lunge");
     else if (this.step === "sakura-lunge" && has("lunge")) this.startStep("sakura-combo");
     else if (this.step === "sakura-combo" && has("lunge")) {
-      if (this.sim.time - this.lastLunge <= TUNING.sakura.comboWindow) this.startStep("sakura-dash");
+      if (this.sim.time - this.lastLunge <= TUNING.sakura.comboWindow) this.startStep("sakura-finisher");
       else this.lastLunge = this.sim.time;
     }
-    else if (this.step === "sakura-dash") {
-      if (!player.stance) this.dashes = 0;
-      else if (has("dash") && ++this.dashes >= 2) this.startStep("sakura-ultra");
-    } else if (this.step === "sakura-ultra" && has("ultraslash")) this.startStep("sakura-finisher");
     else if (this.step === "sakura-finisher") {
       if (!this.finisherLoaded && player.ultraLeft === 0 && player.reloading === 0) {
         player.mag.sakura = 1;
         this.finisherLoaded = true;
       }
-      if (has("finisher")) this.startStep(this.includeShakeDrills ? "sakura-shake-lunge" : "reaper-flip");
+      if (has("finisher")) this.startStep("sakura-dash");
       else if (shot?.weapon === "sakura") this.finisherLoaded = false;
+    } else if (this.step === "sakura-dash") {
+      if (!player.stance) this.dashes = 0;
+      else if (has("dash") && ++this.dashes >= 2) this.startStep("sakura-ultra");
+    } else if (this.step === "sakura-ultra" && has("ultraslash")) {
+      this.startStep(this.includeShakeDrills ? "sakura-shake-lunge" : "reaper-flip");
     } else if (this.step === "sakura-shake-lunge" && has("lunge")) this.startStep("sakura-shake-ultra");
     else if (this.step === "sakura-shake-ultra" && has("ultraslash")) this.startStep("reaper-flip");
     else if (this.step === "reaper-flip") {

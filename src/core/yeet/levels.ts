@@ -50,6 +50,8 @@ export interface Level {
   startWeapons: WeaponId[];
   /** Training revives at the current position with the player's current loadout. */
   reviveInPlace?: boolean;
+  /** The player can respawn immediately on request and stays down until they do. */
+  manualRespawn?: boolean;
   pickups: Pickup[];
   dummiesFight: boolean;
   /** Seconds a knocked-out dummy stays down. */

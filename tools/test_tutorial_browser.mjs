@@ -97,8 +97,28 @@ async function placeAt(page, x, y, z) {
 try {
   await mkdir("captures/progress", { recursive: true });
   browser = await chromium.launch();
+  const opening = await browser.newPage({ viewport: { width: 960, height: 600 } });
+  opening.setDefaultTimeout(45_000);
+  opening.on("pageerror", (error) => errors.push(String(error)));
+  const warmUrl = new URL(base);
+  warmUrl.search = "warm&offline&quality=low";
+  await opening.goto(warmUrl.href);
+  await opening.locator('[data-screen="title"]:not(.hidden)').click();
+  const watching = opening.locator(".rs-join:not([hidden])");
+  const join = watching.getByRole("button", { name: "Join", exact: true });
+  const tutorial = watching.getByRole("button", { name: "Tutorial", exact: true });
+  await join.focus();
+  await opening.keyboard.press("Tab");
+  assert.equal(await tutorial.evaluate((el) => document.activeElement === el), true);
+  assert((await tutorial.boundingBox()).height >= 48);
+  await opening.keyboard.press("Enter");
+  await prompt(opening, /Destroy me to move on/);
+  assert.equal(await watching.count(), 0);
+  await opening.close();
+
   const desktop = await browser.newPage({ viewport: { width: 960, height: 600 } });
   await desktop.addInitScript(() => {
+    localStorage.setItem("yeetpowder.autoSpawn", "1");
     const pad = { connected: true, id: "Xbox Controller", axes: [0, 0, 0, 0],
       buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     window.tutorialTestPad = (index, held) => { pad.buttons[index] = { pressed: held, value: Number(held) }; };
@@ -190,11 +210,18 @@ try {
   await placeAt(desktop, 19.5, 0, 10);
   await world(desktop, "world.sim.player.hp = 1; world.sim.player.vel.x = 40;");
   await desktop.locator(".yh-banner.knockout").filter({ hasText: /Knocked out by\s+BONK/i }).waitFor();
+  await desktop.keyboard.press("Space");
   const respawn = desktop.locator('[data-screen="respawn"]:not([hidden])');
   assert.equal(await respawn.count(), 0);
   await respawn.waitFor();
   assert(await world(desktop, "return world.sim.player.dead <= 25 && world.sim.player.dead > 24"));
-  await respawn.locator('[data-item="spawn"]:enabled').click();
+  const spawn = respawn.locator('[data-item="spawn"]');
+  assert(await spawn.isEnabled());
+  assert.equal(await respawn.locator('[data-item="auto"]').count(), 0);
+  assert.equal(await respawn.locator(".rs-count").textContent(), "");
+  assert.equal(await desktop.evaluate(() => localStorage.getItem("yeetpowder.autoSpawn")), "1");
+  await spawn.click();
+  await respawn.waitFor({ state: "hidden" });
   await menu(desktop);
   await action(desktop, "retry");
   await prompt(desktop, /violent repercussions/);
@@ -258,7 +285,7 @@ try {
   await touch.locator('[data-screen="play"]:not(.hidden)').waitFor();
   assert.equal(await world(touch, "return world.partySession.offline"), true);
   assert.deepEqual(errors, []);
-  console.log("Tutorial route, fullscreen, healing, retry, knockout, pickups, control prompts, Sandbox and Quick Play passed.");
+  console.log("Opening Tutorial button, tutorial route, fullscreen, healing, retry, manual respawn, pickups, control prompts, Sandbox and Quick Play passed.");
 } finally {
   await browser?.close();
   await server.close();

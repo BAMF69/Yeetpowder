@@ -428,6 +428,7 @@ export class YeetWorld implements World {
     this.hud = new YeetHud(host, TUNING.weaponOrder);
     this.respawn = shell.params.has("mapview") ? null : new RespawnScreen(host, {
       i18n: shell.i18n, noart: shell.params.has("noart"),
+      manualRespawn: this.sim.level.manualRespawn,
       onProfile: (p) => this.profileChanged(p),
       onLeave: () => this.training ? shell.leaveTutorial("solo") : shell.quitToTitle(),
     });
@@ -1027,7 +1028,7 @@ export class YeetWorld implements World {
     if (!this.respawn) return false;
     const pl = this.sim.player;
     const down = !this.autoplay && pl.dead > 0 && pl.dead <= TUNING.player.respawnAuto && pl.sharkT === 0;
-    const locked = down && downFor(pl, TUNING) < TUNING.player.respawnUnlock;
+    const locked = down && !this.sim.level.manualRespawn && downFor(pl, TUNING) < TUNING.player.respawnUnlock;
     // SPAWN just unlocked; with auto-spawn on you come back without pressing, so "ready" would only be noise
     if (this.spawnLocked && down && !locked && !readAuto()) this.announce("respawn_ready");
     this.spawnLocked = locked;
