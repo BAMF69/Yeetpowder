@@ -25,6 +25,8 @@ import { OPERATOR_IDS } from "../shell/portrait";
 import { operatorIcon } from "../shell/operatorIcons";
 import { menuType } from "../shell/menuType";
 import { shell } from "../shell/app";
+import { requireFreshClick } from "./freshClick";
+import { cleanCode } from "../net/protocol";
 import { localProfile, saveProfile } from "./playerProfile";
 
 const AUTO_KEY = "yeetpowder.autoSpawn";
@@ -51,6 +53,7 @@ export interface RespawnOptions {
   /** Join mode: over a watched match, SPAWN takes a seat (the landing page's drop-in). */
   join?: boolean;
   onTutorial?: () => void;
+  onRoomCode?: (code: string) => void;
   manualRespawn?: boolean;
 }
 
@@ -86,12 +89,15 @@ export class RespawnScreen {
   private readonly name: HTMLInputElement;
   private readonly autoBtn?: HTMLButtonElement;
   private readonly tutorialBtn?: HTMLButtonElement;
+  private readonly roomCode?: HTMLInputElement;
+  private readonly roomSubmit?: HTMLButtonElement;
   private lastScores = "";
 
   constructor(host: HTMLElement, private readonly o: RespawnOptions) {
     const t = (k: string, a: Record<string, unknown> = {}) => o.i18n.t(k, a);
     this.root = div("rs");
     this.root.hidden = true;
+    this.root.dataset.padMenu = "respawn";
     this.root.dataset.screen = "respawn";
     this.root.dataset.type = menuType(new URLSearchParams(location.search)); // Blast Zone lettering (menuType.ts)
 
@@ -124,14 +130,43 @@ export class RespawnScreen {
     this.spawnLabel = div("rs-count", face);
     this.spawnBtn.append(svg, face);
     this.spawnBtn.addEventListener("click", () => { this.pressed = true; });
-    if (o.onTutorial) {
+    if (o.onTutorial || o.onRoomCode) {
       const entry = div("rs-entry", main);
-      this.tutorialBtn = this.iconButton("star", t("mk.tutorial"), "tutorial", o.onTutorial, true);
-      this.tutorialBtn.classList.add("rs-tutorial");
-      this.tutorialBtn.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") e.stopPropagation(); // keep the native button activation
-      });
-      entry.append(this.spawnBtn, this.tutorialBtn);
+      entry.append(this.spawnBtn);
+      if (o.onTutorial) {
+        this.tutorialBtn = this.iconButton("star", t("mk.tutorial"), "tutorial", o.onTutorial, true);
+        this.tutorialBtn.classList.add("rs-tutorial");
+        this.tutorialBtn.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+        });
+        entry.append(this.tutorialBtn);
+      }
+      if (o.onRoomCode) {
+        const form = document.createElement("form");
+        form.className = "rs-room-code";
+        const input = this.roomCode = document.createElement("input");
+        input.placeholder = t("room.enterCode");
+        input.setAttribute("aria-label", input.placeholder);
+        input.autocomplete = "off";
+        input.autocapitalize = "characters";
+        input.spellcheck = false;
+        input.maxLength = 4;
+        input.required = true;
+        input.pattern = "[A-Z]{4}";
+        input.addEventListener("input", () => { input.value = cleanCode(input.value); });
+        form.addEventListener("keydown", (event) => event.stopPropagation());
+        const go = this.roomSubmit = document.createElement("button");
+        go.className = "bz-btn";
+        go.type = "submit";
+        go.setAttribute("aria-label", t("room.join"));
+        go.append(icon("next"));
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          if (input.value.length === 4 && !go.disabled) o.onRoomCode?.(input.value);
+        });
+        form.append(input, go);
+        entry.append(form);
+      }
     } else main.append(this.spawnBtn);
     // right: operator carousel and name
     const right = div("rs-side", main);
@@ -163,10 +198,11 @@ export class RespawnScreen {
       this.setAuto(this.auto);
     }
     const hints = div("rs-hints", bottom);
-    for (const [keys, word] of [["Space · A", o.join ? "mk.join" : "mk.spawn"], ["A D · ◀ ▶", "mk.operator"], ["E · Y", "mk.name"]] as const) {
+    for (const [keys, word] of [["Space · Cross / A", o.join ? "mk.join" : "mk.spawn"], ["A D", "mk.operator"], ["E · Triangle / Y", "mk.name"]] as const) {
       const h = div("rs-hint", hints); div("rs-keys", h, keys); div("", h, t(word));
     }
     const leave = this.iconButton(o.join ? "back" : "door", t(o.join ? "mk.menu" : "mk.leave"), "leave", () => o.onLeave(), true);
+    requireFreshClick(leave);
     bottom.append(leave);
     if (o.join) {
       this.root.classList.add("rs-join");
@@ -279,6 +315,8 @@ export class RespawnScreen {
     this.spawnBtn.classList.toggle("ready", !state.busy);
     this.spawnBtn.disabled = state.busy;
     if (this.tutorialBtn) this.tutorialBtn.disabled = state.busy;
+    if (this.roomSubmit) this.roomSubmit.disabled = state.busy;
+    if (this.roomCode) this.roomCode.disabled = state.busy;
     this.ring.setAttribute("stroke-dasharray", "100 100");
     this.spawnLabel.textContent = state.note;
     const rows = JSON.stringify(state.scores);
@@ -287,7 +325,7 @@ export class RespawnScreen {
       this.scores.replaceChildren(...state.scores.map((r) => { const row = div(r.me ? "rs-row me" : "rs-row"); div("", row, r.name); div("rs-score", row, String(r.score)); return row; }));
     }
     this.goal.textContent = state.goal;
-    if (document.activeElement !== this.name && document.activeElement !== this.tutorialBtn) {
+    if (document.activeElement !== this.name && document.activeElement !== this.tutorialBtn && document.activeElement !== this.roomCode && document.activeElement !== this.roomSubmit) {
       const input = shell.input;
       if (input.takePress("move_left")) this.stepOperator(-1);
       if (input.takePress("move_right")) this.stepOperator(1);
@@ -369,7 +407,7 @@ export class CouchRespawnBadge {
     this.opPic = div("rs-couchpic", this.root);
     this.op = div("rs-opname", this.root);
     this.auto = div("rs-hints rs-couchauto", this.root);
-    div("rs-hints rs-couchhint", this.root, hint ?? `A · ${i18n.t("mk.spawn")}   X · ${i18n.t("mk.autospawn")}   LB RB · ${i18n.t("mk.operator")}`);
+    div("rs-hints rs-couchhint", this.root, hint ?? `Cross / A · ${i18n.t("mk.spawn")}   Circle / B · ${i18n.t("mk.autospawn")}   LB RB · ${i18n.t("mk.operator")}`);
     parent.append(this.root);
   }
 

@@ -91,6 +91,10 @@ describe("Code lobbies", () => {
     room.leave(1);
     room.step();
     expect(room.match.winners).toEqual([host]);
+    room.restart(host);
+    room.step();
+    expect(room.match.phase).toBe("playing");
+    expect(room.match.elapsed).toBeCloseTo(TUNING.step);
   });
 
   it("publishes the roster before play and starts the clock only after the host and guest load", () => {

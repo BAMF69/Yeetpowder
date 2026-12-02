@@ -46,6 +46,7 @@ import { DEFAULT_DATA_PREFIX, MemoryStore, WebStorageStore, dataPrefix, type Tex
 import { GameLog, Telemetry, TAIL_LINES, crashSummary, describeReason, stamp, writeCrash } from "../core/userData";
 import { DRIVE_PARAM, driveRequest, runDrive } from "./drive";
 import type { GameHost, GameKey } from "./host";
+import { handlePadOverlay } from "./padOverlay";
 import { Narrator } from "./narrator";
 import { ShellInput } from "./input";
 import { checkScreen } from "./pseudoCheck";
@@ -319,6 +320,7 @@ export class Shell {
     const dt = this.lastT ? Math.min((t - this.lastT) / 1000, MAX_DT) : 0;
     this.lastT = t;
     this.input.poll();
+    document.body.classList.toggle("pad-pointer-hidden", !!this.top?.gameplay && this.input.padConnected && this.input.lastDevice.startsWith("pad_"));
     this.platform.update();
     this.subtitles.update(dt);
     this.updateMenuAudio();
@@ -434,6 +436,10 @@ export class Shell {
     // accept first dismisses a subtitle line waiting for the player (access.subtitle_hold, #167)
     if (actions.includes("ui_accept") && this.subtitles.holding()) {
       this.subtitles.dismiss();
+      return;
+    }
+    if ((s.gameplay || s.id === "pause") && binding.startsWith("pad") && handlePadOverlay(binding, actions, !!s.gameplay)) {
+      this.input.clearPresses();
       return;
     }
     for (const a of actions) {

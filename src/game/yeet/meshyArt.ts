@@ -16,7 +16,8 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { modelLoader } from "../modelLoader";
+import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { WeaponId } from "../../core/yeet/tuning";
 import { Log } from "../../core/log";
 import { registerWeaponArt, type WeaponModel } from "./gunModels";
@@ -34,7 +35,7 @@ const GRIP_OPERATORS = [
 
 export async function loadGripOperators() {
   if (!import.meta.env.DEV) return [];
-  const loader = new GLTFLoader();
+  const loader = modelLoader();
   return Promise.all(GRIP_OPERATORS.map(async ({ id, name, file }) => {
     try {
       const { scene } = await loader.loadAsync(`assets_src/additional-art/${file}`);
@@ -187,7 +188,7 @@ async function loadArtOnce(progress: (v: number) => void, skip: boolean, preview
     progress(1);
     return;
   }
-  const loader = new GLTFLoader();
+  const loader = modelLoader();
   const weapons = { ...WEAPONS, ...STANDARD_WEAPONS, shotgun: previewShotgun("shotgun-existing") };
   const jobs = [() => loadOperative()];
   if (isArtPreview(preview)) weapons.shotgun = previewShotgun(preview === "approved" ? "shotgun-existing" : preview);

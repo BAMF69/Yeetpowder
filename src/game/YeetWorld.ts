@@ -40,11 +40,13 @@ import { NO_INPUT, PLAYER_CODE, YeetSim, downFor, type PlayerState, type TaggedE
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import { buildSurroundings, hazeFor } from "./yeet/surroundings";
 import { aimDir, len, normalize, vec, type Vec3 } from "../core/yeet/vec";
-import { aimAssist, anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
-import { planShakeMove, ShakeRunner, type LookGoal, type ShakeDir } from "../core/yeet/shake";
+import { aimAssist } from "../core/yeet/aimAssist";
+import { ShakeRunner, type ShakeDir } from "../core/yeet/shake";
 import { QuickTutorial, tutorialLevel, TUTORIAL_PAD } from "../core/yeet/tutorial";
 import { TUTORIAL_BOARDS } from "../core/yeet/tutorialLayout";
-import { padFrame } from "../core/yeet/couch";
+import { COMBAT_PAD_BUTTONS, stickShakeDirection } from "../core/yeet/couch";
+import { combatShake, combatShakeLook, combatSight } from "./combatAssistance";
+import { padButtonName } from "../shell/input";
 import { tutorialPrompt } from "./yeet/tutorialPrompts";
 import { tutorialTargets } from "./yeet/tutorialTargets";
 import { TutorialBillboard } from "./yeet/tutorialBillboard";
@@ -219,7 +221,7 @@ export class YeetWorld implements World {
   private readonly tutorialSign = this.training ? new TutorialBillboard(this.scene) : null;
   private readonly tutorialPistolSign = this.training ? new TutorialBillboard(this.scene) : null;
   private readonly tutorialLaunchSign = this.training ? new TutorialBillboard(this.scene) : null;
-  private padBefore: boolean[] = [];
+  private padSprint = false;
   /** The bot's brain (src/core/yeet/bot.ts). Its seed only varies matches (?botseed=N replays one). */
   private readonly brain = this.botSkill
     ? new BotBrain(TUNING, 1, this.botSkill, Number(shell.params.get("botseed") ?? Math.floor(Math.random() * 1e6)))
@@ -386,6 +388,15 @@ export class YeetWorld implements World {
       for (const name of replaySoundNames(s)) this.sound.play(name, db);
     };
     if (this.link) this.link.onVoice = (id) => this.announce(id);
+    if (this.link) this.link.onMatchReset = () => {
+      this.cinema.stop();
+      this.padSprint = false;
+      this.carry = null;
+      this.lookYaw = this.lookPitch = 0;
+      this.fps.take();
+      this.touch?.letGo();
+      shell.input.clearPresses();
+    };
     if (this.link) this.link.onReplay = () => {
       const link = this.link;
       if (!link?.match) return;
@@ -637,8 +648,7 @@ export class YeetWorld implements World {
     this.mergeTouch(f);
     const padLook = shell.input.lookStick();
     const usingPad = shell.input.lastDevice.startsWith("pad_");
-    if (!this.tutorial && !this.autoplay && !this.editingGrips) this.mergePad(f, pl.dead === 0);
-    const pad = this.tutorial ? this.tutorialPad(f, dt) : null;
+    if (!this.autoplay && !this.editingGrips) this.mergePad(f, pl.dead === 0 && this.link?.match?.phase !== "finished");
     if (this.tutorial && f.reset) {
       if (this.tutorial.step !== "free-practice") this.resetTutorialDrill();
       f.reset = false;
@@ -699,15 +709,15 @@ export class YeetWorld implements World {
     let dYaw = -f.dx * sens;
     let dPitch = -f.dy * sens * (shell.settings.input.invert_y ? -1 : 1);
     if (this.training && !this.touch) dPitch = this.tutorialMousePitch(dPitch);
-    if (pad) {
-      dYaw += pad.dYaw * this.zoomFactor();
-      dPitch += pad.dPitch * this.zoomFactor() * (shell.settings.input.invert_y ? -1 : 1);
-    } else if (!this.editingGrips) {
-      const zoom = this.zoomFactor();
-      dYaw -= padLook.x * 2.8 * realDt * zoom;
-      dPitch -= padLook.y * 2.2 * realDt * zoom;
+    if (usingPad && !this.editingGrips && pl.dead === 0) {
+      const scale = this.zoomFactor() * realDt * shell.settings.input.stick_sensitivity;
+      const turning = padLook.x !== 0 || padLook.y !== 0;
+      dYaw -= padLook.x * 2.8 * scale;
+      dPitch -= padLook.y * 2.2 * scale;
+      [dYaw, dPitch] = this.assistedLook(dYaw, dPitch, turning || aiming || f.fireHeld, dt, shell.settings.input.pad_aim_assist);
+    } else if (this.touch && this.tf) {
+      [dYaw, dPitch] = this.touchLook(dYaw, dPitch, f.fireHeld, dt);
     }
-    if (this.touch && this.tf) [dYaw, dPitch] = this.touchLook(dYaw, dPitch, f.fireHeld, dt);
     if (this.link) {
       // online, looking travels with the input so the server turns you exactly as your screen did
       if (this.third < 0.5 && this.link.ready) {
@@ -843,7 +853,7 @@ export class YeetWorld implements World {
       pl.mag.copter > 0 && pl.reloading === 0;
     if (copterFiring) this.sound.play("wup"); // its cooldown in the events file sets the chop rate
     this.sound.update(shell.settings.audio);
-    this.sound.warnLowHealth(realDt, !this.sim.level.infiniteHp && pl.dead === 0 && pl.hp > 0 && pl.hp <= TUNING.player.hp * 0.5);
+    this.sound.warnLowHealth(realDt, !this.sim.level.infiniteHp && pl.dead === 0 ? pl.hp / TUNING.player.hp : 1);
     this.vm.setReload(pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0);
     this.vm.setTreatment(pl.healing > 0);
     const hpShown = !this.sim.level.infiniteHp && !!(this.training || this.sim.level.dummiesFight || this.link || this.botSkill);
@@ -1020,24 +1030,6 @@ export class YeetWorld implements World {
     this.tutorialSign?.show(show ? guide.board : null, show ? this.tutorialText() : "");
   }
 
-  /** The single-seat tutorial uses the same right stick and combat buttons as couch play. */
-  private tutorialPad(f: FpsFrame, dt: number) {
-    const pad = Array.from(navigator.getGamepads?.() ?? []).find((p) => p?.connected) ?? null;
-    const frame = padFrame(pad, this.padBefore, dt);
-    this.padBefore = pad?.buttons.map((b) => b.pressed || b.value > 0.5) ?? [];
-    const p = frame.input;
-    f.firePressed ||= p.firePressed;
-    f.fireHeld ||= p.fireHeld;
-    f.aimHeld ||= p.aiming;
-    f.slash ||= p.slash;
-    f.slashHeld ||= p.slashHeld;
-    f.reload ||= p.reload;
-    f.heal ||= p.heal;
-    f.sprintHeld ||= p.sprint;
-    if (frame.cycle) f.cycle = frame.cycle;
-    return frame;
-  }
-
   private addPreviewControls(): void {
     const controls = document.createElement("div");
     controls.setAttribute("aria-label", "Preview loadout");
@@ -1099,10 +1091,10 @@ export class YeetWorld implements World {
   private gameplayTip(pl: PlayerState): string {
     if (this.training || pl.dead > 0) return "";
     if (shell.input.lastDevice.startsWith("pad_")) {
-      if (pl.hp <= TUNING.player.hp * 0.5 && pl.healthUses > 0) return "D-pad Up to use a health pack";
+      if (pl.hp <= TUNING.player.hp * 0.5 && pl.healthUses > 0) return shell.input.lastDevice === "pad_playstation" ? "Triangle to use a health pack" : "Y to use a health pack";
       if (this.tipTime < 7) return "Left stick to move · Right stick to look";
       if (this.tipTime < 14) return "Left trigger to aim · Right trigger to fire";
-      if (this.tipTime < 21) return "Bumpers switch weapons · West button reloads";
+      if (this.tipTime < 21) return shell.input.lastDevice === "pad_playstation" ? "Circle to reload · Square to slash" : "B to reload · X to slash";
       return "";
     }
     if (pl.hp <= TUNING.player.hp * 0.5 && pl.healthUses > 0) {
@@ -1195,7 +1187,11 @@ export class YeetWorld implements World {
       goal: party && (party.mode === "kills" || party.mode === "ringout") ? shell.i18n.t("mk.first_to", { n: party.scoreLimit }) : "",
     } : null);
     if (this.respawn.visible !== wasOpen) { this.hud.setVisible(!this.respawn.visible); this.link?.cover(this.respawn.visible); } // one screen at a time
-    if (this.respawn.visible && !wasOpen) this.fps.unlock(); // the pause handler skips this (respawn.visible)
+    if (this.respawn.visible && !wasOpen) {
+      this.touch?.letGo();
+      shell.input.clearPresses();
+      this.fps.unlock();
+    } // the pause handler skips this (respawn.visible)
     return press;
   }
 
@@ -1212,23 +1208,31 @@ export class YeetWorld implements World {
 
   private mergePad(f: FpsFrame, alive: boolean): void {
     const pad = shell.input;
-    const fire = pad.takePadPress("r2");
-    const aim = pad.takePadPress("l2");
-    const reload = pad.takePadPress("west");
-    const slash = pad.takePadPress("north");
-    const heal = pad.takePadPress("dpad_up");
+    const b = COMBAT_PAD_BUTTONS;
+    const fire = pad.takePadPress(padButtonName(b.fire));
+    const aim = pad.takePadPress(padButtonName(b.aim));
+    const reload = pad.takePadPress(padButtonName(b.reload));
+    const slash = pad.takePadPress(padButtonName(b.slash));
+    const heal = pad.takePadPress(padButtonName(b.heal));
+    const sprint = pad.takePadPress(padButtonName(b.sprint));
+    const gunblade = pad.takePadPress(padButtonName(b.gunblade));
     const previous = pad.takePadPress("l1");
     const next = pad.takePadPress("r1");
-    if (!alive) return;
-    if (fire || reload || slash || heal || previous || next || aim) this.sound.resume();
+    if (!alive || !pad.padConnected) { this.padSprint = false; return; }
+    if (sprint) this.padSprint = !this.padSprint;
+    if (gunblade) {
+      const { x, y } = pad.padLookDirection();
+      this.startShake(stickShakeDirection(x, y));
+    }
+    if (fire || reload || slash || heal || previous || next || aim || gunblade) this.sound.resume();
     f.firePressed ||= fire;
     f.fireHeld ||= pad.padHeld("r2");
     f.aimHeld ||= pad.padHeld("l2");
     f.reload ||= reload;
     f.slash ||= slash;
-    f.slashHeld ||= pad.padHeld("north");
+    f.slashHeld ||= pad.padHeld(padButtonName(b.slash));
     f.heal ||= heal;
-    f.sprintHeld ||= pad.padHeld("l3");
+    f.sprintHeld ||= this.padSprint && pad.lastDevice.startsWith("pad_");
     if (!f.cycle) f.cycle = Number(next && !pad.actionsFor("pad:r1").includes("jump"))
       - Number(previous && !pad.actionsFor("pad:l1").includes("jump"));
   }
@@ -1274,21 +1278,22 @@ export class YeetWorld implements World {
     const zoom = this.zoomFactor();
     dYaw += t.gyroYaw * zoom;
     dPitch += t.gyroPitch * zoom;
+    const moving = Math.abs(t.moveX) + Math.abs(t.moveZ) > 0.1;
+    return this.assistedLook(dYaw, dPitch, firing || moving || dYaw !== 0 || dPitch !== 0, dt, this.touch!.assist);
+  }
+
+  private assistedLook(dYaw: number, dPitch: number, active: boolean, dt: number, enabled: boolean): [number, number] {
     if (this.third >= 0.5 || this.sim.helpless) return [dYaw, dPitch];
     // a shake move's look (homing in, the lock-on, the down shake's dip) comes before aim assist
-    const goal = this.shakeRun.look();
-    if (goal) {
-      const turn = this.shakeTurn(goal, dt);
-      if (turn) return [dYaw + turn[0], dPitch + turn[1]];
-    }
-    if (!this.touch!.assist) return [dYaw, dPitch];
+    if (!this.shakeRun.look() && (!enabled || !active)) return [dYaw, dPitch];
     const pl = this.sim.player;
-    const { targets, visible } = this.enemiesInView();
-    if (!targets.length) return [dYaw, dPitch];
     const eye = this.sim.eye();
-    const moving = Math.abs(t.moveX) + Math.abs(t.moveZ) > 0.1;
+    const { targets, visible } = this.enemiesInView();
+    const turn = combatShakeLook(this.shakeRun, pl, eye, targets, visible, dt);
+    if (turn) return [dYaw + turn.dYaw, dPitch + turn.dPitch];
+    if (!enabled || !active || !targets.length) return [dYaw, dPitch];
     const out = aimAssist(
-      { eye, yaw: pl.yaw, pitch: pl.pitch, dYaw, dPitch, active: firing || moving || dYaw !== 0 || dPitch !== 0, dt },
+      { eye, yaw: pl.yaw, pitch: pl.pitch, dYaw, dPitch, active, dt },
       targets,
       visible,
       TUNING.touch.assist,
@@ -1305,14 +1310,7 @@ export class YeetWorld implements World {
     this.views.forEach((v, i) => {
       if (this.sim.dummies[i]?.down === 0 && v.fig.root.visible) targets.push(v.fig.root.position);
     });
-    const eye = this.sim.eye();
-    const visible = (i: number) => {
-      const p = targets[i];
-      const d = vec(p.x - eye.x, p.y - eye.y, p.z - eye.z);
-      const dist = len(d);
-      return rayArena(this.sim.arena, eye, normalize(d), dist) >= dist - 0.4;
-    };
-    return { targets, visible };
+    return { targets, visible: combatSight(this.sim.arena, this.sim.eye(), targets) };
   }
 
   /**
@@ -1322,21 +1320,8 @@ export class YeetWorld implements World {
   private startShake(dir: ShakeDir): void {
     if (this.shakeRun.active || this.sim.helpless || this.third >= 0.5) return;
     const pl = this.sim.player;
-    let reapInRange = false, reapDash = 0;
-    if (pl.weapon === "reaper") {
-      // the nearest enemy in sight within the hook's range plus the touch reach: past the hook's range the move
-      // sprints in first, for the time it takes to close the gap
-      const h = TUNING.reaper.hook, reach = h.range + TUNING.player.halfWidth;
-      const { targets, visible } = this.enemiesInView();
-      let best = Infinity;
-      targets.forEach((p, i) => {
-        const flat = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z);
-        if (Math.abs(p.y - (pl.pos.y + PIVOT)) < 1.9 && visible(i)) best = Math.min(best, flat);
-      });
-      reapInRange = best <= reach + TUNING.touch.shake.reapReach;
-      if (reapInRange && best > reach - 0.5) reapDash = (best - reach + 0.5) / TUNING.sprint.speed;
-    }
-    const move = planShakeMove(pl.weapon, dir, { reapInRange, reapDash }, TUNING);
+    const { targets, visible } = this.enemiesInView();
+    const move = combatShake(pl, dir, targets, visible);
     if (!move) return;
     this.shakeRun.start(move);
     Log.debug("touch", `shake ${dir}: ${move.name}`);
@@ -1357,23 +1342,6 @@ export class YeetWorld implements World {
   private sightRange(): number {
     const pl = this.sim.player;
     return rayArena(this.sim.arena, this.sim.eye(), aimDir(pl.yaw, pl.pitch), 300);
-  }
-
-  /** The turn this frame toward a shake move's look goal, or null when there is nothing to turn to. */
-  private shakeTurn(goal: LookGoal, dt: number): [number, number] | null {
-    const pl = this.sim.player;
-    const s = TUNING.touch.shake;
-    if (goal.kind === "pitch") {
-      const t = turnToward(pl.yaw, pl.pitch, { yaw: pl.yaw, pitch: goal.pitch }, s.homeRate * dt);
-      return [t.dYaw, t.dPitch];
-    }
-    const { targets, visible } = this.enemiesInView();
-    const eye = this.sim.eye();
-    const i = pickTarget(eye, pl.yaw, pl.pitch, targets, visible, s.homeCone, s.homeRange);
-    if (i < 0) return null;
-    const rate = this.shakeRun.active ? s.homeRate : s.lockRate;
-    const t = turnToward(pl.yaw, pl.pitch, anglesTo(eye, targets[i]), rate * dt);
-    return [t.dYaw, t.dPitch];
   }
 
   // ---- events -> effects -------------------------------------------------------
@@ -1594,7 +1562,7 @@ export class YeetWorld implements World {
         this.vm.show(pl.weapon);
         break;
       case "heal": this.hud.notice(`+${Math.round(e.amount)} HEALTH`); this.sound.play("heal_done"); break;
-      case "healthPack": this.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); this.hud.notice(this.touch ? "TAP + TO HEAL" : "V TO HEAL"); this.sound.play("popin"); break;
+      case "healthPack": this.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); this.hud.notice(shell.input.lastDevice === "pad_playstation" ? "TRIANGLE TO HEAL" : shell.input.lastDevice.startsWith("pad_") ? "Y TO HEAL" : this.touch ? "TAP + TO HEAL" : "V TO HEAL"); this.sound.play("popin"); break;
       case "healing": this.hud.notice("HEALING"); break;
       case "reload":
         this.sound.play(RELOAD_SOUND[e.weapon] ?? "reload");

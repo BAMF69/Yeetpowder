@@ -120,7 +120,9 @@ export class ThreeHost implements GameHost {
       this.ready = ready;
     };
     if (!world.load) go();
-    else world.load(progress).then(go, (err: unknown) => this.onError(err));
+    else world.load(progress).then(go, (err: unknown) => {
+      if (this.world === world) this.onError(err);
+    });
   }
 
   pause(key: GameKey): void {

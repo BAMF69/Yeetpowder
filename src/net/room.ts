@@ -228,12 +228,15 @@ export class Room {
       this.startedAt = this.sim.time;
     }
     const active = this.active;
-    if (this.match.phase === "waiting" && active.filter(Boolean).length >= 2 && !this.empty && (this.options.botFill || this.full || this.startAsked)) {
+    if (this.match.phase === "waiting" && !this.empty &&
+        (active.filter(Boolean).length >= 2 || (this.startAsked && this.options.waitForHost)) &&
+        (this.options.botFill || this.full || this.startAsked)) {
       if (!this.legacy && !this.options.botFill) {
         // Waiting players can warm up; scores, pickups and health start fresh once all human seats fill.
         this.sim.importState(new YeetSim(TUNING, roomLevel(this.options), this.options.capacity).exportState());
         this.events = [];
       }
+      this.soloLivesWaiting = this.options.waitForHost === true && this.options.mode === "lives" && active.filter(Boolean).length === 1;
       this.match.phase = "playing"; this.startedAt = this.sim.time;
     }
     const alive = this.sim.players.map((p, s) => active[s] && p.dead === 0);
@@ -316,7 +319,7 @@ export class Room {
     this.match.phase = "waiting"; this.match.elapsed = 0; this.match.remaining = this.options.minutes * 60;
     this.match.winners = []; this.match.lives.fill(this.options.lives); this.startedAt = null; this.events = [];
     delete this.match.nextRoundIn;
-    this.recorder = new HighlightRecorder(); this.replaySent = false; this.startAsked = false; this.soloLivesWaiting = false;
+    this.recorder = new HighlightRecorder(); this.replaySent = false; this.startAsked = this.options.waitForHost === true; this.soloLivesWaiting = false;
     for (let s = 0; s < this.present.length; s++) {
       this.queues[s].length = 0;
       this.last[s] = { ...NO_INPUT, seq: this.acks[s], dYaw: 0, dPitch: 0 };

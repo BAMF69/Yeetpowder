@@ -20,6 +20,10 @@ import { shell } from "../shell/app";
 import { Log } from "../core/log";
 import { couchViews, splitFov, type CouchFrame } from "../core/yeet/couch";
 import { YeetSim, downFor, NO_INPUT, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
+import { aimAssist } from "../core/yeet/aimAssist";
+import { ShakeRunner } from "../core/yeet/shake";
+import { vec } from "../core/yeet/vec";
+import { combatShake, combatShakeLook, combatSight } from "./combatAssistance";
 import { TUNING, firearmId } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { buildSurroundings } from "./yeet/surroundings";
@@ -48,6 +52,7 @@ import { YeetSound } from "./yeet/sound";
 import { loadVinishVfx, disposeVinishVfx } from "./yeet/vinishVfx";
 import { loadTerrainTextures } from "./yeet/terrainMaterials";
 import { loadMeshyArt, operativeArt, ART_WEAPONS } from "./yeet/meshyArt";
+import { joinScreen } from "../shell/iconMenus";
 import { captureReplayFrame } from "../net/highlight";
 import { MatchReplay, followCamera } from "./yeet/matchReplay";
 import { RemoteBuffer, INTERP_MS } from "./net/remote";
@@ -81,6 +86,7 @@ export class ArenaWorld implements World {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   private readonly mode: "couch" | "tv" | "spectator";
+  private readonly padMoves: ShakeRunner[] = [];
   private readonly views: View[] = [];
   /** The slot each view shows right now (couch: fixed; TV: joined phones). */
   private slots: number[] = [];
@@ -177,6 +183,7 @@ export class ArenaWorld implements World {
         i18n: shell.i18n, noart: shell.params.has("noart"), join: true,
         onProfile: () => {}, // not seated yet: the profile goes with the claim
         onLeave: () => shell.quitToTitle(),
+        onRoomCode: (code) => { if (!this.claiming) shell.push(joinScreen(shell, false, false, code)); },
         onTutorial: () => {
           if (this.claiming) return;
           shell.stopGame();
@@ -264,7 +271,8 @@ export class ArenaWorld implements World {
       while (this.acc >= TUNING.step) {
         this.acc -= TUNING.step;
         this.pending.forEach((f, i) => {
-          this.room!.push(i, [{ ...f.input, seq: ++this.seq[i], dYaw: f.dYaw, dPitch: f.dPitch }]);
+          const move = this.padMoves[i]?.step(TUNING.step, this.sim.players[i]);
+          this.room!.push(i, [{ ...f.input, ...move, seq: ++this.seq[i], dYaw: f.dYaw, dPitch: f.dPitch }]);
           this.pending[i] = { ...f, dYaw: 0, dPitch: 0, input: { ...f.input, jump: false, spawn: false, firePressed: false, reload: false, heal: false, slash: false, select: -1 } };
         });
         this.room.step(); this.active = this.room.active;
@@ -286,8 +294,11 @@ export class ArenaWorld implements World {
       op.setPose(inputFromPlayer(p, this.sim.time, 0, 0)); op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp); op.update(dt, this.camera);
     });
     this.pickups.update(dt, this.sim.pickups); this.props.update(dt); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
-    if (this.room && !this.sim.level.infiniteHp) this.sound.warnLowHealth(dt, this.sim.players.some((p, i) =>
-      i < this.count && this.active[i] && p.dead === 0 && p.hp > 0 && p.hp <= TUNING.player.hp * 0.5));
+    if (this.room && !this.sim.level.infiniteHp) {
+      const health = this.sim.players.reduce((lowest, p, i) =>
+        i < this.count && this.active[i] && p.dead === 0 && p.hp > 0 ? Math.min(lowest, p.hp / TUNING.player.hp) : lowest, 1);
+      this.sound.warnLowHealth(dt, health);
+    }
     if (!this.room) { this.spectatorCamera(); this.updateJoin(); return; }
     this.slots.forEach((slot, v) => this.updateView(this.views[v], slot, dt));
     if (!this.slots.length) this.orbitCamera(dt);
@@ -295,7 +306,7 @@ export class ArenaWorld implements World {
 
   /** Local couch: this frame's keyboard and pads into each seat's pending input (as before ADR 0010). */
   private couchInput(dt: number): void {
-    const frames = this.controls!.take(this.count, dt);
+    const frames = this.controls!.take(this.count, dt, (slot) => this.sim.players[slot].dead === 0);
     frames.forEach(({ frame: f, connected }, i) => {
       this.connected[i] = connected;
       if (f.pause) shell.pauseGame();
@@ -303,12 +314,13 @@ export class ArenaWorld implements World {
       // knocked out: A spawns (once it unlocks; the sim decides), LB / RB switch operator instead of weapon
       if (p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0) {
         if (f.input.jump) f.input.spawn = true;
-        // X (keyboard R) toggles auto-spawn for this seat; with it on, SPAWN presses itself once it unlocks
+        // Circle / B (keyboard R) toggles auto-spawn for this seat; with it on, SPAWN presses itself once it unlocks
         if (f.input.reload) { this.autoSpawn[i] = !this.autoSpawn[i]; if (i === 0) writeAuto(this.autoSpawn[i]); f.input.reload = false; }
         if (this.autoSpawn[i] && downFor(p, TUNING) >= TUNING.player.respawnUnlock) f.input.spawn = true;
         if (f.cycle) this.couchOperator(i, f.cycle);
         f.cycle = 0;
       }
+      if (i > 0 || !this.controls!.keyboard) this.couchPadCombat(i, f, dt, connected);
       if (f.cycle) f.input.select = TUNING.weaponOrder.indexOf(p.owned[(p.owned.indexOf(p.weapon) + f.cycle + p.owned.length) % p.owned.length]);
       const old = this.pending[i];
       this.pending[i] = old ? { ...f, dYaw: old.dYaw + f.dYaw, dPitch: old.dPitch + f.dPitch, input: { ...f.input,
@@ -316,6 +328,39 @@ export class ArenaWorld implements World {
         reload: old.input.reload || f.input.reload, heal: old.input.heal || f.input.heal, slash: old.input.slash || f.input.slash,
         select: f.input.select >= 0 ? f.input.select : old.input.select } } : f;
     });
+  }
+
+  private couchPadCombat(slot: number, frame: CouchFrame, dt: number, connected: boolean): void {
+    const { sim } = this;
+    const p = sim.players[slot];
+    const runner = this.padMoves[slot] ??= new ShakeRunner();
+    if (!connected || p.dead > 0 || p.stun > 0 || p.tumbling > 0 || p.getUp > 0 || this.finished) {
+      runner.stop();
+      return;
+    }
+    const active = frame.dYaw !== 0 || frame.dPitch !== 0 || frame.input.aiming || frame.input.fireHeld;
+    const enabled = shell.settings.input.pad_aim_assist;
+    if (!frame.shake && !runner.active && !runner.look() && !(enabled && active)) return;
+    const eye = vec(p.pos.x, p.pos.y + TUNING.player.eyeHeight, p.pos.z);
+    const targets = sim.players.flatMap((enemy, i) => i !== slot && this.active[i] && enemy.dead === 0
+      ? [vec(enemy.pos.x, enemy.pos.y + PIVOT, enemy.pos.z)] : []);
+    const visible = combatSight(sim.arena, eye, targets);
+    if (frame.shake && !runner.active) {
+      const move = combatShake(p, frame.shake, targets, visible);
+      if (move) runner.start(move);
+    }
+    runner.update(dt);
+    const turn = combatShakeLook(runner, p, eye, targets, visible, dt);
+    if (turn) {
+      frame.dYaw += turn.dYaw;
+      frame.dPitch += turn.dPitch;
+      if (frame.input.firePressed && !runner.active) runner.cancelLock();
+    } else if (enabled && active) {
+      const look = aimAssist({ eye, yaw: p.yaw, pitch: p.pitch, dYaw: frame.dYaw, dPitch: frame.dPitch, active, dt },
+        targets, visible, TUNING.touch.assist);
+      frame.dYaw = look.dYaw;
+      frame.dPitch = look.dPitch;
+    }
   }
 
   /** TV: re-lay the views when a phone joins or leaves, and keep the join card current. */
@@ -463,7 +508,7 @@ export class ArenaWorld implements World {
     }
     if (!mine) return;
     if (e.type === "pickup") { mine.hud.feedNote(`PICKED UP · ${TUNING.weapons[e.weapon].name}`); this.sound.play("pickup"); }
-    if (e.type === "healthPack") { mine.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); mine.hud.notice(this.mode === "tv" ? "TAP + TO HEAL" : "D-PAD UP TO HEAL"); }
+    if (e.type === "healthPack") { mine.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); mine.hud.notice(this.mode === "tv" ? "TAP + TO HEAL" : this.controls?.keyboard && e.p === 0 ? "V TO HEAL" : "TRIANGLE / Y TO HEAL"); }
     if (e.type === "heal") mine.hud.notice(`+${Math.round(e.amount)} HEALTH`);
     if (e.type === "yeet") mine.hud.pop("YEET!");
     if (e.type === "bonk" && e.who === "player") mine.hud.pop("BONK!", false, true);
@@ -534,7 +579,7 @@ export class ArenaWorld implements World {
     if (this.match.phase === "finished" && !this.finished) {
       // the shared screen names the winner by seat: "Player three wins!" (couch and TV results)
       this.finished = true; this.showBar(); this.playReplay();
-    } else if (this.match.phase !== "finished" && this.finished) { this.finished = false; this.replay = null; this.showBar(); }
+    } else if (this.match.phase !== "finished" && this.finished) { this.finished = false; this.replay = null; this.cinema.stop(); this.showBar(); }
     if (this.session?.transport.status === "closed") this.overlay.barTitle("Room closed · All players left.");
   }
 
@@ -580,7 +625,7 @@ export class ArenaWorld implements World {
       if (this.room) buttons.push(button("Rematch", () => { this.room!.restart(this.room!.owner >= 0 ? this.room!.owner : 0); shell.resumeGame(); }));
       if (this.replay) buttons.push(button("Yeet of the match", () => this.playReplay()));
       buttons.push(button("Back to menu", () => shell.quitToTitle()));
-      this.overlay.bar(`Match complete · ${w.length === 1 ? `${this.profile(w[0]).name} wins` : "Draw"}`, rows, buttons);
+      this.overlay.bar(`Match complete · ${w.length === 1 ? `${this.profile(w[0]).name} wins` : "Draw"}`, rows, buttons, "", true);
     } else if (this.session) {
       // compact (2026-12-01): one row, the watched player's name and icon chips; the arrow keys also cycle
       this.overlay.bar(this.overview ? "Arena overview" : this.profile(this.target).name, [], [

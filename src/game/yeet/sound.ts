@@ -119,6 +119,7 @@ export class YeetSound {
   private track = TITLE_TRACK;
   private musicGate: GainNode | null = null;
   private healthWarningIn = 0;
+  private healthCritical = false;
   private buffers: Record<string, AudioBuffer> = {};
   /** When the match sound started fading in (performance.now ms); see FADE_IN. */
   private fadeFrom = -1e9;
@@ -257,15 +258,19 @@ export class YeetSound {
     return name in EVENTS.events;
   }
 
-  warnLowHealth(dt: number, low: boolean): void {
-    if (!low) {
+  warnLowHealth(dt: number, health: number): void {
+    if (health <= 0 || health > 0.5) {
       this.healthWarningIn = 0;
+      this.healthCritical = false;
       return;
     }
+    const critical = health <= 0.25;
+    const worsened = critical && !this.healthCritical;
+    this.healthCritical = critical;
     this.healthWarningIn -= dt;
-    if (this.healthWarningIn > 0) return;
-    this.play("low_health");
-    this.healthWarningIn = 1.25;
+    if (this.healthWarningIn > 0 && !worsened) return;
+    this.play("low_health", critical ? 0 : -8);
+    this.healthWarningIn = critical ? 1.25 : 2.5;
   }
 
   update(sliders: AudioSliders): void {

@@ -6,9 +6,9 @@ import { glyphText } from "../../shell/ui";
 
 const controls = {
   fire: ["mouse:left", "pad:r2", "FIRE"],
-  slash: ["key:f", "pad:north", "SLASH"],
+  slash: ["key:f", "pad:west", "SLASH"],
   aim: ["mouse:right", "pad:l2", "AIM"],
-  heal: ["key:v", "pad:dpad_up", "+"],
+  heal: ["key:v", "pad:north", "+"],
   look: ["mouse", "pad_axis:righty+", "right-side drag"],
   move: ["", "pad_axis:leftx+", "move stick"],
 } as const;

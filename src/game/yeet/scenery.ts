@@ -14,7 +14,7 @@
 // ---------------------------------------------------------------------------
 import { inBatches, withRetry } from "./assetFetch";
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { modelLoader } from "../modelLoader";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Box } from "../../core/yeet/arena";
 import type { ExplosiveState } from "../../core/yeet/hazards";
@@ -121,7 +121,7 @@ export class SceneryViews {
 
   // ---- loading ----------------------------------------------------------------------
   private async loadSources(): Promise<Map<SceneryId, THREE.Object3D>> {
-    const loader = new GLTFLoader();
+    const loader = modelLoader();
     const wanted = new Set<SceneryId>();
     for (const p of this.placements) { wanted.add(p.art); const w = WRECK_OF[p.art]; if (w && p.prop) wanted.add(w.art); }
     const sources = new Map<SceneryId, THREE.Object3D>();

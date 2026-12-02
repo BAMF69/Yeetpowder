@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { modelLoader } from "../modelLoader";
+import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Log } from "../../core/log";
 import type { Box } from "../../core/yeet/arena";
 import type { Level } from "../../core/yeet/levels";
@@ -35,7 +36,7 @@ function ground(model: THREE.Object3D, x: number, y: number, z: number, height: 
 }
 
 export async function loadLevelArt(level: Level, props: Props, hideBox: (box: Box) => void) {
-  const loader = new GLTFLoader();
+  const loader = modelLoader();
   const sources = new Map<string, ReturnType<GLTFLoader["loadAsync"]>>();
   const mixers: THREE.AnimationMixer[] = [];
   const jobs: Promise<void>[] = [];

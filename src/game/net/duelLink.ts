@@ -24,6 +24,7 @@ import type { Transport } from "./transport";
 import { Predictor } from "../../net/predict";
 import { NetClient } from "./netClient";
 import { RemoteBuffer } from "./remote";
+import { requireFreshClick } from "../freshClick";
 import { roomQrSvg } from "./roomQr";
 import { joinStage } from "../../net/joinStatus";
 import { Log } from "../../core/log";
@@ -111,6 +112,7 @@ export class DuelLink {
   profiles: PlayerProfile[] = [];
   replay: ReplayClip | null = null;
   onReplay: (() => void) | null = null;
+  onMatchReset: (() => void) | null = null;
   /** The world's announcer: buttons that have a line (Rematch, Next match). */
   onVoice: ((id: string) => void) | null = null;
   setReplayPlaying(playing: boolean): void { this.root.style.visibility = playing ? "hidden" : "visible"; }
@@ -275,6 +277,7 @@ export class DuelLink {
     if (this.party) {
       this.showParty();
       if (!wasFinished && this.match?.phase === "finished") this.onReplay?.();
+      if (wasFinished && this.match?.phase !== "finished") this.onMatchReset?.();
       return;
     }
     if (this.full !== wasFull) {
@@ -412,6 +415,8 @@ export class DuelLink {
     if (!force && state === this.rosterStamp) return;
     this.rosterStamp = state;
     this.root.style.display = "flex";
+    if (finished) this.root.dataset.padMenu = "results";
+    else delete this.root.dataset.padMenu;
     this.root.classList.toggle("corner", !finished);
     this.panel.classList.toggle("yd-bare", !finished);
     // Room controls stay usable after focus loss opens the shell's pause overlay (z-index 10).
@@ -481,7 +486,7 @@ export class DuelLink {
       }
     }
     if (finished && this.slot === this.owner) button("Rematch", () => { this.onVoice?.("rematch"); this.net?.send({ t: "rematch" }); shell.resumeGame(); });
-    if (finished) button("Back to menu", () => shell.quitToTitle());
+    if (finished) requireFreshClick(button("Back to menu", () => shell.quitToTitle()));
     if (finished && document.pointerLockElement) void document.exitPointerLock();
   }
 

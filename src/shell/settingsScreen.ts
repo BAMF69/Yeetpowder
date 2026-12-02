@@ -33,6 +33,8 @@ import presetData from "../../data/input/presets.json";
 import { DEFAULT_BINDINGS, GLYPH_SETS, findConflicts, glyphName, glyphSet, rebind } from "../core/bindings";
 import { DisplayStaging, RealClock } from "../core/displayStaging";
 import { PSEUDO_LOCALE } from "../core/i18n";
+import { COMBAT_PAD_BUTTONS } from "../core/yeet/couch";
+import { padButtonName } from "./input";
 import { Log } from "../core/log";
 import { COLORBLIND, CONSENT, DIFFICULTIES, DISPLAY_MODES, FRAME_CAPS, SUB_SIZES, type Settings } from "../core/settings";
 import type { Screen, Shell } from "./app";
@@ -40,7 +42,7 @@ import { Menu, buttonItem, el, glyph, tl, valueRow, type Item } from "./ui";
 
 // ---- Tunables ----------------------------------------------------------------
 export const TABS = ["display", "audio", "controls", "access", "language"] as const;
-const REBINDABLE = Object.keys(DEFAULT_BINDINGS).filter((a) => !a.startsWith("ui_")); // ui_* stay fixed
+const REBINDABLE = Object.keys(DEFAULT_BINDINGS).filter((a) => !a.startsWith("ui_") && a !== "attack"); // ui_* stay fixed
 export const SHOW_BLOOD_SETTING = true; // false: a game with no blood hides the Blood row (SOP-18)
 export const SHOW_LANGUAGE_SETTING = true; // false: a game with no strong language hides Clean language (SOP-19)
 
@@ -96,15 +98,31 @@ function controls(c: Ctx): void {
   if (openTouch) c.list.append(c.menu.add(buttonItem(shell.i18n, "controls.touch", () => openTouch())).el);
   choiceRow(c, "input.glyphs", GLYPH_SETS, (s) => s.input.glyphs, (s, v) => (s.input.glyphs = v), (v) => `opt.glyphs.${v}`, () => drawActions());
   numRow(c, "input.deadzone", (s) => s.input.deadzone, (s, v) => (s.input.deadzone = v), 0, 0.9, 0.05, pct);
+  numRow(c, "input.stick_sensitivity", (s) => s.input.stick_sensitivity, (s, v) => (s.input.stick_sensitivity = v), 0.25, 3, 0.25, pct);
+  boolRow(c, "input.pad_aim_assist", (s) => s.input.pad_aim_assist, (s, v) => (s.input.pad_aim_assist = v));
   boolRow(c, "input.invert_y", (s) => s.input.invert_y, (s, v) => (s.input.invert_y = v));
   const head = el("div", "row muted");
   head.append(tl(shell.i18n, "controls.hint", "text", {}, "div"));
   c.list.append(head);
 
+  const combat = el("div", "row muted");
+  combat.append(tl(shell.i18n, "controls.combat", "text", {}, "div"));
+  c.list.append(combat);
+  const combatCaps = new Map<string, HTMLElement>();
+  for (const action of Object.keys(COMBAT_PAD_BUTTONS)) {
+    const row = el("div", "row");
+    const box = el("span", "value");
+    combatCaps.set(action, box);
+    row.append(tl(shell.i18n, `controls.combat.${action}`), box);
+    c.list.append(row);
+  }
   const caps = new Map<string, HTMLElement>();
   const drawActions = () => {
     const active = glyphSet(shell.settings.input.glyphs, shell.input.lastDevice);
-    const padSet = active === "keyboard" ? "generic" : active;
+    const padSet = active === "keyboard" ? "playstation" : active;
+    for (const [action, index] of Object.entries(COMBAT_PAD_BUTTONS)) {
+      combatCaps.get(action)?.replaceChildren(glyph(shell.i18n, glyphName(padSet, `pad:${padButtonName(index)}`)));
+    }
     const conflicts = findConflicts(shell.settings.input.bindings);
     for (const action of REBINDABLE) {
       const box = caps.get(action);

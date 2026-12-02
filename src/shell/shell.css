@@ -508,6 +508,11 @@ body.yt-touch .tutorial-menu {
 .rs-gun, .rs-yeeted { color:var(--mk-pink); }
 .rs-scores, .rs-portrait, .rs-btn, .rs-keys, .rs-couch { border-radius:0; background:var(--mk-grain), rgba(21,18,15,.88); border-color:var(--mk-line); }
 .rs-btn:hover, .rs-btn:focus-visible { border-color:var(--mk-pink); }
+.rs-room-code { display:flex; align-items:stretch; gap:.4rem; max-width:min(75vw, 17rem); }
+.rs-room-code input { min-width:0; width:100%; border:1px solid var(--mk-line); background:#15120f; color:#f5e7cd;
+  padding:.45em .6em; font:inherit; text-transform:uppercase; }
+.rs-room-code button { flex:none; padding:.25em .5em; }
+.rs-room-code button svg { display:block; width:1.1em; height:1.1em; }
 .rs-entry { display:grid; justify-items:center; gap:clamp(6px, 1.4vh, 16px); }
 .rs .rs-tutorial { width:100%; min-width:7.5em; min-height:48px; padding:.45em 1em;
   border-color:var(--mk-pink); background:var(--mk-grain), #621234; color:#fff0f8; }
@@ -675,3 +680,6 @@ body:has([data-screen="loading"]:not(.hidden)) .yd-net { display: none !importan
 
 /* the touch fullscreen button (game/fullscreen.ts) sits in the top right corner: the header's GO moves left of it */
 body.yp-has-fs .mk-bar-right { margin-right: calc(54px + env(safe-area-inset-right, 0px)); }
+
+.pad-pointer-hidden, .pad-pointer-hidden * { cursor: none !important; }
+[data-pad-menu] :is(button, [role="button"]):focus { outline: 2px solid var(--mk-cyan, #6ff); outline-offset: 2px; }

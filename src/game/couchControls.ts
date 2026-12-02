@@ -1,6 +1,7 @@
 import { padFrame, type CouchFrame } from "../core/yeet/couch";
 import { NO_INPUT } from "../core/yeet/sim";
 import { TUNING } from "../core/yeet/tuning";
+import { shell } from "../shell/app";
 import { FpsInput } from "./fpsInput";
 
 export class CouchControls {
@@ -8,6 +9,7 @@ export class CouchControls {
   private jump = false;
   private readonly fps: FpsInput;
   private old: boolean[][] = [];
+  private sprint: boolean[] = [];
   private readonly down = (e: KeyboardEvent) => { this.keys.add(e.code); if (e.code === "Space" && !e.repeat) this.jump = true; };
   private readonly up = (e: KeyboardEvent) => { this.keys.delete(e.code); };
   private readonly blur = () => { this.keys.clear(); this.jump = false; };
@@ -17,7 +19,7 @@ export class CouchControls {
     window.addEventListener("keydown", this.down); window.addEventListener("keyup", this.up); window.addEventListener("blur", this.blur);
     if (keyboard) canvas.addEventListener("click", this.lock);
   }
-  take(count: number, dt: number): { frame: CouchFrame; connected: boolean }[] {
+  take(count: number, dt: number, alive: (slot: number) => boolean): { frame: CouchFrame; connected: boolean }[] {
     const pads = Array.from(navigator.getGamepads?.() ?? []);
     const f = this.fps.take();
     return Array.from({ length: count }, (_, slot) => {
@@ -30,7 +32,9 @@ export class CouchControls {
         this.jump = false; return { frame, connected: true };
       }
       const index = slot - Number(this.keyboard), pad = pads[index] ?? null;
-      const frame = padFrame(pad, this.old[index] ?? [], dt);
+      const { stick_sensitivity, deadzone, invert_y } = shell.settings.input;
+      const frame = padFrame(pad, this.old[index] ?? [], dt, this.sprint[index], stick_sensitivity, deadzone, invert_y);
+      this.sprint[index] = frame.input.sprint = alive(slot) && frame.input.sprint;
       this.old[index] = pad?.buttons.map((b) => b.pressed || b.value > 0.5) ?? [];
       return { frame, connected: !!pad };
     });

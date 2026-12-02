@@ -104,6 +104,7 @@ export class ShellInput {
   private readonly down = new Set<string>(); // bindings held now
   private readonly presses = new Map<string, number>(); // action -> presses not yet taken
   private readonly padPresses = new Set<string>();
+  private hasPad = false;
   private padPrev = new Map<string, boolean>();
   private captureCb: ((binding: string | null) => void) | null = null;
   private captureTimer = 0;
@@ -160,6 +161,13 @@ export class ShellInput {
 
   lookStick(): Vec2 {
     return stick(this.raw.lookX, this.raw.lookY, this.deadzone(), this.invertY());
+  }
+
+  get padConnected(): boolean { return this.hasPad; }
+
+  /** Raw right-stick direction before look inversion. */
+  padLookDirection(): Vec2 {
+    return { x: this.raw.lookX, y: this.raw.lookY };
   }
 
   padHeld(button: string): boolean {
@@ -255,7 +263,8 @@ export class ShellInput {
       });
       if ([...now.keys()].some((k) => !this.padPrev.get(k))) this.lastDevice = padDevice(pad.id);
     }
-    if (list.every((pad) => !pad?.connected)) this.padPresses.clear();
+    this.hasPad = list.some((pad) => pad?.connected);
+    if (!this.hasPad) this.padPresses.clear();
     for (const b of now.keys()) {
       if (this.padPrev.has(b)) continue;
       if (!this.captureCb && b.startsWith("pad:")) this.padPresses.add(b);

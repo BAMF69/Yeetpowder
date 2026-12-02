@@ -66,6 +66,19 @@ describe("couch controls", () => {
     expect(held.input).toMatchObject({ jump: false, firePressed: false, fireHeld: true });
     expect(padFrame(null, [], 0.1).input.fireHeld).toBe(false);
   });
+  it("toggles sprint once per click and maps the combat buttons and stick sensitivity", () => {
+    const first = padFrame(pad([1, 2, 3, 10, 11], [0, 0, -0.8, 0]), [], 0.1);
+    expect(first.input).toMatchObject({ reload: true, slash: true, slashHeld: true, heal: true, sprint: true });
+    expect(first.shake).toBe("left");
+    const before = Array.from({ length: 16 }, (_, i) => [1, 2, 3, 10, 11].includes(i));
+    const held = padFrame(pad([1, 2, 3, 10, 11], [0, 0, -0.8, 0]), before, 0.1, true, 2);
+    expect(held.input).toMatchObject({ reload: false, slash: false, slashHeld: true, heal: false, sprint: true });
+    expect(held.shake).toBeUndefined();
+    expect(held.dYaw).toBeCloseTo(first.dYaw * 2);
+    expect(padFrame(pad([]), before, 0.1, true).input.sprint).toBe(true);
+    expect(padFrame(pad([10]), [], 0.1, true).input.sprint).toBe(false);
+    expect(padFrame(null, [], 0.1, true).input.sprint).toBe(false);
+  });
   it("partitions two, three and four players without overlapping views", () => {
     for (const count of [2, 3, 4]) {
       const views = couchViews(count); expect(views).toHaveLength(count);

@@ -403,7 +403,7 @@ DEFAULT_SETTINGS = {
                "timing_scale": 1.0, "auto_repeat": False,
                # #165: every focus change, value change and screen is spoken (the OS speech or a screen reader)
                "narration": False},
-    "input": {"bindings": DEFAULT_BINDINGS, "deadzone": 0.2, "invert_y": False, "glyphs": "auto"},
+    "input": {"bindings": DEFAULT_BINDINGS, "deadzone": 0.2, "stick_sensitivity": 1.0, "pad_aim_assist": True, "invert_y": False, "glyphs": "auto"},
     "telemetry": {"consent": "unset"},
     # #171 and #207: what the game shows, not how. blood: the game's blood effects (off: a neutral hit effect in
     # their place, SOP-18); clean_language: the string tables' @clean variants and the word mask (SOP-19)
@@ -422,7 +422,8 @@ SCHEMA = {
                "difficulty": ("enum", DIFFICULTIES), "game_speed": ("num", 0.5, 1.0),
                "readable_font": ("bool",), "line_spacing": ("num", 1.0, 2.0), "subtitle_hold": ("bool",),
                "timing_scale": ("num", 1.0, 3.0), "auto_repeat": ("bool",), "narration": ("bool",)},
-    "input": {"deadzone": ("num", 0.0, 0.9), "invert_y": ("bool",), "glyphs": ("enum", GLYPH_SETS)},
+    "input": {"deadzone": ("num", 0.0, 0.9), "stick_sensitivity": ("num", 0.25, 3.0),
+              "pad_aim_assist": ("bool",), "invert_y": ("bool",), "glyphs": ("enum", GLYPH_SETS)},
     "telemetry": {"consent": ("enum", CONSENT)},
     "content": {"blood": ("bool",), "clean_language": ("bool",)},
 }

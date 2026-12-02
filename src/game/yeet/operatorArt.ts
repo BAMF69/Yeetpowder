@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { modelLoader } from "../modelLoader";
 import { OPERATOR_MODELS, type OperatorId } from "../../net/profile";
 import { Log } from "../../core/log";
 
@@ -14,7 +14,7 @@ export function loadOperatorArt(id: OperatorId): Promise<THREE.Object3D | null> 
   if (!enabled) return Promise.resolve(null);
   let request = pending.get(file);
   if (!request) {
-    request = new GLTFLoader().loadAsync(file).then(gltf => gltf.scene).catch(error => {
+    request = modelLoader().loadAsync(file).then(gltf => gltf.scene).catch(error => {
       Log.warn("art", `Operator ${id} unavailable; fallback stays (${String(error)})`);
       return null;
     });

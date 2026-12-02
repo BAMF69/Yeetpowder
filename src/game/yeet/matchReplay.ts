@@ -74,6 +74,7 @@ export class MatchReplay {
       this.root.add(op.root); this.actors.push(op);
     }
     this.root.visible = true; this.overlay.style.display = "block";
+    this.overlay.dataset.padMenu = "replay";
     this.actors.forEach((actor, slot) => actor.setOperator(clip.operators?.[slot] ?? (slot === clip.slot ? clip.operator : undefined) ?? "navy"));
     this.overlay.replaceChildren();
     const flames = document.createElement("div");

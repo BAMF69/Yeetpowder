@@ -13,6 +13,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
+import { installedIosApp } from "../modelLoader";
 
 export type PaintKind =
   | "concrete" | "floor" | "ceiling" | "crate" | "steel" | "hazard" | "band" | "light"
@@ -20,7 +21,7 @@ export type PaintKind =
   | "fabric" | "vest" | "skin" | "hair" | "face";
 
 const SIZE = 128;
-const cache = new Map<PaintKind, THREE.CanvasTexture>();
+const cache = new Map<PaintKind, THREE.Texture>();
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -330,14 +331,24 @@ const painters: Record<PaintKind, (g: CanvasRenderingContext2D, r: () => number)
 };
 
 /** The painted texture for a surface kind (cached; repeat it with world-scaled UVs, see room.ts). */
-export function paintedTexture(kind: PaintKind): THREE.CanvasTexture {
+export function paintedTexture(kind: PaintKind): THREE.Texture {
   const hit = cache.get(kind);
   if (hit) return hit;
   const c = document.createElement("canvas");
   c.width = c.height = SIZE;
   const g = c.getContext("2d")!;
   painters[kind](g, rng(0x5eed + kind.length * 977 + kind.charCodeAt(0) * 131));
-  const t = new THREE.CanvasTexture(c);
+  // Upload the same painted pixels without relying on WebKit's canvas-to-WebGL path in the installed app.
+  const t = installedIosApp()
+    ? new THREE.DataTexture(g.getImageData(0, 0, SIZE, SIZE).data, SIZE, SIZE)
+    : new THREE.CanvasTexture(c);
+  if (t instanceof THREE.DataTexture) {
+    t.flipY = true;
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+  }
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;

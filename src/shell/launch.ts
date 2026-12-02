@@ -50,6 +50,7 @@ export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMs
     const session = await connectParty(request, signal, shell.params.has("offline"));
     if (signal.aborted) { session.close(); return { ok: false, reason: "" }; }
     if (session.options.waitForHost && session.slot >= 0 && session.latest?.match?.phase !== "playing") {
+      shell.stopGame();
       shell.replace(codeLobby(shell, session, () => enterParty(shell, session)));
     } else {
       enterParty(shell, session);

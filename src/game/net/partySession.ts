@@ -16,6 +16,7 @@ export class PartySession {
   /** Opened by the landing page's warm start: the spectator world shows the join screen (respawnScreen.ts). */
   dropIn = false;
   private keepForReload = false;
+  private reloadRound = 1;
   latest: Snapshot | null = null;
   private listener: ((message: ServerMsg) => void) | null = null;
   /** A claim is on its way (the drop-in's SPAWN): the answer is "joined" with a seat, or "error". */
@@ -47,6 +48,8 @@ export class PartySession {
       return;
     }
     if (message.t === "round") {
+      if (message.round <= this.reloadRound) return;
+      this.reloadRound = message.round;
       this.round = message.round;
       this.options = { ...message.options }; this.latest = null;
       if (this.listener) { this.keepForReload = true; prepareParty(this); shell.worldOption = this.options.level; shell.startGame("main"); }
@@ -67,7 +70,7 @@ export class PartySession {
 
 let prepared: PartySession | null = null;
 export function peekParty(): PartySession | null { return prepared; }
-export function prepareParty(session: PartySession): void { prepared?.close(); prepared = session; }
+export function prepareParty(session: PartySession): void { if (prepared !== session) prepared?.close(); prepared = session; }
 export function takeParty(): PartySession | null { const result = prepared; prepared = null; return result; }
 
 /** Same authoritative Room locally when Quick Play cannot reach matchmaking. It still has eight combatants. */

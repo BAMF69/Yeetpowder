@@ -364,11 +364,11 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
  * `tv`: join a TV couch game as a controller (ADR 0010) by its code, or by scanning its QR code with the camera
  * (the iPhone home-screen app cannot be opened by the camera app's link, so it scans here).
  */
-export function joinScreen(shell: Shell, spectate: boolean, tv = false): Screen {
+export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode = shell.params.get("room") ?? ""): Screen {
   const i = shell.i18n;
   const controller = new AbortController();
   let busy = false, handedOff = false, status = "";
-  let code = cleanCode(shell.params.get("room") ?? "");
+  let code = cleanCode(roomCode);
   const go = async () => {
     if (busy) return;
     if (code.length !== 4) { status = i.t("room.codeRequired"); s.render?.(); return; }

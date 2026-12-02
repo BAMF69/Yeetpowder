@@ -23,7 +23,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-29
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { modelLoader } from "../modelLoader";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { Log } from "../../core/log";
 import { GET_UPS, getUpClipTime, LOCOMOTION, MOVE_SOURCES, sourceOf } from "../../core/yeet/operatorMoves";
@@ -89,7 +89,7 @@ export function useOperatorMovesFrom(url: (src: string) => string): void { if (!
 export function loadOperatorMoves(src: string): Promise<Moves | null> {
   let m = moves.get(src);
   if (!m) {
-    m = new GLTFLoader().loadAsync(urlOf(src)).then((g) => {
+    m = modelLoader().loadAsync(urlOf(src)).then((g) => {
       Log.info("art", `operator moves (${src}): ${g.animations.length} clips`);
       return { scene: g.scene, clips: new Map(g.animations.map((a) => [a.name, a])) };
     }, (err: unknown) => {
