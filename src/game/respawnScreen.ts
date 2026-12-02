@@ -273,7 +273,7 @@ export class RespawnScreen {
   }
 
   /** Call every frame with the down state (null while alive). Returns true when SPAWN should be pressed. */
-  update(state: DownState | null): boolean {
+  update(state: DownState | null, allowInput = true): boolean {
     if (!state) { if (this.open) this.close(); return false; }
     if (!this.open) {
       if (this.o.manualRespawn) shell.input.clearPresses();
@@ -298,7 +298,8 @@ export class RespawnScreen {
     }
     this.goal.textContent = state.goal;
     // controls (the name field has the keyboard while it is focused)
-    if (document.activeElement !== this.name) {
+    if (!allowInput) this.pressed = false;
+    if (allowInput && document.activeElement !== this.name) {
       const input = shell.input;
       // A/D still held or tapped from the fight must not switch operator (playtest 2026-11-29: Robot became
       // Black Ops on death): the keys only count once the screen has been up a moment

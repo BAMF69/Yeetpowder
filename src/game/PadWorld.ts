@@ -140,7 +140,18 @@ export class PadWorld implements World {
 
   resize(aspect: number): void { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
 
-  update(dt: number): void {
+  readonly liveWhilePaused = true;
+
+  onPause(): void {
+    this.touch.letGo();
+    this.tf = null;
+    this.slotTap = -1;
+    this.shakeRun.stop();
+    this.carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
+    this.sendQuiet();
+  }
+
+  update(dt: number, menuOpen = false): void {
     if (!this.joinSent && this.transport.status === "open") {
       this.joinSent = true;
       this.transport.send({ t: "join", code: this.code, profile: localProfile(), seat: seatToken(this.code) });
@@ -148,7 +159,7 @@ export class PadWorld implements World {
     if (this.transport.status === "closed" && !this.error) this.error = this.transport.failReason || "Lost the TV.";
     if (this.slot < 0 && !this.error) this.joinFrame();
     this.frameDt = dt;
-    this.readTouch();
+    if (!menuOpen) this.readTouch();
     const me = this.me();
     if (me && this.slot >= 0) {
       this.acc = Math.min(0.25, this.acc + dt);

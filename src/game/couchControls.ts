@@ -19,6 +19,12 @@ export class CouchControls {
     window.addEventListener("keydown", this.down); window.addEventListener("keyup", this.up); window.addEventListener("blur", this.blur);
     if (keyboard) canvas.addEventListener("click", this.lock);
   }
+  onPause(): void {
+    this.blur();
+    this.fps.clear();
+    this.fps.unlock();
+    this.sprint.fill(false);
+  }
   take(count: number, dt: number, alive: (slot: number) => boolean): { frame: CouchFrame; connected: boolean }[] {
     const pads = Array.from(navigator.getGamepads?.() ?? []);
     const f = this.fps.take();

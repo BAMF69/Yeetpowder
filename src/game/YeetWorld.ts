@@ -404,7 +404,7 @@ export class YeetWorld implements World {
       const link = this.link;
       if (!link?.match) return;
       this.voiceQueue = this.voiceQueue.filter((cue) => cue !== "match_point");
-      shell.resumeGame(); link.setReplayPlaying(true);
+      link.setReplayPlaying(true);
       const done = () => { link.setReplayPlaying(false); this.hud.setVisible(true); this.applyFov(); if (link.replay) this.announce("yotm_outro"); };
       this.lastMatch = link.match;
       const winners = link.match.winners;
@@ -625,7 +625,21 @@ export class YeetWorld implements World {
     }
   }
 
-  update(realDt: number): void {
+  get liveWhilePaused(): boolean { return !!(this.link || this.brain); }
+
+  onPause(): void {
+    this.fps.clear();
+    this.fps.unlock();
+    this.touch?.letGo();
+    this.tf = null;
+    this.carry = null;
+    this.slotTap = -1;
+    this.padSprint = false;
+    this.lookYaw = this.lookPitch = 0;
+    this.shakeRun.stop();
+  }
+
+  update(realDt: number, menuOpen = false): void {
     this.announceQueue(); // the announcer talks over the replay too ("Yeet of the match!")
     if (this.cinema.playing) {
       this.grenadeGuide.root.visible = false;
@@ -649,10 +663,11 @@ export class YeetWorld implements World {
     this.scoreOverlay?.update();
     this.touch?.holdMove(pl.stance || pl.hook >= 0);
     this.touch?.setZoneFires(pl.weapon === "copter"); // Gatling: hold anywhere on the right to fire, drag to aim
-    this.mergeTouch(f);
+    if (!menuOpen) this.mergeTouch(f);
+    menuOpen ||= shell.topId === "pause";
     const padLook = shell.input.lookStick();
-    const usingPad = shell.input.lastDevice.startsWith("pad_");
-    if (!this.autoplay && !this.editingGrips) this.mergePad(f, pl.dead === 0 && this.link?.match?.phase !== "finished");
+    const usingPad = !menuOpen && shell.input.lastDevice.startsWith("pad_");
+    if (!menuOpen && !this.autoplay && !this.editingGrips) this.mergePad(f, pl.dead === 0 && this.link?.match?.phase !== "finished");
     if (this.tutorial && f.reset) {
       if (this.tutorial.step !== "free-practice") this.resetTutorialDrill();
       f.reset = false;
@@ -687,7 +702,7 @@ export class YeetWorld implements World {
       if (this.aimWeapon && !this.forceAim) { this.aimDropped = f.aimHeld; this.touch?.clearAim(); }
       this.aimWeapon = pl.weapon;
     }
-    const aiming = this.gripEditor?.aiming() ?? (f.aimHeld && !this.aimDropped && (this.forceAim || this.aimKnock === 0) && !this.sim.helpless && !axeHeld);
+    const aiming = !menuOpen && (this.gripEditor?.aiming() ?? (f.aimHeld && !this.aimDropped && (this.forceAim || this.aimKnock === 0) && !this.sim.helpless && !axeHeld));
     if (pl.weapon === "axe") this.vm.setHold(axeHeld ? "raise" : "none");
     this.vm.setEmpty(pl.weapon === "grenade" && (pl.mag.grenade === 0 || pl.reloading > 0));
     this.updateAim(aiming, dt);
@@ -695,10 +710,10 @@ export class YeetWorld implements World {
       this.vm.holdFlash();
       this.body.fire(pl.weapon);
     }
-    if (f.cameraToggle) this.toggleKick();
-    if (f.hintToggle) this.hud.toggleHint();
-    const spawnPress = this.respawnFrame();
-    let first = this.frameInput(f, aiming);
+    if (!menuOpen && f.cameraToggle) this.toggleKick();
+    if (!menuOpen && f.hintToggle) this.hud.toggleHint();
+    const spawnPress = this.respawnFrame(!menuOpen);
+    let first = menuOpen ? NO_INPUT : this.frameInput(f, aiming);
     if (spawnPress) first = { ...first, spawn: true };
     if (this.carry) {
       const c = this.carry;
@@ -710,8 +725,8 @@ export class YeetWorld implements World {
     let stepped = false;
     // mouse speed follows the zoom, so aimed look feels the same on screen; no look while tumbling or knocked out
     const sens = TUNING.mouseSensitivity * this.zoomFactor();
-    let dYaw = -f.dx * sens;
-    let dPitch = -f.dy * sens * (shell.settings.input.invert_y ? -1 : 1);
+    let dYaw = menuOpen ? 0 : -f.dx * sens;
+    let dPitch = (menuOpen ? 0 : -f.dy * sens) * (shell.settings.input.invert_y ? -1 : 1);
     if (this.training && !this.touch) dPitch = this.tutorialMousePitch(dPitch);
     if (usingPad && !this.editingGrips && pl.dead === 0) {
       const scale = this.zoomFactor() * realDt * shell.settings.input.stick_sensitivity;
@@ -722,7 +737,7 @@ export class YeetWorld implements World {
       const combo = pl.weapon === "sakura" && (comboFire || first.slash || this.shakeRun.active);
       [dYaw, dPitch] = this.assistedLook(dYaw, dPitch, turning || aiming || f.fireHeld || combo, dt,
         shell.settings.input.pad_aim_assist, combo, combo && comboFire);
-    } else if (this.touch && this.tf) {
+    } else if (!menuOpen && this.touch && this.tf) {
       [dYaw, dPitch] = this.touchLook(dYaw, dPitch, f.fireHeld, dt);
     }
     if (this.link) {
@@ -1173,7 +1188,7 @@ export class YeetWorld implements World {
    * The respawn screen for this frame: shown while you are knocked out (not while a shark holds you, not in
    * autoplay), the mouse freed so its buttons work. Returns true when SPAWN should be pressed this step.
    */
-  private respawnFrame(): boolean {
+  private respawnFrame(allowInput: boolean): boolean {
     if (!this.respawn) return false;
     const pl = this.sim.player;
     const down = !this.autoplay && pl.dead > 0 && pl.dead <= TUNING.player.respawnAuto && pl.sharkT === 0;
@@ -1192,11 +1207,11 @@ export class YeetWorld implements World {
         score: this.sim.kos[i] + (!this.link && i === 0 ? this.kos : 0), me: i === me }))
         .sort((a, b) => b.score - a.score).slice(0, 6),
       goal: party && (party.mode === "kills" || party.mode === "ringout") ? shell.i18n.t("mk.first_to", { n: party.scoreLimit }) : "",
-    } : null);
+    } : null, allowInput);
     if (this.respawn.visible !== wasOpen) { this.hud.setVisible(!this.respawn.visible); this.link?.cover(this.respawn.visible); } // one screen at a time
     if (this.respawn.visible && !wasOpen) {
       this.touch?.letGo();
-      shell.input.clearPresses();
+      if (allowInput) shell.input.clearPresses();
       this.fps.unlock();
     } // the pause handler skips this (respawn.visible)
     return press;
@@ -1566,6 +1581,7 @@ export class YeetWorld implements World {
         this.vm.setHold("none"); // respawning ends any hold move
         this.vm.show(pl.weapon);
         break;
+      case "grenadePrimed": this.hud.notice(shell.i18n.t("hud.grenadePrimed")); break;
       case "heal": this.hud.notice(`+${Math.round(e.amount)} HEALTH`); this.sound.play("heal_done"); break;
       case "healthPack": this.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); this.hud.notice(shell.input.lastDevice === "pad_playstation" ? "TRIANGLE TO HEAL" : shell.input.lastDevice.startsWith("pad_") ? "Y TO HEAL" : this.touch ? "TAP + TO HEAL" : "V TO HEAL"); this.sound.play("popin"); break;
       case "healing": this.hud.notice("HEALING"); break;
@@ -1720,7 +1736,7 @@ export class YeetWorld implements World {
     }
 
     // tumbling or knocked out: swing out behind you (from the direction you faced as it began) and watch
-    const wantThird = (pl.tumbling > 0 || pl.getUp > 0 || pl.dead > 0) && !shell.settings.access.reduce_motion;
+    const wantThird = (pl.tumbling > 0 || pl.getUp > 0 || pl.dead > 0 || (pl.grenadeRecovery && pl.tumbleAge > 0)) && !shell.settings.access.reduce_motion;
     if (wantThird && this.third === 0) {
       this.chaseYaw = pl.yaw;
       this.bodyRoll = 0;

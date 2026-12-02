@@ -23,11 +23,11 @@ export function grenadeAim(arena: Arena, eye: Vec3, dir: Vec3, t: Tuning, aimed 
  * tablet playtest 2026-11-28: "doesn't need to account for bounce, just the initial landing point").
  * The last point is the landing; a throw that never lands before the fuse ends where the fuse does.
  */
-export function grenadeLanding(arena: Arena, eye: Vec3, dir: Vec3, t: Tuning, aimed = true): Vec3[] {
+export function grenadeLanding(arena: Arena, eye: Vec3, dir: Vec3, t: Tuning, aimed = true, cooked = 0): Vec3[] {
   const g = t.projectile.grenade, pos = addScaled(copy(eye), dir, 0.5);
   const speed = aimed ? g.aimedSpeed : g.speed, vel = { x: dir.x * speed, y: dir.y * speed + g.up, z: dir.z * speed };
   const points: Vec3[] = [copy(pos)];
-  for (let step = 0; step < Math.ceil(g.fuse / t.step); step++) {
+  for (let step = 0; step < Math.ceil(Math.max(0, g.fuse - cooked) / t.step); step++) {
     vel.y -= t.gravity * g.gravity * t.step;
     const hit = moveBody(arena, pos, vel, t.step, g.radius, g.radius * 2);
     if (hit.onGround || hit.wallNormal) { points.push(copy(pos)); return points; }

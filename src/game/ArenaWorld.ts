@@ -260,14 +260,18 @@ export class ArenaWorld implements World {
   private readonly fpsOn = shell.params.has("fps");
   private readonly perf = { fps: 0, tris: 0, ratio: 1 };
 
-  update(dt: number): void {
+  readonly liveWhilePaused = true;
+
+  onPause(): void { this.controls?.onPause(); }
+
+  update(dt: number, menuOpen = false): void {
     if (this.fpsOn && dt > 0) this.perf.fps += (1 / dt - this.perf.fps) * 0.05;
     if (this.cinema.playing) { this.cinema.update(dt); return; }
     if (this.session) this.matchChanged();
     if (this.scoresHeld) this.overlay.board(this.sim.kos.flatMap((score, i) => this.active[i] || this.room?.present[i]
       ? [[this.profile(i).name, `${score} KOs${this.room?.options.mode === "lives" ? ` · ${this.match.lives[i]} lives` : ""}`] as [string, string]] : []));
     if (this.room) {
-      if (this.mode === "tv") this.tvFrame(); else this.couchInput(dt);
+      if (this.mode === "tv") this.tvFrame(); else this.couchInput(dt, menuOpen);
       this.acc = Math.min(0.25, this.acc + dt);
       while (this.acc >= TUNING.step) {
         this.acc -= TUNING.step;
@@ -306,11 +310,16 @@ export class ArenaWorld implements World {
   }
 
   /** Local couch: this frame's keyboard and pads into each seat's pending input (as before ADR 0010). */
-  private couchInput(dt: number): void {
-    const frames = this.controls!.take(this.count, dt, (slot) => this.sim.players[slot].dead === 0);
+  private couchInput(dt: number, menuOpen: boolean): void {
+    const frames = this.controls!.take(this.count, dt, (slot) => !menuOpen && this.sim.players[slot].dead === 0);
     frames.forEach(({ frame: f, connected }, i) => {
       this.connected[i] = connected;
-      if (f.pause) shell.pauseGame();
+      if (!menuOpen && f.pause) shell.pauseGame();
+      if (menuOpen || shell.topId === "pause") {
+        this.padMoves[i]?.stop();
+        this.pending[i] = { ...f, input: NO_INPUT, dYaw: 0, dPitch: 0, cycle: 0 };
+        return;
+      }
       const p = this.sim.players[i];
       // knocked out: A spawns (once it unlocks; the sim decides), LB / RB switch operator instead of weapon
       if (p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0) {
@@ -597,7 +606,7 @@ export class ArenaWorld implements World {
   }
 
   private playReplay(): void {
-    shell.resumeGame(); this.overlay.showBar(false); this.hudLayer.style.display = "none"; this.overlay.join(null);
+    this.overlay.showBar(false); this.hudLayer.style.display = "none"; this.overlay.join(null);
     if (document.pointerLockElement) void document.exitPointerLock();
     for (const view of this.views) view.gun.root.visible = false;
     const done = () => {

@@ -19,7 +19,7 @@ export class GrenadeGuide {
     if (!this.root.visible) return;
     this.next -= dt; if (this.next > 0) return; this.next = 0.05;
     const eye = { x: player.pos.x, y: player.pos.y + sim.t.player.eyeHeight, z: player.pos.z };
-    const points = grenadeLanding(sim.arena, eye, aimDir(player.yaw, player.pitch), sim.t);
+    const points = grenadeLanding(sim.arena, eye, aimDir(player.yaw, player.pitch), sim.t, true, player.grenadeCook);
     this.line.geometry.dispose(); this.line.geometry = new THREE.BufferGeometry().setFromPoints(points.map((p) => new THREE.Vector3(p.x, p.y, p.z)));
     const end = points.at(-1)!; this.target.position.set(end.x, end.y + 0.03, end.z);
   }

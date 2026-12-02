@@ -69,6 +69,36 @@ describe("Rocket Launcher", () => {
 });
 
 describe("Grenades", () => {
+  it("primes in the hand and throws on release with only the remaining fuse", () => {
+    const s = sim("grenade");
+    const held = { ...NO_INPUT, fireHeld: true };
+    expect(s.step({ ...held, firePressed: true }).map(e => e.type)).toContain("grenadePrimed");
+    for (let i = 0; i < 120; i++) s.step(held);
+    expect(s.projectiles).toHaveLength(0);
+    expect(s.player.mag.grenade).toBe(1);
+    expect(s.step(NO_INPUT)).toContainEqual(expect.objectContaining({ type: "fire", weapon: "grenade" }));
+    expect(s.projectiles[0].cooked).toBeCloseTo(1);
+    expect(s.projectiles[0].age).toBeLessThan(.02);
+    expect(run(s, .55)).toContainEqual(expect.objectContaining({ type: "blast", kind: "grenade" }));
+  });
+
+  it("a hand blast throws the player upward into a tumble and adds time to recovery", () => {
+    const s = sim("grenade");
+    const held = { ...NO_INPUT, fireHeld: true };
+    s.step({ ...held, firePressed: true });
+    const events: YeetEvent[] = [];
+    for (let i = 0; i < Math.round(s.t.projectile.grenade.fuse / s.t.step); i++) events.push(...s.step(held));
+    expect(events).toContainEqual(expect.objectContaining({ type: "blast", kind: "grenade" }));
+    expect(events.map(e => e.type)).toContain("tumble");
+    expect(s.player.vel.y).toBeGreaterThan(20);
+    expect(Math.hypot(s.player.vel.x, s.player.vel.z)).toBeGreaterThan(10);
+    expect(s.player.hp).toBeGreaterThan(0);
+    expect(s.projectiles).toHaveLength(0);
+    expect(s.player.grenadeCook).toBeUndefined();
+    for (let i = 0; i < 500 && s.player.getUp === 0; i++) s.step(NO_INPUT);
+    expect(s.player.getUp).toBeGreaterThan(s.t.projectile.grenade.handBlast.extraGetUp);
+  });
+
   it("a grenade arcs up, bounces, and goes off on its fuse", () => {
     const s = sim("grenade");
     const ev: YeetEvent[] = [];

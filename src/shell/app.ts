@@ -438,7 +438,7 @@ export class Shell {
       this.subtitles.dismiss();
       return;
     }
-    if ((s.gameplay || s.id === "pause") && binding.startsWith("pad") && handlePadOverlay(binding, actions, !!s.gameplay)) {
+    if ((s.gameplay || s.id === "pause" && !document.body.classList.contains("live-match-menu")) && binding.startsWith("pad") && handlePadOverlay(binding, actions, !!s.gameplay)) {
       this.input.clearPresses();
       return;
     }
@@ -571,9 +571,9 @@ export class Shell {
   }
 
   pauseGame(): void {
-    if (!this.scene || !this.host || this.topId === "pause") return;
-    this.host.pause(this.scene);
+    if (!this.scene || !this.host || !this.top?.gameplay) return;
     this.push(screens.pause(this));
+    this.host.pause(this.scene);
     this.tutorial?.unlock();
     this.platform.flush(); // a checkpoint (PLATFORM.md section 3)
   }

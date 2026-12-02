@@ -244,7 +244,7 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     hook: pl.weapon === "reaper" && pl.hook >= 0,
     moveAngle: moveAngle(pl.vel.x, pl.vel.z, pl.yaw),
     // getUp/getUpId are missing from a state sent by an older build: no get-up then
-    getUp: (pl.getUp ?? 0) > 0 && (pl.getUpId ?? -1) >= 0 ? { id: pl.getUpId, elapsed: getUpSeconds(pl.getUpId) - pl.getUp } : undefined,
+    getUp: (pl.getUp ?? 0) > 0 && (pl.getUpId ?? -1) >= 0 ? { id: pl.getUpId, elapsed: Math.max(0, getUpSeconds(pl.getUpId) - pl.getUp) } : undefined,
   };
 }
 

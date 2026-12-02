@@ -678,6 +678,9 @@ body.yt-touch .tutorial-menu {
 [data-screen="pause"] .list .item::before { content:none; }
 [data-screen="pause"] .list { display:grid; gap:.5em; }
 [data-screen="pause"].screen.dim { background:radial-gradient(ellipse at center, rgba(20,6,12,.55), rgba(11,9,8,.88) 80%); }
+body.live-match-menu #shell { z-index: 80; }
+body.live-match-menu [data-screen="pause"].screen.dim { background: rgba(11, 9, 8, .28); }
+body.live-match-menu :is(.yt, .rs, .yd, [data-pad-menu="results"], [data-pad-menu="replay"] button) { visibility: hidden !important; }
 .yd .yd-qr { background:#f2e4c8; padding:6px; clip-path:var(--bz-chip-s); }
 
 /* The room card, its invite panel and the respawn screen belong to the match: never over a loading screen

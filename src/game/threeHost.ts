@@ -35,7 +35,9 @@ export interface World {
   readonly scene: THREE.Scene;
   readonly camera: THREE.Camera;
   /** One step of real time in seconds (clamped). */
-  update(dt: number): void;
+  update(dt: number, menuOpen?: boolean): void;
+  readonly liveWhilePaused?: boolean;
+  onPause?(): void;
   resize(aspect: number): void;
   /** Optional split-screen or cinematic rendering, on the same renderer and canvas. */
   render?(renderer: THREE.WebGLRenderer): void;
@@ -129,17 +131,23 @@ export class ThreeHost implements GameHost {
   }
 
   pause(key: GameKey): void {
-    if (this.key === key) this.paused = true;
+    if (this.key !== key) return;
+    this.paused = true;
+    if (this.world?.liveWhilePaused) document.body.classList.add("live-match-menu");
+    this.world?.onPause?.();
   }
 
   resume(key: GameKey): void {
-    if (this.key === key) this.paused = false;
+    if (this.key !== key) return;
+    this.paused = false;
+    document.body.classList.remove("live-match-menu");
   }
 
   stop(key: GameKey): void {
     if (this.key !== key || !this.world) return;
     const world = this.world;
     this.world = null;
+    document.body.classList.remove("live-match-menu");
     this.key = null;
     this.ready = null;
     try {
@@ -199,7 +207,8 @@ export class ThreeHost implements GameHost {
 
     const world = this.world && this.loaded ? this.world : null;
     // adaptive resolution (core/quality.ts): only while a world is actually playing
-    if (world && !this.paused && this.scaler) {
+    const ticking = world && (!this.paused || world.liveWhilePaused);
+    if (ticking && this.scaler) {
       const ratio = this.scaler.frame(dt);
       if (ratio !== null) Log.info("render", `QUALITY_SCALE ${ratio}`);
     }
@@ -207,9 +216,9 @@ export class ThreeHost implements GameHost {
     this.baseRatio ??= this.renderer.getPixelRatio();
     const want = Math.round((this.scaler?.ratio ?? this.baseRatio) * (world ? renderBudget.split : 1) * 100) / 100;
     if (want !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(want);
-    if (world && !this.paused) {
+    if (world && ticking) {
       try {
-        world.update(dt);
+        world.update(dt, this.paused);
       } catch (err) {
         this.onError(err); // the shell's crash screen; it stops this world
       }

@@ -261,6 +261,7 @@ export const TUNING = {
     rocket: { speed: 34, life: 4, radius: 0.25, blast: { radius: 4.5, force: 20, lift: 9, damage: 80 }, self: { damage: 0.35, force: 1.3 } },
     grenade: {
       speed: 16, aimedSpeed: 27, up: 4, gravity: 1, bounce: 0.45, fuse: 1.5, radius: 0.15,
+      handBlast: { up: 22, sideways: 12, extraGetUp: 1.5 },
       blast: { radius: 8, force: 36, lift: 20, damage: 70 }, self: { damage: 0.5, force: 1 },
     },
   },
