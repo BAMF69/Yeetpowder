@@ -39,6 +39,7 @@ import { deepCopy } from "../core/jsonUtil";
 import { I18n, PSEUDO_LOCALE, matureWords, type Tables } from "../core/i18n";
 import { Log } from "../core/log";
 import { PlatformService } from "../core/platform";
+import { isExtensionFailure } from "../core/pageFailure";
 import { SaveStore } from "../core/saveStore";
 import { defaultSettings, settingsLoad, settingsText, telemetryAllowed, type Settings } from "../core/settings";
 import { DEFAULT_DATA_PREFIX, MemoryStore, WebStorageStore, dataPrefix, type TextStore } from "../core/textStore";
@@ -215,8 +216,12 @@ export class Shell {
     this.store = openStore();
     this.log = new GameLog(this.store, `${GAME_NAME} ${GAME_VERSION}`);
     Log.addSink((line) => this.log.append(line));
-    window.addEventListener("error", (e) => this.crash(e.error ?? e.message));
-    window.addEventListener("unhandledrejection", (e) => this.crash(e.reason));
+    window.addEventListener("error", (e) => {
+      if (!isExtensionFailure(e.error, e.filename)) this.crash(e.error ?? e.message);
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      if (!isExtensionFailure(e.reason)) this.crash(e.reason);
+    });
     window.addEventListener("pagehide", () => this.log.flush());
     const drive = driveRequest(location.search, DEFAULT_DATA_PREFIX, import.meta.env.DEV || navigator.webdriver === true);
     this.drive = drive.scenario;
