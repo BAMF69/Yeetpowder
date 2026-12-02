@@ -18,17 +18,27 @@ function run() {
 }
 
 describe("Quick Tutorial", () => {
-  it("uses a real hip shot, a ledge landing and a ledge dummy hit", () => {
+  it("requires a hip hit and an aimed hit on the practice boards, then a ledge landing and dummy hit", () => {
     const { sim, guide, tick } = run();
+    expect(sim.player.owned).toEqual(["pistol", "shotgun"]);
+    guide.continue();
+    sim.player.yaw += Math.PI;
+    tick({ firePressed: true });
+    expect(guide.step).toBe("pistol");
+    guide.resetDrill();
     tick({ firePressed: true, aiming: true });
     expect(guide.step).toBe("pistol");
     guide.resetDrill();
     tick({ firePressed: true });
+    expect(guide.step).toBe("pistol-aim");
+    guide.resetDrill();
+    tick({ firePressed: true });
+    expect(guide.step).toBe("pistol-aim");
+    guide.resetDrill();
+    tick({ firePressed: true, aiming: true });
     expect(guide.step).toBe("launch");
     guide.resetDrill();
-    expect(sim.player.weapon).toBe("pistol");
-    tick({ select: TUNING.weaponOrder.indexOf("shotgun") });
-    for (let i = 0; i < 30; i++) tick();
+    expect(sim.player.weapon).toBe("shotgun");
     tick({ firePressed: true });
     for (let i = 0; i < 420 && guide.step === "launch"; i++) tick();
     expect(guide.step).toBe("dummy");
@@ -36,9 +46,10 @@ describe("Quick Tutorial", () => {
     guide.resetDrill();
     tick({ firePressed: true });
     for (let i = 0; i < 240 && guide.step === "dummy"; i++) tick();
-    expect(guide.step).toBe("feet");
-    guide.continue();
     expect(guide.step).toBe("walls");
+    expect(sim.player.pos.y).toBe(5);
+    guide.continue();
+    expect(guide.step).toBe("feet");
     guide.continue();
     expect(guide.step).toBe("recovery");
     guide.continue();
@@ -106,7 +117,7 @@ describe("Quick Tutorial", () => {
     guide.startOptional("sakura-lunge");
     guide.skipStation();
     guide.resetDrill();
-    expect(sim.player.owned).toEqual(["reaper"]);
+    expect(sim.player.owned).toEqual(["reaper", "shotgun"]);
     const distance = () => Math.abs(sim.dummies[0].pos.x - sim.player.pos.x);
     const shakeRange = TUNING.reaper.hook.range + TUNING.player.halfWidth + TUNING.touch.shake.reapReach;
     guide.startOptional("reaper-shake-hook");
@@ -117,7 +128,7 @@ describe("Quick Tutorial", () => {
     expect(distance()).toBeGreaterThan(shakeRange);
     guide.skipStation();
     guide.resetDrill();
-    expect(sim.player.owned).toEqual(["axe"]);
+    expect(sim.player.owned).toEqual(["axe", "shotgun"]);
     expect(sim.player.mag.axe).toBe(TUNING.weapons.axe.mag);
     expect(sim.projectiles).toHaveLength(0);
     guide.skipStation();

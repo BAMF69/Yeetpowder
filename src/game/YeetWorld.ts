@@ -42,9 +42,10 @@ import { buildSurroundings, hazeFor } from "./yeet/surroundings";
 import { aimDir, len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { aimAssist, anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
 import { planShakeMove, ShakeRunner, type LookGoal, type ShakeDir } from "../core/yeet/shake";
-import { QuickTutorial, tutorialLevel, type TutorialStep } from "../core/yeet/tutorial";
+import { practiceTargetHit, QuickTutorial, tutorialLevel, type TutorialStep } from "../core/yeet/tutorial";
 import { padFrame } from "../core/yeet/couch";
 import { tutorialPrompt } from "./yeet/tutorialPrompts";
+import { tutorialTargets } from "./yeet/tutorialTargets";
 import { shell } from "../shell/app";
 import { FpsInput, type FpsFrame } from "./fpsInput";
 import { TouchControls, type TouchFrame } from "./touchControls";
@@ -137,7 +138,7 @@ const KICK_KEY = "yeetpowder.launchCamera";
 // announcer's "Look at that air!" (playtest 2026-11-30: at 1.1 s it fired constantly and stepped on "Hero landing")
 /** Seconds of silence between lines said in a row. */
 const ANNOUNCE_GAP = 0.25;
-const CROWD = { oohAir: 1.1, bigAirHeight: 12 };
+const CROWD = { oohAir: 1.1, bigAirHeight: 12, bigAirVoiceMs: 15_000 };
 /** ?showcase camera: in front of you, a little to your right, close and at chest height. */
 const SHOWCASE = { side: Math.PI - 0.6, distance: 1.9, up: 0.1 };
 const AIM_KNOCK = 0.45; // s out of zoom after a shot (the recoil animation), then back in if right click is held // third-person camera: metres behind and above, seconds to swing out
@@ -198,6 +199,7 @@ export class YeetWorld implements World {
   private readonly sim = this.link ? this.link.predictor.sim : new YeetSim(TUNING,
     this.training ? tutorialLevel() : YeetWorld.levelFor(this.levelId, !!this.botSkill, this.match.stillDummies), this.botSkill ? 2 : 1);
   private readonly tutorial = this.training ? new QuickTutorial(this.sim) : null;
+  private readonly showTutorialTargets = this.training ? tutorialTargets(this.scene) : null;
   private drillResetAt = 0;
   private padBefore: boolean[] = [];
   private triedShake = false;
@@ -315,6 +317,7 @@ export class YeetWorld implements World {
   /** Height the current flight started from, and whether it already earned "Look at that air!". */
   private takeoffY = 0;
   private bigAired = false;
+  private lastBigAirVoiceAt = -Infinity;
   private oohed = false;
   private kickHold: number = KICK.hold;
   private kickOn = YeetWorld.loadKickSetting();
@@ -452,7 +455,10 @@ export class YeetWorld implements World {
     }
     this.vm.show(this.sim.player.weapon);
     this.placeCamera(0);
-    if (this.tutorial) this.mountTutorial();
+    if (this.tutorial) {
+      this.mountTutorial();
+      this.showTutorialTargets?.(this.tutorial, this.sim.dummies[0]);
+    }
     Log.info("yeet", `level ${this.sim.level.id}${this.autoplay ? " (autoplay tour)" : ""}`);
   }
 
@@ -591,7 +597,7 @@ export class YeetWorld implements World {
     this.mergeTouch(f);
     const pad = this.tutorial ? this.tutorialPad(f, dt) : null;
     if (this.tutorial && f.reset) {
-      this.resetTutorialDrill(!this.drillResetAt);
+      this.resetTutorialDrill();
       return;
     }
     if (this.gripEditor) {
@@ -704,7 +710,10 @@ export class YeetWorld implements World {
         if (!this.drillResetAt) {
           const step = this.tutorial.step;
           this.tutorial.observe(events, before);
-          if (step !== this.tutorial.step) this.drillResetAt = this.sim.time + 0.55;
+          // Let the player feel the pistol's kick and any bonk after the ledge shot in place.
+          if (step !== this.tutorial.step && this.tutorial.step !== "pistol-aim" && this.tutorial.step !== "walls") {
+            this.drillResetAt = this.sim.time + 0.55;
+          }
         }
       } else {
         for (const e of this.sim.step(input)) this.onEvent(e);
@@ -714,6 +723,7 @@ export class YeetWorld implements World {
       this.stats.top = Math.max(this.stats.top, pl.pos.y);
     }
     if (!stepped) this.carry = first; // nothing simulated this frame: keep its clicks for the next one
+    if (this.tutorial) this.showTutorialTargets?.(this.tutorial, this.sim.dummies[0]);
     if (endLock) this.shakeRun.cancelLock();
     this.crowdAirtime(pl, dt);
     this.downVoice(pl);
@@ -837,7 +847,7 @@ export class YeetWorld implements World {
     });
     const next = resume(() => {
       guide.continue();
-      this.resetTutorialDrill();
+      if (guide.station || guide.step === "done") this.resetTutorialDrill();
     });
     const tryShake = async () => {
       if (!this.touch) return;
@@ -859,7 +869,7 @@ export class YeetWorld implements World {
         const p = this.sim.player;
         const shakeStatus = this.triedShake || guide.step.includes("-shake") ? this.touch?.shakeStatus : undefined;
         return tutorialPrompt(shell, guide, {
-          touch: !!this.touch, boomstick: p.weapon === "shotgun", settling: !!this.drillResetAt,
+          touch: !!this.touch, weapon: p.weapon, settling: !!this.drillResetAt,
           stance: p.stance, dashed: p.stanceDashed && Math.hypot(p.vel.x, p.vel.z) >= TUNING.sakura.ultra.minSpeed,
           latched: !!this.touch?.slashLatched, hooked: p.hook >= 0,
           shakeStatus: shakeStatus === "ready" ? undefined : shakeStatus, demo: this.sim.helpless,
@@ -877,7 +887,7 @@ export class YeetWorld implements World {
         return [
           ...(guide.canContinue && !this.drillResetAt ? [{ label: "tutorial.continue", run: next }] : []),
           { label: "pause.resume", run: () => shell.resumeGame() },
-          { label: guide.step === "launch" ? "tutorial.pad" : "tutorial.reset", run: resume(() => this.resetTutorialDrill(!this.drillResetAt)) },
+          { label: guide.step === "launch" ? "tutorial.pad" : "tutorial.reset", run: resume(() => this.resetTutorialDrill()) },
           retry, exit,
           ...(guide.station && !guide.isPractice() ? [{ label: "tutorial.skip_station", run: resume(() => {
             guide.skipStation();
@@ -889,8 +899,7 @@ export class YeetWorld implements World {
           ...(this.touch && (practice || guide.step.includes("-shake")) ? [{
             label: "tutorial.motion_settings", run: () => this.touch?.openSettings(),
           }] : []),
-          ...(guide.step === "recovery" && !this.drillResetAt ? [{ label: "tutorial.demo", run: resume(() => {
-            this.resetTutorialDrill();
+          ...(guide.step === "recovery" && !this.sim.helpless ? [{ label: "tutorial.demo", run: resume(() => {
             const events: YeetEvent[] = [];
             this.sim.startTumble(events, "hit");
             for (const e of events) this.onEvent(e);
@@ -900,8 +909,8 @@ export class YeetWorld implements World {
     };
   }
 
-  private resetTutorialDrill(keepBoomstick = false): void {
-    this.tutorial!.resetDrill(keepBoomstick);
+  private resetTutorialDrill(): void {
+    this.tutorial!.resetDrill();
     this.triedShake = false;
     this.drillResetAt = 0;
     this.carry = this.tf = null;
@@ -1259,11 +1268,19 @@ export class YeetWorld implements World {
         this.camera.updateMatrixWorld(true);
         if (!e.tracers.length) break; // a rocket or grenade: no tracers (the projectile is drawn in flight)
         const from = Math.max(this.third, this.flight) > 0.5 ? this.tmpA.set(e.tracers[0].from.x, e.tracers[0].from.y, e.tracers[0].from.z) : this.vm.muzzleWorld(this.tmpA);
+        let hitBoard = false;
         for (const t of e.tracers) {
-          const to = this.tmpB.set(t.to.x, t.to.y, t.to.z);
-          this.fx.tracer(from, to, t.hit);
-          const dist = Math.hypot(t.to.x - t.from.x, t.to.y - t.from.y, t.to.z - t.from.z);
+          const board = this.tutorial?.boardsVisible ? practiceTargetHit(t) : null;
+          const end = board ?? t.to;
+          hitBoard ||= board !== null;
+          const to = this.tmpB.set(end.x, end.y, end.z);
+          this.fx.tracer(from, to, t.hit || board !== null);
+          const dist = Math.hypot(end.x - t.from.x, end.y - t.from.y, end.z - t.from.z);
           if (dist < w.range - 0.01) this.fx.puff(to);
+        }
+        if (hitBoard) {
+          this.hud.hitMarker();
+          this.sound.play("thwack");
         }
         break;
       }
@@ -1690,7 +1707,11 @@ export class YeetWorld implements World {
     }
     if (!this.bigAired && pl.pos.y - this.takeoffY >= CROWD.bigAirHeight) {
       this.bigAired = true;
-      this.announce("big_air");
+      const now = performance.now();
+      if (now - this.lastBigAirVoiceAt >= CROWD.bigAirVoiceMs) {
+        this.lastBigAirVoiceAt = now;
+        this.announce("big_air");
+      }
     }
   }
 

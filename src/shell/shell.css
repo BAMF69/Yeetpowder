@@ -50,14 +50,15 @@
   position: absolute; top: max(0.6rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 0.65em; width: max-content; max-width: 68vw;
   background: rgba(15, 13, 13, 0.93); color: #f4eee4; border: 1px solid #b78955; padding: 0.35em 0.65em;
-  font-size: calc(1rem * var(--text-scale)); line-height: 1.25;
+  font-size: calc(clamp(1.2rem, 1.9vw, 1.55rem) * var(--text-scale)); line-height: 1.25;
 }
 .tutorial-menu {
   pointer-events: auto; cursor: pointer; color: inherit; background: #33251d; border: 1px solid #b78955;
   border-radius: 4px; font: inherit; min-height: 2.25em; flex: none;
 }
 body.yt-touch .tutorial-guide {
-  top: calc(3.7rem + env(safe-area-inset-top)); max-width: 75vw;
+  top: calc(5rem + env(safe-area-inset-top)); max-width: 75vw;
+  font-size: calc(1.15rem * var(--text-scale));
 }
 .screen.hidden { display: none; }
 

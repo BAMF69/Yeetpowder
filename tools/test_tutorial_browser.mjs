@@ -26,8 +26,11 @@ async function enter(page, url = base) {
   await visible(page, "play").waitFor();
   await visible(page, "solo").click();
   await visible(page, "tutorial").click();
+  await prompt(page, /violent repercussions/);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await prompt(page, /Pea Pistol/);
   assert.equal(await world(page, "return world.link"), null);
+  assert.equal(await world(page, 'return world.sim.player.owned.includes("shotgun")'), true);
 }
 
 async function tapTouch(page, control, event, pointerId = 7) {
@@ -45,14 +48,21 @@ try {
     Object.defineProperty(navigator, "getGamepads", { value: () => [pad] });
   });
   await enter(desktop);
-  await prompt(desktop, /Mouse left/i);
+  await prompt(desktop, /Left-click to hit a target/i);
   await desktop.locator("#game canvas").click({ position: { x: 480, y: 300 } });
   await desktop.waitForFunction(() => Boolean(document.pointerLockElement));
   await desktop.screenshot({ path: "captures/progress/01-tutorial-basics.png" });
   await desktop.mouse.click(480, 300);
-  await prompt(desktop, /select the Boomstick.*2/i);
-  await desktop.keyboard.press("Digit2");
-  await prompt(desktop, /launch backward/i);
+  await prompt(desktop, /Hold right-click to aim and reduce kickback/i);
+  await desktop.waitForFunction(async () => {
+    const { game } = await import("/src/main.ts");
+    return game.world.sim.player.cooldown === 0 && game.world.sim.player.onGround;
+  });
+  await desktop.mouse.down({ button: "right" });
+  await desktop.mouse.click(480, 300);
+  await prompt(desktop, /Look down with the mouse\. Left-click to launch backwards onto the ledge\./);
+  await desktop.mouse.up({ button: "right" });
+  await desktop.screenshot({ path: "captures/progress/03-tutorial-launch.png" });
   await desktop.keyboard.press("Backspace");
   await desktop.waitForFunction(async () => {
     const { game } = await import("/src/main.ts");
@@ -60,18 +70,25 @@ try {
     return p.weapon === "shotgun" && p.cooldown === 0 && p.pos.y === 0;
   });
   await desktop.mouse.click(480, 300);
-  await prompt(desktop, /open edge/i);
+  await prompt(desktop, /Left-click to shoot the dummy off the ledge!/);
   await desktop.evaluate(() => window.tutorialTestPad(7, true));
   await desktop.waitForFunction(async () => {
     const { game } = await import("/src/main.ts");
-    return game.world.sim.player.mag.shotgun === 1 || game.world.tutorial.step === "feet";
+    return game.world.sim.player.mag.shotgun === 1 || game.world.tutorial.step === "walls";
   });
   await desktop.evaluate(() => window.tutorialTestPad(7, false));
-  await prompt(desktop, /let your feet settle/i);
-  await desktop.keyboard.press("Enter");
   await prompt(desktop, /hard wall bonk/i);
+  assert.equal(await world(desktop, "return world.sim.player.pos.y"), 5);
+  await desktop.screenshot({ path: "captures/progress/04-tutorial-bonk.png" });
+  await desktop.keyboard.press("Enter");
+  await prompt(desktop, /less likely to get yeeted off your feet/i);
+  assert.equal(await world(desktop, "return world.sim.player.pos.y"), 5);
   await desktop.keyboard.press("Enter");
   await prompt(desktop, /strong (?:enemy )?hit or blast/i);
+  await desktop.waitForFunction(async () => {
+    const { game } = await import("/src/main.ts");
+    return !game.world.sim.helpless;
+  });
   await desktop.keyboard.press("Escape");
   await visible(desktop, "tutorial.demo").waitFor();
   await action(desktop, "demo");
@@ -93,7 +110,7 @@ try {
   await visible(desktop, "tutorial.quick").waitFor();
   await visible(desktop, "tutorial.solo").waitFor();
   await action(desktop, "retry");
-  await prompt(desktop, /Pea Pistol/);
+  await prompt(desktop, /violent repercussions/);
   await menu(desktop);
   await action(desktop, "exit");
   await visible(desktop, "sandbox").click();
@@ -113,12 +130,12 @@ try {
   const touchUrl = new URL(base);
   touchUrl.searchParams.set("touch", "");
   await enter(touch, touchUrl);
-  await prompt(touch, /Press FIRE/);
+  await prompt(touch, /Tap FIRE/);
   // The engine tests cover the preceding recoil drills. Start the touch-only sequence at Sakura's hold drill.
   await world(touch, 'world.tutorial.startOptional("sakura-ultra"); world.resetTutorialDrill();');
   await prompt(touch, /Hold SLASH/);
   await tapTouch(touch, "slash", "pointerdown");
-  await prompt(touch, /Press FIRE to dash/);
+  await prompt(touch, /Tap FIRE to dash/);
   await tapTouch(touch, "slash", "pointerup");
   await touch.getByText("LET GO", { exact: true }).waitFor();
   await tapTouch(touch, "fire", "pointerdown", 8);

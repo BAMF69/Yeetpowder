@@ -8,11 +8,12 @@
 **Engine version:** see `docs/ENGINE.md`
 
 ## 2026-12-01: Quick Tutorial
-- Solo → Tutorial runs offline in Sandbox geometry. The recoil drills check an unbraced Pea Pistol shot, a Boomstick launch that lands on the 5 m ledge, and a hit that sends the ledge dummy off or knocks it out. Backspace, touch reset, and Menu return the player to the launch pad. Feet and walls covers movement, bonks and automatic get-up with an optional recovery demo.
+- Solo → Tutorial opens with the Yeetpowder lore and two large shootable targets. Hit either board from the hip, then hit one while aiming to compare the Pea Pistol's recoil. The Boomstick is available throughout and auto-equips for the launch. A floor arrow, yellow ledge rim and dummy marker show where to go and what to shoot. Backspace, touch reset, and Menu return the player to the launch pad.
+- The ledge dummy drill advances after a ring-out or knockout and explains bonks while the player stays on the ledge. The next lesson covers standing still to reduce tumbles and automatic get-up, with an optional demo. The big-air voice line is capped at once per 15 seconds.
 - Sakura, Reaper and Kaboomerax stations use existing move events and are skippable from Menu. Reset restores the current drill, including the blade, ammo and dummy. The finishing menu offers Quick Play, Retry tutorial and Back to Solo. Tutorial progress lasts only for the run.
 - Try shake starts optional practice via Touch controls and motion permission. Reaper gets a near dummy for Yeetreap and a far dummy for directional moves. Fire and Slash remain available when motion is off or denied.
 - Verified with the repo check, test and smoke commands and `node tools/test_tutorial_browser.mjs`. Simulation tests cover recoil and the required blade moves. Chromium covers keyboard and emulated controller and touch prompts, reset, demo recovery, station skips, retry, exit, offline Quick Play handoff and the standard Sandbox loadout.
-- Still to playtest on hardware: physical phone shake and permission prompts, Sakura release timing on touch, controller feel, and whether first-time players can read the Boomstick launch setup. Captures are in `captures/progress/01-tutorial-basics.png` and `02-tutorial-touch.png`.
+- Still to playtest on hardware: physical phone shake and permission prompts, Sakura release timing on touch, controller feel, and how first-time players read the marked Boomstick launch path. Captures in `captures/progress/` show the targets, touch controls, launch pad and bonk prompt.
 
 ## 2026-11-29: real gun sounds (A-0027), branch claude/inspiring-brown-k5lu51
 - SnakeF8's two free gun packs: 19 trimmed OGGs in public/assets/audio/sfx/snake (tools/audio/prepare_snake.py
