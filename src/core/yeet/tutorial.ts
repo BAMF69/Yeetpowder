@@ -1,13 +1,14 @@
 import { sandboxLevel } from "./levels";
-import type { PlayerState, Tracer, YeetEvent, YeetSim } from "./sim";
+import { truck } from "./levelsOutdoor";
+import type { PickupState, PlayerState, Tracer, YeetEvent, YeetSim } from "./sim";
 import { TUNING, type WeaponId } from "./tuning";
 import { addScaled, aimDir, copy, vec, type Vec3 } from "./vec";
-import { PRACTICE_PICKUPS, TUTORIAL_BOARDS, TUTORIAL_DUMMY, TUTORIAL_SPAWN, TUTORIAL_TARGET_SPAWNS } from "./tutorialLayout";
+import { PRACTICE_PICKUPS, TUTORIAL_BOARDS, TUTORIAL_DUMMY, TUTORIAL_HEALTH_PICKUP, TUTORIAL_SPAWN, TUTORIAL_TARGET_SPAWNS, TUTORIAL_TRUCK } from "./tutorialLayout";
 
 export type TutorialStep = "intro" | "pistol" | "pistol-aim" | "launch" | "dummy" | "feet" | "walls" | "recovery" | "recovery-demo"
   | "sakura-combo" | "sakura-lunge" | "sakura-dash" | "sakura-ultra" | "sakura-finisher" | "sakura-shake-lunge" | "sakura-shake-ultra"
   | "reaper-flip" | "reaper-hook" | "reaper-cartwheel" | "reaper-shake-hook" | "reaper-shake-far"
-  | "axe-rocket" | "axe-grenade" | "axe-shake" | "done" | "free-practice";
+  | "axe-rocket" | "axe-grenade" | "axe-shake" | "health-pickup" | "heal" | "completion-delay" | "done" | "free-practice";
 
 export type Station = "sakura" | "reaper" | "axe";
 
@@ -21,13 +22,15 @@ export interface TutorialBoard {
   height: number;
 }
 const LEDGE = TUTORIAL_LEDGE;
-const NEXT: Record<Station, TutorialStep> = { sakura: "reaper-flip", reaper: "axe-rocket", axe: "done" };
+const NEXT: Record<Station, TutorialStep> = { sakura: "reaper-flip", reaper: "axe-rocket", axe: "health-pickup" };
+const HEALING_LESSON_HP = 15;
+const GRENADE_COMPLETION_DELAY = 10;
 
 export function tutorialLevel() {
   const level = sandboxLevel();
   return {
     ...level, name: "Quick Tutorial", spawn: { ...TUTORIAL_SPAWN }, spawnYaw: 0,
-    manualWeaponPickups: true, reviveInPlace: true,
+    reviveInPlace: true,
     startWeapons: ["pistol"] as WeaponId[], arena: { ...level.arena, dummySpawns: [TUTORIAL_DUMMY] },
   };
 }
@@ -47,6 +50,11 @@ export class QuickTutorial {
   private dashes = 0;
   private demoStarted = false;
   private finisherLoaded = false;
+  private lastLunge = -Infinity;
+  private completeAfter = 0;
+  private healthPack?: PickupState;
+  private truckIndex = -1;
+  ledgeCleared = false;
   includeShakeDrills = false;
 
   get shootBoard(): boolean {
@@ -54,7 +62,8 @@ export class QuickTutorial {
   }
 
   get board(): TutorialBoard {
-    return this.step === "done" || this.step === "free-practice" ? TUTORIAL_BOARDS.intro : TUTORIAL_BOARDS[this.step];
+    return this.step === "done" || this.step === "free-practice" || this.step === "completion-delay"
+      ? TUTORIAL_BOARDS.intro : TUTORIAL_BOARDS[this.step];
   }
 
   /** A resolved tracer ends at the first arena or dummy hit, so it cannot break a sign through cover. */
@@ -92,6 +101,12 @@ export class QuickTutorial {
     this.launched = this.hitLedgeDummy = this.bigFlip = false;
     this.dashes = 0;
     this.demoStarted = this.finisherLoaded = false;
+    this.lastLunge = -Infinity;
+    if (step === "health-pickup" && !this.healthPack) {
+      this.truckIndex = this.sim.addExplosive(truck(TUTORIAL_TRUCK.x, TUTORIAL_TRUCK.z, false), "truck");
+      this.healthPack = { weapon: "health", pos: copy(TUTORIAL_HEALTH_PICKUP), taken: false };
+      this.sim.pickups.push(this.healthPack);
+    }
     if ((station && station !== previousStation) || step === "reaper-hook"
       || step === "reaper-shake-hook" || step === "reaper-shake-far" || step === "sakura-finisher") this.resetTarget();
   }
@@ -106,11 +121,31 @@ export class QuickTutorial {
   }
 
   resetDrill(): void {
-    this.launched = this.hitLedgeDummy = this.bigFlip = false;
-    this.dashes = 0;
-    this.resetTarget();
-    const weapon = this.station ?? this.sim.player.weapon;
-    this.sim.player.mag[weapon] = this.step === "sakura-finisher" ? 1 : TUNING.weapons[weapon].mag;
+    if (this.step === "completion-delay") this.startStep("heal");
+    else this.startStep(this.step);
+    const p = this.sim.player;
+    const weapon = this.station ?? (this.step === "launch" || this.step === "dummy" ? "shotgun" : p.weapon);
+    p.mag[weapon] = this.step === "sakura-finisher" ? 1 : TUNING.weapons[weapon].mag;
+    p.cooldown = p.reloading = p.slashCd = p.slashRecover = p.holdT = p.ultraLeft = p.combo = p.grenadeCd = 0;
+    p.stance = p.stanceDashed = false;
+    p.hook = -1;
+    p.axeGrenades = TUNING.axe.grenadeMag;
+    p.axeGrenadeReload = 0;
+    if (this.station || this.step === "dummy") this.resetTarget();
+    if (this.step === "health-pickup" && this.healthPack) {
+      this.sim.resetProp(this.truckIndex);
+      this.healthPack.taken = false;
+      this.healthPack.respawn = undefined;
+      p.healthUses = 0;
+    }
+    if (this.step === "heal") this.prepareHealingAttempt();
+  }
+
+  private prepareHealingAttempt(): void {
+    const p = this.sim.player;
+    p.hp = HEALING_LESSON_HP;
+    p.healthUses = Math.max(1, p.healthUses);
+    p.healing = p.healCooldown = 0;
   }
 
   private resetTarget(): void {
@@ -143,7 +178,7 @@ export class QuickTutorial {
   }
 
   /** Run after each fixed step with the position immediately before the shot. */
-  observe(events: readonly YeetEvent[], before: Pick<PlayerState, "onGround" | "pitch" | "pos">): void {
+  observe(events: readonly YeetEvent[], before: Pick<PlayerState, "onGround" | "pitch" | "pos">): YeetEvent[] | undefined {
     const shot = events.find((e) => e.type === "fire");
     const { player, dummies: [dummy] } = this.sim;
     const has = (type: YeetEvent["type"]) => events.some((event) => event.type === type);
@@ -162,12 +197,15 @@ export class QuickTutorial {
     } else if (this.step === "dummy") {
       this.hitLedgeDummy ||= shot?.weapon === "shotgun" && events.some((e) => e.type === "hit" && e.dummy === 0);
       if (this.hitLedgeDummy && (dummy.down > 0 || (dummy.pos.y < LEDGE.height && !onLedge(dummy.pos)))) {
+        this.ledgeCleared = true;
         this.startStep("walls");
       }
-    } else if (this.step === "recovery-demo" && this.demoStarted && has("recover")) this.startStep("sakura-combo");
-    else if (this.step === "sakura-combo" && this.nearStation(before.pos)
-      && events.some((e) => e.type === "slash" && e.weapon === "sakura" && e.combo >= 2)) this.startStep("sakura-lunge");
-    else if (this.step === "sakura-lunge" && has("lunge")) this.startStep("sakura-dash");
+    } else if (this.step === "recovery-demo" && this.demoStarted && has("recover")) this.startStep("sakura-lunge");
+    else if (this.step === "sakura-lunge" && has("lunge")) this.startStep("sakura-combo");
+    else if (this.step === "sakura-combo" && has("lunge")) {
+      if (this.sim.time - this.lastLunge <= TUNING.sakura.comboWindow) this.startStep("sakura-dash");
+      else this.lastLunge = this.sim.time;
+    }
     else if (this.step === "sakura-dash") {
       if (!player.stance) this.dashes = 0;
       else if (has("dash") && ++this.dashes >= 2) this.startStep("sakura-ultra");
@@ -192,8 +230,19 @@ export class QuickTutorial {
     else if (this.step === "axe-rocket" && shot?.weapon === "axe" && !shot.aimed && this.nearStation(before.pos)) this.launched = true;
     else if (this.step === "axe-rocket" && this.launched && !player.onGround && player.vel.y > 0
       && events.some((e) => e.type === "blast" && e.kind === "rocket")) this.startStep("axe-grenade");
-    else if (this.step === "axe-grenade" && has("grenadeSlash")) this.startStep(this.includeShakeDrills ? "axe-shake" : "done");
-    else if (this.step === "axe-shake" && has("grenadeSlash")) this.startStep("done");
+    else if ((this.step === "axe-grenade" || this.step === "axe-shake") && has("grenadeSlash")) {
+      this.completeAfter = this.sim.time + GRENADE_COMPLETION_DELAY;
+      this.startStep(this.step === "axe-grenade" && this.includeShakeDrills ? "axe-shake" : "health-pickup");
+    } else if (this.step === "health-pickup" && has("healthPack") && player.dead === 0) {
+      this.startStep("heal");
+      player.healCooldown = 0;
+      return this.sim.detonateProp(this.truckIndex, HEALING_LESSON_HP);
+    } else if (this.step === "heal") {
+      if (has("playerRespawn")) this.prepareHealingAttempt();
+      if (has("heal")) this.startStep(player.dead === 0 && this.sim.time >= this.completeAfter ? "done" : "completion-delay");
+    } else if (this.step === "completion-delay" && player.dead === 0 && this.sim.time >= this.completeAfter) {
+      this.startStep("done");
+    }
   }
 
   private nearStation(pos: Vec3): boolean {

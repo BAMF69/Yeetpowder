@@ -34,7 +34,12 @@ export const TUTORIAL_BOARDS = {
   "axe-rocket": sign(8.6, 1.75, -10.5),
   "axe-grenade": sign(14.3, 1.75, -13.6),
   "axe-shake": sign(10.2, 1.75, -17.1),
-} satisfies Record<Exclude<TutorialStep, "done" | "free-practice">, TutorialBoard>;
+  "health-pickup": sign(-10.67, 2, -6.9, east, 4.5),
+  heal: sign(1.5, 1.9, -10.8, 0, 4.8),
+} satisfies Record<Exclude<TutorialStep, "completion-delay" | "done" | "free-practice">, TutorialBoard>;
+
+export const TUTORIAL_TRUCK = { x: -12, z: -8 };
+export const TUTORIAL_HEALTH_PICKUP: Vec3 = { x: -9.65, y: 0, z: -8 };
 
 export const TUTORIAL_TARGET_SPAWNS: Record<"sakura" | "reaper" | "axe", Vec3> = {
   sakura: { x: 12, y: 0, z: 10.4 },

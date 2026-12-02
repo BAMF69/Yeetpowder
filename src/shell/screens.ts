@@ -250,7 +250,7 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
       hud.append(pr);
     }
     // a PC has no touch bar: this chip is its way into fullscreen during play (hidden on touch with the bar itself)
-    if (key === "main" && document.fullscreenEnabled) {
+    if (key !== "juice" && document.fullscreenEnabled) {
       const fs = el("button", "hud-fs") as HTMLButtonElement;
       fs.type = "button";
       const label = () => shell.i18n.t(document.fullscreenElement ? "hud.fullscreen_exit" : "hud.fullscreen");
@@ -310,7 +310,10 @@ export function pause(shell: Shell): Screen {
       }
       const list = el("div", "list");
       for (const action of tutorial.actions()) list.append(m.add(buttonItem(shell.i18n, action.label, action.run)).el);
-      if (!tutorial.complete()) list.append(m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el);
+      if (!tutorial.complete()) {
+        list.append(m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el);
+        if (document.fullscreenEnabled) list.append(m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el);
+      }
       p.append(list);
       root.append(p);
     }, { cancel: () => { if (!tutorial.complete()) shell.resumeGame(); } });

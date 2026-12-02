@@ -230,6 +230,7 @@ export class YeetWorld implements World {
   private readonly views: DummyView[] = [];
   private readonly body: Operative; // you, seen from outside (tumbles, the launch camera, hero landings)
   private pickups: PickupViews;
+  private pickupCount = 0;
   private readonly balls: THREE.Mesh[] = [];
   private readonly ballGeo = new THREE.SphereGeometry(TUNING.ai.ballRadius, 12, 8);
   private readonly ballMat = new THREE.MeshStandardMaterial({ color: "#ff5722", emissive: "#ff3d00", emissiveIntensity: 0.6 });
@@ -328,6 +329,7 @@ export class YeetWorld implements World {
   /** +1 cartwheel to the right (D), -1 to the left (A). */
   private flipSide = 1;
   private killer = "";
+  private selfKnockout = false;
   private autoplayDone = false;
   /** ?hold=<mark>: the tour stopped at that moment (everything frozen, still drawn). */
   private held = false;
@@ -345,7 +347,8 @@ export class YeetWorld implements World {
   };
   private readonly onLockChange = () => {
     // Esc frees the mouse: open the pause menu so the game never runs on without you
-    if (!this.editingGrips && !this.fps.locked && !this.autoplay && !this.cinema.playing && !this.respawn?.visible && shell.top?.gameplay) shell.pauseGame();
+    if (!this.editingGrips && !this.fps.locked && !this.autoplay && !this.cinema.playing && !this.respawn?.visible
+      && !this.showSelfKnockout && shell.top?.gameplay) shell.pauseGame();
   };
 
   constructor(aspect: number) {
@@ -417,15 +420,16 @@ export class YeetWorld implements World {
     this.body.root.visible = false;
     this.scene.add(this.body.root);
     this.pickups = new PickupViews(this.scene, this.sim.pickups);
+    this.pickupCount = this.sim.pickups.length;
 
     this.fx = new Effects(this.scene);
     const host = document.getElementById("game")!;
     this.canvas = host.querySelector("canvas") ?? host;
     this.hud = new YeetHud(host, TUNING.weaponOrder);
-    this.respawn = this.training || shell.params.has("mapview") ? null : new RespawnScreen(host, {
+    this.respawn = shell.params.has("mapview") ? null : new RespawnScreen(host, {
       i18n: shell.i18n, noart: shell.params.has("noart"),
       onProfile: (p) => this.profileChanged(p),
-      onLeave: () => shell.quitToTitle(),
+      onLeave: () => this.training ? shell.leaveTutorial("solo") : shell.quitToTitle(),
     });
     this.scoreOverlay = this.link ? null : new ScoreOverlay(() => this.sim.players.map((_, i) => `${i === 0 ? localProfile().name : this.playerName(i)} · ${this.sim.kos[i] + (i === 0 ? this.kos : 0)} KOs`));
     this.hud.setVisible(!shell.params.has("mapview"));
@@ -600,7 +604,7 @@ export class YeetWorld implements World {
     if (this.tf?.shake) this.startShake(this.tf.shake);
     if (!this.training && this.debugBoom >= 0 && !this.shakeFired && this.sim.time >= 1) {
       this.shakeFired = true;
-      for (const e of this.sim.debugExplode(this.debugBoom)) this.onEvent(e);
+      for (const e of this.sim.detonateProp(this.debugBoom)) this.onEvent(e);
       this.marks.push([this.sim.time + 0.12, "boom"]);
       this.marks.sort((a, b) => a[0] - b[0]);
     }
@@ -707,10 +711,11 @@ export class YeetWorld implements World {
         const events = this.sim.step(input);
         for (const e of events) this.onEvent(e);
         const step = this.tutorial.step;
-        this.tutorial.observe(events, before);
+        for (const e of this.tutorial.observe(events, before) ?? []) this.onEvent(e);
         if (step !== this.tutorial.step) {
           if (step === "pistol") this.tutorialPistolSign?.break();
           else if (step !== "launch") this.tutorialSign?.break();
+          if (step === "dummy" && this.tutorial.ledgeCleared) this.tutorialLaunchSign?.break();
           if (this.tutorial.step === "done" && shell.top?.gameplay) shell.pauseGame();
         }
       } else {
@@ -768,6 +773,11 @@ export class YeetWorld implements World {
     this.others.forEach((op, i) => { const profile = this.link?.profiles[i]; if (profile) op.setOperator(profile.operator); });
     if (pl.swallowed) { this.vm.root.visible = false; this.body.root.visible = false; }
     this.drawBalls();
+    if (this.pickupCount !== this.sim.pickups.length) {
+      this.pickups.dispose();
+      this.pickups = new PickupViews(this.scene, this.sim.pickups);
+      this.pickupCount = this.sim.pickups.length;
+    }
     this.pickups.update(dt, this.sim.pickups);
     this.props.update(dt);
     this.scenery.update(dt);
@@ -812,7 +822,10 @@ export class YeetWorld implements World {
       scopeRange: this.vm.scoped && pl.weapon === "rocket" ? this.sightRange() : undefined,
       owned: TUNING.weaponOrder.map((w) => pl.owned.includes(w)),
       hp: hpShown ? pl.hp / TUNING.player.hp : null,
-      banner: pl.swimT > 0 && pl.dead === 0 ? `SHARK INCOMING! GET OUT: ${Math.max(0, TUNING.shark.approach - pl.swimT).toFixed(1)} s` : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
+      banner: this.showSelfKnockout ? `${shell.i18n.t("hud.knocked_out_by")}\n${this.killer}`
+        : pl.swimT > 0 && pl.dead === 0 ? `SHARK INCOMING! GET OUT: ${Math.max(0, TUNING.shark.approach - pl.swimT).toFixed(1)} s`
+          : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
+      knockoutStamp: this.showSelfKnockout,
       kos: fight ? this.kos : null,
       level: this.training ? "" : duel?.party ? `${this.sim.level.name} · ${duel.party.options.mode === "ringout" ? `DAMAGE ${Math.round(pl.damage)}% · ` : ""}You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
         ? `Duel · room ${duel.code} · You ${this.sim.kos[duel.slot]} – ${this.sim.kos[other]} Player ${other + 1}`
@@ -858,8 +871,6 @@ export class YeetWorld implements World {
         if (guide.step === "done") return [
           { label: "tutorial.free_practice", run: resume(() => {
             if (!guide.continuePracticing()) return;
-            this.pickups.dispose();
-            this.pickups = new PickupViews(this.scene, this.sim.pickups);
             this.syncDummyViews();
             this.hud.notice(shell.i18n.t("tutorial.free-practice"));
           }) },
@@ -906,16 +917,19 @@ export class YeetWorld implements World {
   private tutorialRoute(): string {
     const guide = this.tutorial!;
     if (guide.step === "done" || guide.step === "free-practice") return "";
+    if (guide.step === "completion-delay") return this.tutorialText();
     const { pos, yaw } = this.sim.player;
     const ledge = ["dummy", "walls", "feet", "recovery", "recovery-demo"].includes(guide.step);
     const returnToPad = ledge && pos.y < 4;
     const center = returnToPad ? TUTORIAL_PAD : guide.board.center;
     if (guide.step === "launch" && Math.hypot(pos.x - center.x, pos.z - center.z) < 6) return "";
+    if (returnToPad && guide.ledgeCleared && Math.hypot(pos.x - center.x, pos.z - center.z) < 6) return this.tutorialText("launch");
     if (!returnToPad && Math.abs(pos.y - center.y) < 2.8 && Math.hypot(pos.x - center.x, pos.z - center.z) < 5) return "";
     const angle = Math.atan2(center.x - pos.x, -(center.z - pos.z)) + yaw;
     const directions = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
     const index = (Math.round(angle / (Math.PI / 4)) % 8 + 8) % 8;
-    const place = guide.station ?? (returnToPad ? "return_ledge" : guide.step === "launch" ? "launch" : ledge ? "ledge" : "sign");
+    const place = guide.station ?? (returnToPad ? "return_ledge" : guide.step === "launch" ? "launch"
+      : ledge ? "ledge" : guide.step === "health-pickup" ? "health" : "sign");
     return shell.i18n.t(`tutorial.route_${place}`, { arrow: directions[index] });
   }
 
@@ -925,10 +939,11 @@ export class YeetWorld implements World {
     this.showTutorialTargets?.(guide, this.sim.dummies[0]);
     this.tutorialPistolSign?.update(dt);
     this.tutorialPistolSign?.show(step === "intro" || step === "pistol" ? TUTORIAL_BOARDS.pistol : null, this.tutorialText("pistol"));
-    const launchUnlocked = this.sim.player.owned.includes("shotgun");
+    const launchUnlocked = !guide.ledgeCleared && this.sim.player.owned.includes("shotgun");
+    this.tutorialLaunchSign?.update(dt);
     this.tutorialLaunchSign?.show(launchUnlocked ? TUTORIAL_BOARDS.launch : null, launchUnlocked ? this.tutorialText("launch") : "");
     this.tutorialSign?.update(dt);
-    const show = step !== "pistol" && step !== "launch" && step !== "done" && step !== "free-practice";
+    const show = step !== "pistol" && step !== "launch" && step !== "done" && step !== "free-practice" && step !== "completion-delay";
     this.tutorialSign?.show(show ? guide.board : null, show ? this.tutorialText() : "");
   }
 
@@ -944,6 +959,7 @@ export class YeetWorld implements World {
     f.slash ||= p.slash;
     f.slashHeld ||= p.slashHeld;
     f.reload ||= p.reload;
+    f.heal ||= p.heal;
     f.sprintHeld ||= p.sprint;
     if (frame.cycle) f.cycle = frame.cycle;
     return frame;
@@ -1018,7 +1034,7 @@ export class YeetWorld implements World {
     const wasOpen = this.respawn.visible;
     const me = this.link?.slot ?? 0;
     const party = this.link?.party?.options;
-    const press = this.respawn.update(down ? {
+    const press = this.respawn.update(down && !this.showSelfKnockout ? {
       downFor: downFor(pl, TUNING),
       killer: this.killer,
       killerOperator: this.killerOp,
@@ -1030,6 +1046,11 @@ export class YeetWorld implements World {
     if (this.respawn.visible !== wasOpen) { this.hud.setVisible(!this.respawn.visible); this.link?.cover(this.respawn.visible); } // one screen at a time
     if (this.respawn.visible && !wasOpen) this.fps.unlock(); // the pause handler skips this (respawn.visible)
     return press;
+  }
+
+  private get showSelfKnockout(): boolean {
+    const p = this.sim.player;
+    return this.selfKnockout && p.dead > 0 && downFor(p, TUNING) < 5;
   }
 
   /** Your name or operator changed on the respawn screen: your own body now, everyone else via the room. */
@@ -1387,7 +1408,14 @@ export class YeetWorld implements World {
         this.sound.play("ko");
         this.sound.play("crowd_aww"); // the "you got knocked out" line comes from downVoice (every mode)
         break;
+      case "selfDown":
+        if (e.target !== this.sim.localIndex) break;
+        this.selfKnockout = true;
+        this.killer = shell.i18n.t(`hud.ko_${e.cause}`);
+        this.killerOp = undefined;
+        break;
       case "playerRespawn":
+        this.selfKnockout = false;
         this.vm.setHold("none"); // respawning ends any hold move
         this.vm.show(pl.weapon);
         break;

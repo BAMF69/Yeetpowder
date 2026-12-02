@@ -105,6 +105,9 @@ try {
     Object.defineProperty(navigator, "getGamepads", { value: () => [pad] });
   });
   await enter(desktop);
+  await desktop.getByRole("button", { name: "Fullscreen", exact: true }).click();
+  await desktop.waitForFunction(() => !!document.fullscreenElement);
+  await desktop.evaluate(() => document.exitFullscreen());
   await desktop.keyboard.press("Enter");
   await prompt(desktop, /violent repercussions/);
   await lockMouse(desktop);
@@ -137,6 +140,7 @@ try {
   await aimAtSign(desktop, "{ x: -9.4, y: 6, z: -15 }");
   await fire(desktop);
   await prompt(desktop, /hard wall bonk/i);
+  assert(await world(desktop, "return !world.tutorialLaunchSign.face.visible && Number.isFinite(world.tutorialLaunchSign.age)"));
   assert.equal(await world(desktop, "return world.sim.player.weapon"), "shotgun");
   await desktop.keyboard.press("Digit1");
   await placeAt(desktop, -12, 5, -16.7);
@@ -152,9 +156,9 @@ try {
   await prompt(desktop, /Equip .*Sakura.*scroll wheel/i);
   await placeAt(desktop, 10.5, 0, 9.2);
   await desktop.keyboard.press("Digit6");
-  await prompt(desktop, /Sakura combos.*Tap F/i);
+  await prompt(desktop, /Sakura.*Press F.*lunge/i);
   await desktop.evaluate(() => window.tutorialTestPad(3, true));
-  await prompt(desktop, /Sakura combos.*Tap Y/i);
+  await prompt(desktop, /Sakura.*Press Y.*lunge/i);
   await desktop.evaluate(() => window.tutorialTestPad(3, false));
   for (const label of [/Equip Reaper.*scroll wheel/i, /Equip Kaboomerax/i]) {
     await menu(desktop);
@@ -163,16 +167,34 @@ try {
   }
   await menu(desktop);
   await action(desktop, "skip_station");
+  await prompt(desktop, /COME CHECK THIS OUT/);
+  await menu(desktop);
+  await action(desktop, "reset");
+  await prompt(desktop, /Walk over the green health pack/);
+  assert.equal(await world(desktop, "return world.sim.explosives.length"), 1);
+  await lockMouse(desktop);
+  await placeAt(desktop, -9.65, 0, -8);
+  await prompt(desktop, /Use V to heal/);
+  assert.equal(await world(desktop, "return world.sim.player.hp"), 15);
+  await desktop.keyboard.press("KeyV");
   await visible(desktop, "tutorial.free_practice").waitFor();
   const loadout = await world(desktop, "return { pos: world.sim.player.pos, weapon: world.sim.player.weapon }");
   await action(desktop, "free_practice");
   await prompt(desktop, /Walk over weapon pickups/);
   assert.deepEqual(await world(desktop, "return { pos: world.sim.player.pos, weapon: world.sim.player.weapon }"), loadout);
   assert(await world(desktop, "return world.sim.dummies.length > 1 && world.views.length === world.sim.dummies.length"));
-  assert.equal(await world(desktop, "return world.sim.pickups.length"), 5);
+  assert.equal(await world(desktop, 'return world.sim.pickups.filter((p) => p.weapon !== "health").length'), 5);
   await walkTo(desktop, 5.4, 4.5);
   assert(await world(desktop, 'return world.sim.player.owned.includes("sniper")'));
-  assert.equal(await world(desktop, "return world.sim.player.weapon"), loadout.weapon);
+  assert.equal(await world(desktop, "return world.sim.player.weapon"), "sniper");
+  await placeAt(desktop, 19.5, 0, 10);
+  await world(desktop, "world.sim.player.hp = 1; world.sim.player.vel.x = 40;");
+  await desktop.locator(".yh-banner.knockout").filter({ hasText: /Knocked out by\s+BONK/i }).waitFor();
+  const respawn = desktop.locator('[data-screen="respawn"]:not([hidden])');
+  assert.equal(await respawn.count(), 0);
+  await respawn.waitFor();
+  assert(await world(desktop, "return world.sim.player.dead <= 25 && world.sim.player.dead > 24"));
+  await respawn.locator('[data-item="spawn"]:enabled').click();
   await menu(desktop);
   await action(desktop, "retry");
   await prompt(desktop, /violent repercussions/);
@@ -226,11 +248,17 @@ try {
     await menu(touch);
     await action(touch, "skip_station");
   }
+  await prompt(touch, /COME CHECK THIS OUT/);
+  await placeAt(touch, -9.65, 0, -8);
+  await prompt(touch, /Use \+ to heal/);
+  await tapTouch(touch, "heal", "pointerdown");
+  await tapTouch(touch, "heal", "pointerup");
+  await visible(touch, "tutorial.quick").waitFor();
   await action(touch, "quick");
   await touch.locator('[data-screen="play"]:not(.hidden)').waitFor();
   assert.equal(await world(touch, "return world.partySession.offline"), true);
   assert.deepEqual(errors, []);
-  console.log("Fixed tutorial route, manual switching and launch, free-practice pickups, control prompts, Sandbox and Quick Play passed.");
+  console.log("Tutorial route, fullscreen, healing, retry, knockout, pickups, control prompts, Sandbox and Quick Play passed.");
 } finally {
   await browser?.close();
   await server.close();

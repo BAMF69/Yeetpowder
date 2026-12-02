@@ -8,6 +8,7 @@ const controls = {
   fire: ["mouse:left", "pad:r2", "FIRE"],
   slash: ["key:f", "pad:north", "SLASH"],
   aim: ["mouse:right", "pad:l2", "AIM"],
+  heal: ["key:v", "pad:dpad_up", "+"],
   look: ["mouse", "pad_axis:righty+", "right-side drag"],
   move: ["", "pad_axis:leftx+", "move stick"],
 } as const;
@@ -49,9 +50,10 @@ export function tutorialPrompt(shell: Shell, tutorial: QuickTutorial, opts: {
     fire, aim, shoot: pad || touch ? i18n.t(touch ? "tutorial.tap" : "tutorial.press", { input: fire }) : i18n.t("tutorial.mouse_shoot"),
     aimAction: i18n.t(touch ? "tutorial.tap" : "tutorial.hold", { input: aim }),
     weapon, equip,
-    look: label("look"), move: label("move"), slash: label("slash"),
+    look: label("look"), move: label("move"), slash: label("slash"), heal: label("heal"),
   });
   if (step === "intro") return `${text}\n${i18n.t("tutorial.board_intro")}`;
+  if (step === "health-pickup") return `${text}\n${i18n.t("tutorial.health_pickup_hint")}`;
   if (opts.step === tutorial.step && tutorial.readingBoard && step !== "demo_running") {
     const projectile = "projectile" in TUNING.weapons[opts.weapon];
     return `${text}\n${i18n.t(projectile ? "tutorial.board_axe" : opts.shakeStatus === "pending" ? "tutorial.shake_pending" : "tutorial.board_shoot", {

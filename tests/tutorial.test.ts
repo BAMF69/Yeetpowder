@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sandboxLevel } from "../src/core/yeet/levels";
 import { NO_INPUT, YeetSim, type YeetInput } from "../src/core/yeet/sim";
 import { QuickTutorial, tutorialLevel, TUTORIAL_PAD } from "../src/core/yeet/tutorial";
-import { TUTORIAL_BOARDS, TUTORIAL_DUMMY } from "../src/core/yeet/tutorialLayout";
+import { TUTORIAL_BOARDS, TUTORIAL_DUMMY, TUTORIAL_HEALTH_PICKUP } from "../src/core/yeet/tutorialLayout";
 import { TUNING, type WeaponId } from "../src/core/yeet/tuning";
 import type { Vec3 } from "../src/core/yeet/vec";
 
@@ -14,10 +14,10 @@ function run() {
     const before = { onGround, pitch, pos: { ...pos } };
     const events = sim.step({ ...NO_INPUT, ...input });
     const resolved = { pos: { ...sim.player.pos }, weapon: sim.player.weapon };
-    guide.observe(events, before);
+    const scripted = guide.observe(events, before) ?? [];
     expect(sim.player.pos).toEqual(resolved.pos);
     expect(sim.player.weapon).toBe(resolved.weapon);
-    return events;
+    return [...events, ...scripted];
   }
   function wait(steps: number, input: Partial<YeetInput> = {}) {
     for (let i = 0; i < steps; i++) tick(input);
@@ -86,6 +86,7 @@ describe("Quick Tutorial", () => {
     tick({ firePressed: true });
     for (let i = 0; i < 240 && guide.step === "dummy"; i++) tick();
     expect(guide.step).toBe("walls");
+    expect(guide.ledgeCleared).toBe(true);
     for (const next of ["feet", "recovery", "recovery-demo"]) {
       wait(180);
       const pos = { ...sim.player.pos };
@@ -100,21 +101,31 @@ describe("Quick Tutorial", () => {
     expect(guide.takeRecoveryDemo()).toBe(true);
     sim.startTumble([], "hit");
     wait(550);
-    expect(guide.step).toBe("sakura-combo");
+    expect(guide.step).toBe("sakura-lunge");
     expect(sim.player.owned).toEqual(["pistol", "shotgun", "sakura"]);
   });
 
   it("uses separate combo, lunge, chained dash and Ultraslash results", () => {
     const { sim, guide, tick, wait, place, equip } = run();
-    guide.startStep("sakura-combo");
+    guide.startStep("sakura-lunge");
     expect(sim.player.weapon).toBe("pistol");
     equip("sakura");
     place({ x: 11, y: 0, z: 10 });
     tick({ slash: true });
-    wait(48);
+    tick({ firePressed: true });
+    expect(guide.step).toBe("sakura-combo");
+    wait(90);
     tick({ slash: true });
-    expect(guide.step).toBe("sakura-lunge");
-    wait(48);
+    tick({ firePressed: true });
+    expect(guide.step).toBe("sakura-combo");
+    const pos = { ...sim.player.pos };
+    guide.resetDrill();
+    expect(sim.player.pos).toEqual(pos);
+    expect(sim.player.weapon).toBe("sakura");
+    tick({ slash: true });
+    tick({ firePressed: true });
+    expect(guide.step).toBe("sakura-combo");
+    wait(16);
     tick({ slash: true });
     tick({ firePressed: true });
     expect(guide.step).toBe("sakura-dash");
@@ -170,6 +181,24 @@ describe("Quick Tutorial", () => {
     wait(220);
     place({ x: 11, y: 0, z: -13 });
     tick({ slashHeld: true, firePressed: true });
+    expect(guide.step).toBe("health-pickup");
+    const grenadeAt = sim.time;
+    expect(sim.explosives[0].kind).toBe("truck");
+    place(TUTORIAL_HEALTH_PICKUP);
+    expect(tick()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "healthPack" }), expect.objectContaining({ type: "explode", kind: "truck" }),
+    ]));
+    expect(guide.step).toBe("heal");
+    expect(sim.player.hp).toBe(15);
+    expect(sim.player.healthUses).toBe(TUNING.supplies.healthUses);
+    wait(120);
+    tick({ heal: true });
+    wait(370);
+    expect(sim.player.hp).toBe(TUNING.player.hp);
+    expect(guide.step).toBe("completion-delay");
+    while (sim.time < grenadeAt + 9.9) tick();
+    expect(guide.step).toBe("completion-delay");
+    wait(25);
     expect(guide.step).toBe("done");
   });
 
@@ -192,13 +221,34 @@ describe("Quick Tutorial", () => {
     place(pickup.pos);
     tick();
     expect(sim.player.owned).toContain(pickup.weapon);
-    expect(sim.player.weapon).toBe("shotgun");
+    expect(sim.player.weapon).toBe(pickup.weapon);
     const pos = { ...sim.player.pos };
     sim.respawnPlayer(true);
     expect(sim.player.pos).toEqual(pos);
     expect(sim.player.owned).toContain(pickup.weapon);
-    expect(sim.player.weapon).toBe("shotgun");
+    expect(sim.player.weapon).toBe(pickup.weapon);
     expect(sandboxLevel().startWeapons).toEqual(TUNING.weaponOrder);
     expect(sandboxLevel().arena.dummySpawns).toHaveLength(5);
+  });
+
+  it("retries the health pickup in place after a self-knockout by explosion", () => {
+    const { sim, guide, tick, place } = run();
+    guide.startStep("axe-grenade");
+    guide.skipStation();
+    place({ x: -9.7, y: 0, z: -10.5 });
+    sim.player.hp = 1;
+    expect(sim.detonateProp(0)).toContainEqual({ type: "selfDown", target: 0, cause: "explosion" });
+    sim.respawnPlayer(true);
+    guide.resetDrill();
+    expect(guide.step).toBe("health-pickup");
+    expect(sim.explosives[0].wreckT).toBe(0);
+    expect(sim.pickups).toHaveLength(1);
+    expect(sim.player.pos).toEqual({ x: -9.7, y: 0, z: -10.5 });
+    place(TUTORIAL_HEALTH_PICKUP);
+    tick();
+    guide.resetDrill();
+    expect(guide.step).toBe("heal");
+    expect(sim.player.hp).toBe(15);
+    expect(sim.player.healthUses).toBeGreaterThan(0);
   });
 });
