@@ -1,34 +1,11 @@
 import * as THREE from "three";
-import { TUTORIAL_LEDGE as ledge, TUTORIAL_PAD as pad, TUTORIAL_TARGETS } from "../../core/yeet/tutorial";
+import { TUTORIAL_LEDGE as ledge, TUTORIAL_PAD as pad } from "../../core/yeet/tutorial";
 import type { QuickTutorial } from "../../core/yeet/tutorial";
 
 /** These markings belong to the tutorial. The underlying Sandbox collision stays the same. */
 export function tutorialTargets(scene: THREE.Scene) {
-  const boards = new THREE.Group();
   const launch = new THREE.Group();
   const yellow = new THREE.MeshBasicMaterial({ color: "#ffd84a", side: THREE.DoubleSide });
-  const cream = new THREE.MeshBasicMaterial({ color: "#fff1db", side: THREE.DoubleSide });
-  const ink = new THREE.MeshBasicMaterial({ color: "#29212a", side: THREE.DoubleSide });
-
-  const { radius } = TUTORIAL_TARGETS;
-  for (const board of TUTORIAL_TARGETS.boards) {
-    const face = new THREE.Group();
-    face.position.set(board.x, board.y, board.z);
-    face.rotation.y = -Math.PI / 2;
-    const rings = [
-      [radius, ink], [radius * 0.92, yellow], [radius * 0.66, ink],
-      [radius * 0.45, cream], [radius * 0.2, ink],
-    ] as const;
-    rings.forEach(([r, material], index) => {
-      const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 40), material);
-      disc.position.z = index * 0.012;
-      face.add(disc);
-    });
-    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.14, board.y, 0.14), ink);
-    stand.position.set(0, -board.y / 2, -0.1);
-    face.add(stand);
-    boards.add(face);
-  }
 
   const width = ledge.south - ledge.north;
   const depth = ledge.east - ledge.west;
@@ -58,10 +35,9 @@ export function tutorialTargets(scene: THREE.Scene) {
 
   const dummyRing = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.14, 40), yellow);
   dummyRing.rotation.y = -Math.PI / 2;
-  scene.add(boards, launch, dummyRing);
+  scene.add(launch, dummyRing);
 
-  return ({ step, boardsVisible }: QuickTutorial, dummy: { pos: { x: number; y: number; z: number }; down: number }) => {
-    boards.visible = boardsVisible;
+  return ({ step }: QuickTutorial, dummy: { pos: { x: number; y: number; z: number }; down: number }) => {
     launch.visible = step === "launch" || step === "dummy" || step === "walls";
     takeoff.visible = step === "launch";
     dummyRing.visible = step === "dummy" && dummy.down === 0;

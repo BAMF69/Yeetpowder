@@ -8,7 +8,7 @@
 **Engine version:** see `docs/ENGINE.md`
 
 ## 2026-12-01: Quick Tutorial
-- Solo → Tutorial opens with the Yeetpowder lore and two large shootable targets. Hit either board from the hip, then hit one while aiming to compare the Pea Pistol's recoil. The Boomstick is available throughout and auto-equips for the launch. A floor arrow, yellow ledge rim and dummy marker show where to go and what to shoot. Backspace, touch reset, and Menu return the player to the launch pad.
+- Solo → Tutorial uses pink billboards in the room. The opening sign says “(Destroy me to move on)” beneath the lore. Fire breaks reading signs and the two Pea Pistol signs require hip and aimed hits. Move drills break their signs when the demonstrated move succeeds. The Boomstick stays available and auto-equips for the marked ledge launch. Backspace, touch reset, and Menu return the player to the launch pad.
 - The ledge dummy drill advances after a ring-out or knockout and explains bonks while the player stays on the ledge. The next lesson covers standing still to reduce tumbles and automatic get-up, with an optional demo. The big-air voice line is capped at once per 15 seconds.
 - Sakura, Reaper and Kaboomerax stations use existing move events and are skippable from Menu. Reset restores the current drill, including the blade, ammo and dummy. The finishing menu offers Quick Play, Retry tutorial and Back to Solo. Tutorial progress lasts only for the run.
 - Try shake starts optional practice via Touch controls and motion permission. Reaper gets a near dummy for Yeetreap and a far dummy for directional moves. Fire and Slash remain available when motion is off or denied.

@@ -238,7 +238,7 @@ export function loading(shell: Shell, key: GameKey): Screen {
 export function gameplay(shell: Shell, key: GameKey): Screen {
   let lastSet = "";
   let lastPrompt = "";
-  let lastNext = false;
+  let menuLocked = false;
   const s = built(key === "juice" ? "juice" : "play", "hud", (root) => {
     const hud = el("div", "hudbar");
     const set = glyphSet(shell.settings.input.glyphs, shell.input.lastDevice);
@@ -263,31 +263,19 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
     root.append(hud);
     if (shell.tutorial) {
       lastPrompt = shell.tutorial.prompt();
-      lastNext = !!shell.tutorial.next();
-      const guide = el("section", "tutorial-guide");
-      const prompt = el("div");
+      const prompt = el("div", "visually-hidden");
       prompt.setAttribute("role", "status");
       prompt.textContent = lastPrompt;
       const menu = el("button", "tutorial-menu");
+      menuLocked = !!document.pointerLockElement;
+      menu.hidden = menuLocked;
       menu.textContent = shell.i18n.t("tutorial.menu");
       menu.addEventListener("click", () => shell.pauseGame());
-      guide.append(prompt);
-      if (lastNext) {
-        const next = el("button", "tutorial-menu");
-        next.textContent = shell.i18n.t("tutorial.continue");
-        next.addEventListener("click", () => shell.tutorial?.next()?.());
-        guide.append(next);
-      }
-      guide.append(menu);
-      root.append(guide);
+      root.append(prompt, menu);
     }
   }, {
     gameplay: true,
     onAction: (a) => {
-      if (a === "ui_accept") {
-        const next = shell.tutorial?.next();
-        if (next) { next(); return true; }
-      }
       if (a !== "pause") return false;
       shell.pauseGame();
       return true;
@@ -295,7 +283,8 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
     tick: () => {
       // prompts follow the last device used (keyboard <-> gamepad)
       if (glyphSet(shell.settings.input.glyphs, shell.input.lastDevice) !== lastSet
-        || (shell.tutorial?.prompt() ?? "") !== lastPrompt || !!shell.tutorial?.next() !== lastNext) shell.rerender();
+        || (shell.tutorial?.prompt() ?? "") !== lastPrompt
+        || (shell.tutorial && !!document.pointerLockElement !== menuLocked)) shell.rerender();
     },
   });
   return s;

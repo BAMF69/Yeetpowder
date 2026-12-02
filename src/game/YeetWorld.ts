@@ -42,10 +42,11 @@ import { buildSurroundings, hazeFor } from "./yeet/surroundings";
 import { aimDir, len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { aimAssist, anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
 import { planShakeMove, ShakeRunner, type LookGoal, type ShakeDir } from "../core/yeet/shake";
-import { practiceTargetHit, QuickTutorial, tutorialLevel, type TutorialStep } from "../core/yeet/tutorial";
+import { QuickTutorial, tutorialLevel, type TutorialStep } from "../core/yeet/tutorial";
 import { padFrame } from "../core/yeet/couch";
 import { tutorialPrompt } from "./yeet/tutorialPrompts";
 import { tutorialTargets } from "./yeet/tutorialTargets";
+import { TutorialBillboard } from "./yeet/tutorialBillboard";
 import { shell } from "../shell/app";
 import { FpsInput, type FpsFrame } from "./fpsInput";
 import { TouchControls, type TouchFrame } from "./touchControls";
@@ -200,6 +201,7 @@ export class YeetWorld implements World {
     this.training ? tutorialLevel() : YeetWorld.levelFor(this.levelId, !!this.botSkill, this.match.stillDummies), this.botSkill ? 2 : 1);
   private readonly tutorial = this.training ? new QuickTutorial(this.sim) : null;
   private readonly showTutorialTargets = this.training ? tutorialTargets(this.scene) : null;
+  private readonly tutorialSign = this.training ? new TutorialBillboard(this.scene) : null;
   private drillResetAt = 0;
   private padBefore: boolean[] = [];
   private triedShake = false;
@@ -458,6 +460,7 @@ export class YeetWorld implements World {
     if (this.tutorial) {
       this.mountTutorial();
       this.showTutorialTargets?.(this.tutorial, this.sim.dummies[0]);
+      this.tutorialSign?.show(this.tutorial.board, shell.tutorial?.prompt());
     }
     Log.info("yeet", `level ${this.sim.level.id}${this.autoplay ? " (autoplay tour)" : ""}`);
   }
@@ -710,9 +713,13 @@ export class YeetWorld implements World {
         if (!this.drillResetAt) {
           const step = this.tutorial.step;
           this.tutorial.observe(events, before);
-          // Let the player feel the pistol's kick and any bonk after the ledge shot in place.
-          if (step !== this.tutorial.step && this.tutorial.step !== "pistol-aim" && this.tutorial.step !== "walls") {
-            this.drillResetAt = this.sim.time + 0.55;
+          if (step !== this.tutorial.step) {
+            this.tutorialSign?.break();
+            if (this.tutorial.step === "done") {
+              if (shell.top?.gameplay) shell.pauseGame();
+            } else if (!["pistol", "pistol-aim", "walls", "feet", "recovery"].includes(this.tutorial.step)) {
+              this.drillResetAt = this.sim.time + 0.55;
+            }
           }
         }
       } else {
@@ -723,7 +730,11 @@ export class YeetWorld implements World {
       this.stats.top = Math.max(this.stats.top, pl.pos.y);
     }
     if (!stepped) this.carry = first; // nothing simulated this frame: keep its clicks for the next one
-    if (this.tutorial) this.showTutorialTargets?.(this.tutorial, this.sim.dummies[0]);
+    if (this.tutorial) {
+      this.showTutorialTargets?.(this.tutorial, this.sim.dummies[0]);
+      this.tutorialSign?.update(dt);
+      this.tutorialSign?.show(this.drillResetAt || this.tutorial.step === "done" ? null : this.tutorial.board, shell.tutorial?.prompt());
+    }
     if (endLock) this.shakeRun.cancelLock();
     this.crowdAirtime(pl, dt);
     this.downVoice(pl);
@@ -816,7 +827,7 @@ export class YeetWorld implements World {
       hp: hpShown ? pl.hp / TUNING.player.hp : null,
       banner: pl.swimT > 0 && pl.dead === 0 ? `SHARK INCOMING! GET OUT: ${Math.max(0, TUNING.shark.approach - pl.swimT).toFixed(1)} s` : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
       kos: fight ? this.kos : null,
-      level: duel?.party ? `${this.sim.level.name} · ${duel.party.options.mode === "ringout" ? `DAMAGE ${Math.round(pl.damage)}% · ` : ""}You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
+      level: this.training ? "" : duel?.party ? `${this.sim.level.name} · ${duel.party.options.mode === "ringout" ? `DAMAGE ${Math.round(pl.damage)}% · ` : ""}You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
         ? `Duel · room ${duel.code} · You ${this.sim.kos[duel.slot]} – ${this.sim.kos[other]} Player ${other + 1}`
         : vsBot ? `Duel vs ${this.playerName(1)} · You ${this.sim.kos[0]} – ${this.sim.kos[1]}` : this.sim.level.name,
       stamina: pl.stamina / TUNING.sprint.stamina,
@@ -845,10 +856,6 @@ export class YeetWorld implements World {
       guide.startOptional(step);
       this.resetTutorialDrill();
     });
-    const next = resume(() => {
-      guide.continue();
-      if (guide.station || guide.step === "done") this.resetTutorialDrill();
-    });
     const tryShake = async () => {
       if (!this.touch) return;
       const step = guide.step;
@@ -875,7 +882,6 @@ export class YeetWorld implements World {
           shakeStatus: shakeStatus === "ready" ? undefined : shakeStatus, demo: this.sim.helpless,
         });
       },
-      next: () => guide.canContinue && !this.drillResetAt ? next : null,
       complete: () => guide.step === "done",
       unlock: () => this.fps.unlock(),
       actions: () => {
@@ -885,7 +891,6 @@ export class YeetWorld implements World {
         ];
         const practice = guide.isPractice() && !this.drillResetAt;
         return [
-          ...(guide.canContinue && !this.drillResetAt ? [{ label: "tutorial.continue", run: next }] : []),
           { label: "pause.resume", run: () => shell.resumeGame() },
           { label: guide.step === "launch" ? "tutorial.pad" : "tutorial.reset", run: resume(() => this.resetTutorialDrill()) },
           retry, exit,
@@ -1270,7 +1275,7 @@ export class YeetWorld implements World {
         const from = Math.max(this.third, this.flight) > 0.5 ? this.tmpA.set(e.tracers[0].from.x, e.tracers[0].from.y, e.tracers[0].from.z) : this.vm.muzzleWorld(this.tmpA);
         let hitBoard = false;
         for (const t of e.tracers) {
-          const board = this.tutorial?.boardsVisible ? practiceTargetHit(t) : null;
+          const board = this.drillResetAt ? null : this.tutorial?.boardHit(t) ?? null;
           const end = board ?? t.to;
           hitBoard ||= board !== null;
           const to = this.tmpB.set(end.x, end.y, end.z);

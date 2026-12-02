@@ -47,10 +47,15 @@ export function tutorialPrompt(shell: Shell, tutorial: QuickTutorial, opts: {
     else step = latched ? "sakura-dash-latched" : "sakura-dash";
   }
   else if (step === "reaper-hook" && opts.hooked) step = "reaper-drag";
-  return i18n.t(`tutorial.${step}`, {
+  const text = i18n.t(`tutorial.${step}`, {
     fire, aim, shoot: pad || touch ? i18n.t(touch ? "tutorial.tap" : "tutorial.press", { input: fire }) : i18n.t("tutorial.mouse_shoot"),
     aimAction: i18n.t(touch ? "tutorial.tap" : "tutorial.hold", { input: aim }),
     weapon, equip: glyphText(i18n, glyphName(set, pad ? "pad:r1" : equipKey)),
     look: label("look"), move: label("move"), slash: label("slash"),
   });
+  if (step === "intro") return `${text}\n${i18n.t("tutorial.board_intro")}`;
+  if (tutorial.readingBoard && !opts.settling && step !== "demo_running") {
+    return `${text}\n${i18n.t(opts.weapon === "axe" ? "tutorial.board_axe" : "tutorial.board_shoot")}`;
+  }
+  return text;
 }

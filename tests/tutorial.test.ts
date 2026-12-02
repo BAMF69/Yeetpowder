@@ -14,28 +14,40 @@ function run() {
     guide.observe(events, before);
     return events;
   }
-  return { sim, guide, tick };
+  function shootBoard(aiming = false) {
+    const { center } = guide.board;
+    const eye = sim.eye();
+    const x = center.x - eye.x, y = center.y - eye.y, z = center.z - eye.z;
+    sim.player.yaw = Math.atan2(-x, -z);
+    sim.player.pitch = Math.atan2(y, Math.hypot(x, z));
+    tick({ firePressed: true, aiming });
+  }
+  return { sim, guide, tick, shootBoard };
 }
 
 describe("Quick Tutorial", () => {
   it("requires a hip hit and an aimed hit on the practice boards, then a ledge landing and dummy hit", () => {
-    const { sim, guide, tick } = run();
+    const { sim, guide, tick, shootBoard } = run();
     expect(sim.player.owned).toEqual(["pistol", "shotgun"]);
-    guide.continue();
+    const intro = guide.board;
     sim.player.yaw += Math.PI;
     tick({ firePressed: true });
+    expect(guide.step).toBe("intro");
+    expect(guide.board).toBe(intro);
+    guide.resetDrill();
+    shootBoard();
     expect(guide.step).toBe("pistol");
     guide.resetDrill();
-    tick({ firePressed: true, aiming: true });
+    shootBoard(true);
     expect(guide.step).toBe("pistol");
     guide.resetDrill();
-    tick({ firePressed: true });
+    shootBoard();
     expect(guide.step).toBe("pistol-aim");
     guide.resetDrill();
-    tick({ firePressed: true });
+    shootBoard();
     expect(guide.step).toBe("pistol-aim");
     guide.resetDrill();
-    tick({ firePressed: true, aiming: true });
+    shootBoard(true);
     expect(guide.step).toBe("launch");
     guide.resetDrill();
     expect(sim.player.weapon).toBe("shotgun");
@@ -48,11 +60,14 @@ describe("Quick Tutorial", () => {
     for (let i = 0; i < 240 && guide.step === "dummy"; i++) tick();
     expect(guide.step).toBe("walls");
     expect(sim.player.pos.y).toBe(5);
-    guide.continue();
+    guide.resetDrill();
+    shootBoard();
     expect(guide.step).toBe("feet");
-    guide.continue();
+    guide.resetDrill();
+    shootBoard();
     expect(guide.step).toBe("recovery");
-    guide.continue();
+    guide.resetDrill();
+    shootBoard();
     expect(guide.step).toBe("sakura-lunge");
   });
 
@@ -62,7 +77,7 @@ describe("Quick Tutorial", () => {
   });
 
   it("uses the resolved lunge, Ultraslash, big Reap, Yeetreap, rocket launch and grenade slash", () => {
-    const { sim, guide, tick } = run();
+    const { sim, guide, tick, shootBoard } = run();
     const wait = (steps: number, input: Partial<YeetInput> = {}) => {
       for (let i = 0; i < steps; i++) tick(input);
     };
@@ -85,7 +100,8 @@ describe("Quick Tutorial", () => {
     expect(sim.player.mag.sakura).toBe(1);
     tick({ firePressed: true });
     expect(guide.step).toBe("sakura-practice");
-    guide.continue();
+    guide.resetDrill();
+    shootBoard();
     guide.resetDrill();
     sim.player.pitch = -1.25;
     tick({ firePressed: true });
@@ -100,7 +116,8 @@ describe("Quick Tutorial", () => {
     expect(sim.dummies[0].pos.x).toBeGreaterThan(start);
     tick({ slashHeld: true, firePressed: true });
     expect(guide.step).toBe("reaper-practice");
-    guide.continue();
+    guide.resetDrill();
+    shootBoard();
     guide.resetDrill();
     tick({ firePressed: true });
     wait(25);
@@ -108,7 +125,10 @@ describe("Quick Tutorial", () => {
     guide.resetDrill();
     tick({ slashHeld: true, firePressed: true });
     expect(guide.step).toBe("axe-practice");
-    guide.continue();
+    guide.resetDrill();
+    tick({ select: TUNING.weaponOrder.indexOf("shotgun") });
+    wait(20);
+    shootBoard();
     expect(guide.step).toBe("done");
   });
 
