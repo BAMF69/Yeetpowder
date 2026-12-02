@@ -94,6 +94,35 @@ async function placeAt(page, x, y, z) {
   await world(page, `Object.assign(world.sim.player, { pos: { x: ${x}, y: ${y}, z: ${z} }, vel: { x: 0, y: 0, z: 0 }, onGround: true, spin: 0 });`);
 }
 
+async function checkCrateCornerCamera(page) {
+  await placeAt(page, 6.8, 0, -6.9);
+  const pullback = await page.evaluate(async () => {
+    const { NO_INPUT } = await import("/src/core/yeet/sim.ts");
+    const world = window.tutorialTestGame.world;
+    const sim = world.sim;
+    Object.assign(sim.player, {
+      weapon: "axe", yaw: -Math.PI / 2, pitch: 0, cooldown: 0, grenadeCd: 0, axeGrenades: 1,
+    });
+    Object.assign(world, { third: 0, flight: 0, aim: 0, kickT: 99, flipT: 99 });
+    world.placeCamera(0);
+    let previous = 0, maxIncrease = 0, furthest = 0;
+    for (let tick = 0; tick < 65; tick++) {
+      for (const event of sim.step({ ...NO_INPUT, moveZ: 1, slashHeld: tick < 5, firePressed: tick === 2 })) {
+        world.onEvent(event);
+      }
+      world.placeCamera(sim.t.step);
+      const eye = sim.eye(), camera = world.camera.position;
+      const distance = Math.hypot(camera.x - eye.x, camera.y - eye.y, camera.z - eye.z);
+      maxIncrease = Math.max(maxIncrease, distance - previous);
+      furthest = Math.max(furthest, distance);
+      previous = distance;
+    }
+    return { maxIncrease, furthest };
+  });
+  assert(pullback.furthest > 3, `grenade slash should still pull back: ${JSON.stringify(pullback)}`);
+  assert(pullback.maxIncrease < 0.4, `camera jumped at the crate corner: ${JSON.stringify(pullback)}`);
+}
+
 try {
   await mkdir("captures/progress", { recursive: true });
   browser = await chromium.launch();
@@ -222,6 +251,7 @@ try {
   assert.equal(await desktop.evaluate(() => localStorage.getItem("yeetpowder.autoSpawn")), "1");
   await spawn.click();
   await respawn.waitFor({ state: "hidden" });
+  await checkCrateCornerCamera(desktop);
   await menu(desktop);
   await action(desktop, "retry");
   await prompt(desktop, /violent repercussions/);
@@ -285,7 +315,7 @@ try {
   await touch.locator('[data-screen="play"]:not(.hidden)').waitFor();
   assert.equal(await world(touch, "return world.partySession.offline"), true);
   assert.deepEqual(errors, []);
-  console.log("Opening Tutorial button, tutorial route, fullscreen, healing, retry, manual respawn, pickups, control prompts, Sandbox and Quick Play passed.");
+  console.log("Opening Tutorial button, tutorial route, fullscreen, healing, retry, manual respawn, camera clearance, pickups, control prompts, Sandbox and Quick Play passed.");
 } finally {
   await browser?.close();
   await server.close();

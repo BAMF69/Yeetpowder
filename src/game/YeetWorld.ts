@@ -124,6 +124,7 @@ const FLIP_AXIS = { backflip: [1, 0], frontflip: [-1, 0], cartwheel: [0, 1] } as
 const SHAKE_TO_RAD = 0.0025; // shake offset pixels -> camera wobble radians
 const HARD_LANDING = 14; // m/s
 const CHASE = { back: 5, up: 2.2, blend: 0.18 };
+const CAMERA_CLEARANCE_RECOVERY = 0.18; // seconds to recover most of the pullback after clearing a corner
 /** Gatling Copter flight (playtest 2026-11-29): `rise` m above where you last stood, the camera pulls out `back` m
  *  behind your aim and `up` m above, over `blend` s; you keep steering and aiming with it. */
 const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45, hideBody: 2 }; // third-person camera: metres behind and above, seconds to swing out
@@ -293,6 +294,7 @@ export class YeetWorld implements World {
   private tumbled = false;
   /** 0 = first person .. 1 = the chase camera (tumbling or knocked out). */
   private third = 0;
+  private cameraClearance: number | null = null;
   /** The copter flight camera's blend (0 first person .. 1 pulled out) and the height you last stood at. */
   private flight = 0;
   private groundY = 0;
@@ -1593,7 +1595,10 @@ export class YeetWorld implements World {
     const out = Math.max(this.third, kick, flightCam ? this.flight : 0);
     this.vm.root.visible = out < 0.5;
     this.body.root.visible = out > 0.05;
-    if (out === 0) return;
+    if (out === 0) {
+      this.cameraClearance = null;
+      return;
+    }
     const kicking = this.third === 0;
 
     // your body: facing where you face, flipping head over heels at the sim's tumble rate
@@ -1631,7 +1636,7 @@ export class YeetWorld implements World {
       const full = len(dv);
       // only what is drawn stops it: the walls' invisible tops (solid far up, to keep the copter in) pulled the
       // camera into your back high over Industrial Yard (playtest 2026-11-29)
-      const dist = Math.max(0.5, Math.min(full, rayArena(this.drawnArena(), mid, normalize(dv), full) - 0.3));
+      const dist = this.clearCameraDistance(this.drawnArena(), mid, normalize(dv), full, dt);
       if (dist < FLIGHT.hideBody) this.body.root.visible = false; // still squeezed in: never your back filling the view
       const t = this.flight * this.flight * (3 - 2 * this.flight);
       this.camera.position.lerp(this.tmpA.set(mid.x + dv.x * dist / full, mid.y + dv.y * dist / full, mid.z + dv.z * dist / full), t);
@@ -1647,7 +1652,7 @@ export class YeetWorld implements World {
     const want = vec(mid.x + Math.sin(cy) * back, mid.y + up, mid.z + Math.cos(cy) * back);
     const d = vec(want.x - mid.x, want.y - mid.y, want.z - mid.z);
     const full = len(d);
-    const dist = Math.max(0.5, Math.min(full, rayArena(this.sim.arena, mid, normalize(d), full) - 0.3));
+    const dist = this.clearCameraDistance(this.sim.arena, mid, normalize(d), full, dt);
     const k = dist / full;
     const chase = this.tmpA.set(mid.x + d.x * k, mid.y + d.y * k, mid.z + d.z * k);
     const t3 = kicking ? kick : this.third;
@@ -1657,6 +1662,14 @@ export class YeetWorld implements World {
     this.lookM.lookAt(this.camera.position, this.tmpB.set(mid.x, mid.y, mid.z), Y_AXIS);
     this.qA.setFromRotationMatrix(this.lookM);
     this.camera.quaternion.copy(this.qB).slerp(this.qA, blend);
+  }
+
+  private clearCameraDistance(arena: Arena, origin: Vec3, direction: Vec3, reach: number, dt: number): number {
+    const clear = Math.max(0.5, rayArena(arena, origin, direction, reach) - 0.3);
+    const previous = this.cameraClearance ?? clear;
+    // Pull in immediately to avoid looking through a wall. Ease out so a crate edge can't send the camera metres back in one frame.
+    this.cameraClearance = Math.min(clear, clear + (previous - clear) * Math.exp(-dt / CAMERA_CLEARANCE_RECOVERY));
+    return this.cameraClearance;
   }
 
   /** ?pose=...: replaces the live pose with a fixed one (art review stills of moments that are hard to catch). */
