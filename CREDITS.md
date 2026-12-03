@@ -62,6 +62,10 @@
 
 - Sound effects by vinish.dev (https://vinish.dev/free-sound-effects), CC BY 4.0. Playback pitch and volume varied in game. (license: CC BY 4.0; docs/licenses/vinish-CC-BY-4.0.txt; source: https://vinish.dev/free-sound-effects/impacts-and-punches ; https://vinish.dev/free-sound-effects/whooshes-and-swings ; https://vinish.dev/free-sound-effects/explosions; modified)
 
+## Crane alarm, forklift tire squeal and tank whoosh
+
+- — (license: Project's own; source: Original Wavesmith recipes in tools/audio/yeet_sounds.py; made with AI assistance (pre-generated); modified)
+
 ## Crowd reactions (ooh, cheer, aww; 6 WAVs) and the yeetpowder fizz (3 WAVs)
 
 - none (license: Own work (procedural); source: Made in code: tools/audio/crowd.py (additive voices through formant filters, claps, a whistle; standard library) and tools/audio/yeet_sounds.py (fizz recipe))
@@ -85,6 +89,14 @@
 ## HUD weapon icons and bullet-hole button rims
 
 - — (license: Project's own; source: Original, drawn as SVG paths in code for Yeetpowder (2026-11-28); made with AI assistance (pre-generated); modified)
+
+## Industrial Yard pressurized gas tank
+
+- Origin and archive hash recorded in scenery-sources.json (license: User-supplied for this project; source: Meshy FBX and textures supplied by BAMF69 on 2026-12-03; made with AI assistance (pre-generated); modified)
+
+## Kaboomerax canister reload audio
+
+- — (license: Project's own; source: Original Wavesmith recipes in tools/audio/yeet_sounds.py; made with AI assistance (pre-generated); modified)
 
 ## Logo / title art (RETIRED 2026-11-27: superseded by A-0023 bg_metal.webp, the same design)
 

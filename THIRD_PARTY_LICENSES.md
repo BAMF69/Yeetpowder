@@ -24,9 +24,10 @@
 - **Own work (procedural synthesis, no samples)**: A-0001 (public/assets/audio/sfx/*.wav; recipes assets_src/audio/*.sfx.json; data/audio_events.json)
 - **Own work (procedural)**: A-0006 (made at runtime by src/game/yeet/paint.ts (no files)), A-0007 (built at runtime by src/game/yeet/gunModels.ts, viewmodel.ts and paint.ts (no files)), A-0008 (built at runtime by src/game/yeet/operative.ts, operativePose.ts, glove.ts and paint.ts (no files)), A-0009 (public/assets/audio/sfx/crowd_*.wav, fizz_*.wav; events in data/audio_events.json), A-0010 (public/assets/audio/music/theme.wav; song assets_src/audio/music/theme.song.json)
 - **Own work; check OpenAI's terms for commercial use before release**: A-0002 (was public/assets/ui/title_logo.jpg (from docs/concept/keyframes/09 yeetpowder logo.png, JPEG q86)), A-0023 (public/assets/ui/title_metal.webp, title_burst.webp, load_flames.webp, bg_plate.webp, bg_metal.webp, load_barrel.webp; play_tile.webp (a 270x360 crop of load_flames above its logo, scaled to 405x540); dark_metal.webp (the top-left 560x360 of title_metal, brightness x1.35: the plates and buttons, 2026-12-01))
-- **Project's own**: A-0025 (src/game/yeet/weaponIcons.ts, src/game/yeet/bulletHole.ts), A-0033 (public/assets/audio/sfx/rocket_*.wav), A-0036 (public/assets/audio/sfx/shotgun_{break_open,shell_seat,break_close}.wav)
+- **Project's own**: A-0025 (src/game/yeet/weaponIcons.ts, src/game/yeet/bulletHole.ts), A-0033 (public/assets/audio/sfx/rocket_*.wav), A-0036 (public/assets/audio/sfx/shotgun_{break_open,shell_seat,break_close}.wav), A-0038 (public/assets/audio/sfx/{crane_beep,forklift_skid,tank_whoosh}.wav), A-0040 (public/assets/audio/sfx/axe_canister_{loosen,seat,lock}.wav)
 - **SIL Open Font License 1.1**: A-0024 (src/shell/fonts/SairaStencilOne-Regular.ttf, Teko-Medium.ttf, Teko-Bold.ttf, BlackOpsOne-Regular.ttf, RussoOne-Regular.ttf; licences src/shell/fonts/OFL-sairastencilone.txt, OFL-teko.txt, OFL-blackopsone.txt, OFL-russoone.txt)
 - **Store-page terms: "All sounds can be used commercially, and credit is not needed"; docs/licenses/A-0027.txt**: A-0027 (public/assets/audio/sfx/snake/*.ogg; picks and edits in tools/audio/prepare_snake.py; layers data/audio_layers.json)
+- **User-supplied for this project**: A-0037 (public/assets/models/scenery/community/pressurized-tank.glb)
 
 ## License texts
 
@@ -1082,6 +1083,18 @@ The game's visible Credits screen includes these attributions, generated from AS
       "originalDownload": "shipping-container.glb (vinish.dev original, embedded CC BY 4.0 metadata)",
       "remeshTask": "01a2134c-c1d3-740b-aa90-cff9faabcd7c",
       "evidence": "Remesh input is the vinish.dev Shipping Container with embedded CC BY 4.0 attribution; staged file equals the recorded remesh output."
+    },
+    {
+      "runtimeFile": "public/assets/models/scenery/community/pressurized-tank.glb",
+      "bytes": 1433872,
+      "sha256": "5bfc770ab3b6fb3a0023e08ebb915273f3f5aceda8df0d27cf0345b5cb10de45",
+      "triangles": 13413,
+      "title": "Pressurized Gas Tank",
+      "sourceKind": "user-supplied",
+      "originalDownload": "Meshy_AI_A_small_cylindrical_pressurized_gas_tank_20261203_texture_remesh_tri.zip",
+      "sourceSha256": "e9b948cfc87ffba3060bde14a9d21bbbb76864ab47ed215dcd4e3a8b2c7b0830",
+      "modification": "FBX normalized and exported as GLB, with embedded base color.",
+      "credit": "Pressurized Gas Tank, user-supplied Meshy export"
     }
   ]
 }
