@@ -79,13 +79,16 @@ export const POSE = {
   copter: { pos: [-0.17, -0.02, 0.06] as V3, pitch: 0.04 }, // Gatling: rear handle by the hip
   blade: { pos: [-0.2, 0.16, 0.28] as V3, pitch: 0.55 }, // Sakura: blade up and forward
   fling: { pos: [-0.1, 0.55, 0.32] as V3, pitch: 1.2, thigh: -1.35, knee: 0.35 },
-  kneel: { lean: 0.45, back: 0.2, backKnee: 1.75, front: -1.45, frontKnee: 1.45 },
+  kneel: { lean: 1.26, back: 0.5, backKnee: 1.55, front: -1.73, frontKnee: 1.73 },
   flail: { rate: 9, arm: 0.9, leg: 0.7 },
   look: { head: 0.7, headMax: 0.75, lean: 0.18 }, // share of the look pitch the head and torso follow
   tuck: { thigh: -1.5, knee: 2.1, lean: 0.35 }, // knees to the chest through a flip
   // a forehand sweep: from the right (-X, rot y < 0) across to the left (+X); the torso turns with it
   slash: { from: -1.5, to: 1.5, x: [-0.42, 0.32], y: 0.36, z: 0.34, twist: 0.55, pitch: 0.15, roll: 1.35 }, // roll lays the blade flat
 };
+
+/** Drop of the body root below standing height, given the sim's landing depth in metres. */
+export const heroLandingBodyDrop = (depth: number): number => depth * 0.73;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const lerp3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
@@ -205,7 +208,7 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
     lean = lerp(lean, k.lean, n);
     if (oneHanded) leftArm = { shoulder: [lerp(-0.15, -0.55, n), 0, 0.15], elbow: -0.1 };
     gunPos = lerp3(gunPos, [-0.22, 0.2, 0.32], n);
-    pitch = lerp(pitch, -0.15, n); // barrel low but clear of the floor
+    pitch = lerp(pitch, k.lean + 0.05, n); // counter the torso's lean to keep the blade clear of the floor
     head = lerp(head, 0, n);
   }
 

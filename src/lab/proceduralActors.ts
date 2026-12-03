@@ -87,8 +87,7 @@ export class ProceduralBody extends Replayer {
   /** Keeps easing and loading art while paused. */
   idle(dt: number): void {
     if (!this.entry?.tp) return;
-    const dur = this.entry.duration(this.weapon);
-    this.op.setPose(this.entry.tp(this.weapon, Math.max(0, this.t), dur).input);
+    this.poseAt(Math.max(0, this.t));
     this.op.update(dt, this.camera);
   }
 
@@ -96,10 +95,17 @@ export class ProceduralBody extends Replayer {
 
   protected step(from: number, dt: number): void {
     const e = this.entry!;
-    const dur = e.duration(this.weapon);
-    this.op.setPose(e.tp!(this.weapon, this.t, dur).input);
+    this.poseAt(this.t);
     if (dt === 0 ? e.shots?.at === 0 : shotsBetween(e.shots, from, this.t) > 0) this.op.fire(this.weapon);
     this.op.update(dt === 0 ? 1 : dt, this.camera); // dt 0 -> snap into the first pose
+  }
+
+  private poseAt(time: number): void {
+    const e = this.entry!;
+    const { input, pitch = 0, roll = 0, heightOffset = 0 } = e.tp!(this.weapon, time, e.duration(this.weapon));
+    this.op.root.position.y = PIVOT + heightOffset;
+    this.op.root.rotation.set(pitch, 0, roll);
+    this.op.setPose(input);
   }
 }
 
@@ -139,6 +145,7 @@ export class ProceduralView extends Replayer {
 
   protected restart(): void {
     const vm = this.vm;
+    if (vm.weapon !== this.weapon) vm.show(this.weapon);
     vm.resetEditorMotion();
     vm.setAim(0);
     vm.setReload(0);
@@ -163,7 +170,7 @@ export class ProceduralView extends Replayer {
   }
 
   private applyGrip(aimed: boolean): void {
-    const grip = this.useSavedGrips && this.grips ? (aimed ? this.grips.aimed : this.grips.ready)[this.weapon] : undefined;
+    const grip = this.useSavedGrips && this.grips ? (aimed ? this.grips.aimed : this.grips.ready)[this.vm.weapon] : undefined;
     this.vm.setEditorGrip(grip ?? null); // null: the game's own hold
   }
 }

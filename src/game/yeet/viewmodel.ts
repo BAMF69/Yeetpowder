@@ -30,7 +30,7 @@ import type { GripAdjustment, HandAdjustment } from "./gripEditor";
 import { buildWeapon, hasWeaponArt } from "./gunModels";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
-import { buildHealthPack } from "./healthPack";
+import { buildHealthPack, healthPackGrip } from "./healthPack";
 import { FirstPersonSkin } from "./firstPersonSkin";
 import { loadOperatorArt, operatorArtEnabled } from "./operatorArt";
 import { OPERATOR_MODELS, OPERATORS, type OperatorId } from "../../net/profile";
@@ -99,6 +99,8 @@ const SWING = { time: 0.2, back: 0.14, reaper: 1.5, sakura: 1.1, axe: 1.7, tilt:
 const THROW = { wind: 0.12, swing: 0.1, settle: 0.28, up: 1.3, through: -0.6 };
 /** Kaboomerax with F held: raised this much (m) and turned 20 degrees clockwise as you see it. */
 const RAISE = { up: 0.14, roll: -(20 * Math.PI) / 180 };
+/** Reverse grip keeps the hilt in frame while the blade points behind the player. */
+const STANCE = { rise: 0.1, reach: 0.12, armPitch: 0.12 };
 /** Reaper's Kick hooking: the gunblade rolls this far counter-clockwise (as you look down it), blade to the left. */
 const HOOK_ROLL = Math.PI / 2;
 
@@ -452,8 +454,8 @@ export class Viewmodel {
     // the hand: rest -> aimed (centre) as the right mouse is held, plus the blowback's upward jerk
     const aimNow = this.aim * (1 - fling); // a Boomstick fling knocks you off your sights
     const hand = this.aimHand(this.tmp).lerp(this.restHand(this.tmp2), 1 - aimNow).sub(SHOULDER_R);
-    hand.y += up * BLOW_UP + this.raisePose * RAISE.up;
-    hand.z -= up * 0.05;
+    hand.y += up * BLOW_UP + this.raisePose * RAISE.up + this.stancePose * STANCE.rise;
+    hand.z -= up * 0.05 + this.stancePose * STANCE.reach;
     this.placeHand(hand);
     this.tiltGun(aimNow);
     if (this.editorGrip) {
@@ -481,7 +483,7 @@ export class Viewmodel {
     this.hookPose += ((this.holdKind === "hook" ? 1 : 0) - this.hookPose) * ease;
     this.raisePose += ((this.holdKind === "raise" ? 1 : 0) - this.raisePose) * ease;
     this.mount.rotation.y = this.stancePose * Math.PI * 0.85; // set, never add: "+=" spun the blade every frame (playtest)
-    this.armR.rotation.x -= this.stancePose * 0.25;
+    this.armR.rotation.x -= this.stancePose * STANCE.armPitch;
     this.armR.rotation.x += this.hookPose * 0.35;
     this.armR.rotation.y += this.hookPose * 0.45;
     this.mount.rotation.z += this.hookPose * HOOK_ROLL; // + about the view axis (toward you) turns it counter-clockwise
@@ -545,9 +547,7 @@ export class Viewmodel {
       this.root.updateMatrixWorld(true);
       const target = shield.group.localToWorld(shield.grip.clone()); this.root.worldToLocal(target);
       this.armL.visible = this.gloveL.visible = !this.treating;
-      this.sleeveL.scale.z = target.clone().sub(SHOULDER_L).length();
-      this.armL.lookAt(this.root.localToWorld(target.clone()));
-      this.gloveL.position.copy(target); this.gloveL.quaternion.copy(this.armL.quaternion);
+      this.placeLeftHand(target);
       if (this.aim > 0.55 && shield.fore) {
         const right = shield.group.localToWorld(shield.fore.clone()); this.root.worldToLocal(right);
         this.armR.rotation.set(0, 0, 0); this.placeHand(right.sub(SHOULDER_R));
@@ -576,9 +576,22 @@ export class Viewmodel {
         this.applyEditorRotation(this.gloveL, left);
       }
     }
-    if (this.treating) { this.armR.visible = this.armL.visible = this.gloveL.visible = false; this.flash.visible = false; }
+    g.pivot.visible = !this.treating;
     this.medkit.visible = this.treating;
     this.medkit.rotation.z = this.treating ? Math.sin(this.time * 5) * 0.03 : 0;
+    if (this.treating) {
+      this.armR.visible = this.armL.visible = this.gloveL.visible = true;
+      this.flash.visible = false;
+      for (const glove of [this.gloveR, this.pistolGlove]) {
+        glove.position.set(0, 0, 0);
+        glove.rotation.copy(GLOVE_R_TILT);
+      }
+      this.armR.position.copy(SHOULDER_R);
+      this.armR.rotation.set(0, 0, 0);
+      this.mount.rotation.set(0, 0, 0);
+      this.placeHand(this.root.worldToLocal(healthPackGrip(this.medkit, 1, this.tmp)).sub(SHOULDER_R));
+      this.placeLeftHand(this.root.worldToLocal(healthPackGrip(this.medkit, -1, this.tmp)));
+    }
     this.requestSkin(); // art switched on after setOperator (the world loads it after making the view)
     if (this.skin) {
       const right = this.pistolGlove.visible ? this.pistolGlove : this.gloveR;
@@ -605,6 +618,13 @@ export class Viewmodel {
     this.mount.position.copy(this.hand);
     this.sleeveR.scale.z = this.hand.length();
     this.sleeveR.quaternion.setFromUnitVectors(Z_AXIS, this.dir.copy(this.hand).normalize());
+  }
+
+  private placeLeftHand(target: THREE.Vector3): void {
+    this.gloveL.position.copy(target);
+    this.sleeveL.scale.z = this.dir.copy(target).sub(SHOULDER_L).length();
+    this.armL.lookAt(this.root.localToWorld(target.clone()));
+    this.gloveL.quaternion.copy(this.armL.quaternion);
   }
 
   // ---- building --------------------------------------------------------------

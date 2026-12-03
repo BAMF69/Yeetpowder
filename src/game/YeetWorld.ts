@@ -63,11 +63,13 @@ import { makeOperative, type Operative } from "./yeet/operative";
 import { loadLevelArt } from "./yeet/levelArt";
 import { THIRD_PERSON_GRIPS } from "./yeet/thirdPersonGrips";
 import { makeGripEditor } from "./yeet/gripEditor";
-import { inputFromPlayer, type PoseInput } from "./yeet/operativePose";
+import { heroLandingBodyDrop, inputFromPlayer, type PoseInput } from "./yeet/operativePose";
 import { Effects } from "./yeet/effects";
 import { loadVinishVfx, disposeVinishVfx } from "./yeet/vinishVfx";
 import { loadTerrainTextures } from "./yeet/terrainMaterials";
 import { YeetHud } from "./yeet/hud";
+import { alignReaperScope } from "./yeet/scopedAim";
+import type { WeaponSights } from "./yeet/reticleSettings";
 import { PickupViews } from "./yeet/pickups";
 import { YeetSound } from "./yeet/sound";
 import { buildRoom } from "./yeet/room";
@@ -272,7 +274,7 @@ export class YeetWorld implements World {
   /** 0 (hip) .. 1 (aimed), eased toward the right mouse button. */
   private aim = 0;
   /** The zoom's fov (degrees) before the screen-shape widening (view.ts); hip fire is TUNING.aim.hipFov. */
-  private scopeOffset = false;
+  private scopeSights?: WeaponSights;
   private tipTime = 0;
   private aimFov: number = TUNING.aim.hipFov;
   /** Touch shake moves (shake.ts): the move playing, then its lock-on. */
@@ -616,13 +618,7 @@ export class YeetWorld implements World {
   private applyFov(): void {
     this.camera.fov = fovForAspect(this.aimFov, this.camera.aspect);
     this.camera.updateProjectionMatrix();
-    if (this.scopeOffset) {
-      // Move the projected aim ray with the Reaper's scope opening.
-      const projection = this.camera.projectionMatrix;
-      projection.elements[8] += 0.24;
-      projection.elements[9] -= 0.24;
-      this.camera.projectionMatrixInverse.copy(projection).invert();
-    }
+    if (this.scopeSights) alignReaperScope(this.camera, this.scopeSights);
   }
 
   get liveWhilePaused(): boolean { return !!(this.link || this.brain); }
@@ -883,6 +879,11 @@ export class YeetWorld implements World {
     if (this.vm.weapon !== pl.weapon) this.vm.show(pl.weapon);
     if (this.gripEditor && this.editingFirstPerson) this.updateFirstPersonGrip(pl.weapon, dt);
     this.vm.update(dt, copterFiring);
+    const scopeSights = !this.editingGrips && this.vm.scoped && pl.weapon === "reaper" ? this.hud.weaponSights("reaper") : undefined;
+    if (scopeSights !== this.scopeSights) {
+      this.scopeSights = scopeSights;
+      this.applyFov();
+    }
     this.fx.update(dt);
     const speed = len(pl.vel);
     const fight = this.sim.level.dummiesFight;
@@ -1140,9 +1141,7 @@ export class YeetWorld implements World {
     this.aim = held ? Math.min(1, this.aim + step) : Math.max(0, this.aim - step);
     const target = this.editingGrips && !this.editingFirstPerson ? TUNING.aim.hipFov : TUNING.aim.fov[this.sim.player.weapon];
     const fov = TUNING.aim.hipFov + (target - TUNING.aim.hipFov) * this.aim;
-    const offset = !this.editingGrips && this.sim.player.weapon === "reaper" && this.aim > SCOPE_AT;
-    if (Math.abs(fov - this.aimFov) > 0.01 || offset !== this.scopeOffset) {
-      this.scopeOffset = offset;
+    if (Math.abs(fov - this.aimFov) > 0.01) {
       this.aimFov = fov;
       this.applyFov();
     }
@@ -1714,8 +1713,10 @@ export class YeetWorld implements World {
     const pl = this.sim.player;
     const eye = this.sim.eye();
     const s = this.shake.update(dt, effectiveShake(shell.settings));
-    let roll = s.angle;
-    if (pl.stun > 0 && !shell.settings.access.reduce_motion) roll += Math.sin(this.time * 22) * 0.07 * (pl.stun / TUNING.bonk.stun);
+    // The scope shows the sim's true yaw and pitch while braced. The post-shot flip still turns the view.
+    const steadyScope = !this.editingGrips && pl.weapon === "reaper" && this.aim > SCOPE_AT;
+    let roll = steadyScope ? 0 : s.angle;
+    if (!steadyScope && pl.stun > 0 && !shell.settings.access.reduce_motion) roll += Math.sin(this.time * 22) * 0.07 * (pl.stun / TUNING.bonk.stun);
     this.camera.position.set(eye.x, eye.y, eye.z);
     // Reaper's Kick flip: one full turn of the view (pitch for flips, roll for a cartwheel), back on your aim after
     let flipPitch = 0;
@@ -1728,7 +1729,8 @@ export class YeetWorld implements World {
       // camera roll z > 0 turns the view anticlockwise; a right cartwheel spins it clockwise (playtest)
       roll -= r * turn * this.flipSide;
     }
-    this.camera.rotation.set(pl.pitch + flipPitch + s.y * SHAKE_TO_RAD, pl.yaw + s.x * SHAKE_TO_RAD, roll);
+    const shake = steadyScope ? 0 : SHAKE_TO_RAD;
+    this.camera.rotation.set(pl.pitch + flipPitch + s.y * shake, pl.yaw + s.x * shake, roll);
     if (this.editingGrips && this.editingFirstPerson) {
       this.vm.root.visible = true;
       this.body.root.visible = false;
@@ -1752,7 +1754,7 @@ export class YeetWorld implements World {
     // the launch kick-out (when not already tumbling): out, hold, snap back
     this.kickT += dt;
     const kick = this.third > 0 || flightCam ? 0 : this.showcase ? 1 : this.kickBlend();
-    const out = Math.max(this.third, kick, flightCam ? this.flight : 0);
+    const out = steadyScope && !this.sim.helpless && !this.showcase ? 0 : Math.max(this.third, kick, flightCam ? this.flight : 0);
     this.vm.root.visible = out < 0.5;
     this.body.root.visible = out > 0.05;
     if (out === 0) {
@@ -1763,7 +1765,7 @@ export class YeetWorld implements World {
 
     // your body: facing where you face, flipping head over heels at the sim's tumble rate
     this.bodyRoll = kicking ? 0 : pl.getUp > 0 ? settleRoll(this.bodyRoll, dt) : this.bodyRoll + pl.tumbleRoll * dt;
-    this.body.root.position.set(pl.pos.x, pl.pos.y + PIVOT - this.sim.kneelDepth(pl) * 0.6, pl.pos.z); // sinks into the hero landing
+    this.body.root.position.set(pl.pos.x, pl.pos.y + PIVOT - heroLandingBodyDrop(this.sim.kneelDepth(pl)), pl.pos.z);
     facing(pl.yaw, this.body.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.bodyRoll));
     // a flip seen from outside (the grenade slash pops the camera out for it): the body turns head over heels
     const flipping = this.flipT < TUNING.reaper.flipTime && !shell.settings.access.reduce_motion;
@@ -1991,7 +1993,7 @@ export class YeetWorld implements World {
     const fig = this.others[1];
     if (!fig || !st) return;
     const kneel = this.sim.kneelDepth(st);
-    fig.root.position.set(st.pos.x, st.pos.y + PIVOT - kneel * 0.6, st.pos.z);
+    fig.root.position.set(st.pos.x, st.pos.y + PIVOT - heroLandingBodyDrop(kneel), st.pos.z);
     this.otherRoll[1] = st.tumbling > 0 || st.dead > 0 ? this.otherRoll[1] + (st.tumbleRoll || 8) * dt
       : (st.getUp ?? 0) > 0 ? settleRoll(this.otherRoll[1], dt) : 0;
     facing(st.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[1]));
@@ -2143,7 +2145,7 @@ export class YeetWorld implements World {
       fig.root.visible = !!v && link.active[j] && !v.state.swallowed;
       if (!v) return;
       const st = v.state;
-      fig.root.position.set(v.pos.x, v.pos.y + PIVOT - this.sim.kneelDepth(st) * 0.6, v.pos.z);
+      fig.root.position.set(v.pos.x, v.pos.y + PIVOT - heroLandingBodyDrop(this.sim.kneelDepth(st)), v.pos.z);
       this.otherRoll[j] = st.tumbling > 0 || st.dead > 0 ? this.otherRoll[j] + (st.tumbleRoll || 8) * dt
         : (st.getUp ?? 0) > 0 ? settleRoll(this.otherRoll[j], dt) : 0;
       facing(v.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[j]));

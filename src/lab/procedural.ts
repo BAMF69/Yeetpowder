@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 import { GET_UPS, getUpSeconds } from "../core/yeet/operatorMoves";
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
-import type { PoseInput } from "../game/yeet/operativePose";
+import { heroLandingBodyDrop, type PoseInput } from "../game/yeet/operativePose";
 import type { Viewmodel } from "../game/yeet/viewmodel";
 
 export interface FpDriver {
@@ -27,6 +27,9 @@ export interface FpDriver {
 
 export interface TpFrame {
   input: PoseInput;
+  pitch?: number;
+  roll?: number;
+  heightOffset?: number;
 }
 
 /** Shots in the loop, for both views: the first at `at` s, then every `every` s (the Gatling stream). */
@@ -61,6 +64,18 @@ const FLING = { rise: 0.08, hold: 0.3, fall: 0.35 };
 const flingAt = (s: number) => s < 0 ? 0 : s < FLING.rise ? s / FLING.rise : s < FLING.rise + FLING.hold ? 1 : Math.max(0, 1 - (s - FLING.rise - FLING.hold) / FLING.fall);
 const flings = (w: WeaponId) => w === "shotgun" || w === "rocket" || w === "axe";
 const fixed = (s: number) => () => s;
+/** The game's third-person tumble turns at the sim's decaying roll rate. */
+const tumblePitch = (t: number) => TUNING.tumble.roll * (1 - Math.exp(-0.8 * t)) / 0.8;
+
+function flipEntry(id: string, name: string, pitch: number, roll: number): ProceduralEntry {
+  return { kind: "procedural", id: `proc:${id}`, name, duration: () => TUNING.reaper.flipTime + 0.4,
+    thumbAt: 0.25, weapons: ["reaper"], blurb: "The operator tucks and spins through the recoil flip.",
+    tp: (w, t) => {
+      const k = Math.min(1, t / TUNING.reaper.flipTime);
+      const turn = 2 * Math.PI * k * k * (3 - 2 * k);
+      return { input: pose(w, { flip: k % 1, onGround: k === 1 }), pitch: pitch * turn, roll: roll * turn };
+    } };
+}
 
 /** Tumbling before a get-up in its lab entry (s): shows the blend from the flail into the lying pose. */
 export const GETUP_LEAD = 0.6;
@@ -74,9 +89,11 @@ function getUpEntries(): ProceduralEntry[] {
     duration: () => GETUP_LEAD + getUpSeconds(id) + GETUP_TAIL, thumbAt: 0.45,
     blurb: `${g.clip}, ${g.start.toFixed(2)}-${g.end.toFixed(2)} s at ${g.speed}x = ${getUpSeconds(id).toFixed(2)} s down. ${g.for === "hit" ? "After being thrown by someone else" : "After your own run-and-gun tumble"} (weight ${g.weight}).`,
     tp: (w: WeaponId, t: number) => {
-      if (t < GETUP_LEAD) return { input: pose(w, { tumbling: true, onGround: false }) };
+      if (t < GETUP_LEAD) return { input: pose(w, { tumbling: true, onGround: false }), pitch: tumblePitch(t) };
       const e = t - GETUP_LEAD;
-      return { input: pose(w, e < getUpSeconds(id) ? { getUp: { id, elapsed: e } } : {}) };
+      const turn = tumblePitch(GETUP_LEAD);
+      const pitch = Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.exp(-25 * e);
+      return { input: pose(w, e < getUpSeconds(id) ? { getUp: { id, elapsed: e } } : {}), pitch };
     },
   }));
 }
@@ -98,12 +115,18 @@ export const PROCEDURAL: ProceduralEntry[] = [
     blurb: "Running clip legs under the gun's aimed hold (7 m/s).", tp: (w) => ({ input: pose(w, { speed: 7, aim: 1 }) }) },
   { kind: "procedural", id: "proc:walk-back", name: "Walk backwards", duration: fixed(2), thumbAt: 0.3,
     blurb: "The walk clip played in reverse (moving straight back at 2.5 m/s).", tp: (w) => ({ input: pose(w, { speed: 2.5, moveAngle: Math.PI }) }) },
+  { kind: "procedural", id: "proc:walk-back-aimed", name: "Walk backwards (aimed)", duration: fixed(2), thumbAt: 0.3,
+    blurb: "The reverse walk under the aimed hold.", tp: (w) => ({ input: pose(w, { speed: 2.5, aim: 1, moveAngle: Math.PI }) }) },
   { kind: "procedural", id: "proc:strafe-left", name: "Strafe left (aimed)", duration: fixed(2), thumbAt: 0.3,
     blurb: "No strafe clip yet: the walk's legs turn toward the move (up to 75°) under the aimed upper body.",
     tp: (w) => ({ input: pose(w, { speed: 2.5, aim: 1, moveAngle: Math.PI / 2 }) }) },
   { kind: "procedural", id: "proc:strafe-right", name: "Strafe right (aimed)", duration: fixed(2), thumbAt: 0.3,
     blurb: "No strafe clip yet: the walk's legs turn toward the move (up to 75°) under the aimed upper body.",
     tp: (w) => ({ input: pose(w, { speed: 2.5, aim: 1, moveAngle: -Math.PI / 2 }) }) },
+  ...([1, -1] as const).map((sign): ProceduralEntry => ({ kind: "procedural",
+    id: `proc:strafe-${sign === 1 ? "left" : "right"}-hip`, name: `Strafe ${sign === 1 ? "left" : "right"} (hip)`,
+    duration: fixed(2), thumbAt: 0.3, blurb: "The forward walk turned sideways under the hip hold.",
+    tp: (w) => ({ input: pose(w, { speed: 2.5, moveAngle: sign * Math.PI / 2 }) }) })),
   { kind: "procedural", id: "proc:run-diag", name: "Run diagonal (forward-left)", duration: fixed(1.6), thumbAt: 0.3,
     blurb: "Running at 45° to where you face: legs turned, upper body aiming ahead.", tp: (w) => ({ input: pose(w, { speed: 7, aim: 1, moveAngle: Math.PI / 4 }) }) },
   { kind: "procedural", id: "proc:air", name: "Airborne", duration: fixed(1.5), thumbAt: 0.5,
@@ -121,15 +144,34 @@ export const PROCEDURAL: ProceduralEntry[] = [
   { kind: "procedural", id: "proc:reload", name: "Reload", duration: (w) => TUNING.weapons[w].reload + 0.6, thumbAt: 0.45,
     blurb: "The placeholder reload: dip and roll (first person only).",
     fp: { frame: (vm, w, t) => vm.setReload((t - 0.3) / TUNING.weapons[w].reload) } },
+  { kind: "procedural", id: "proc:switch", name: "Weapon switch", duration: fixed(1.2), thumbAt: 0.24,
+    blurb: "The first-person viewmodel swaps to the selected weapon and eases it up from its dip.",
+    fp: { start: (vm, w) => { vm.show(w === "pistol" ? "shotgun" : "pistol"); vm.resetEditorMotion(); },
+      frame: (vm, w, t) => { if (t >= 0.25 && vm.weapon !== w) vm.show(w); } } },
+  { kind: "procedural", id: "proc:block", name: "Shield brace", duration: fixed(2), thumbAt: 0.5, weapons: ["shield"],
+    blurb: "The operator raises the Yeet Shield to cover the front.",
+    tp: (w, t, d) => ({ input: pose(w, { aim: there(t, d) }) }), fp: { frame: (vm, _w, t) => vm.setAim(there(t, 2)) } },
   { kind: "procedural", id: "proc:slash", name: "Slash", duration: fixed(0.9), thumbAt: 0.3, weapons: ["reaper", "sakura", "axe"],
     blurb: "Gunblade forehand sweep.",
     tp: (w, t) => ({ input: pose(w, { slash: t < 0.5 ? t / 0.5 : 0 }) }), fp: { start: (vm, w) => vm.slashed(w, 1) } },
+  { kind: "procedural", id: "proc:axe-slash", name: "Kaboomerax slash", duration: fixed(0.9), thumbAt: 0.3, weapons: ["axe"],
+    blurb: "The shared third-person sweep and the axe’s first-person swing.",
+    tp: (w, t) => ({ input: pose(w, { slash: t < TUNING.axe.slash.cooldown ? t / TUNING.axe.slash.cooldown : 0 }) }),
+    fp: { start: (vm, w) => vm.slashed(w, 1) } },
+  { kind: "procedural", id: "proc:air-slash", name: "Airborne slash", duration: fixed(0.9), thumbAt: 0.3, weapons: ["reaper", "sakura", "axe"],
+    blurb: "The shared slash over the airborne pose.",
+    tp: (w, t) => ({ input: pose(w, { onGround: false, slash: t < 0.5 ? t / 0.5 : 0 }) }),
+    fp: { start: (vm, w) => vm.slashed(w, 1) } },
   { kind: "procedural", id: "proc:slash-back", name: "Slash (backhand)", duration: fixed(0.9), thumbAt: 0.3, weapons: ["sakura"],
     blurb: "The Sakura's alternate cut in a combo.", fp: { start: (vm, w) => vm.slashed(w, 2) } },
   { kind: "procedural", id: "proc:ultra", name: "Ultraslash", duration: fixed(1.2), thumbAt: 0.3, weapons: ["sakura"],
     blurb: "The bigger, slower sweep.", fp: { start: (vm) => vm.ultra() } },
   { kind: "procedural", id: "proc:throw", name: "Grenade throw", duration: fixed(1.2), thumbAt: 0.1, weapons: ["grenade"],
-    blurb: "Wind up overhead, swing through, settle.", fp: { start: (vm) => vm.fired("grenade", 0) } },
+    blurb: "Wind up overhead, release, and follow through with an empty hand.",
+    fp: { start: (vm) => vm.fired("grenade", 0), frame: (vm) => vm.setEmpty(true) } },
+  { kind: "procedural", id: "proc:grenade-empty", name: "Grenade throw and restock", duration: (w) => TUNING.weapons[w].reload + 0.4,
+    thumbAt: 0.5, weapons: ["grenade"], blurb: "An empty hand after the throw, until the next grenade is ready.",
+    fp: { start: (vm) => vm.fired("grenade", 0), frame: (vm, w, t) => vm.setEmpty(t < TUNING.weapons[w].reload) } },
   { kind: "procedural", id: "proc:copter", name: "Gatling stream", duration: fixed(2), thumbAt: 0.4, weapons: ["copter"],
     blurb: "Held fire: constant judder and kicks.",
     shots: { at: 0, every: TUNING.weapons.copter.cooldown },
@@ -137,15 +179,23 @@ export const PROCEDURAL: ProceduralEntry[] = [
   { kind: "procedural", id: "proc:fling", name: "Boomstick fling", duration: fixed(1.4), thumbAt: 0.2,
     blurb: "Launched backwards: legs thrown up in front.",
     tp: (w, t) => ({ input: pose(w, { fling: flingAt(t) }) }) },
-  { kind: "procedural", id: "proc:flip", name: "Reaper's Kick flip", duration: () => TUNING.reaper.flipTime + 0.4, thumbAt: 0.4, weapons: ["reaper"],
-    blurb: "Knees tucked through the flip (the game spins the whole body).",
-    tp: (w, t) => ({ input: pose(w, { flip: Math.min(1, t / TUNING.reaper.flipTime) % 1 }) }) },
+  flipEntry("flip", "Reaper’s Kick backflip", -1, 0),
+  flipEntry("flip-front", "Reaper’s Kick front flip", 1, 0),
+  flipEntry("flip-left", "Reaper’s Kick cartwheel left", 0, -1),
+  flipEntry("flip-right", "Reaper’s Kick cartwheel right", 0, 1),
   { kind: "procedural", id: "proc:tumble", name: "Tumble", duration: fixed(2), thumbAt: 0.4,
-    blurb: "Limbs flailing.", tp: (w) => ({ input: pose(w, { tumbling: true, onGround: false }) }) },
-  { kind: "procedural", id: "proc:kneel", name: "Hero landing", duration: fixed(2), thumbAt: 0.5,
-    blurb: "Back knee down, the free fist on the ground.", tp: (w, t, d) => ({ input: pose(w, { kneel: there(t, d) }) }) },
+    blurb: "Limbs flailing through the head-over-heels tumble.",
+    tp: (w, t) => ({ input: pose(w, { tumbling: true, onGround: false }), pitch: tumblePitch(t) }) },
+  { kind: "procedural", id: "proc:kneel", name: "Hero landing", duration: fixed(1.2), thumbAt: 0.32, weapons: ["reaper"],
+    blurb: "Drop into the kneel, plant the free hand, and return it to the foregrip as the body rises.", tp: (w, t) => {
+      const landing = TUNING.reaper.heroLanding;
+      const k = Math.min(1, Math.max(0, (t - 0.3) / landing.time));
+      const kneel = k < 0.15 ? k / 0.15 : (1 - k) / 0.85;
+      return { input: pose(w, { kneel }), heightOffset: -heroLandingBodyDrop(kneel * landing.kneel) };
+    } },
   { kind: "procedural", id: "proc:ko", name: "Knocked out", duration: fixed(1.5), thumbAt: 0.5,
-    blurb: "Limp starfish, the gun dropped.", tp: (w) => ({ input: pose(w, { dead: true }) }) },
+    blurb: "The shared limp pose rotates through a knockout tumble with empty hands.",
+    tp: (w, t) => ({ input: pose(w, { dead: true }), pitch: t * 8 }) },
   { kind: "procedural", id: "proc:heal", name: "Healing", duration: fixed(2), thumbAt: 0.5,
     blurb: "Using a health pack.", tp: (w) => ({ input: pose(w, { healing: true }) }),
     fp: { frame: (vm) => vm.setTreatment(true) } },

@@ -16,6 +16,7 @@ describe("dev workspace tabs", () => {
     expect(tabForUrl("./?play&art-preview=approved&grip-editor=first-person", BASE)?.id).toBe("first-person");
     expect(tabForUrl("reload-compare.html?gun=shotgun", BASE)?.id).toBe("reloads");
     expect(tabForUrl("/scope-editor.html", BASE)?.id).toBe("scope");
+    expect(tabForUrl("/reticle-editor.html", BASE)?.id).toBe("reticle");
     expect(tabForUrl("animation-lab.html", BASE)?.id).toBe("lab");
   });
 

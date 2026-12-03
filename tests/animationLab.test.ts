@@ -5,11 +5,15 @@
 //           moves' shot timing, and the clip/file labels.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5) for the Animation Lab, 2026-11-27
 // ---------------------------------------------------------------------------
+import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { canonicalBones, readRest, Retargeter } from "../src/lab/rig";
 import { shotsBetween } from "../src/lab/proceduralActors";
 import { prettyClipName, shortFileLabel } from "../src/lab/library";
+import { searchText, viewsOf, weaponFor } from "../src/lab/catalog";
+import { ANIMATION_GAPS, GAP_CANDIDATES } from "../src/lab/gaps";
+import { PROCEDURAL } from "../src/lab/procedural";
 
 /** A minimal rig: hips > spine chain > right arm > forearm > hand; names from `names`. */
 function rig(names: Record<string, string>, armDown: number, armatureScale = 1): { root: THREE.Group; bone: (k: string) => THREE.Bone } {
@@ -60,6 +64,17 @@ describe("canonicalBones", () => {
     expect(a.get("neck")!.name).toBe("mixamorigNeck");
     expect(b.get("neck")!.name).toBe("neck");
     expect([...a.keys()].sort()).toEqual([...b.keys()].sort());
+  });
+
+  it("maps Quaternius wrist and spine names with or without the glTF loader's punctuation", () => {
+    // The SWAT rig is detected from both sides, including UpperArm.L.
+    const source = rig({ ...MESHY, spine_a: "Abdomen", spine_b: "Torso", spine_c: "Chest",
+      rightarm: "UpperArm.R", rightforearm: "LowerArmR", righthand: "Wrist.R", rightshoulder: "ShoulderR" }, 0).root;
+    const left = new THREE.Bone(); left.name = "UpperArmL"; source.add(left);
+    const swat = canonicalBones(source);
+    expect(swat.get("spine_a")?.name).toBe("Abdomen");
+    expect(swat.get("rightforearm")?.name).toBe("LowerArmR");
+    expect(swat.get("righthand")?.name).toBe("Wrist.R");
   });
 });
 
@@ -114,5 +129,33 @@ describe("labels", () => {
   it("shortens Meshy export names and clip names", () => {
     expect(shortFileLabel("Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation (1).glb")).toBe("All animation (1)");
     expect(prettyClipName("_360_Power_Spin_Jump")).toBe("360 Power Spin Jump");
+  });
+});
+
+describe("animation gaps", () => {
+  it("keeps installed get-ups and flips playable while linking gaps to valid game fallbacks", () => {
+    const playable = new Set(PROCEDURAL.map((move) => move.id));
+    const gaps = new Set(ANIMATION_GAPS.map((gap) => gap.id));
+    expect(gaps.size).toBe(ANIMATION_GAPS.length);
+    expect(["gap:stand_back", "gap:stand_front", "gap:flip_front", "gap:flip_side"].filter((id) => gaps.has(id))).toEqual([]);
+    for (const gap of ANIMATION_GAPS) {
+      if (gap.fallback) expect(playable.has(`proc:${gap.fallback}`), gap.name).toBe(true);
+    }
+  });
+
+  it("finds gaps by their scenario and equipment without treating their fallback as a dedicated animation", () => {
+    const reload = ANIMATION_GAPS.find((gap) => gap.id === "gap:reload_shotgun")!;
+    expect(searchText(reload)).toContain("break-action");
+    expect(weaponFor(reload, "pistol")).toBe("shotgun");
+    expect(viewsOf(reload)).toEqual({ tp: false, fp: false });
+  });
+
+  it("links only existing gaps to named Quaternius source clips", () => {
+    const { animations } = JSON.parse(readFileSync("public/assets/models/quaternius/modular_men/Swat.gltf", "utf8")) as { animations: { name: string }[] };
+    const names = new Set(animations.map(({ name }) => name));
+    for (const [id, candidate] of Object.entries(GAP_CANDIDATES)) {
+      expect(ANIMATION_GAPS.some((gap) => gap.id === id), id).toBe(true);
+      expect(names.has(candidate.clip), id).toBe(true);
+    }
   });
 });

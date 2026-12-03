@@ -35,6 +35,14 @@ export type CanonBone = (typeof CANON)[number];
 
 const MIXAMO_ALIAS: Record<string, CanonBone> = { spine: "spine_a", spine1: "spine_b", spine2: "spine_c", headtop_end: "head_end" };
 const MESHY_ALIAS: Record<string, CanonBone> = { spine02: "spine_a", spine01: "spine_b", spine: "spine_c" };
+// Quaternius SWAT has independently animated foot controls and names sides with a .L/.R suffix.
+const QUATERNIUS_ALIAS: Record<string, CanonBone> = {
+  abdomen: "spine_a", torso: "spine_b", chest: "spine_c",
+  shoulderl: "leftshoulder", upperarml: "leftarm", lowerarml: "leftforearm", wristl: "lefthand",
+  shoulderr: "rightshoulder", upperarmr: "rightarm", lowerarmr: "rightforearm", wristr: "righthand",
+  upperlegl: "leftupleg", lowerlegl: "leftleg", footl: "leftfoot",
+  upperlegr: "rightupleg", lowerlegr: "rightleg", footr: "rightfoot",
+};
 
 /** A bone's name without the Mixamo prefix (GLTFLoader turns "mixamorig:Hips" into "mixamorigHips"), lower case. */
 export function plainBoneName(name: string): string {
@@ -45,12 +53,12 @@ export function plainBoneName(name: string): string {
 export function canonicalBones(root: THREE.Object3D): Map<CanonBone, THREE.Bone> {
   const bones: THREE.Bone[] = [];
   root.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o as THREE.Bone); });
-  const names = new Set(bones.map((b) => plainBoneName(b.name)));
-  const alias = names.has("spine02") ? MESHY_ALIAS : MIXAMO_ALIAS;
+  const names = new Set(bones.map((b) => plainBoneName(b.name).replace(/\./g, "")));
+  const alias = names.has("spine02") ? MESHY_ALIAS : names.has("upperarml") && names.has("wristr") ? QUATERNIUS_ALIAS : MIXAMO_ALIAS;
   const out = new Map<CanonBone, THREE.Bone>();
   const known = new Set<string>(CANON);
   for (const b of bones) {
-    const plain = plainBoneName(b.name);
+    const plain = plainBoneName(b.name).replace(/\./g, "");
     const canon = alias[plain] ?? (known.has(plain) ? plain as CanonBone : null);
     if (canon && !out.has(canon)) out.set(canon, b);
   }
@@ -201,26 +209,6 @@ export class Retargeter {
 
   /** The target bone a canonical name drives, if both rigs have it. */
   bone(name: CanonBone): THREE.Bone | undefined { return this.links.find((l) => l.name === name)?.dst; }
-
-  /**
-   * The rotation the clip asks of target bone `name` now, in the target root's space (call after the source's
-   * mixer ran and its matrices are current). false when either rig lacks the bone.
-   */
-  wanted(name: CanonBone, out: THREE.Quaternion): boolean {
-    const l = this.links.find((x) => x.name === name);
-    if (!l) return false;
-    charSpace(this.source, l.src, out);
-    out.multiply(l.srcRestInv).multiply(l.dstRestCorr);
-    return true;
-  }
-
-  /** The source hips' height above their rest, scaled to the target (m, target root space). */
-  hipsRise(): number {
-    const l = this.links.find((x) => x.name === "hips");
-    if (!l) return 0;
-    charSpace(this.source, l.src, undefined, tvB);
-    return (tvB.y - this.srcHipsRest.y) * this.hipScale;
-  }
 
   /**
    * Blends the source's current pose over what the target's bones hold now (the code pose): each bone turns

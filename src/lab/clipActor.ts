@@ -131,7 +131,8 @@ export class ClipActor {
     this.missing = rt.missing;
   }
 
-  setWeapon(id: WeaponId | null): void {
+  setWeapon(id: WeaponId | null, force = false): void {
+    if (!force && id === this.weapon) return;
     this.weapon = id;
     this.holder.clear();
     this.gun = null;
@@ -145,7 +146,7 @@ export class ClipActor {
   }
 
   /** Rebuilds the held gun (its art arrived after it was built). */
-  refreshWeapon(): void { this.setWeapon(this.weapon); }
+  refreshWeapon(): void { this.setWeapon(this.weapon, true); }
 
   /** Poses everything at t seconds into the clip. */
   setTime(t: number): void {

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reticle Editor</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #12141a; --panel: #1b1f27; --control: #262b36; --line: #323947;
+        --text: #e8eaf0; --dim: #aab3c2; --pink: #ff5fa2;
+        font: 14px/1.45 system-ui, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text); }
+      button, select, input { font: inherit; color: inherit; }
+      button, select, input[type=number], input[type=color] {
+        background: var(--control); border: 1px solid var(--line); border-radius: 6px;
+      }
+      button, select { padding: 7px 11px; }
+      button { cursor: pointer; }
+      button:hover:not(:disabled) { border-color: var(--dim); }
+      button[aria-pressed=true] { background: var(--pink); border-color: var(--pink); color: #17121a; }
+      button:disabled { opacity: .5; cursor: default; }
+      :focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; }
+      main { display: grid; grid-template-columns: minmax(0, 1fr) 318px; min-height: 100dvh; }
+      .stage { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+      .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+      .toolbar h1 { margin: 0; font-size: 19px; }
+      .group, .actions { display: flex; flex-wrap: wrap; gap: 5px; }
+      .sight-preview {
+        flex: 1; position: relative; min-height: 360px; overflow: hidden; container-type: size;
+        border: 1px solid var(--line); border-radius: 8px; touch-action: none;
+        background: #434e5c; cursor: grab;
+      }
+      .sight-preview[data-gesture=rotate] { cursor: crosshair; }
+      .sight-preview.dragging { cursor: grabbing; }
+      .range, .aim-layer { position: absolute; inset: 0; pointer-events: none; }
+      .range {
+        background:
+          linear-gradient(90deg, #11151c66, transparent 20% 80%, #11151c66),
+          linear-gradient(#233545, #648397 45%, #7e8894 45.2%, #414c5a 64%, #252d39 100%);
+      }
+      .floor {
+        position: absolute; inset: 59% -40% -44%; transform: perspective(220px) rotateX(38deg); transform-origin: center top;
+        background: repeating-linear-gradient(0deg, #a7b8c733 0 1px, transparent 1px 32px),
+          repeating-linear-gradient(90deg, #a7b8c733 0 1px, transparent 1px 58px);
+      }
+      .target {
+        position: absolute; width: var(--diameter); height: var(--diameter); left: var(--at);
+        top: 50%; transform: translate(-50%, -50%); border-radius: 50%;
+        border: 2px solid #26333d; background: radial-gradient(circle, #de759b 0 17%, #303f4d 18% 34%, #b4bfc5 35% 50%, #303f4d 51%);
+        box-shadow: 0 0 0 3px #c2c9ce60;
+      }
+      .target::after {
+        content: ""; position: absolute; z-index: -1; top: 100%; left: calc(50% - 2px); width: 4px; height: 150%;
+        background: #232b36;
+      }
+      .near { --at: 50%; --diameter: 56px; }
+      .left { --at: 26%; --diameter: 37px; }
+      .right { --at: 74%; --diameter: 44px; }
+      .hint, .status { color: var(--dim); margin: 0; font-size: 12px; }
+      .status { min-height: 1.5em; }
+      .status.error { color: #ff9898; }
+      aside { padding: 16px; background: var(--panel); border-left: 1px solid var(--line); }
+      aside section { margin-top: 20px; }
+      aside h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+      .full { width: 100%; }
+      .field { display: grid; grid-template-columns: 86px minmax(0, 1fr) 68px; align-items: center; gap: 8px; margin: 8px 0; }
+      .field select { grid-column: 2 / 4; min-width: 0; }
+      .field input[type=number] { width: 100%; padding: 5px; }
+      .field input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: var(--pink); }
+      .field input[type=color] { width: 100%; padding: 4px; height: 34px; grid-column: 2 / 4; cursor: pointer; }
+      .actions { margin: 20px 0 8px; }
+      .actions button { font-size: 12px; padding-inline: 9px; }
+      @media (min-width: 761px) {
+        main { height: 100dvh; }
+        .sight-preview { min-height: 0; }
+        aside { overflow: auto; }
+      }
+      @media (max-width: 760px) {
+        main { grid-template-columns: 1fr; }
+        aside { border-left: 0; border-top: 1px solid var(--line); }
+        .sight-preview { flex: none; min-height: 0; height: clamp(240px, 45vh, 430px); }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="stage" aria-labelledby="title">
+        <div class="toolbar">
+          <h1 id="title">Reticle Editor</h1>
+          <div class="group" role="group" aria-label="Preview view">
+            <button id="hip" type="button">Hip fire</button>
+            <button id="scoped" type="button">Scoped</button>
+          </div>
+        </div>
+        <div id="preview" class="sight-preview" aria-label="Aim preview">
+          <div class="range" aria-hidden="true">
+            <div class="floor"></div>
+            <div class="target left"></div><div class="target right"></div><div class="target near"></div>
+          </div>
+          <div id="aimLayer" class="aim-layer"></div>
+        </div>
+        <div class="toolbar">
+          <div class="group" role="group" aria-label="Drag mode">
+            <button id="moveGesture" type="button">Move</button>
+            <button id="rotateGesture" type="button">Rotate</button>
+          </div>
+          <p class="hint">Drag the preview to adjust the selected layer. Shift-drag also rotates.</p>
+        </div>
+      </section>
+      <aside aria-label="Reticle controls">
+        <h2><label for="weapon">Weapon</label></h2>
+        <select id="weapon" class="full"></select>
+        <section id="layers" hidden aria-labelledby="layerTitle">
+          <h2 id="layerTitle">Layer</h2>
+          <div class="group" role="group" aria-label="Layer">
+            <button id="markLayer" type="button">Reticle</button>
+            <button id="frameLayer" type="button">Overlay</button>
+          </div>
+        </section>
+        <section aria-labelledby="transformTitle">
+          <h2 id="transformTitle">Reticle</h2>
+          <div id="appearance">
+            <div class="field"><label for="shape">Shape</label><select id="shape"></select></div>
+            <div class="field"><label for="color">Color</label><input id="color" type="color" /></div>
+            <div class="field" id="anchorField" hidden><label for="anchor">Anchor</label><select id="anchor">
+              <option value="">Scope lens</option><option value="hip">Hip-fire reticle</option>
+            </select></div>
+          </div>
+          <div id="transform"></div>
+        </section>
+        <div class="actions">
+          <button id="reset" type="button">Reset layer</button>
+          <button id="export" type="button">Export JSON</button>
+          <button id="import" type="button">Import JSON</button>
+          <input id="file" type="file" accept=".json,application/json" hidden />
+        </div>
+        <p id="status" class="status" role="status">Edits apply to the dev game in this browser.</p>
+      </aside>
+    </main>
+    <script type="module" src="/src/lab/reticleEditor.ts"></script>
+  </body>
+</html>
