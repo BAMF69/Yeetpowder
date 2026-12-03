@@ -240,4 +240,22 @@ describe("magazines and the throw (playtest 2026-11-24)", () => {
     run(s, TUNING.axe.grenadeReload + 0.1);
     expect(s.player.axeGrenades).toBe(TUNING.axe.grenadeMag);
   });
+
+  it("manually reloads Kaboomerax grenades without refilling a rocket or firing a grenade mid-reload", () => {
+    const s = sim("axe");
+    s.player.axeGrenades = TUNING.axe.grenadeMag - 1;
+    s.player.mag.axe = 0;
+    s.step({ ...NO_INPUT, reload: true });
+    expect(s.player.axeGrenadeReload).toBe(TUNING.axe.grenadeReload);
+    expect(s.player.reloading).toBe(0);
+    const during = s.step({ ...NO_INPUT, slashHeld: true, firePressed: true, reload: true });
+    expect(during.some(e => e.type === "grenadeSlash")).toBe(false);
+    expect(s.player.axeGrenadeReload).toBeLessThan(TUNING.axe.grenadeReload);
+    const reload = run(s, TUNING.axe.grenadeReload + 0.05);
+    expect(reload.filter(e => e.type === "axeCanisterCue").map(e => e.sound)).toEqual([
+      "axe_canister_loosen", "axe_canister_seat", "axe_canister_lock",
+    ]);
+    expect(s.player.axeGrenades).toBe(TUNING.axe.grenadeMag);
+    expect(s.player.mag.axe).toBe(0);
+  });
 });

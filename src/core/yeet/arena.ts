@@ -32,6 +32,7 @@ export interface Box {
 
 export type PropKind = "car" | "truck" | "tank" | "drum" | "machine" | "hidden" | "scenery";
 export const EXPLOSIVES = ["truck", "tank", "drum", "machine"] as const;
+export const movingBoxes = new WeakSet<Box>();
 export type ExplosiveKind = (typeof EXPLOSIVES)[number];
 
 export interface Arena {
@@ -120,7 +121,7 @@ function gridOf(boxes: Box[]): BoxGrid {
   boxes.forEach((b, i) => {
     const x0 = Math.floor(b.min.x / GRID.cell), x1 = Math.floor(b.max.x / GRID.cell);
     const z0 = Math.floor(b.min.z / GRID.cell), z1 = Math.floor(b.max.z / GRID.cell);
-    if ((x1 - x0 + 1) * (z1 - z0 + 1) > GRID.bigCells) { g!.big.push(i); return; }
+    if (movingBoxes.has(b) || (x1 - x0 + 1) * (z1 - z0 + 1) > GRID.bigCells) { g!.big.push(i); return; }
     for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
       const k = cellKey(ix, iz);
       const list = g!.cells.get(k);
@@ -149,7 +150,7 @@ export function boxesNear(arena: Arena, x0: number, z0: number, x1: number, z1: 
   return ids.map((i) => boxes[i]);
 }
 
-export function moveBody(arena: Arena, pos: Vec3, vel: Vec3, dt: number, hw: number, ht: number): MoveResult {
+export function moveBody(arena: Arena, pos: Vec3, vel: Vec3, dt: number, hw: number, ht: number, ignore?: Box): MoveResult {
   const out: MoveResult = { onGround: false, wallImpact: 0, wallNormal: null, landSpeed: 0 };
   // sub-steps keep every move shorter than the body is wide, so a big launch cannot tunnel through a wall
   const maxMove = Math.max(Math.abs(vel.x), Math.abs(vel.y), Math.abs(vel.z)) * dt;
@@ -157,6 +158,7 @@ export function moveBody(arena: Arena, pos: Vec3, vel: Vec3, dt: number, hw: num
   // only the boxes near the whole move (start to end, plus the body) can be touched
   const reach = Math.max(Math.abs(vel.x), Math.abs(vel.z)) * dt + hw + 0.1;
   const near = { boxes: boxesNear(arena, pos.x - reach, pos.z - reach, pos.x + reach, pos.z + reach), dummySpawns: arena.dummySpawns };
+  if (ignore) near.boxes = near.boxes.filter((b) => b !== ignore);
   for (let i = 0; i < n; i++) moveOnce(near, pos, vel, dt / n, hw, ht, out);
   // standing still on something still counts as grounded (no y movement means no y collision above)
   if (!out.onGround && vel.y <= 0) {

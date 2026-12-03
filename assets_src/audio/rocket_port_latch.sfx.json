@@ -1,0 +1,15 @@
+{
+ "tool": "sfx_synth",
+ "name": "rocket_port_latch",
+ "params": {
+  "wave": "triangle",
+  "freq": 370.0,
+  "slide": -2.0,
+  "repeat": 0.035,
+  "sustain": 0.04,
+  "decay": 0.075,
+  "punch": 0.86,
+  "lowpass": 3800,
+  "volume": 0.49
+ }
+}

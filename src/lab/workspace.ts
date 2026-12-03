@@ -23,6 +23,7 @@ export const TABS: readonly Tab[] = [
   { id: "third-person", label: "Third-person grips", url: "./?play&art-preview=approved&grip-editor", hint: "Hands, gun, feet, torso and head per weapon (exports v4 JSON)" },
   { id: "first-person", label: "First-person grips", url: "./?play&art-preview=approved&grip-editor=first-person", hint: "The viewmodel's hands and gun per weapon (saved in this browser)" },
   { id: "reloads", label: "Reloads", url: "reload-compare.html", hint: "Reload blocking: Blender cuts vs Arsenal stand-ins" },
+  { id: "weapon-sandbox", label: "Weapon sandbox", url: "./?play&art-preview=weapon-animations", hint: "Fire and reload every weapon in first or third person" },
   { id: "scope", label: "Scope editor", url: "scope-editor.html", hint: "Scope mounts per weapon" },
   { id: "reticle", label: "Reticle Editor", url: "reticle-editor.html", hint: "Hip-fire reticles, scoped marks and optical overlays" },
 ];

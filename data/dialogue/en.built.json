@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "152c6de2e993b12eaf8d1cb8276138c3acd4445479ca4374866fcb6dde1a560b",
+ "source_sha256": "a030e0bbe4c624b09085b1a9fb13d570896368558b30a129eee1d308c0ebe188",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -5703,6 +5703,24 @@
    "min_s": 1.0,
    "directional": true
   },
+  "axe_canister_lock": {
+   "text": "[canister locks]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "axe_canister_loosen": {
+   "text": "[canister unscrews]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "axe_canister_seat": {
+   "text": "[canister seats]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
   "boing": {
    "text": "[boing]",
    "priority": 30,
@@ -5723,6 +5741,12 @@
   },
   "brrt": {
    "text": "[brrrt]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "crane_beep": {
+   "text": "[crane beeping]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false
@@ -5753,6 +5777,12 @@
   },
   "fizz": {
    "text": "[yeetpowder fizz]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "forklift_skid": {
+   "text": "[tires squealing]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false
@@ -5889,8 +5919,50 @@
    "min_s": 1.0,
    "directional": false
   },
+  "rocket_backblast": {
+   "text": "[rocket exhaust blasts]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "rocket_port_latch": {
+   "text": "[launcher latches shut]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "rocket_port_open": {
+   "text": "[launcher port opens]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "rocket_round_seat": {
+   "text": "[rocket slides into chamber]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
   "shing": {
    "text": "[blade hits]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "shotgun_break_close": {
+   "text": "[shotgun snaps shut]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "shotgun_break_open": {
+   "text": "[shotgun breaks open]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "shotgun_shell_seat": {
+   "text": "[shell slides in]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false
@@ -5909,6 +5981,12 @@
   },
   "swish": {
    "text": "[swish]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "tank_whoosh": {
+   "text": "[tank whooshing]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false

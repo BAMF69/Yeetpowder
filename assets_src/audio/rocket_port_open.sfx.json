@@ -1,0 +1,16 @@
+{
+ "tool": "sfx_synth",
+ "name": "rocket_port_open",
+ "params": {
+  "wave": "noise",
+  "freq": 1500.0,
+  "slide": -1.35,
+  "repeat": 0.047,
+  "sustain": 0.054,
+  "decay": 0.073,
+  "punch": 0.65,
+  "lowpass": 5700,
+  "highpass": 510,
+  "volume": 0.48
+ }
+}

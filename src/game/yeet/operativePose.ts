@@ -16,9 +16,10 @@
 // ---------------------------------------------------------------------------
 import type { PlayerState } from "../../core/yeet/sim";
 import { getUpSeconds } from "../../core/yeet/operatorMoves";
-import { TUNING, type WeaponId } from "../../core/yeet/tuning";
+import { firearmId, TUNING, type WeaponId } from "../../core/yeet/tuning";
+import type { WeaponAnimationState } from "./gunModels";
 
-export interface PoseInput {
+export interface PoseInput extends WeaponAnimationState {
   weapon: WeaponId | null;
   /** Horizontal speed, m/s. */
   speed: number;
@@ -40,8 +41,8 @@ export interface PoseInput {
   /** Reaper's Kick has an enemy hooked: the gunblade turns on its side (as in first person). */
   hook?: boolean;
   healing?: boolean;
-  /** Progress of the launcher reload (zero when idle). */
-  rocketReload?: number;
+  /** Progress of the current weapon reload (zero when idle). */
+  reload?: number;
   /** Six-Shot Sakura's reversed hold in the grip preview. */
   stance?: boolean;
   /** Which way you move, relative to where you face (rad, 0 = forward, + = to your left): the leg clips. */
@@ -222,6 +223,13 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
 /** Seconds a Boomstick fling pose lasts after the shot (rise, hold, fall). */
 const FLING_TIME = { rise: 0.08, hold: 0.3, fall: 0.35 };
 
+export function weaponAnimationState(pl: PlayerState): WeaponAnimationState {
+  return {
+    alternateReload: pl.weapon === "axe" && pl.axeGrenadeReload > 0 ? 1 - pl.axeGrenadeReload / TUNING.axe.grenadeReload : 0,
+    grenadeCook: pl.weapon === "grenade" ? pl.grenadeCook : undefined,
+  };
+}
+
 /** The pose input for a player (their sim state, the sim's clock, how far they aim, the hero-landing kneel 0..1). */
 export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, kneel: number): PoseInput {
   const since = simTime - pl.lastShotAt;
@@ -235,13 +243,14 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
   const sinceSlash = simTime - pl.lastSlashAt;
   return {
     weapon: pl.weapon,
+    ...weaponAnimationState(pl),
     stance: pl.weapon === "sakura" && pl.stance,
     slash: slashDuration && sinceSlash >= 0 && sinceSlash < slashDuration ? sinceSlash / slashDuration : 0,
     speed: Math.hypot(pl.vel.x, pl.vel.z),
     onGround: pl.onGround,
     aim: pl.weapon === "shield" ? Number(pl.shielding) : aim,
     healing: pl.healing > 0,
-    rocketReload: pl.weapon === "rocket" && pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons.rocket.reload : 0,
+    reload: pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
     pitch: pl.pitch,
     fling,
     tumbling: pl.tumbling > 0,

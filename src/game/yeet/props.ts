@@ -17,7 +17,7 @@ import type { Box } from "../../core/yeet/arena";
 import type { ExplosiveState } from "../../core/yeet/hazards";
 import type { Decor, Level } from "../../core/yeet/levels";
 import type { Projectile } from "../../core/yeet/sim";
-import { grenadePreviewArt, rocketPreviewArt } from "./meshyArt";
+import { grenadePreviewArt, reloadRocketRoundArt, rocketPreviewArt, sandboxAxeRoundArt } from "./meshyArt";
 import { batchStaticMeshes } from "./staticBatch";
 
 const CAR_COLOURS = ["#8a3b2b", "#3b5a7a", "#7a7a3b", "#5d6b5e", "#a06a2c", "#6b4a6b", "#8c8c86"];
@@ -30,7 +30,7 @@ export interface Props {
   group: THREE.Group;
   replaceBox(index: number, model: THREE.Object3D): boolean;
   replaceDecor(index: number, model: THREE.Object3D): void;
-  update(dt: number): void;
+  update(dt: number, launchPoint?: (projectile: Projectile, out: THREE.Vector3) => THREE.Vector3 | null): void;
   explode(at: { x: number; y: number; z: number }, radius: number): void;
   /** The weapon art arrived after the match started: rockets and grenades in flight are rebuilt with it. */
   refreshArt(): void;
@@ -262,27 +262,40 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
   const grenadeGeo = geo(new THREE.IcosahedronGeometry(0.12, 1));
   const pink = new THREE.MeshBasicMaterial({ color: "#ff3fa4" });
   mats.set("pink", pink);
-  const pool: { rocket: THREE.Group; grenade: THREE.Object3D }[] = [];
+  const pool: { rocket: THREE.Group; grenade: THREE.Group; stock: THREE.Group; launcher: THREE.Group | null;
+    axeRocket: THREE.Group | null; handGrenade: THREE.Object3D; axeGrenade: THREE.Object3D | null }[] = [];
   const shell = (i: number) => {
     while (pool.length <= i) {
       const rocket = new THREE.Group();
+      const stock = new THREE.Group();
       const art = rocketPreviewArt();
       if (art) {
-        rocket.add(art);
+        stock.add(art);
       } else {
-        part(rocket, rocketGeo, mat("#6d7178", 0.5, 0.5));
-        part(rocket, noseGeo, mat("#ff3fa4", 0.5, 0.2));
+        part(stock, rocketGeo, mat("#6d7178", 0.5, 0.5));
+        part(stock, noseGeo, mat("#ff3fa4", 0.5, 0.2));
       }
-      rocket.add(new THREE.Mesh(art ? artFlameGeo : flameGeo, pink)); // yeetpowder exhaust
-      const grenade = grenadePreviewArt() ?? new THREE.Mesh(grenadeGeo, mat("#ff3fa4", 0.6, 0.1));
-      grenade.castShadow = true;
+      stock.add(new THREE.Mesh(art ? artFlameGeo : flameGeo, pink));
+      const round = reloadRocketRoundArt();
+      const launcher = round ? new THREE.Group().add(round, new THREE.Mesh(artFlameGeo, pink)) : null;
+      const axeRound = sandboxAxeRoundArt("rocket");
+      const axeRocket = axeRound ? new THREE.Group().add(axeRound, new THREE.Mesh(artFlameGeo, pink)) : null;
+      rocket.add(stock);
+      if (launcher) rocket.add(launcher);
+      if (axeRocket) rocket.add(axeRocket);
+      const handGrenade = grenadePreviewArt() ?? new THREE.Mesh(grenadeGeo, mat("#ff3fa4", 0.6, 0.1));
+      const axeGrenade = sandboxAxeRoundArt("grenade");
+      const grenade = new THREE.Group().add(handGrenade);
+      if (axeGrenade) grenade.add(axeGrenade);
+      handGrenade.castShadow = true;
       rocket.visible = grenade.visible = false;
       group.add(rocket, grenade);
-      pool.push({ rocket, grenade });
+      pool.push({ rocket, grenade, stock, launcher, axeRocket, handGrenade, axeGrenade });
     }
     return pool[i];
   };
   const look = new THREE.Vector3();
+  const spawn = new THREE.Vector3();
 
   return {
     group,
@@ -299,7 +312,7 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
       decorGroups[index].visible = false;
       group.add(model);
     },
-    update(dt) {
+    update(dt, launchPoint) {
       // explosives: whole or a wreck, as the sim says
       explosives.forEach((ex) => {
         let g = views.get(ex.box);
@@ -328,12 +341,24 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
         s.rocket.visible = r;
         s.grenade.visible = !r;
         if (r) {
+          const launcherRound = p.weapon === "rocket" && s.launcher !== null;
+          const axeRound = p.weapon === "axe" && s.axeRocket !== null;
+          if (s.launcher) s.launcher.visible = launcherRound;
+          if (s.axeRocket) s.axeRocket.visible = axeRound;
+          s.stock.visible = !launcherRound && !axeRound;
           s.rocket.position.set(p.pos.x, p.pos.y, p.pos.z);
-          s.rocket.lookAt(look.set(p.pos.x - p.vel.x, p.pos.y - p.vel.y, p.pos.z - p.vel.z)); // nose (-Z) along the flight
         } else {
+          const axeRound = p.weapon === "axe" && s.axeGrenade !== null;
+          s.handGrenade.visible = !axeRound;
+          if (s.axeGrenade) s.axeGrenade.visible = axeRound;
           s.grenade.position.set(p.pos.x, p.pos.y + 0.12, p.pos.z);
           s.grenade.rotation.x += dt * 12;
         }
+        // Bridge the held model to the simulated projectile over its first few drawn frames.
+        const visual = r ? s.rocket : s.grenade;
+        const handoff = 0.10;
+        if (p.age < handoff && launchPoint?.(p, spawn)) visual.position.lerp(spawn, 1 - THREE.MathUtils.smoothstep(p.age, 0, handoff));
+        if (r) s.rocket.lookAt(look.copy(s.rocket.position).sub(spawn.set(p.vel.x, p.vel.y, p.vel.z)));
       });
       for (let i = projectiles.length; i < pool.length; i++) pool[i].rocket.visible = pool[i].grenade.visible = false;
       // the shark: up out of the water, a moment at the top, back down

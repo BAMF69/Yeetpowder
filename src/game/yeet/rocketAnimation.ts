@@ -4,9 +4,18 @@
 //           Both views use the same normalized timing and named pivots on their own model instance.
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
+import type { WeaponAnimation } from "./gunModels";
 
 const NODES = ["rocket_port_right", "rocket_port_left", "rocket_round", "rocket_bay",
   "rocket_port_grip", "rocket_round_grip", "rocket_rear"] as const;
+const AMMO_MESH = "rocket_ammo_mesh";
+const AMMO_GIRTH = 1.30;
+
+export function shapeRocketRound(model: THREE.Object3D): THREE.Object3D | undefined {
+  const mesh = model.getObjectByName(AMMO_MESH);
+  mesh?.scale.set(1, AMMO_GIRTH, AMMO_GIRTH); // X is length in the rig source.
+  return mesh;
+}
 
 const RELOAD = {
   panel: [0.07, 0.28, 0.70, 0.92], approach: [0.28, 0.45], seat: [0.45, 0.70],
@@ -15,6 +24,7 @@ const RELOAD = {
   panelAngle: THREE.MathUtils.degToRad(128),
 } as const;
 const FIRE = { flap: [0, 0.10, 0.27, 0.55], leftAngle: THREE.MathUtils.degToRad(142) } as const;
+const RELOAD_SOUNDS = [[0.16, "rocket_port_open"], [0.52, "rocket_round_seat"], [0.92, "rocket_port_latch"]] as const;
 const EXHAUST = [
   { count: 12, delay: 0, spacing: 0.012, life: 0.25, spread: 0.31, speed: 1.12, scale: 0.63, opacity: 0.95 },
   { count: 12, delay: 0.08, spacing: 0.026, life: 0.65, spread: 0.17, speed: 0.85, scale: 0.68, opacity: 0.62 },
@@ -29,7 +39,7 @@ export function rocketReloadPresentation(progress: number): number {
 }
 
 let smokeMap: THREE.DataTexture | undefined;
-function smokeTexture(): THREE.DataTexture {
+export function smokeTexture(): THREE.DataTexture {
   if (smokeMap) return smokeMap;
   const size = 48;
   const pixels = new Uint8Array(size * size * 4);
@@ -50,9 +60,9 @@ function smokeTexture(): THREE.DataTexture {
   return smokeMap;
 }
 
-export class RocketAnimation {
+export class RocketAnimation implements WeaponAnimation {
   static canBind(model: THREE.Object3D): boolean {
-    return NODES.every(name => model.getObjectByName(name));
+    return NODES.every(name => model.getObjectByName(name)) && Boolean(model.getObjectByName(AMMO_MESH));
   }
 
   private readonly right: THREE.Object3D;
@@ -67,12 +77,16 @@ export class RocketAnimation {
   private readonly ammoHand = new THREE.Vector3();
   private readonly exhaust: THREE.Sprite[][] = [];
   private shotAge = Infinity;
+  private heardReload = 0;
 
   constructor(model: THREE.Object3D) {
     [this.right, this.left, this.round, this.bay, this.portGrip, this.roundGrip, this.rear] =
       NODES.map(name => model.getObjectByName(name)!) as [THREE.Object3D, THREE.Object3D, THREE.Object3D,
         THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D];
     this.seated = this.round.position.clone();
+    shapeRocketRound(model);
+    this.roundGrip.position.y *= AMMO_GIRTH;
+    this.roundGrip.position.z *= AMMO_GIRTH;
     this.update(0, 0);
   }
 
@@ -90,7 +104,12 @@ export class RocketAnimation {
     }
   }
 
-  update(dt: number, reload: number): void {
+  update(dt: number, reload: number, play?: (name: string) => void): void {
+    if (reload === 0) this.heardReload = 0;
+    else if (reload > this.heardReload) {
+      for (const [phase, sound] of RELOAD_SOUNDS) if (this.heardReload < phase && reload >= phase) play?.(sound);
+      this.heardReload = reload;
+    }
     const flap = pulse(this.shotAge, FIRE.flap);
     const open = pulse(reload, RELOAD.panel);
     // In the source mesh, the player's right port is on -Z. The pivot opens toward -Z.

@@ -1,0 +1,16 @@
+{
+ "tool": "sfx_synth",
+ "name": "rocket_backblast",
+ "params": {
+  "wave": "noise",
+  "freq": 420.0,
+  "slide": -1.85,
+  "attack": 0.003,
+  "sustain": 0.1,
+  "decay": 0.42,
+  "punch": 0.85,
+  "lowpass": 3900,
+  "highpass": 75,
+  "volume": 0.49
+ }
+}

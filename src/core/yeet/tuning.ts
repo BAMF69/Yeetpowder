@@ -88,6 +88,9 @@ export const TUNING = {
     halfWidth: 0.4,
     height: 1.7,
     eyeHeight: 1.55,
+    headHeight: 0.30,
+    headHalfWidth: 0.20,
+    bodyShotDamageScale: 0.70,
     runSpeed: 7,
     groundAccel: 70, // reaching run speed: ~0.1 s
     airAccel: 9, // limited air control: a big launch is committed but not hopeless
@@ -340,6 +343,7 @@ export const TUNING = {
   /** Pick up a gun by walking within this distance of it (m, from your middle). */
   pickupRadius: 1.4,
   supplies: { weaponRespawn: 6, grenadeRespawn: 45, healthRespawn: 60, healthUses: 3, applyTime: 3, healCooldown: 10 },
+  sniperRecoil: { minDegrees: 145, maxDegrees: 255, backFallChance: 0.30 },
   shield: { bash: { range: 2.2, arc: 1.8, cooldown: .65, minDamage: 8, damagePerSpeed: 1.8, maxDamage: 55, knockback: 7 }, hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0 },
   shark: { approach: 2 },
   /**

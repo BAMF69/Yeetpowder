@@ -1,0 +1,17 @@
+{
+ "tool": "sfx_synth",
+ "name": "axe_canister_loosen",
+ "params": {
+  "wave": "noise",
+  "freq": 940.0,
+  "slide": -0.7,
+  "repeat": 0.071,
+  "attack": 0.008,
+  "sustain": 0.155,
+  "decay": 0.086,
+  "punch": 0.4,
+  "lowpass": 4100,
+  "highpass": 500,
+  "volume": 0.39
+ }
+}

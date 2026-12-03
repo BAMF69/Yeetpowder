@@ -13,13 +13,14 @@ function rig() {
   const right = joint("port_right");
   const left = joint("port_left");
   const ammo = joint("round");
+  const ammoMesh = joint("ammo_mesh", ammo);
   const bay = joint("bay");
   const panelGrip = joint("port_grip", right);
   const ammoGrip = joint("round_grip", ammo);
   panelGrip.position.y = -0.2;
   ammoGrip.position.y = -0.06;
   const rear = joint("rear");
-  return { model, right, left, ammo, bay, panelGrip, ammoGrip, rear, animation: new RocketAnimation(model) };
+  return { model, right, left, ammo, ammoMesh, bay, panelGrip, ammoGrip, rear, animation: new RocketAnimation(model) };
 }
 
 describe("Rocket Animation", () => {
@@ -63,5 +64,17 @@ describe("Rocket Animation", () => {
     expect(rear.children.some(node => node.visible)).toBe(false);
     animation.dispose();
     expect(rear.children).toHaveLength(0);
+  });
+
+  it("widens the round and plays each reload sound once at its animation beat", () => {
+    const { animation, ammoMesh } = rig();
+    expect(ammoMesh.scale.toArray()).toEqual([1, 1.3, 1.3]);
+    const sounds: string[] = [];
+    const play = (sound: string) => { sounds.push(sound); };
+    for (const progress of [0.15, 0.17, 0.51, 0.53, 0.49, 0.54, 0.93]) animation.update(0, progress, play);
+    expect(sounds).toEqual(["rocket_port_open", "rocket_round_seat", "rocket_port_latch"]);
+    animation.reset();
+    animation.update(0, 0.17, play);
+    expect(sounds.at(-1)).toBe("rocket_port_open");
   });
 });

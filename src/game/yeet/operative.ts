@@ -25,8 +25,8 @@ import type { DummyFigure } from "./figures";
 import { PIVOT } from "./figures";
 import { buildGlove } from "./glove";
 import type { GripAdjustment, HandAdjustment } from "./gripEditor";
-import { buildWeapon, hasWeaponArt } from "./gunModels";
-import { rocketReloadPresentation, type RocketAnimation } from "./rocketAnimation";
+import { buildWeapon, hasWeaponArt, type WeaponAnimation } from "./gunModels";
+import { rocketReloadPresentation } from "./rocketAnimation";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { POSE, heroLandingBodyDrop, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
@@ -61,6 +61,10 @@ export interface Operative extends DummyFigure {
   update(dt: number, camera: THREE.Camera, frozen?: boolean): void;
   /** A shot: the pink muzzle flash at the held gun's barrel for a moment. */
   fire(weapon: WeaponId): void;
+  fireAlternate(weapon: WeaponId): void;
+  /** The muzzle of this operative's visible gun, in world space. */
+  muzzleWorld(weapon: WeaponId, out: THREE.Vector3): THREE.Vector3 | null;
+  alternateMuzzleWorld(weapon: WeaponId, out: THREE.Vector3): THREE.Vector3 | null;
   /**
    * Wears a rigged model (a loaded glTF scene, Mixamo bones: the Meshy operative) instead of the code-built parts,
    * which stay as its invisible skeleton (operativeSkin.ts). The gun and the muzzle flash stay as they are.
@@ -101,7 +105,7 @@ interface HeldGun {
   scale: number;
   /** Built from an art model (meshyArt.ts): when that changes (the art loaded later), the gun is built again. */
   art: boolean;
-  rocketAnimation?: RocketAnimation;
+  animation?: WeaponAnimation;
 }
 
 /** A tapered prism (a limb or torso segment): `sides` facets, radius rTop/rBot, depth squashed by `depth`. */
@@ -229,7 +233,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   const gunFor = (id: WeaponId): HeldGun => {
     let g = guns.get(id);
     if (g && g.art !== hasWeaponArt(id)) {
-      g.rocketAnimation?.dispose();
+      g.animation?.dispose?.();
       g.holder.removeFromParent(); // its art arrived after it was built (the world poses while it loads)
       guns.delete(id);
       g = undefined;
@@ -244,7 +248,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       m.group.traverse((o) => (o.castShadow = true));
       mount.add(m.group);
       g = { holder, mount, grip: m.grip, fore: m.fore, muzzle: m.muzzle, scale: m.scale, art: hasWeaponArt(id),
-        rocketAnimation: m.rocketAnimation };
+        animation: m.animation };
       guns.set(id, g);
     }
     return g;
@@ -384,12 +388,14 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     });
     // the gun: show the current one where the pose holds it
     let held: HeldGun | null = null;
-    const reload = input.dead || input.tumbling || input.healing || equipment ? 0 : (input.rocketReload ?? 0);
+    const interrupted = input.dead || input.tumbling || input.healing || equipment;
+    const reload = interrupted ? 0 : (input.reload ?? 0);
     const primary = input.weapon === "shield" ? "pistol" : input.weapon;
     for (const [id, g] of guns) g.holder.visible = id === primary && t.gun !== null;
     if (input.weapon && t.gun) {
       held = gunFor(input.weapon === "shield" ? "pistol" : input.weapon);
-      held.rocketAnimation?.update(dt, reload);
+      held.animation?.setState?.(interrupted ? {} : input);
+      held.animation?.update(dt, reload);
       held.holder.visible = true;
       held.mount.visible = !equipment;
       if (input.weapon === "pistol" && adjustedGrip) held.mount.position.set(0, 0, 0);
@@ -397,7 +403,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const gun = equipment ? undefined : adjustedGrip?.gun;
       const offset = gun?.position ?? [0, 0, 0];
       const rotation = gun?.rotation ?? [0, 0, 0];
-      const present = held.rocketAnimation ? rocketReloadPresentation(reload) : 0;
+      const present = input.weapon === "rocket" && held.animation ? rocketReloadPresentation(reload) : 0;
       const p = held.holder.position;
       const want = fitPoint(tmpC.set(t.gun.pos[0] + offset[0], t.gun.pos[1] + offset[1], t.gun.pos[2] + offset[2] + ROCKET_RELOAD.forward * present));
       if (!gripFit) want.y += worn?.shoulderOffset.y ?? 0;
@@ -418,7 +424,9 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     const rightElbow = !equipment ? adjustedGrip?.rightElbow : undefined;
     const leftElbow = !equipment ? adjustedGrip?.leftElbow : undefined;
     rightAdjusted = Boolean(held && !equipment && t.rightArm === "grip" && adjustedGrip);
-    leftAdjusted = Boolean(held && !equipment && (left || (held.rocketAnimation && reload > 0)
+    const reloadingWithBothHands = held?.animation && input.weapon !== "shield" && !interrupted
+      && (held.animation.wantsSupportHand?.(reload) ?? reload > 0);
+    leftAdjusted = Boolean(held && !equipment && (left || reloadingWithBothHands
       || (adjustedGrip && t.leftArm === "fore" && held.fore)));
     const setWrist = (arm: Arm, adjustment: HandAdjustment | undefined) => {
       const degrees = adjustment?.rotation ?? [0, 0, 0];
@@ -435,14 +443,14 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const bend = rightElbow?.rotation[1];
       freeArm(armR, bend ? { ...t.rightArm, elbow: hingeAngle(t.rightArm.elbow, bend) } : t.rightArm, k);
     }
-    if (held && !equipment && ((t.leftArm === "fore" && held.fore) || left)) {
-      if (left?.pinned) {
+    if (held && !equipment && ((t.leftArm === "fore" && held.fore) || left || reloadingWithBothHands)) {
+      if (left?.pinned && !reloadingWithBothHands) {
         solveEditedArm(armL, torso.localToWorld(fitPoint(tmpA.set(...left.position))), leftElbow, !left.rotationSpace);
       } else {
         const fore = leftGrip(held, tmpB);
         if (left) fore.add(tmpA.set(...left.position));
         const target = held.mount.localToWorld(fore);
-        held.rocketAnimation?.guideSupportHand(reload, target);
+        if (reloadingWithBothHands) held.animation?.guideSupportHand(reload, target);
         solveEditedArm(armL, target, leftElbow, !left?.rotationSpace);
       }
       alignCopiedWrist(armL, left, held);
@@ -483,7 +491,9 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     root,
     setOperator(operator) { if (selectedOperator === operator) return; selectedOperator = operator; cloth.color.set(OPERATORS[operator].color); tintSkin(); },
     setPose(p) {
-      if (input.weapon === "rocket" && (p.weapon !== "rocket" || p.dead && !input.dead)) guns.get("rocket")?.rocketAnimation?.reset();
+      if (input.weapon && (p.weapon !== input.weapon || p.dead && !input.dead)) {
+        guns.get(input.weapon === "shield" ? "pistol" : input.weapon)?.animation?.reset();
+      }
       input = p;
       adjustedGrip = gripOverride === undefined ? (p.weapon && hasWeaponArt(p.weapon) ? calibratedGrip(p) : null) : gripOverride;
     },
@@ -543,12 +553,26 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     },
     fire(weapon) {
       const g = gunFor(weapon);
-      g.rocketAnimation?.fire();
+      g.animation?.fire();
+      if (weapon === "grenade") {
+        muzzleT = 0;
+        muzzle.group.visible = false;
+        return;
+      }
       g.mount.add(muzzle.group);
       muzzle.group.position.copy(g.muzzle).sub(g.grip).multiplyScalar(g.scale);
       muzzle.group.scale.setScalar(FLASH_SIZE[weapon] ?? 1.6);
       muzzle.group.rotation.z = Math.random() * Math.PI; // cosmetic only, never part of the sim
       muzzleT = FLASH_TIME;
+    },
+    fireAlternate(weapon) { gunFor(weapon).animation?.fireAlternate?.(); },
+    muzzleWorld(weapon, out) {
+      const g = guns.get(weapon);
+      if (!g || !root.visible || !g.holder.visible || !g.mount.visible) return null;
+      return g.mount.localToWorld(out.copy(g.muzzle).sub(g.grip).multiplyScalar(g.scale));
+    },
+    alternateMuzzleWorld(weapon, out) {
+      return guns.get(weapon)?.mount.getObjectByName("axe_grenade_muzzle")?.getWorldPosition(out) ?? null;
     },
     setHp(frac) {
       const f = Math.max(0, Math.min(1, frac));
@@ -609,7 +633,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       disposed = true;
       worn?.dispose();
       clips?.dispose();
-      for (const g of guns.values()) g.rocketAnimation?.dispose();
+      for (const g of guns.values()) g.animation?.dispose?.();
       bank.dispose();
       for (const m of extraMats) m.dispose();
     },

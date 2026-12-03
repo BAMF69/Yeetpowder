@@ -72,10 +72,9 @@ def chamber():
             rail.data.materials.append(mat)
 
 
-def main():
-    launcher, ammo, out = map(Path, sys.argv[sys.argv.index("--") + 1:])
+def import_low_poly_mesh(archive_path, name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    with tempfile.TemporaryDirectory() as folder, ZipFile(launcher) as archive:
+    with tempfile.TemporaryDirectory() as folder, ZipFile(archive_path) as archive:
         fbx = next(n for n in archive.namelist() if n.lower().endswith(".fbx"))
         stem = Path(fbx).stem
         png = next(n for n in archive.namelist() if Path(n).name == stem + ".png")
@@ -86,10 +85,10 @@ def main():
         bpy.ops.import_scene.fbx(filepath=str(mesh_file), use_image_search=False)
         body, = [o for o in bpy.context.scene.objects if o.type == "MESH"]
         if tris(body) > 3500:
-            raise ValueError("Select the low-poly launcher archive for this preview.")
-        body.name = "rocket_body"
+            raise ValueError("Select the low-poly archive for this preview.")
+        body.name = name
         fit_mesh(body, 2)
-        mat = bpy.data.materials.new("Launcher color")
+        mat = bpy.data.materials.new("Weapon color")
         mat.use_nodes = True
         nodes = mat.node_tree.nodes
         shader = nodes.get("Principled BSDF")
@@ -107,6 +106,12 @@ def main():
     for obj in list(bpy.data.objects):
         if obj != body:
             bpy.data.objects.remove(obj, do_unlink=True)
+    return body
+
+
+def main():
+    launcher, ammo, out = map(Path, sys.argv[sys.argv.index("--") + 1:])
+    body = import_low_poly_mesh(launcher, "rocket_body")
     right = anchor("rocket_port_right", .24, .215, -.127)
     left = anchor("rocket_port_left", .24, .215, .132)
     isolate(body, "right_panel:z<-0.086&x>-0.051&x<0.555&y>-0.066&y<0.232", right)
@@ -122,6 +127,7 @@ def main():
     if tris(projectile) > 1500:
         raise ValueError("Select the low-poly launcher ammo for this preview.")
     fit_mesh(projectile, .48)
+    projectile.name = "rocket_ammo_mesh"
     for obj in fresh - {projectile}:
         bpy.data.objects.remove(obj, do_unlink=True)
     round_pivot = anchor("rocket_round", .22, .057, -.065)

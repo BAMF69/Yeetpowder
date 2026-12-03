@@ -26,6 +26,13 @@ OUT = ROOT / "public" / "assets" / "audio" / "sfx"
 
 # name: (recipe, variant multipliers on freq). Comments say what the sound is for.
 SOUNDS = {
+    "crane_beep": ({"wave": "square", "freq": 1020, "duty": 0.46, "attack": 0.01,
+                    "sustain": 0.18, "decay": 0.025, "lowpass": 2400, "volume": 0.23}, [1.0]),
+    "forklift_skid": ({"wave": "saw", "freq": 1180, "slide": -0.28, "vibrato_depth": 7, "vibrato_rate": 23,
+                       "attack": 0.10, "sustain": 0.34, "decay": 0.21, "highpass": 1050, "lowpass": 4200,
+                       "volume": 0.21}, [1.0]),
+    "tank_whoosh": ({"wave": "noise", "freq": 800, "attack": 0.10, "sustain": 0.35, "decay": 0.24,
+                      "highpass": 180, "lowpass": 2600, "volume": 0.32}, [1.0]),
     # Pea Pistol: a bright cartoon "pew-pop"
     "pea": ({"wave": "square", "freq": 980, "slide": -2.6, "duty": 0.3, "sustain": 0.02, "decay": 0.09,
              "punch": 0.5, "lowpass": 7000, "volume": 0.42}, [1.0, 1.07, 0.94]),
@@ -69,6 +76,29 @@ SOUNDS = {
     # Fight Back: a dummy throws its ball (a rising "fwip")
     "lob": ({"wave": "square", "freq": 300, "slide": 1.8, "duty": 0.4, "sustain": 0.04, "decay": 0.1,
              "lowpass": 4000, "volume": 0.35}, [1.0, 1.08]),
+    # Rocket Launcher: a short pressure crack with a falling exhaust rush.
+    "rocket_backblast": ({"wave": "noise", "freq": 420, "slide": -1.85, "attack": 0.003, "sustain": 0.10,
+                           "decay": 0.42, "punch": 0.85, "lowpass": 3900, "highpass": 75, "volume": 0.49}, [1.0]),
+    "rocket_port_open": ({"wave": "noise", "freq": 1500, "slide": -1.35, "repeat": 0.047, "sustain": 0.054,
+                          "decay": 0.073, "punch": 0.65, "lowpass": 5700, "highpass": 510, "volume": 0.48}, [1.0]),
+    "rocket_round_seat": ({"wave": "noise", "freq": 620, "slide": -1.9, "attack": 0.024, "sustain": 0.048,
+                           "decay": 0.13, "punch": 0.6, "lowpass": 2900, "highpass": 215, "volume": 0.46}, [1.0]),
+    "rocket_port_latch": ({"wave": "triangle", "freq": 370, "slide": -2.0, "repeat": 0.035, "sustain": 0.04,
+                           "decay": 0.075, "punch": 0.86, "lowpass": 3800, "volume": 0.49}, [1.0]),
+    "shotgun_break_open": ({"wave": "noise", "freq": 1500, "slide": -1.35, "repeat": 0.037, "sustain": 0.04,
+                            "decay": 0.085, "punch": 0.68, "lowpass": 5900, "highpass": 530, "volume": 0.42}, [1.0]),
+    "shotgun_shell_seat": ({"wave": "noise", "freq": 2100, "slide": -1.2, "sustain": 0.012, "decay": 0.062,
+                            "punch": 0.73, "lowpass": 4900, "highpass": 850, "volume": 0.37}, [1.0]),
+    "shotgun_break_close": ({"wave": "noise", "freq": 660, "slide": -1.5, "sustain": 0.022, "decay": 0.115,
+                             "punch": 0.82, "lowpass": 3900, "highpass": 190, "volume": 0.42}, [1.0]),
+    # Kaboomerax canister: threads scrape, the fresh canister seats, then the collar locks.
+    "axe_canister_loosen": ({"wave": "noise", "freq": 940, "slide": -0.7, "repeat": 0.071, "attack": 0.008,
+                             "sustain": 0.155, "decay": 0.086, "punch": 0.4, "lowpass": 4100,
+                             "highpass": 500, "volume": 0.39}, [1.0]),
+    "axe_canister_seat": ({"wave": "noise", "freq": 430, "slide": -1.5, "sustain": 0.027, "decay": 0.098,
+                           "punch": 0.75, "lowpass": 2700, "highpass": 220, "volume": 0.48}, [1.0]),
+    "axe_canister_lock": ({"wave": "noise", "freq": 1630, "slide": -0.9, "repeat": 0.03, "sustain": 0.041,
+                           "decay": 0.07, "punch": 0.7, "lowpass": 5600, "highpass": 1000, "volume": 0.43}, [1.0]),
     # a ball splats on a wall
     "splat": ({"wave": "noise", "freq": 240, "slide": -1.6, "sustain": 0.01, "decay": 0.12, "punch": 0.5,
                "lowpass": 2200, "volume": 0.4}, [1.0, 0.9]),

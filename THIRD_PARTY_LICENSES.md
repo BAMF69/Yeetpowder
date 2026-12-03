@@ -14,7 +14,7 @@
 - **CC0 1.0 Universal; included archive License.txt**: A-0004 (public/assets/models/quaternius/modular_men/Swat.gltf; License.txt)
 - **CC0 1.0 Universal; Meshy Terms 2026-09-19 section 3.3 for Community 3D Customer Output; docs/licenses/CC0-1.0.txt**: A-0021 (public/assets/models/operators/; originals assets_src/approved-art/operators/rigged/)
 - **ElevenLabs Terms of Service: paid plans (Starter and up) include a commercial licence for generated audio (verify current terms before release)**: A-0030 (public/assets/audio/vo/announcer_*.wav; sources assets_src/voice/announcer/*.wav; made by tools/audio/announcer_tts.py, imported by tools/audio/announcer.py)
-- **Local development preview**: A-0032 (assets_src/reload-trial/rocket-reload-low.glb (ignored local preview))
+- **Local development preview**: A-0032 (assets_src/reload-trial/rocket-reload-low.glb (ignored local preview)), A-0034 (assets_src/reload-trial/{pistol,copter}-animation-low.glb (ignored local previews)), A-0035 (assets_src/reload-trial/*-animation-low.glb (ignored local previews))
 - **Meshy terms (verify before any use)**: A-0005 (Meshy_AI_Tactical_Sentinel_1122004834_generate.glb, ..._generate-quads.glb, ..._generate-quads (1).glb (repo root))
 - **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output; 3.1: the rig and clips are licensed as part of that output**: A-0013 (public/assets/models/meshy/operative.glb (raw export kept local: Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation.glb, gitignored)), A-0028 (public/assets/models/meshy/operator-moves.glb (raw export kept local: Yeetpowder/animations/Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation (1).glb))
 - **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output; Pro lists commercial rights**: A-0012 (public/assets/models/meshy/reaper_scythe.glb (raw export kept local: Meshy_AI_Sniper_Scythe_2500_Tr_1124032545_texture.glb, gitignored)), A-0014 (public/assets/models/meshy/sakura_katana.glb (raw export kept outside the repo: Documents/game assets/Meshy_AI_Katana_Gunblade_2500__1124040550_texture.glb)), A-0015 (public/assets/models/meshy/rocket_axe.glb (raw export kept outside the repo: Documents/game assets/guns/Meshy_AI_Rocket_Axe_2500_Tris_1124060351_texture.glb))
@@ -24,9 +24,11 @@
 - **Own work (procedural synthesis, no samples)**: A-0001 (public/assets/audio/sfx/*.wav; recipes assets_src/audio/*.sfx.json; data/audio_events.json)
 - **Own work (procedural)**: A-0006 (made at runtime by src/game/yeet/paint.ts (no files)), A-0007 (built at runtime by src/game/yeet/gunModels.ts, viewmodel.ts and paint.ts (no files)), A-0008 (built at runtime by src/game/yeet/operative.ts, operativePose.ts, glove.ts and paint.ts (no files)), A-0009 (public/assets/audio/sfx/crowd_*.wav, fizz_*.wav; events in data/audio_events.json), A-0010 (public/assets/audio/music/theme.wav; song assets_src/audio/music/theme.song.json)
 - **Own work; check OpenAI's terms for commercial use before release**: A-0002 (was public/assets/ui/title_logo.jpg (from docs/concept/keyframes/09 yeetpowder logo.png, JPEG q86)), A-0023 (public/assets/ui/title_metal.webp, title_burst.webp, load_flames.webp, bg_plate.webp, bg_metal.webp, load_barrel.webp; play_tile.webp (a 270x360 crop of load_flames above its logo, scaled to 405x540); dark_metal.webp (the top-left 560x360 of title_metal, brightness x1.35: the plates and buttons, 2026-12-01))
-- **Project's own**: A-0025 (src/game/yeet/weaponIcons.ts, src/game/yeet/bulletHole.ts)
+- **Project's own**: A-0025 (src/game/yeet/weaponIcons.ts, src/game/yeet/bulletHole.ts), A-0033 (public/assets/audio/sfx/rocket_*.wav), A-0036 (public/assets/audio/sfx/shotgun_{break_open,shell_seat,break_close}.wav), A-0038 (public/assets/audio/sfx/{crane_beep,forklift_skid,tank_whoosh}.wav), A-0040 (public/assets/audio/sfx/axe_canister_{loosen,seat,lock}.wav)
+- **Same voice and service terms as A-0030**: A-0039 (public/assets/audio/vo/tutorial/*.mp3, assets_src/voice/tutorial/*.wav, assets_src/voice/tutorial/rex-lines.json)
 - **SIL Open Font License 1.1**: A-0024 (src/shell/fonts/SairaStencilOne-Regular.ttf, Teko-Medium.ttf, Teko-Bold.ttf, BlackOpsOne-Regular.ttf, RussoOne-Regular.ttf; licences src/shell/fonts/OFL-sairastencilone.txt, OFL-teko.txt, OFL-blackopsone.txt, OFL-russoone.txt)
 - **Store-page terms: "All sounds can be used commercially, and credit is not needed"; docs/licenses/A-0027.txt**: A-0027 (public/assets/audio/sfx/snake/*.ogg; picks and edits in tools/audio/prepare_snake.py; layers data/audio_layers.json)
+- **User-supplied for this project**: A-0037 (public/assets/models/scenery/community/pressurized-tank.glb)
 
 ## License texts
 
@@ -1082,6 +1084,18 @@ The game's visible Credits screen includes these attributions, generated from AS
       "originalDownload": "shipping-container.glb (vinish.dev original, embedded CC BY 4.0 metadata)",
       "remeshTask": "01a2134c-c1d3-740b-aa90-cff9faabcd7c",
       "evidence": "Remesh input is the vinish.dev Shipping Container with embedded CC BY 4.0 attribution; staged file equals the recorded remesh output."
+    },
+    {
+      "runtimeFile": "public/assets/models/scenery/community/pressurized-tank.glb",
+      "bytes": 1433872,
+      "sha256": "5bfc770ab3b6fb3a0023e08ebb915273f3f5aceda8df0d27cf0345b5cb10de45",
+      "triangles": 13413,
+      "title": "Pressurized Gas Tank",
+      "sourceKind": "user-supplied",
+      "originalDownload": "Meshy_AI_A_small_cylindrical_pressurized_gas_tank_20261203_texture_remesh_tri.zip",
+      "sourceSha256": "e9b948cfc87ffba3060bde14a9d21bbbb76864ab47ed215dcd4e3a8b2c7b0830",
+      "modification": "FBX normalized and exported as GLB, with embedded base color.",
+      "credit": "Pressurized Gas Tank, user-supplied Meshy export"
     }
   ]
 }

@@ -1,0 +1,14 @@
+{
+ "tool": "sfx_synth",
+ "name": "tank_whoosh",
+ "params": {
+  "wave": "noise",
+  "freq": 800.0,
+  "attack": 0.1,
+  "sustain": 0.35,
+  "decay": 0.24,
+  "highpass": 180,
+  "lowpass": 2600,
+  "volume": 0.32
+ }
+}

@@ -546,6 +546,18 @@
       "originalDownload": "shipping-container.glb (vinish.dev original, embedded CC BY 4.0 metadata)",
       "remeshTask": "01a2134c-c1d3-740b-aa90-cff9faabcd7c",
       "evidence": "Remesh input is the vinish.dev Shipping Container with embedded CC BY 4.0 attribution; staged file equals the recorded remesh output."
+    },
+    {
+      "runtimeFile": "public/assets/models/scenery/community/pressurized-tank.glb",
+      "bytes": 1433872,
+      "sha256": "5bfc770ab3b6fb3a0023e08ebb915273f3f5aceda8df0d27cf0345b5cb10de45",
+      "triangles": 13413,
+      "title": "Pressurized Gas Tank",
+      "sourceKind": "user-supplied",
+      "originalDownload": "Meshy_AI_A_small_cylindrical_pressurized_gas_tank_20261203_texture_remesh_tri.zip",
+      "sourceSha256": "e9b948cfc87ffba3060bde14a9d21bbbb76864ab47ed215dcd4e3a8b2c7b0830",
+      "modification": "FBX normalized and exported as GLB, with embedded base color.",
+      "credit": "Pressurized Gas Tank, user-supplied Meshy export"
     }
   ]
 }

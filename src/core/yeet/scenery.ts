@@ -73,6 +73,7 @@ export const SCENERY_ART = {
   forklift: art("community/forklift-3000", [-0.999, -0.586, -0.414], [1.998, 1.169, 0.83],
     [[-0.38, -0.586, -0.4, 1, 0.06, 0.4], [-0.34, 0.06, -0.33, 0.71, 0.58, 0.33]]),
   fuelDrum: art("community/fuel-drum", [-0.633, -0.998, -0.637], [1.269, 1.995, 1.277], [0.95, 1, 0.95]),
+  pressureTank: art("community/pressurized-tank", [-0.249, 0, -0.249], [0.498, 1, 0.498], [1, 1, 1]),
   container: art("community/shipping-container-2000", [-0.998, -0.42, -0.395], [1.978, 0.839, 0.79], [1, 1, 1]),
   // Tracks and cab only: the lattice mast and jib are drawn over the play space, high and see-through.
   crane: art("community/yellow-crane-6000", [-0.997, -0.725, -0.251], [1.997, 1.448, 0.503],
@@ -97,6 +98,7 @@ export interface SceneryPlacement {
   count?: number;
   /** An explosive's hazard kind: its first collider becomes the hazard box (hazards.ts). */
   prop?: ExplosiveKind;
+  craneCargo?: boolean;
 }
 
 export const place = (art: SceneryId, x: number, y: number, z: number, scale = 1, quarter = 0, solid = true, count = 1): SceneryPlacement =>

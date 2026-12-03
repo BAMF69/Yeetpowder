@@ -1,0 +1,15 @@
+{
+ "tool": "sfx_synth",
+ "name": "shotgun_shell_seat",
+ "params": {
+  "wave": "noise",
+  "freq": 2100.0,
+  "slide": -1.2,
+  "sustain": 0.012,
+  "decay": 0.062,
+  "punch": 0.73,
+  "lowpass": 4900,
+  "highpass": 850,
+  "volume": 0.37
+ }
+}

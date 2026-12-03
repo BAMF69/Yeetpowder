@@ -44,10 +44,17 @@ describe("reviewed scenery and playable routes", () => {
     const files = new Set(Object.values(SCENERY_ART).map((a) => `public/assets/models/scenery/${a.file}.glb`));
     for (const a of manifest.assets) {
       expect(files.has(a.runtimeFile), a.runtimeFile).toBe(true);
-      const data = readFileSync(a.runtimeFile), source = readFileSync(a.sourceFile);
+      const data = readFileSync(a.runtimeFile);
       expect(createHash("sha256").update(data).digest("hex")).toBe(a.sha256);
       const gltf = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
       expect(gltf.asset.copyright).toBe(a.credit);
+      if (a.sourceKind === "user-supplied") {
+        expect(gltf.asset.extras.originalDownload).toBe(a.originalDownload);
+        expect(a.sourceSha256).toMatch(/^[0-9a-f]{64}$/);
+        expect(gltf.images[0].bufferView).toBeDefined();
+        continue;
+      }
+      const source = readFileSync(a.sourceFile);
       if (a.runtimeFile.includes("/vinish/")) {
         expect(data.equals(source)).toBe(true); expect(gltf.asset.extras.license).toBe("CC BY 4.0");
       } else {

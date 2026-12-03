@@ -22,13 +22,14 @@
 //           (firstPersonSkin.ts) over the code-built ones, which still carry the poses
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
-import { TUNING, type WeaponId } from "../../core/yeet/tuning";
+import { firearmId, TUNING, type WeaponId } from "../../core/yeet/tuning";
 
 const TUNING_ORDER = TUNING.weaponOrder;
 import { buildGlove } from "./glove";
 import type { GripAdjustment, HandAdjustment } from "./gripEditor";
-import { buildWeapon, hasWeaponArt } from "./gunModels";
-import { rocketReloadPresentation, type RocketAnimation } from "./rocketAnimation";
+import { buildWeapon, hasWeaponArt, type WeaponAnimation, type WeaponAnimationState } from "./gunModels";
+import { rocketReloadPresentation } from "./rocketAnimation";
+import { magazineReloadPresentation } from "./magazineAnimation";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { buildHealthPack, healthPackGrip } from "./healthPack";
@@ -79,6 +80,16 @@ const HIPS_FLUNG = new THREE.Vector3(0, -0.55, -0.1); // the body folds as you f
 const LEFT_FLUNG = new THREE.Vector3(-0.3, -0.05, -0.5);
 const ARM_FLUNG_SHIFT = new THREE.Vector3(-0.08, 0.16, -0.2); // the gun arm reaches forward into view
 const ROCKET_RELOAD = { hand: new THREE.Vector3(-0.17, -0.105, -0.25), turn: -0.95, roll: 0.23 };
+const GRENADE_PRIME = { hand: new THREE.Vector3(-0.08, 0.13, -0.09), turn: -0.24 };
+const MAGAZINE_RELOAD: Partial<Record<WeaponId, typeof ROCKET_RELOAD>> = {
+  pistol: { hand: new THREE.Vector3(-0.08, 0.135, -0.14), turn: -0.69, roll: 0.26 },
+  copter: { hand: new THREE.Vector3(-0.145, 0.27, -0.25), turn: -1.1, roll: 0.22 },
+  shotgun: { hand: new THREE.Vector3(-0.115, 0.12, -0.23), turn: -0.85, roll: 0.18 },
+  sniper: { hand: new THREE.Vector3(-0.12, 0.18, -0.22), turn: -0.87, roll: 0.20 },
+  reaper: { hand: new THREE.Vector3(-0.115, 0.18, -0.22), turn: -0.76, roll: 0.17 },
+  sakura: { hand: new THREE.Vector3(-0.11, 0.09, -0.19), turn: -0.66, roll: 0.22 },
+  axe: { hand: new THREE.Vector3(-0.11, 0.08, -0.22), turn: -0.76, roll: 0.14 },
+};
 
 /** Pea Pistol blowback (playtest 2: slow enough to see): the wrist snaps first, then the arm whips over the head. */
 const BLOW = { angle: 1.95, twist: -0.5, rise: 0.36, hold: 0.12, back: 4, aimedAngle: 0.35 };
@@ -117,7 +128,7 @@ interface GunModel {
   /** Model units to metres (from the model). */
   scale: number;
   spinner?: THREE.Object3D;
-  rocketAnimation?: RocketAnimation;
+  animation?: WeaponAnimation;
   viewportY?: number;
 }
 
@@ -256,7 +267,7 @@ export class Viewmodel {
   }
 
   show(id: WeaponId): void {
-    if (this.current !== id) this.guns.get(this.current)?.rocketAnimation?.reset();
+    if (this.current !== id) this.guns.get(firearmId(this.current))?.animation?.reset();
     this.guns.get(this.current)!.group.visible = false;
     this.guns.get("pistol")!.group.visible = false;
     this.current = id;
@@ -272,6 +283,16 @@ export class Viewmodel {
     this.blowT = this.flingT = 99;
   }
   get weapon(): WeaponId { return this.current; }
+  get hasAnimatedRocket(): boolean { return Boolean(this.guns.get("rocket")?.animation); }
+  usesTimedReloadSound(weapon: WeaponId): boolean {
+    return (weapon === "rocket" || weapon === "shotgun") && Boolean(this.guns.get(weapon)?.animation);
+  }
+  private weaponAnimationState: WeaponAnimationState = {};
+  setWeaponAnimationState(state: WeaponAnimationState): void {
+    this.weaponAnimationState = state;
+    this.guns.get(firearmId(this.current))?.animation?.setState?.(state);
+  }
+  firedAlternate(): void { this.guns.get(this.current)?.animation?.fireAlternate?.(); }
   setTreatment(on: boolean): void { this.treating = on; }
   rebuildHealthPack(): void {
     this.medkit.removeFromParent(); this.medkit = buildHealthPack(this.bank);
@@ -287,7 +308,7 @@ export class Viewmodel {
 
   /** A shot of weapon: the general kick plus that gun's pose (smaller when aimed). trauma ~0..1. */
   fired(weapon: WeaponId, trauma: number, aimed = false): void {
-    if (weapon === this.current) this.guns.get(weapon)?.rocketAnimation?.fire();
+    if (weapon === firearmId(this.current)) this.guns.get(weapon)?.animation?.fire();
     if (weapon === "grenade") {
       this.throwT = 0; // a throw: no kick, no muzzle flash
       return;
@@ -427,26 +448,41 @@ export class Viewmodel {
     return out.set(0, -(g.muzzle.y - g.grip.y) * g.scale - AIM_BELOW, AIM_Z);
   }
 
-  /** Where tracers start, in world space: the gun's muzzle at its rest (or aimed) pose, never the animated one. */
-  muzzleWorld(out: THREE.Vector3): THREE.Vector3 {
+  /** Where tracers start in world space. Live effects can follow the rendered pose instead of the rest pose. */
+  muzzleWorld(out: THREE.Vector3, live = false): THREE.Vector3 {
     const g = this.guns.get(this.current === "shield" ? "pistol" : this.current)!;
+    if (live) return g.group.localToWorld(out.copy(g.muzzle));
     const hand = this.aimHand(new THREE.Vector3()).lerp(this.restHand(this.tmp2), 1 - this.aim);
     out.copy(g.muzzle).sub(g.grip).multiplyScalar(g.scale).applyQuaternion(g.pivot.quaternion).add(hand);
     return this.root.localToWorld(out);
   }
+  alternateMuzzleWorld(out: THREE.Vector3): THREE.Vector3 | null {
+    return this.guns.get(this.current)?.group.getObjectByName("axe_grenade_muzzle")?.getWorldPosition(out) ?? null;
+  }
 
   private fuseFlick = 1;
   primeGrenade(): void { this.fuseFlick = 0; }
-  update(dt: number, copterFiring: boolean): void {
+  update(dt: number, copterFiring: boolean, playCue?: (name: string) => void): void {
     this.fuseFlick += dt;
     this.time += dt;
     this.blowT += dt;
     this.flingT += dt;
     this.kickAmt *= Math.exp(-10 * dt);
     const k = this.kickAmt;
-    const blow = envelope(this.blowT, BLOW.rise, BLOW.hold, BLOW.back, true) * (this.blowAmp / BLOW.angle);
-    const flip = this.current === "pistol" || this.current === "shield" ? envelope(this.blowT, FLIP.rise, FLIP.hold, FLIP.back) : 0;
-    const flung = envelope(this.flingT, FLING.rise, FLING.hold, FLING.back);
+    const g = this.guns.get(firearmId(this.current))!;
+    const animation = g.animation;
+    const rocket = this.current === "rocket" && animation;
+    const reload = animation && (this.equipment || this.treating) ? 0 : this.reloadP;
+    const magazine = animation && MAGAZINE_RELOAD[this.current];
+    const alternate = this.current === "axe" && !this.equipment && !this.treating ? (this.weaponAnimationState.alternateReload ?? 0) : 0;
+    const prime = animation && this.current === "grenade" && !this.equipment && !this.treating
+      ? THREE.MathUtils.smoothstep(this.weaponAnimationState.grenadeCook ?? 0, 0, 0.13) : 0;
+    const present = rocket ? rocketReloadPresentation(reload) : magazine ? magazineReloadPresentation(Math.max(reload, alternate)) : 0;
+    const pose = rocket ? ROCKET_RELOAD : magazine;
+    const recoil = magazine ? 1 - present : 1;
+    const blow = envelope(this.blowT, BLOW.rise, BLOW.hold, BLOW.back, true) * (this.blowAmp / BLOW.angle) * recoil;
+    const flip = (this.current === "pistol" || this.current === "shield" ? envelope(this.blowT, FLIP.rise, FLIP.hold, FLIP.back) : 0) * recoil;
+    const flung = envelope(this.flingT, FLING.rise, FLING.hold, FLING.back) * recoil;
     const fling = flung * this.flingAmp; // the arms: half as much when aimed (braced)
     const wig = Math.sin(this.time * 24) * FLING.wiggle * fling;
     const judder = copterFiring ? Math.sin(this.time * 70) * 0.025 : 0;
@@ -462,14 +498,11 @@ export class Viewmodel {
     this.armR.position.addScaledVector(ARM_FLUNG_SHIFT, fling);
     // the hand: rest -> aimed (centre) as the right mouse is held, plus the blowback's upward jerk
     const aimNow = this.aim * (1 - fling); // a Boomstick fling knocks you off your sights
-    const g = this.guns.get(this.current === "shield" ? "pistol" : this.current)!;
-    const rocket = g.rocketAnimation;
-    const reload = rocket && (this.equipment || this.treating) ? 0 : this.reloadP;
-    const present = rocket ? rocketReloadPresentation(reload) : 0;
     const hand = this.aimHand(this.tmp).lerp(this.restHand(this.tmp2), 1 - aimNow).sub(SHOULDER_R);
-    hand.addScaledVector(ROCKET_RELOAD.hand, present);
+    if (pose) hand.addScaledVector(pose.hand, present);
+    hand.addScaledVector(GRENADE_PRIME.hand, prime);
     hand.y += up * BLOW_UP + this.raisePose * RAISE.up + this.stancePose * STANCE.rise;
-    if (this.current === "grenade" && this.fuseFlick < .23) hand.y += .09 * Math.sin(this.fuseFlick / .23 * Math.PI * 2);
+    if (this.current === "grenade" && !animation && this.fuseFlick < .23) hand.y += .09 * Math.sin(this.fuseFlick / .23 * Math.PI * 2);
     hand.z -= up * 0.05 + this.stancePose * STANCE.reach;
     this.placeHand(hand);
     this.tiltGun(aimNow);
@@ -486,20 +519,20 @@ export class Viewmodel {
       }
       this.applyEditorRotation(pivot, adjust);
     }
-    if (this.equipment || this.treating) rocket?.reset();
-    else rocket?.update(dt, reload);
+    if (this.equipment || this.treating) animation?.reset();
+    else animation?.update(dt, reload, playCue, copterFiring);
     // Roll the launcher across the body so the support hand can reach the right-side port.
     const dip = Math.sin(Math.PI * reload);
-    this.armR.rotation.x -= dip * (rocket ? 0.16 : 0.55);
+    this.armR.rotation.x -= dip * (animation ? 0.16 : 0.55);
     // the wrist snaps the barrel up before the arm follows (pistol)
     this.mount.rotation.x = flip * FLIP.angle * this.flipAmp;
-    this.mount.rotation.z = rocket ? present * ROCKET_RELOAD.roll : dip * 0.9;
+    this.mount.rotation.z = pose ? present * pose.roll : dip * 0.9;
     // hold moves: the Sakura's blade turns to point behind you; the scythe is pulled in tight around its catch
     const ease = 1 - Math.exp(-14 * dt);
     this.stancePose += ((this.holdKind === "stance" ? 1 : 0) - this.stancePose) * ease;
     this.hookPose += ((this.holdKind === "hook" ? 1 : 0) - this.hookPose) * ease;
     this.raisePose += ((this.holdKind === "raise" ? 1 : 0) - this.raisePose) * ease;
-    this.mount.rotation.y = this.stancePose * Math.PI * 0.85 + present * ROCKET_RELOAD.turn;
+    this.mount.rotation.y = this.stancePose * Math.PI * 0.85 + present * (pose?.turn ?? 0) + prime * GRENADE_PRIME.turn;
     this.armR.rotation.x -= this.stancePose * STANCE.armPitch;
     this.armR.rotation.x += this.hookPose * 0.35;
     this.armR.rotation.y += this.hookPose * 0.45;
@@ -519,13 +552,15 @@ export class Viewmodel {
 
     // left hand: on the foregrip, flung loose by the Boomstick; hidden for the one-handed pistol
     const twoHanded = !this.equipment && g.fore !== null;
-    this.armL.visible = this.gloveL.visible = (twoHanded || fling > 0.05) && !this.scoped;
+    const reloadingWithBothHands = animation && this.current !== "shield"
+      && (animation.wantsSupportHand?.(reload) ?? reload > 0);
+    this.armL.visible = this.gloveL.visible = (twoHanded || Boolean(reloadingWithBothHands) || fling > 0.05) && !this.scoped;
     if (this.armL.visible) {
       this.root.updateMatrixWorld(true);
       const target = this.tmp;
       if (g.fore) g.group.localToWorld(target.copy(g.fore));
       else this.root.localToWorld(target.copy(LEFT_FLUNG));
-      rocket?.guideSupportHand(reload, target);
+      if (reloadingWithBothHands) animation.guideSupportHand(reload, target);
       this.root.worldToLocal(target);
       target.lerp(LEFT_FLUNG, fling);
       target.y += Math.cos(this.time * 21) * FLING.wiggle * 0.3 * fling;
@@ -625,7 +660,7 @@ export class Viewmodel {
   dispose(): void {
     this.disposed = true;
     this.skin?.dispose();
-    for (const g of this.guns.values()) g.rocketAnimation?.dispose();
+    for (const g of this.guns.values()) g.animation?.dispose?.();
     this.bank.dispose();
     for (const m of this.flashMats) m.dispose();
   }
@@ -670,6 +705,12 @@ export class Viewmodel {
   /** The gun hand's rest position for the current gun (HAND_R plus its HOLD offset). */
   private restHand(out: THREE.Vector3): THREE.Vector3 {
     out.copy(HAND_R);
+    if (this.current === "rocket" && this.hasAnimatedRocket) out.z -= 0.21;
+    if (this.current === "axe" && this.guns.get("axe")?.animation) {
+      out.x += 0.08;
+      out.y -= 0.035;
+      out.z -= 0.18;
+    }
     if ((this.current === "pistol" || this.current === "shield") && hasWeaponArt("pistol")) out.y -= 0.065;
     const h = HOLD[this.current === "shield" ? "pistol" : this.current];
     return h ? out.add(h.hand) : out;
@@ -682,7 +723,7 @@ export class Viewmodel {
   rebuildGun(id: WeaponId): void {
     const old = this.guns.get(id);
     if (old) {
-      old.rocketAnimation?.dispose();
+      old.animation?.dispose?.();
       old.pivot.removeFromParent();
     }
     this.addGun(id);
@@ -704,7 +745,7 @@ export class Viewmodel {
     if (id === "shield") { this.root.add(this.shieldRoot); this.shieldRoot.add(pivot); pivot.rotation.set(0, 0, 0); }
     else this.mount.add(pivot);
     this.guns.set(id, { group, grip, fore, muzzle, pivot, scale, spinner: model.spinner, viewportY: model.viewportY,
-      rocketAnimation: model.rocketAnimation });
+      animation: model.animation });
   }
 
   /** Eases the current gun's tilt from its rest hold to its aimed hold (only guns with HOLD.aim change). */
