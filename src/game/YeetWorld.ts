@@ -1550,6 +1550,10 @@ export class YeetWorld implements World {
       this.sound.play("bonk");
       return true;
     }
+    if (e.type === "yardImpact") {
+      this.sound.play("bonk", falloffDb(this.tmpA.set(e.at.x, e.at.y, e.at.z).distanceTo(this.camera.position)));
+      return true;
+    }
     if (e.type === "eaten") {
       if (e.who !== "player") this.props.shark(e.at);
       this.sound.play("splat");
@@ -1659,9 +1663,6 @@ export class YeetWorld implements World {
         this.sound.play("whistle");
         // Boomstick launches stay in first person: the legs swinging into view sell those (playtest)
         if (this.sim.player.weapon !== "shotgun") this.startKick(e.speed);
-        break;
-      case "yardImpact":
-        this.sound.play("bonk", falloffDb(this.tmpA.set(e.at.x, e.at.y, e.at.z).distanceTo(this.camera.position)));
         break;
       case "bonk":
         if (e.who === "player" && pl.dead > 0) break; // a knocked-out body tumbling into a wall: no bonk (playtest)
@@ -2446,9 +2447,6 @@ export class YeetWorld implements World {
         break;
       case "yeetreap":
         this.sound.play("kaboom"); // their YEETREAP: the feed names it; the stamps are yours
-        break;
-      case "yardImpact":
-        this.sound.play("bonk", falloffDb(this.tmpA.set(e.at.x, e.at.y, e.at.z).distanceTo(this.camera.position)));
         break;
       case "bonk":
         this.sound.play("bonk");

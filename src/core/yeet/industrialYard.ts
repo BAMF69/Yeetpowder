@@ -217,7 +217,7 @@ export class IndustrialYard {
           return boxesNear(this.arena, next.min.x, next.min.z, next.max.x, next.max.z)
             .some((other) => !p.indices.some((i) => this.arena.boxes[i] === other) && intersects(next, other));
         });
-        if (blocked) Object.assign(s, before, { active: false });
+        if (blocked) Object.assign(s, before);
       } else if (p.kind === "pressureTank" && s.active) {
         const start = vec(p.home.x + s.offset.x, p.home.y + s.offset.y, p.home.z + s.offset.z);
         const before = copy(s.speed);

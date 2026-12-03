@@ -172,6 +172,11 @@ def main():
                         'remeshTask': CONTAINER_TASK,
                         'evidence': 'Remesh input is the vinish.dev Shipping Container with embedded CC BY 4.0 attribution; staged file equals the recorded remesh output.'})
         rows.append(row)
+    tank_path = 'public/assets/models/scenery/community/pressurized-tank.glb'
+    tank_data = (ROOT / tank_path).read_bytes()
+    tank = read_glb(tank_data)[0]
+    rows.append({'runtimeFile': tank_path, 'bytes': len(tank_data), 'sha256': hashlib.sha256(tank_data).hexdigest(),
+                 'triangles': triangles(tank), **tank['asset']['extras'], 'credit': tank['asset']['copyright']})
     manifest = {'reviewed': REVIEWED, 'publisherLicense': 'https://vinish.dev/free-3d-models/', 'communityTerms': MESHY_TERMS, 'assets': rows}
     if args.check:
         assert json.loads(MANIFEST.read_text(encoding='utf-8')) == manifest, 'docs/licenses/scenery-sources.json is stale'
@@ -179,7 +184,7 @@ def main():
         MANIFEST.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     total = sum(r['bytes'] for r in rows)
     print(f'{"Verified" if args.check else "Staged"} {len(rows)} scenery models ({len(VINISH)} vinish.dev originals, '
-          f'{len(rows) - len(VINISH)} community remeshes), {total:,} runtime bytes; credits and clips retained.')
+          f'{len(rows) - len(VINISH) - 1} community remeshes and 1 supplied model), {total:,} runtime bytes; credits and clips retained.')
 
 
 if __name__ == '__main__':

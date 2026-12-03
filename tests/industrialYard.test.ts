@@ -69,6 +69,46 @@ describe.each(["industrial", "industrial-party"])("%s machinery", (id) => {
     expect(sawTruck).toBe(true);
   });
 
+  it("drops a truck that exploded while suspended without a second explosion", () => {
+    const sim = setup();
+    const crane = sim.yard.props.find((p) => p.kind === "crane")!;
+    shoot(sim, crane.indices[0], 100);
+    step(sim, 1.8);
+    const boxIndex = sim.yard.boxIndex(sim.yard.state.crane.cargo)!;
+    const truck = sim.explosives.findIndex((ex) => ex.box === boxIndex);
+    expect(truck).toBeGreaterThanOrEqual(0);
+    sim.detonateProp(truck);
+    step(sim, TUNING.explosive.respawn + 1);
+    expect(sim.explosives[truck].wreckT).toBeGreaterThan(0);
+    shoot(sim, crane.indices[0], 100);
+    expect(step(sim, 0.7).some((e) => e.type === "explode" && e.index === truck)).toBe(false);
+  });
+
+  it("lets the player Boomstick onto the suspended truck", () => {
+    const sim = setup();
+    const crane = sim.yard.props.find((p) => p.kind === "crane")!;
+    shoot(sim, crane.indices[0], 100);
+    step(sim, 1.8);
+    const load = sim.arena.boxes[sim.yard.boxIndex(sim.yard.state.crane.cargo)!];
+    const centerZ = (load.min.z + load.max.z) / 2;
+    sim.player.pos = vec((load.min.x + load.max.x) / 2, 0, load.min.z - 1.4);
+    sim.player.weapon = "shotgun";
+    sim.player.yaw = Math.PI;
+    sim.player.pitch = -1.55;
+    sim.step({ ...NO_INPUT, firePressed: true });
+    let landed = false;
+    for (let i = 0; i < 330; i++) {
+      sim.player.yaw = Math.PI;
+      const steer = centerZ - sim.player.pos.z - sim.player.vel.z * 0.65;
+      sim.step({ ...NO_INPUT, moveZ: Math.max(-1, Math.min(1, steer)) });
+      if (sim.player.onGround && Math.abs(sim.player.pos.y - load.max.y) < 0.05) {
+        landed = true;
+        break;
+      }
+    }
+    expect(landed).toBe(true);
+  });
+
   it("keeps each forklift circling with moving colliders and lets a second hit stop it", () => {
     for (const initial of setup().yard.props.filter((p) => p.kind === "forklift")) {
       const sim = setup();

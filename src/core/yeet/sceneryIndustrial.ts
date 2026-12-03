@@ -51,7 +51,7 @@ function duel(): SceneryPlacement[] {
     truck(11.5, -12.7), truck(23.5, 11.3),
     place("forklift", 18.5, 0, -17, SCALE.forklift), place("cementMixer", 7.3, 0, -17.6, SCALE.cement),
     place("crane", 21, 0, -12.7, SCALE.crane), cargo(13.5, -8.3),
-    pressureTank(8, -10), pressureTank(26, 7), pressureTank(-10, -8),
+    pressureTank(8, -10), pressureTank(26, 7), pressureTank(-10, -11),
     // the mid-yard container: crate steps on its west end lead to the health pack on its roof
     container(21.5, -4.2), crate(17.9, -4.2, 2), crate(16.9, -4.2),
     // a two-high stack in the north-east corner: the Gatling Copter's roost, reached by recoil
