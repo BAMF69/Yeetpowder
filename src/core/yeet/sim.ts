@@ -1772,27 +1772,33 @@ export class YeetSim {
     const t = this.t;
     let dist = rayArena(this.arena, from, dir, w.range);
     let target = -1;
-    this.dummies.forEach((d, i) => {
-      if (d.down > 0) return;
+    let headshot = false;
+    const checkTarget = (pos: Vec3, code: number): void => {
       const hw = t.player.halfWidth;
-      const hitT = rayBox(from, dir, vec(d.pos.x - hw, d.pos.y, d.pos.z - hw), vec(d.pos.x + hw, d.pos.y + t.player.height, d.pos.z + hw));
+      const hh = t.player.headHalfWidth;
+      const top = pos.y + t.player.height;
+      const neck = top - t.player.headHeight;
+      const body = rayBox(from, dir, vec(pos.x - hw, pos.y, pos.z - hw), vec(pos.x + hw, neck, pos.z + hw));
+      const head = rayBox(from, dir, vec(pos.x - hh, neck, pos.z - hh), vec(pos.x + hh, top, pos.z + hh));
+      const hitT = Math.min(body, head);
       if (hitT < dist) {
         dist = hitT;
-        target = i;
+        target = code;
+        headshot = head <= body;
       }
+    };
+    this.dummies.forEach((d, i) => {
+      if (d.down === 0) checkTarget(d.pos, i);
     });
     // other players in a duel
     this.players.forEach((p, j) => {
-      if (j === this.cur || p.dead > 0) return;
-      const hw = t.player.halfWidth;
-      const hitT = rayBox(from, dir, vec(p.pos.x - hw, p.pos.y, p.pos.z - hw), vec(p.pos.x + hw, p.pos.y + t.player.height, p.pos.z + hw));
-      if (hitT < dist) {
-        dist = hitT;
-        target = PLAYER_CODE + j;
-      }
+      if (j !== this.cur && p.dead === 0) checkTarget(p.pos, PLAYER_CODE + j);
     });
     const to = addScaled(copy(from), dir, dist);
-    if (target >= 0) this.hitTarget(target, dir, w.damage, w.knockback, to, ev, 0, true);
+    if (target >= 0) {
+      const damage = headshot ? w.damage : w.damage * t.player.bodyShotDamageScale;
+      this.hitTarget(target, dir, damage, w.knockback, to, ev, 0, true);
+    }
     else {
       this.yard.hitRay(from, dir, dist, w.damage, this.cur);
       this.explosives.forEach((ex, i) => {

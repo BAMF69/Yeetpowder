@@ -1172,13 +1172,17 @@ describe("duels: two players (vertical slice netcode groundwork)", () => {
     expect(sim.players[1].vel.x).toBeGreaterThan(1); // pushed away along the shot
   });
 
-  it("a Spin Doctor torso shot can KO an unguarded player at full health", () => {
-    const sim = duel();
-    faceOff(sim, 10);
-    sim.players[0].weapon = "sniper";
-    sim.players[0].pitch = -.06;
-    const events = both(sim, TUNING.step, { aiming: true, firePressed: true });
-    expect(events).toContainEqual(expect.objectContaining({ type: "pvpDown", by: 0, target: 1, weapon: "sniper" }));
+  it("a Spin Doctor headshot KOs at full health, while a torso hit deals 70 damage", () => {
+    for (const [pitch, damage, ko] of [[0, 100, true], [-.06, 70, false]] as const) {
+      const sim = duel();
+      faceOff(sim, 10);
+      sim.players[0].weapon = "sniper";
+      sim.players[0].pitch = pitch;
+      const events = both(sim, TUNING.step, { aiming: true, firePressed: true });
+      expect(events).toContainEqual(expect.objectContaining({ type: "pvpHit", by: 0, target: 1, damage }));
+      expect(events.some(e => e.type === "pvpDown")).toBe(ko);
+      expect(sim.players[1].hp).toBe(100 - damage);
+    }
   });
 
   it("a hard hit from someone else knocks you down: a tumble, then a short 'hit' get-up; a pistol shot does not", () => {

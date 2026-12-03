@@ -88,6 +88,9 @@ export const TUNING = {
     halfWidth: 0.4,
     height: 1.7,
     eyeHeight: 1.55,
+    headHeight: 0.30,
+    headHalfWidth: 0.20,
+    bodyShotDamageScale: 0.70,
     runSpeed: 7,
     groundAccel: 70, // reaching run speed: ~0.1 s
     airAccel: 9, // limited air control: a big launch is committed but not hopeless
