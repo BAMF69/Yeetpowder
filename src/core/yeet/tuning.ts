@@ -275,6 +275,7 @@ export const TUNING = {
    */
   axe: {
     hipRecoil: 12,
+    grenadeSlash: { rangeScale: 1.4, arcScale: 1.2, knockdownChance: .25 },
     slash: { damage: 30, range: 2.8, arc: 2.4, knockback: 9, lift: 3, cooldown: 0.3 },
     leap: 14,
     leapUp: 7,
@@ -298,6 +299,7 @@ export const TUNING = {
     backflipLift: 1.35,
     bigBackflipDeg: 30,
     flipTime: 0.5, // s of the visual flip
+    flipLunge: 6,
     slash: { damage: 32, range: 2.8, arc: Math.PI, cooldown: 0.45, knockback: 9, lift: 3 },
     reapWindow: 0.3,
     reapMult: 2,
@@ -338,7 +340,7 @@ export const TUNING = {
   /** Pick up a gun by walking within this distance of it (m, from your middle). */
   pickupRadius: 1.4,
   supplies: { weaponRespawn: 6, grenadeRespawn: 45, healthRespawn: 60, healthUses: 3, applyTime: 3, healCooldown: 10 },
-  shield: { hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0 },
+  shield: { bash: { range: 2.2, arc: 1.8, cooldown: .65, minDamage: 8, damagePerSpeed: 1.8, maxDamage: 55, knockback: 7 }, hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0 },
   shark: { approach: 2 },
   /**
    * Ring Out (infinite hp, BAMF69 2026-11-27): damage you take adds up as a percentage instead, and every hit and

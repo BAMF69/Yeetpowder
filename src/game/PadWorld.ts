@@ -297,6 +297,7 @@ export class PadWorld implements World {
     if (e.p !== this.slot) return;
     if (e.type === "pickup") this.hud.feedNote(`PICKED UP · ${TUNING.weapons[e.weapon].name}`);
     if (e.type === "healthPack") this.hud.notice("TAP + TO HEAL");
+    if (e.type === "grenadePrimed") this.hud.notice(shell.i18n.t("hud.grenadePrimed"));
     if (e.type === "heal") this.hud.notice(`+${Math.round(e.amount)} HEALTH`);
   }
 
@@ -305,6 +306,7 @@ export class PadWorld implements World {
   private drawHud(dt: number, p: NonNullable<ReturnType<PadWorld["me"]>>): void {
     const down = p.dead > 0;
     this.hud.setVisible(!down);
+    if (p.grenadeCook === undefined) this.hud.clearNotice(shell.i18n.t("hud.grenadePrimed"));
     this.touch.setHealth(p.healthUses, p.healing, p.healCooldown, p.hp >= TUNING.player.hp, !this.sim!.level.infiniteHp);
     this.hud.update(dt, {
       weapon: TUNING.weaponOrder.indexOf(p.weapon), heat: p.heat / TUNING.copter.heatMax, overheated: p.overheated,

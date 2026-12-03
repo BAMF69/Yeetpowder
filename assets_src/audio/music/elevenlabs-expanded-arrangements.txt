@@ -1,0 +1,89 @@
+YEETPOWDER — EXPANDED ELEVENLABS ARRANGEMENTS
+
+Use Music v2.5 with one generation chunk per section. Each track is 64 bars
+in 4/4, arranged as 8 + 16 + 8 + 8 + 16 + 8. Durations are rounded to the
+millisecond from cumulative bar positions. Keep every chunk instrumental,
+with no dialogue or literal sound effects. Use each track's current master
+as an audio reference if available. Carry its tempo, core instruments, and
+main riff through the arrangement. Give each section a different job.
+
+For the arena tracks, start with the pulse already established. Use the last
+eight bars to return to the opening bass figure, drum pattern, and harmonic
+position. Avoid a fade or a final hit. After generation, check the performed
+tempo, find the opening downbeat by ear, and audition the wrap through at
+least three repeats. Keep the existing short masters and loop cuts.
+
+MAIN THEME — THE RECOIL RIFF
+168 BPM, E harmonic minor, 91,429 ms
+01  11,429 ms  Lead with the climbing bass pickup and downward surf-guitar
+                answer. Tight snare and spring reverb establish the title hook.
+02  22,857 ms  Open into a full surf-rock tune. In its second half, shift
+                the guitar answer up an octave and let the organ answer back.
+03  11,428 ms  Pivot into a walking-bass spy bridge with dry organ chords
+                and short guitar harmonics. Keep the underlying pulse.
+04  11,429 ms  Strip to staccato bass and snare. Build back through
+                staggered guitar and organ entrances.
+05  22,857 ms  Bring the hook back in octave harmony. Add a new countermelody
+                for the last eight bars over the original bass movement.
+06  11,429 ms  Give the band a compact closing phrase with a decisive ending
+                for title or soundtrack playback.
+
+SHARK ISLAND — LOW TIDE HIGH STAKES
+150 BPM, 102,400 ms
+01  12,800 ms  Start with the skipping bass and bright spring-reverb surf
+                guitar, with hand percussion leaving gaps between replies.
+02  25,600 ms  Add a higher lead answer, then swap to a clipped muted
+                guitar figure while the hand percussion changes accents.
+03  12,800 ms  Move to a darker low-string riff and sparse toms, like a
+                sunny chase briefly skirting dangerous water.
+04  12,800 ms  Drop to bass and hand percussion. Bring in short guitar
+                fragments over the unchanged pulse.
+05  25,600 ms  Reprise the bright hook with an independent high guitar
+                counterline. Alternate full and stripped four-bar phrases.
+06  12,800 ms  Let the counterline fall away and restore the opening
+                guitar and bass spacing for a continuous wrap.
+
+COLISEUM — RING ROAR
+128 BPM, 120,000 ms
+01  15,000 ms  Establish dry snare, strutting bass, and floor toms with
+                clipped brass replies, like competing sides of the arena.
+02  30,000 ms  Give the second side a new brass riff. Let the toms answer
+                the first eight bars, then invert the call and response.
+03  15,000 ms  Drop the high brass. Low brass and bass trade short
+                syncopations while the drummer keeps the backbeat.
+04  15,000 ms  Give the percussion a short break with stop-time brass
+                punches. Keep a quiet bass pulse under the drum gaps.
+05  30,000 ms  Return to the opening brass line with a higher harmony and
+                a busier bass answer. Leave gaps for the match audio.
+06  15,000 ms  Peel back to the first tom-and-bass pattern. Use the final
+                brass response to lead into the opening downbeat.
+
+INDUSTRIAL YARD — SHIFT CHANGE
+144 BPM, 106,667 ms
+01  13,333 ms  Start the dry breakbeat, muted two-bar analog bass sequence,
+                tuned steel ticks, and sparse spy-organ chords.
+02  26,667 ms  Introduce a second bass pattern with displaced snare accents.
+                Swap high steel ticks for pitched low steel hits halfway in.
+03  13,333 ms  Open the bass filter and leave more air in the cymbals.
+                Let short organ phrases supply the motion for this section.
+04  13,334 ms  Pull back to a sparse half-time drum feel over the same BPM.
+                Slowly restore the original snare placement over eight bars.
+05  26,666 ms  Reprise the full break with a new syncopated bass answer.
+                Trade one-bar steel and organ fills.
+06  13,334 ms  Close the bass filter and bring back the opening two-bar
+                pattern at the same register and density.
+
+SCRAPYARD — JUNKYARD JUMP
+120 BPM, 128,000 ms
+01  16,000 ms  Establish the loose shuffle with overdriven bass,
+                baritone slide guitar, and a few pitched hubcap taps.
+02  32,000 ms  Turn the guitar riff into a bass-and-guitar argument.
+                Switch the latter half to clipped chords with high slide fills.
+03  16,000 ms  Move the lead down an octave. Keep the drums dry and
+                bring a second, higher hubcap pitch into the gaps.
+04  16,000 ms  Break down to the swung kit and a lean bass turnaround.
+                Let short slide pickups gradually reenter.
+05  32,000 ms  Reprise the main riff in a wider register, with a new
+                offbeat bass answer. Give the last eight bars a leaner kit.
+06  16,000 ms  Settle back into the opening shuffle, riff register, and
+                bass figure for an uninterrupted repeat.

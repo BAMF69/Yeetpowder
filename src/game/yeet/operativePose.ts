@@ -40,6 +40,8 @@ export interface PoseInput {
   /** Reaper's Kick has an enemy hooked: the gunblade turns on its side (as in first person). */
   hook?: boolean;
   healing?: boolean;
+  /** Progress of the launcher reload (zero when idle). */
+  rocketReload?: number;
   /** Six-Shot Sakura's reversed hold in the grip preview. */
   stance?: boolean;
   /** Which way you move, relative to where you face (rad, 0 = forward, + = to your left): the leg clips. */
@@ -239,6 +241,7 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     onGround: pl.onGround,
     aim: pl.weapon === "shield" ? Number(pl.shielding) : aim,
     healing: pl.healing > 0,
+    rocketReload: pl.weapon === "rocket" && pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons.rocket.reload : 0,
     pitch: pl.pitch,
     fling,
     tumbling: pl.tumbling > 0,
@@ -247,7 +250,7 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     hook: pl.weapon === "reaper" && pl.hook >= 0,
     moveAngle: moveAngle(pl.vel.x, pl.vel.z, pl.yaw),
     // getUp/getUpId are missing from a state sent by an older build: no get-up then
-    getUp: (pl.getUp ?? 0) > 0 && (pl.getUpId ?? -1) >= 0 ? { id: pl.getUpId, elapsed: Math.max(0, getUpSeconds(pl.getUpId) - pl.getUp) } : undefined,
+    getUp: (pl.getUp ?? 0) > 0 && (pl.getUpId ?? -1) >= 0 ? { id: pl.getUpId, elapsed: Math.max(0, getUpSeconds(pl.getUpId) * (1 - pl.getUp / (pl.getUpLength ?? getUpSeconds(pl.getUpId)))) } : undefined,
   };
 }
 

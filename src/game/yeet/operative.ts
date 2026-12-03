@@ -26,6 +26,7 @@ import { PIVOT } from "./figures";
 import { buildGlove } from "./glove";
 import type { GripAdjustment, HandAdjustment } from "./gripEditor";
 import { buildWeapon, hasWeaponArt } from "./gunModels";
+import { rocketReloadPresentation, type RocketAnimation } from "./rocketAnimation";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { POSE, heroLandingBodyDrop, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
@@ -51,6 +52,7 @@ const BOOT_DARK = "#1c1c1f";
 /** Muzzle flash: seconds shown, and size per gun (bigger than first person: it is seen from metres away). */
 const FLASH_TIME = 0.06;
 const FLASH_SIZE: Partial<Record<WeaponId, number>> = { shotgun: 3, sniper: 2.6, copter: 2, reaper: 2.6 };
+const ROCKET_RELOAD = { pitch: 0.06, turn: 0.65, roll: -0.20, forward: 0.12 };
 
 export interface Operative extends DummyFigure {
   setOperator(operator: OperatorId): void;
@@ -99,6 +101,7 @@ interface HeldGun {
   scale: number;
   /** Built from an art model (meshyArt.ts): when that changes (the art loaded later), the gun is built again. */
   art: boolean;
+  rocketAnimation?: RocketAnimation;
 }
 
 /** A tapered prism (a limb or torso segment): `sides` facets, radius rTop/rBot, depth squashed by `depth`. */
@@ -226,6 +229,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   const gunFor = (id: WeaponId): HeldGun => {
     let g = guns.get(id);
     if (g && g.art !== hasWeaponArt(id)) {
+      g.rocketAnimation?.dispose();
       g.holder.removeFromParent(); // its art arrived after it was built (the world poses while it loads)
       guns.delete(id);
       g = undefined;
@@ -239,7 +243,8 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       m.group.position.copy(m.grip).multiplyScalar(-m.scale); // the grip at the holder's origin
       m.group.traverse((o) => (o.castShadow = true));
       mount.add(m.group);
-      g = { holder, mount, grip: m.grip, fore: m.fore, muzzle: m.muzzle, scale: m.scale, art: hasWeaponArt(id) };
+      g = { holder, mount, grip: m.grip, fore: m.fore, muzzle: m.muzzle, scale: m.scale, art: hasWeaponArt(id),
+        rocketAnimation: m.rocketAnimation };
       guns.set(id, g);
     }
     return g;
@@ -357,7 +362,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     o.rotation.z += (to[2] - o.rotation.z) * k;
   };
 
-  const apply = (t: PoseTargets, k: number) => {
+  const apply = (t: PoseTargets, k: number, dt: number) => {
     if (input.healing && !wasHealing) {
       treatment?.removeFromParent();
       treatment = buildHealthPack(bank);
@@ -379,10 +384,12 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     });
     // the gun: show the current one where the pose holds it
     let held: HeldGun | null = null;
+    const reload = input.dead || input.tumbling || input.healing || equipment ? 0 : (input.rocketReload ?? 0);
     const primary = input.weapon === "shield" ? "pistol" : input.weapon;
     for (const [id, g] of guns) g.holder.visible = id === primary && t.gun !== null;
     if (input.weapon && t.gun) {
       held = gunFor(input.weapon === "shield" ? "pistol" : input.weapon);
+      held.rocketAnimation?.update(dt, reload);
       held.holder.visible = true;
       held.mount.visible = !equipment;
       if (input.weapon === "pistol" && adjustedGrip) held.mount.position.set(0, 0, 0);
@@ -390,17 +397,18 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const gun = equipment ? undefined : adjustedGrip?.gun;
       const offset = gun?.position ?? [0, 0, 0];
       const rotation = gun?.rotation ?? [0, 0, 0];
+      const present = held.rocketAnimation ? rocketReloadPresentation(reload) : 0;
       const p = held.holder.position;
-      const want = fitPoint(tmpC.set(t.gun.pos[0] + offset[0], t.gun.pos[1] + offset[1], t.gun.pos[2] + offset[2]));
+      const want = fitPoint(tmpC.set(t.gun.pos[0] + offset[0], t.gun.pos[1] + offset[1], t.gun.pos[2] + offset[2] + ROCKET_RELOAD.forward * present));
       if (!gripFit) want.y += worn?.shoulderOffset.y ?? 0;
       p.x += (want.x - p.x) * k;
       p.y += (want.y - p.y) * k;
       p.z += (want.z - p.z) * k;
       // pose pitch is + up; with the barrel along the holder's +Z, a positive x turn points it down: negate
       easeEuler(held.holder, [
-        -t.gun.rot[0] + THREE.MathUtils.degToRad(rotation[0]),
-        t.gun.rot[1] + THREE.MathUtils.degToRad(rotation[1]),
-        t.gun.rot[2] + THREE.MathUtils.degToRad(rotation[2]),
+        THREE.MathUtils.lerp(-t.gun.rot[0], ROCKET_RELOAD.pitch, present) + THREE.MathUtils.degToRad(rotation[0]),
+        t.gun.rot[1] + THREE.MathUtils.degToRad(rotation[1]) + ROCKET_RELOAD.turn * present,
+        t.gun.rot[2] + THREE.MathUtils.degToRad(rotation[2]) + ROCKET_RELOAD.roll * present,
       ], k);
     }
     body.updateMatrixWorld(true);
@@ -410,7 +418,8 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     const rightElbow = !equipment ? adjustedGrip?.rightElbow : undefined;
     const leftElbow = !equipment ? adjustedGrip?.leftElbow : undefined;
     rightAdjusted = Boolean(held && !equipment && t.rightArm === "grip" && adjustedGrip);
-    leftAdjusted = Boolean(held && !equipment && (left || (adjustedGrip && t.leftArm === "fore" && held.fore)));
+    leftAdjusted = Boolean(held && !equipment && (left || (held.rocketAnimation && reload > 0)
+      || (adjustedGrip && t.leftArm === "fore" && held.fore)));
     const setWrist = (arm: Arm, adjustment: HandAdjustment | undefined) => {
       const degrees = adjustment?.rotation ?? [0, 0, 0];
       arm.wrist.rotation.set(THREE.MathUtils.degToRad(degrees[0]), THREE.MathUtils.degToRad(degrees[1]), THREE.MathUtils.degToRad(degrees[2]));
@@ -432,7 +441,9 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       } else {
         const fore = leftGrip(held, tmpB);
         if (left) fore.add(tmpA.set(...left.position));
-        solveEditedArm(armL, held.mount.localToWorld(fore), leftElbow, !left?.rotationSpace);
+        const target = held.mount.localToWorld(fore);
+        held.rocketAnimation?.guideSupportHand(reload, target);
+        solveEditedArm(armL, target, leftElbow, !left?.rotationSpace);
       }
       alignCopiedWrist(armL, left, held);
     } else if (t.leftArm !== "fore") {
@@ -472,6 +483,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     root,
     setOperator(operator) { if (selectedOperator === operator) return; selectedOperator = operator; cloth.color.set(OPERATORS[operator].color); tintSkin(); },
     setPose(p) {
+      if (input.weapon === "rocket" && (p.weapon !== "rocket" || p.dead && !input.dead)) guns.get("rocket")?.rocketAnimation?.reset();
       input = p;
       adjustedGrip = gripOverride === undefined ? (p.weapon && hasWeaponArt(p.weapon) ? calibratedGrip(p) : null) : gripOverride;
     },
@@ -531,6 +543,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     },
     fire(weapon) {
       const g = gunFor(weapon);
+      g.rocketAnimation?.fire();
       g.mount.add(muzzle.group);
       muzzle.group.position.copy(g.muzzle).sub(g.grip).multiplyScalar(g.scale);
       muzzle.group.scale.setScalar(FLASH_SIZE[weapon] ?? 1.6);
@@ -561,7 +574,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
         time += dt;
         stride += input.speed * POSE.runRate * dt;
       }
-      apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt));
+      apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt);
       first = false;
       worn?.update();
       // Reset wrist translation before the get-up takes over. Pinning after the blend stretches the
@@ -596,6 +609,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       disposed = true;
       worn?.dispose();
       clips?.dispose();
+      for (const g of guns.values()) g.rocketAnimation?.dispose();
       bank.dispose();
       for (const m of extraMats) m.dispose();
     },

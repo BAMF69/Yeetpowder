@@ -30,7 +30,7 @@
 // ---------------------------------------------------------------------------
 import { moveBody, rayArena, rayBox, type Box, type ExplosiveKind } from "./arena";
 import type { Level } from "./levels";
-import { getUpSeconds, pickGetUp, type TumbleCause } from "./operatorMoves";
+import { GET_UPS, getUpSeconds, pickGetUp, type TumbleCause } from "./operatorMoves";
 import { GUNBLADES, type Tuning, type WeaponId, type WeaponTuning } from "./tuning";
 import { addScaled, aimDir, copy, len, lenXZ, normalize, spreadDir, vec, type Vec3 } from "./vec";
 import { blast, centerOf, makeExplosives, restoreExplosive, tickWrecks, wreck, type BlastSpec, type ExplosiveState } from "./hazards";
@@ -209,6 +209,8 @@ export interface PlayerState {
   /** Elapsed fuse time for the grenade in hand, or undefined when unprimed. */
   grenadeCook?: number;
   grenadeRecovery?: boolean;
+  shortGetUp?: boolean;
+  getUpLength?: number;
   /** The Kaboomerax's grenade launcher: grenades left, and s until its reload is done (0 = not reloading). */
   axeGrenades: number;
   axeGrenadeReload: number;
@@ -918,7 +920,7 @@ export class YeetSim {
     }
     if (pl.getUp > 0) {
       pl.getUp = Math.max(0, pl.getUp - dt);
-      if (pl.getUp === 0) { pl.getUpId = -1; pl.grenadeRecovery = false; ev.push({ type: "recover" }); }
+      if (pl.getUp === 0) { pl.getUpId = -1; pl.grenadeRecovery = false; pl.getUpLength = undefined; pl.shortGetUp = false; ev.push({ type: "recover" }); }
     }
     const control = !this.helpless;
 
@@ -995,11 +997,13 @@ export class YeetSim {
       pl.tumbling = 0;
       pl.tumbleAge = 0;
       pl.tumbleRoll = 0;
+      const front = pl.grenadeRecovery ? GET_UPS.findIndex(g => g.from === "front" && g.weight > 0) : -1;
       const id = landed && t.tumble.getUp
-        ? pickGetUp(Math.round(this.time * 1000) * 31 + this.cur * 7919 + this.seed, pl.tumbleCause ?? "self") : -1;
+        ? (front >= 0 ? front : pickGetUp(Math.round(this.time * 1000) * 31 + this.cur * 7919 + this.seed, pl.tumbleCause ?? "self")) : -1;
       if (id >= 0) {
         pl.getUpId = id;
-        pl.getUp = getUpSeconds(id) + (pl.grenadeRecovery ? t.projectile.grenade.handBlast.extraGetUp : 0);
+        pl.getUpLength = pl.shortGetUp ? .55 : undefined;
+        pl.getUp = (pl.getUpLength ?? getUpSeconds(id)) + (pl.grenadeRecovery ? t.projectile.grenade.handBlast.extraGetUp : 0);
         pl.vel.x *= 0.3; // the body hits the ground and stops
         pl.vel.z *= 0.3;
         ev.push({ type: "getUp", id });
@@ -1110,7 +1114,17 @@ export class YeetSim {
     const w = this.weaponTuning;
     const gun = pl.weapon === "shield" ? "pistol" : pl.weapon;
     pl.cooldown = Math.max(0, pl.cooldown - dt);
-    if (pl.healing > 0 || (pl.weapon === "shield" && input.aiming)) return;
+    if (pl.healing > 0) return;
+    if (pl.weapon === "shield" && input.aiming) {
+      if (input.firePressed && pl.cooldown === 0) {
+        const b = t.shield.bash;
+        const damage = Math.min(b.maxDamage, b.minDamage + speedBefore * b.damagePerSpeed);
+        const hits = this.meleeHits(b.range, b.arc, damage, b.knockback, 0, ev, 1);
+        pl.cooldown = b.cooldown;
+        ev.push({ type: "slash", weapon: "shield", hits, reap: false, combo: 1 });
+      }
+      return;
+    }
     if (pl.weapon === "axe" && input.slashHeld && input.firePressed) input = { ...input, firePressed: false }; // the grenade slash (melee)
     // reloading: count down, then a full magazine (reserve ammo is infinite for now)
     if (pl.reloading > 0) {
@@ -1274,7 +1288,11 @@ export class YeetSim {
     if (pl.weapon === "reaper") {
       const kind = bigFlip ? "backflip" : this.flipKind(pl.yaw, velBefore, kick);
       if (bigFlip) pl.backflipAir = true; // only the big one ends in a hero landing
-      ev.push({ type: "flip", kind, side: kind === "cartwheel" ? this.moveSide(pl.yaw, velBefore) : 0, big: bigFlip });
+      const side = kind === "cartwheel" ? this.moveSide(pl.yaw, velBefore) : 0;
+      const face = aimDir(pl.yaw, 0);
+      if (side) addScaled(pl.vel, vec(-face.z * side, 0, face.x * side), t.reaper.flipLunge);
+      else if (kind === "frontflip") addScaled(pl.vel, face, t.reaper.flipLunge);
+      ev.push({ type: "flip", kind, side, big: bigFlip });
     }
     if (dash) {
       // the blade held backwards: the revolver fires behind you and throws you forward
@@ -1390,7 +1408,9 @@ export class YeetSim {
     const t = this.t;
     const a = t.axe;
     const pl = this.player;
-    const hits = this.meleeHits(a.slash.range, a.slash.arc, a.slash.damage, a.slash.knockback, a.slash.lift, ev);
+    const slash = a.grenadeSlash;
+    const hits = this.meleeHits(a.slash.range * slash.rangeScale, a.slash.arc * slash.arcScale,
+      a.slash.damage, a.slash.knockback, a.slash.lift, ev, slash.knockdownChance);
     const f = aimDir(pl.yaw, 0);
     pl.vel.x = f.x * a.leap;
     pl.vel.z = f.z * a.leap;
@@ -1581,7 +1601,7 @@ export class YeetSim {
   private lastMeleeHit = -1;
 
   /** Hits every standing target in front of you within range and the arc (radians, centred on where you face). */
-  private meleeHits(range: number, arc: number, damage: number, knockback: number, lift: number, ev: YeetEvent[]): number {
+  private meleeHits(range: number, arc: number, damage: number, knockback: number, lift: number, ev: YeetEvent[], knockdown = 0): number {
     const pl = this.player;
     const face = aimDir(pl.yaw, 0);
     const hit: Array<[number, Vec3, Vec3]> = [];
@@ -1593,12 +1613,26 @@ export class YeetSim {
       if (dist > range + this.t.player.halfWidth || Math.abs(pos.y - pl.pos.y) > 1.9) return;
       const cos = dist < 0.01 ? 1 : (dx * face.x + dz * face.z) / dist;
       if (Math.acos(Math.max(-1, Math.min(1, cos))) > arc / 2) return;
+      if (knockdown > 0 && dist > .01) {
+        const offset = vec(dx, pos.y - pl.pos.y, dz);
+        const distance = len(offset);
+        if (rayArena(this.arena, vec(pl.pos.x, pl.pos.y + 1, pl.pos.z), normalize(offset), distance) < distance - .01) return;
+      }
       const dir = dist < 0.01 ? vec(face.x, 0, face.z) : vec(dx / dist, 0, dz / dist);
       hit.push([code, dir, vec(pos.x, pos.y + 1, pos.z)]);
     });
     for (const [code, dir, at] of hit) {
       if (this.lastMeleeHit < 0) this.lastMeleeHit = code;
       this.hitTarget(code, dir, damage, knockback, at, ev, lift);
+      const slot = code - PLAYER_CODE;
+      const target = slot >= 0 ? this.players[slot] : undefined;
+      if (target && target.dead === 0 && knockdown > 0 && (knockdown === 1 || this.rand() < knockdown)) {
+        const events: YeetEvent[] = [];
+        this.startTumble(events, "hit", target);
+        target.tumbling = .35;
+        target.shortGetUp = true;
+        for (const event of events) ev.push({ ...event, p: slot } as TaggedEvent);
+      }
     }
     return hit.length;
   }
@@ -1640,6 +1674,8 @@ export class YeetSim {
     const tt = this.t.tumble;
     const pl = who;
     pl.tumbleCause = cause;
+    pl.shortGetUp = false;
+    pl.getUpLength = undefined;
     pl.grenadeRecovery = false;
     pl.getUp = 0;
     pl.getUpId = -1;
@@ -1805,6 +1841,8 @@ export class YeetSim {
     pl.getUpId = -1;
     pl.grenadeCook = undefined;
     pl.grenadeRecovery = false;
+    pl.shortGetUp = false;
+    pl.getUpLength = undefined;
     pl.dead = 0;
     pl.sharkT = 0; pl.swimT = 0; pl.damage = 0; pl.swallowed = false; pl.sharkBy = -1; pl.shielding = false;
     pl.hp = this.t.player.hp;

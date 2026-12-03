@@ -68,6 +68,32 @@ describe("Rocket Launcher", () => {
   });
 });
 
+describe("Close-range knockdowns", () => {
+  it("an aimed shield bash scales damage with speed and uses a short recovery", () => {
+    const bash = (speed: number) => {
+      const s = sim("shield", [], 2);
+      const enemy = s.players[1];
+      enemy.pos = vec(0, 0, 8.5);
+      s.player.vel.z = -speed;
+      s.step([{ ...NO_INPUT, aiming: true, firePressed: true }, NO_INPUT]);
+      expect(enemy.shortGetUp).toBe(true);
+      expect(enemy.tumbling).toBeGreaterThan(0);
+      return enemy.hp;
+    };
+    expect(bash(12)).toBeLessThan(bash(0));
+  });
+
+  it("grenade slash reaches beyond a normal slash and can cause a short knockdown", () => {
+    const s = sim("axe", [], 2);
+    const enemy = s.players[1];
+    enemy.pos = vec(0, 0, 6.4);
+    (s as unknown as { rand: () => number }).rand = () => .1;
+    s.step([{ ...NO_INPUT, slashHeld: true, firePressed: true }, NO_INPUT]);
+    expect(enemy.hp).toBeLessThan(TUNING.player.hp);
+    expect(enemy.shortGetUp).toBe(true);
+  });
+});
+
 describe("Grenades", () => {
   it("primes in the hand and throws on release with only the remaining fuse", () => {
     const s = sim("grenade");

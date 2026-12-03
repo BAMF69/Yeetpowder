@@ -1,0 +1,150 @@
+// ---------------------------------------------------------------------------
+// rocketAnimation.ts
+// Purpose : Sample the launcher reload from the simulation clock and play the cosmetic firing response.
+//           Both views use the same normalized timing and named pivots on their own model instance.
+// ---------------------------------------------------------------------------
+import * as THREE from "three";
+
+const NODES = ["rocket_port_right", "rocket_port_left", "rocket_round", "rocket_bay",
+  "rocket_port_grip", "rocket_round_grip", "rocket_rear"] as const;
+
+const RELOAD = {
+  panel: [0.07, 0.28, 0.70, 0.92], approach: [0.28, 0.45], seat: [0.45, 0.70],
+  reach: [0.02, 0.18, 0.79, 0.98], grab: [0.27, 0.39, 0.65, 0.74],
+  present: [0, 0.22, 0.75, 1],
+  panelAngle: THREE.MathUtils.degToRad(128),
+} as const;
+const FIRE = { flap: [0, 0.10, 0.27, 0.55], leftAngle: THREE.MathUtils.degToRad(142) } as const;
+const EXHAUST = [
+  { count: 12, delay: 0, spacing: 0.012, life: 0.25, spread: 0.31, speed: 1.12, scale: 0.63, opacity: 0.95 },
+  { count: 12, delay: 0.08, spacing: 0.026, life: 0.65, spread: 0.17, speed: 0.85, scale: 0.68, opacity: 0.62 },
+] as const;
+
+const smooth = (t: number, a: number, b: number) => THREE.MathUtils.smoothstep(t, a, b);
+const pulse = (t: number, range: readonly [number, number, number, number]) =>
+  smooth(t, range[0], range[1]) * (1 - smooth(t, range[2], range[3]));
+
+export function rocketReloadPresentation(progress: number): number {
+  return pulse(progress, RELOAD.present);
+}
+
+let smokeMap: THREE.DataTexture | undefined;
+function smokeTexture(): THREE.DataTexture {
+  if (smokeMap) return smokeMap;
+  const size = 48;
+  const pixels = new Uint8Array(size * size * 4);
+  const lobes = [[0, 0, 0.78], [-0.22, 0.09, 0.59], [0.25, 0.18, 0.54], [0.1, -0.25, 0.55]];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let clear = 1;
+    for (const [dx, dy, radius] of lobes) {
+      const d = Math.hypot(2 * x / (size - 1) - 1 - dx, 2 * y / (size - 1) - 1 - dy);
+      clear *= 1 - 0.65 * (1 - smooth(d, 0, radius));
+    }
+    const i = (y * size + x) * 4;
+    pixels[i] = pixels[i + 1] = pixels[i + 2] = 255;
+    pixels[i + 3] = Math.round(255 * (1 - clear));
+  }
+  smokeMap = new THREE.DataTexture(pixels, size, size);
+  smokeMap.magFilter = smokeMap.minFilter = THREE.LinearFilter;
+  smokeMap.needsUpdate = true;
+  return smokeMap;
+}
+
+export class RocketAnimation {
+  static canBind(model: THREE.Object3D): boolean {
+    return NODES.every(name => model.getObjectByName(name));
+  }
+
+  private readonly right: THREE.Object3D;
+  private readonly left: THREE.Object3D;
+  private readonly round: THREE.Object3D;
+  private readonly bay: THREE.Object3D;
+  private readonly portGrip: THREE.Object3D;
+  private readonly roundGrip: THREE.Object3D;
+  private readonly rear: THREE.Object3D;
+  private readonly seated: THREE.Vector3;
+  private readonly hand = new THREE.Vector3();
+  private readonly ammoHand = new THREE.Vector3();
+  private readonly exhaust: THREE.Sprite[][] = [];
+  private shotAge = Infinity;
+
+  constructor(model: THREE.Object3D) {
+    [this.right, this.left, this.round, this.bay, this.portGrip, this.roundGrip, this.rear] =
+      NODES.map(name => model.getObjectByName(name)!) as [THREE.Object3D, THREE.Object3D, THREE.Object3D,
+        THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D];
+    this.seated = this.round.position.clone();
+    this.update(0, 0);
+  }
+
+  fire(): void {
+    this.shotAge = 0;
+    if (this.exhaust.length) return;
+    for (const [index, layer] of EXHAUST.entries()) {
+      const puffs = Array.from({ length: layer.count }, () => new THREE.Sprite(new THREE.SpriteMaterial({
+        map: smokeTexture(), color: index === 0 ? 0xffa1d1 : 0xf669b8, depthWrite: false, toneMapped: false,
+        transparent: true,
+      })));
+      for (const puff of puffs) puff.visible = false;
+      this.rear.add(...puffs);
+      this.exhaust.push(puffs);
+    }
+  }
+
+  update(dt: number, reload: number): void {
+    const flap = pulse(this.shotAge, FIRE.flap);
+    const open = pulse(reload, RELOAD.panel);
+    // In the source mesh, the player's right port is on -Z. The pivot opens toward -Z.
+    this.right.rotation.x = RELOAD.panelAngle * Math.max(open, flap);
+    this.left.rotation.x = -FIRE.leftAngle * flap;
+    this.bay.visible = Math.max(open, flap) > 0.17;
+    const approach = smooth(reload, ...RELOAD.approach);
+    const seat = smooth(reload, ...RELOAD.seat);
+    this.round.visible = reload >= RELOAD.approach[0] && reload < RELOAD.seat[1];
+    this.round.position.set(
+      this.seated.x + 0.27 * (1 - approach),
+      this.seated.y + 0.13 * (1 - approach) + 0.018 * (1 - seat),
+      this.seated.z - 0.72 + 0.41 * approach + 0.31 * seat,
+    );
+    this.round.rotation.set(0, 0.62 * (1 - approach) - 0.11 * (1 - seat), 0.48 * (1 - approach));
+
+    for (const [layerIndex, puffs] of this.exhaust.entries()) {
+      const layer = EXHAUST[layerIndex];
+      for (const [i, puff] of puffs.entries()) {
+        const phase = (this.shotAge - layer.delay - i * layer.spacing) / layer.life;
+        puff.visible = phase > 0 && phase < 1;
+        if (!puff.visible) continue;
+        const travel = 1 - (1 - phase) ** 2;
+        const size = 0.15 + phase * layer.scale;
+        const spread = layer.spread * travel;
+        puff.position.set(travel * (layer.speed + 0.09 * (i % 4)),
+          spread * Math.sin(i * 2.4) + 0.20 * phase, spread * Math.cos(i * 2.4));
+        puff.scale.set(size * 1.3, size * 0.73, 1);
+        puff.material.opacity = Math.min(1, phase * 16) * (1 - phase) ** 1.3 * layer.opacity;
+        puff.material.rotation = i * 0.84 + phase * 0.42;
+      }
+    }
+    this.shotAge += dt;
+  }
+
+  /** Blend the existing world-space foregrip toward the panel, then the round, then back. */
+  guideSupportHand(reload: number, target: THREE.Vector3): void {
+    const reach = pulse(reload, RELOAD.reach);
+    if (reach === 0) return;
+    this.portGrip.getWorldPosition(this.hand);
+    this.roundGrip.getWorldPosition(this.ammoHand);
+    this.hand.lerp(this.ammoHand, pulse(reload, RELOAD.grab));
+    target.lerp(this.hand, reach);
+  }
+
+  reset(): void {
+    this.shotAge = Infinity;
+    this.update(0, 0);
+  }
+
+  dispose(): void {
+    for (const puffs of this.exhaust) for (const puff of puffs) {
+      puff.removeFromParent();
+      puff.material.dispose();
+    }
+  }
+}

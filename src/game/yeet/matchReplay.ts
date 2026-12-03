@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
 import { makeOperative, type Operative } from "./operative";
+import { TUNING } from "../../core/yeet/tuning";
 import { PIVOT } from "./figures";
 import { operativeArt } from "./meshyArt";
 import { rayArena, type Arena } from "../../core/yeet/arena";
@@ -43,6 +44,10 @@ export class MatchReplay {
   private clip: ReplayClip | null = null;
   private time = 0;
   private introTime = 0;
+  private killcamElapsed: number | null = null;
+  private readonly prevPosition = new THREE.Vector3();
+  private readonly prevRotation = new THREE.Quaternion();
+  private cameraPrimed = false;
   private voice: SpeechSynthesisUtterance | null = null;
   private title: HTMLDivElement | null = null;
   private readonly overlay = document.createElement("div");
@@ -58,6 +63,18 @@ export class MatchReplay {
     document.body.append(this.overlay);
   }
   get playing(): boolean { return !!this.clip; }
+  get killcam(): boolean { return this.killcamElapsed !== null; }
+
+  playKillcam(clip: ReplayClip, done: () => void): void {
+    if (clip.shooter === undefined || !clip.frames.length) return;
+    this.prepare(clip, clip.frames[0], done);
+    this.killcamElapsed = 0;
+    const title = document.createElement("div");
+    title.className = "bz-plate bz-title";
+    title.style.cssText = "margin:18px auto;padding:8px;width:fit-content";
+    title.textContent = clip.shooterName ? `Kill cam · ${clip.shooterName}` : "Kill cam";
+    this.overlay.append(title);
+  }
   showResult(frame: ReplayFrame, name: string, winners: readonly number[], done: () => void, localSlot?: number, operators?: ReplayClip["operators"]): void {
     const slot = winners[0] ?? Math.max(0, frame.actors.findIndex(Boolean));
     this.play({ slot, speed: 0, peak: frame.time, frames: [], intro: frame, name, operators }, done, winners, localSlot);
@@ -66,17 +83,7 @@ export class MatchReplay {
   play(clip: ReplayClip, done: () => void, winners?: readonly number[], localSlot?: number): void {
     const firstFrame = clip.intro ?? clip.frames[0];
     if (!firstFrame) return;
-    this.clip = clip; this.done = done; this.time = clip.frames[0]?.time ?? firstFrame.time;
-    this.introTime = 0; this.soundAt = 0;
-    while (this.actors.length < firstFrame.actors.length) {
-      const op = makeOperative(["#1e88e5", "#fb8c00", "#e53935", "#43a047"][this.actors.length % 4]);
-      const skin = operativeArt(); if (skin) op.useSkin(skin);
-      this.root.add(op.root); this.actors.push(op);
-    }
-    this.root.visible = true; this.overlay.style.display = "block";
-    this.overlay.dataset.padMenu = "replay";
-    this.actors.forEach((actor, slot) => actor.setOperator(clip.operators?.[slot] ?? (slot === clip.slot ? clip.operator : undefined) ?? "navy"));
-    this.overlay.replaceChildren();
+    this.prepare(clip, firstFrame, done);
     const flames = document.createElement("div");
     flames.className = shell.settings.access.reduce_motion ? "yeet-result-flames still" : "yeet-result-flames";
     flames.setAttribute("aria-hidden", "true");
@@ -91,16 +98,44 @@ export class MatchReplay {
     const winnerSlot = winners?.[0] ?? clip.winner?.slot ?? clip.slot;
     const won = winnerSlot === localSlot;
     const cue = draw ? "draw" : localSlot === undefined ? `player_wins_${winnerSlot + 1}` : won ? "you_win" : "you_lose";
-    if (!this.onCue?.(cue)) {
-      this.announce(draw ? "It's a draw!" : localSlot === undefined ? `${winnerName} wins!` : won ? "You won!" : "You lost!");
-    }
+    if (!this.onCue?.(cue)) this.announce(draw ? "It's a draw!" : localSlot === undefined ? `${winnerName} wins!` : won ? "You won!" : "You lost!");
     const skip = document.createElement("button"); skip.textContent = clip.frames.length ? "Skip replay" : "Continue";
     skip.style.cssText = "pointer-events:auto;font:inherit;padding:10px;position:absolute;bottom:25px;left:50%;transform:translateX(-50%)";
     skip.className = "bz-btn";
     skip.onclick = () => this.stop(); this.overlay.append(flames, title, skip);
   }
+
+  private prepare(clip: ReplayClip, firstFrame: ReplayFrame, done: () => void): void {
+    this.clip = clip; this.done = done; this.time = clip.frames[0]?.time ?? firstFrame.time;
+    this.killcamElapsed = null; this.cameraPrimed = false; this.title = null;
+    this.introTime = 0; this.soundAt = 0;
+    while (this.actors.length < firstFrame.actors.length) {
+      const op = makeOperative(["#1e88e5", "#fb8c00", "#e53935", "#43a047"][this.actors.length % 4]);
+      const skin = operativeArt(); if (skin) op.useSkin(skin);
+      this.root.add(op.root); this.actors.push(op);
+    }
+    this.root.visible = true; this.overlay.style.display = "block";
+    this.overlay.dataset.padMenu = "replay";
+    this.actors.forEach((actor, slot) => actor.setOperator(clip.operators?.[slot] ?? (slot === clip.slot ? clip.operator : undefined) ?? "navy"));
+    this.overlay.replaceChildren();
+  }
   update(dt: number): void {
     const clip = this.clip; if (!clip) return;
+    if (this.killcamElapsed !== null) {
+      this.killcamElapsed += dt;
+      const end = clip.frames.at(-1)!.time, start = clip.frames[0].time;
+      const frame = replayFrame(clip, start + (end - start) * Math.min(1, this.killcamElapsed / 5));
+      this.drawActors(frame, clip, false, dt, clip.shooter);
+      const killer = frame.actors[clip.shooter!];
+      if (killer) {
+        this.camera.position.set(killer.x, killer.y + TUNING.player.eyeHeight, killer.z);
+        this.camera.rotation.set(killer.pitch, killer.yaw, 0, "YXZ");
+        this.camera.fov = 65;
+        this.camera.updateProjectionMatrix();
+      }
+      if (this.killcamElapsed >= 5) this.stop();
+      return;
+    }
     // Slow motion around the actual highest-speed instant, ordinary speed for the lead-in.
     const wasIntro = this.introTime < WINNER_SECONDS;
     this.introTime += dt;
@@ -123,27 +158,38 @@ export class MatchReplay {
       const a = s.at ?? (s.p !== undefined ? frame.actors[s.p] : null);
       this.onSound?.(s, a ? new THREE.Vector3(a.x, a.y, a.z) : null);
     }
+    this.drawActors(frame, clip, intro, dt);
+    this.prevPosition.copy(this.camera.position);
+    this.prevRotation.copy(this.camera.quaternion);
+    const target = frame.actors[intro ? clip.winner?.slot ?? clip.slot : clip.slot];
+    const shooter = clip.shooter !== undefined ? frame.actors[clip.shooter] : null;
+    if (!intro && frame.actors[clip.slot] && shooter) spectatorCamera(this.camera, this.arena, frame.actors[clip.slot]!, shooter);
+    else if (target) {
+      const orbit = target.yaw + (intro ? Math.PI - 0.35 : 0);
+      followCamera(this.camera, this.arena, new THREE.Vector3(target.x, target.y + 1, target.z),
+        new THREE.Vector3(Math.sin(orbit) * 9 + 3, 4, Math.cos(orbit) * 9));
+    }
+    if (this.cameraPrimed) {
+      const follow = 1 - Math.exp(-5 * dt);
+      this.camera.position.lerp(this.prevPosition, 1 - follow);
+      this.camera.quaternion.slerp(this.prevRotation, 1 - follow);
+    }
+    this.cameraPrimed = true;
+    this.camera.fov = 70;
+    this.camera.updateProjectionMatrix();
+    if (!intro && this.time >= clip.frames.at(-1)!.time + 0.2) this.stop();
+  }
+
+  private drawActors(frame: ReplayFrame, clip: ReplayClip, intro: boolean, dt: number, hide?: number): void {
     this.actors.forEach((op, i) => {
       const p = frame.actors[i];
       const focus = clip.winner?.slot ?? clip.slot;
-      op.root.visible = !!p && (intro ? i === focus : !p.hidden);
+      op.root.visible = !!p && i !== hide && (intro ? i === focus : !p.hidden);
       if (!p) return;
       op.root.position.set(p.x, p.y + PIVOT, p.z); op.root.rotation.set(0, p.yaw + Math.PI, 0);
       op.setPose({ weapon: p.weapon, speed: p.speed, onGround: p.ground, aim: 0, pitch: p.pitch, fling: p.ground ? 0 : 1, tumbling: false, dead: p.dead, kneel: 0 });
       op.update(dt, this.camera, intro);
     });
-    const target = frame.actors[intro ? clip.winner?.slot ?? clip.slot : clip.slot];
-    const shooter = clip.shooter !== undefined ? frame.actors[clip.shooter] : null;
-    if (!intro && frame.actors[clip.slot] && shooter) {
-      spectatorCamera(this.camera, this.arena, frame.actors[clip.slot]!, shooter);
-      this.camera.fov = 70; this.camera.updateProjectionMatrix();
-    } else if (target) {
-      const orbit = target.yaw + (intro ? Math.PI - 0.35 : 0);
-      const backX = Math.sin(orbit) * 9, backZ = Math.cos(orbit) * 9;
-      followCamera(this.camera, this.arena, new THREE.Vector3(target.x, target.y + 1, target.z), new THREE.Vector3(backX + 3, 4, backZ));
-      this.camera.fov = 70; this.camera.updateProjectionMatrix();
-    }
-    if (!intro && this.time >= clip.frames.at(-1)!.time + 0.2) this.stop();
   }
   private announce(text: string): void {
     const { master, voice } = shell.settings.audio;
@@ -158,7 +204,7 @@ export class MatchReplay {
 
   stop(): void {
     if (this.voice) { window.speechSynthesis.cancel(); this.voice = null; }
-    this.clip = null; this.root.visible = false; this.overlay.style.display = "none";
+    this.clip = null; this.killcamElapsed = null; this.root.visible = false; this.overlay.style.display = "none";
     const done = this.done; this.done = null; done?.();
   }
   dispose(): void { this.done = null; this.stop(); this.overlay.remove(); for (const op of this.actors) op.dispose(); }

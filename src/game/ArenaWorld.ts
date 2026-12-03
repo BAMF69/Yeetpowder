@@ -17,6 +17,7 @@
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
 import { shell } from "../shell/app";
+import { getUpSeconds } from "../core/yeet/operatorMoves";
 import { Log } from "../core/log";
 import { couchViews, splitFov, type CouchFrame } from "../core/yeet/couch";
 import { YeetSim, downFor, NO_INPUT, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
@@ -100,7 +101,7 @@ export class ArenaWorld implements World {
   private readonly hudLayer = document.createElement("div");
   private readonly overlay = new ArenaOverlay();
   private readonly cinema: MatchReplay;
-  private readonly sound = new YeetSound();
+  private readonly sound: YeetSound;
   private readonly fx: Effects;
   private readonly pickups: PickupViews;
   private readonly props: ReturnType<typeof buildProps>;
@@ -142,6 +143,7 @@ export class ArenaWorld implements World {
 
   constructor(aspect: number, source: CouchSetup | TvSetup | PartySession) {
     this.session = source instanceof PartySession ? source : null;
+    this.sound = new YeetSound(this.session?.dropIn === true);
     this.mode = this.session ? "spectator" : "tv" in source ? "tv" : "couch";
     const options = source.options;
     const kept = !this.session && "tv" in source ? source.keep : undefined;
@@ -183,6 +185,7 @@ export class ArenaWorld implements World {
     if (this.session?.dropIn && this.session.watching) {
       this.joinScreen = new RespawnScreen(document.getElementById("game")!, {
         i18n: shell.i18n, noart: shell.params.has("noart"), join: true,
+        onOperatorStep: () => this.sound.play("popin"),
         onProfile: () => {}, // not seated yet: the profile goes with the claim
         onLeave: () => shell.quitToTitle(),
         onRoomCode: (code) => { if (!this.claiming) shell.push(joinScreen(shell, false, false, code)); },
@@ -266,6 +269,7 @@ export class ArenaWorld implements World {
   onPause(): void { this.controls?.onPause(); }
 
   update(dt: number, menuOpen = false): void {
+    this.sound.startOpeningFade();
     if (this.fpsOn && dt > 0) this.perf.fps += (1 / dt - this.perf.fps) * 0.05;
     if (this.cinema.playing) { this.cinema.update(dt); return; }
     if (this.session) this.matchChanged();
@@ -295,12 +299,17 @@ export class ArenaWorld implements World {
       const p = this.sim.players[i], view = this.session ? this.remote.sample(i, performance.now() - INTERP_MS) : null;
       op.setOperator(this.profile(i).operator);
       const pos = view?.pos ?? p.pos;
-      op.root.visible = this.active[i] && !p.swallowed; op.root.position.set(pos.x, pos.y + PIVOT, pos.z);
-      op.root.rotation.set(p.dead > 0 ? -Math.PI / 2 : 0, (view?.yaw ?? p.yaw) + Math.PI, 0);
+      const faceDown = p.grenadeRecovery && p.getUp > getUpSeconds(p.getUpId);
+      op.root.visible = this.active[i] && !p.swallowed;
+      op.root.position.set(pos.x, pos.y + (faceDown ? .24 : PIVOT), pos.z);
+      op.root.rotation.set(faceDown ? Math.PI / 2 : p.dead > 0 ? -Math.PI / 2 : 0, (view?.yaw ?? p.yaw) + Math.PI, 0, "YXZ");
       op.setPose(inputFromPlayer(p, this.sim.time, 0, 0)); op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp); op.update(dt, this.camera);
     });
     this.pickups.update(dt, this.sim.pickups); this.props.update(dt); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
-    if (this.room && !this.sim.level.infiniteHp) {
+    const cooks = this.mode === "couch" && !this.finished
+      ? this.sim.players.slice(0, this.count).flatMap(p => p.grenadeCook === undefined ? [] : [p.grenadeCook]) : [];
+    this.sound.grenadeFuse(dt, cooks.length ? Math.max(...cooks) / TUNING.projectile.grenade.fuse : undefined);
+    if (this.room && this.match.phase !== "finished" && !this.sim.level.infiniteHp) {
       const health = this.sim.players.reduce((lowest, p, i) =>
         i < this.count && this.active[i] && p.dead === 0 && p.hp > 0 ? Math.min(lowest, p.hp / TUNING.player.hp) : lowest, 1);
       this.sound.warnLowHealth(dt, health);
@@ -408,6 +417,7 @@ export class ArenaWorld implements World {
     if (view.weapon !== p.weapon) { view.gun.show(p.weapon); view.weapon = p.weapon; }
     view.gun.setAim(view.aim);
     view.gun.setTreatment(p.healing > 0);
+    if (p.grenadeCook === undefined) view.hud.clearNotice(shell.i18n.t("hud.grenadePrimed"));
     view.gun.setReload(p.reloading > 0 ? 1 - p.reloading / TUNING.weapons[firearmId(p.weapon)].reload : 0);
     view.gun.update(dt, p.weapon === "copter" && held.fireHeld);
     const down = p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
@@ -514,7 +524,14 @@ export class ArenaWorld implements World {
       if (t && from) this.viewOf(e.target)?.hud.hurtFlash(hitBearing(t.yaw, t.pos, from.pos));
     }
     if ((e.type === "slash" || e.type === "ultraslash") && e.p !== undefined) {
-      const p = this.sim.players[e.p]; this.fx.slash(new THREE.Vector3(p.pos.x, p.pos.y + 1, p.pos.z)); this.sound.play("swish");
+      const p = this.sim.players[e.p];
+      if (e.type === "slash" && e.weapon === "shield") {
+        mine?.gun.slashed("shield", 1);
+        this.sound.play(e.hits ? "bonk" : "swish");
+      } else {
+        this.fx.slash(new THREE.Vector3(p.pos.x, p.pos.y + 1, p.pos.z));
+        this.sound.play("swish");
+      }
     }
     if (e.type === "fire" && e.p !== undefined) {
       this.actors[e.p]?.fire(e.weapon); mine?.gun.fired(e.weapon, TUNING.weapons[e.weapon].trauma, e.aimed);
@@ -522,6 +539,10 @@ export class ArenaWorld implements World {
       this.sound.play(SHOT_SOUND[e.weapon]);
     }
     if (!mine) return;
+    if (e.type === "grenadePrimed") {
+      mine.gun.primeGrenade();
+      mine.hud.notice(shell.i18n.t("hud.grenadePrimed"));
+    }
     if (e.type === "pickup") { mine.hud.feedNote(`PICKED UP · ${TUNING.weapons[e.weapon].name}`); this.sound.play("pickup"); }
     if (e.type === "healthPack") { mine.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); mine.hud.notice(this.mode === "tv" ? "TAP + TO HEAL" : this.controls?.keyboard && e.p === 0 ? "V TO HEAL" : "TRIANGLE / Y TO HEAL"); }
     if (e.type === "heal") mine.hud.notice(`+${Math.round(e.amount)} HEALTH`);

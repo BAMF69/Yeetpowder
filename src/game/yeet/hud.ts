@@ -673,6 +673,12 @@ export class YeetHud {
   }
 
   /** A short notice under the crosshair ("LAUNCH CAMERA ON", "+50 HEALTH"); a new one replaces the old. */
+  clearNotice(text: string): void {
+    if (this.notices.textContent !== text) return;
+    this.noticeT = 0;
+    this.notices.classList.remove("on");
+  }
+
   notice(text: string): void {
     setText(this.notices, text);
     this.noticeT = HUD_TUNING.noticeLife;
