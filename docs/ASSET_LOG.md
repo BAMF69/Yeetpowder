@@ -55,6 +55,8 @@
 | A-0037 | Industrial Yard pressurized gas tank | public/assets/models/scenery/community/pressurized-tank.glb | Meshy FBX and textures supplied by BAMF69 on 2026-12-03 | User-supplied Meshy export | User-supplied for this project | Origin and archive hash recorded in scenery-sources.json | pre-generated | yes: normalized and converted to GLB with embedded base color | 2026-12-03 | Industrial Yard and Industrial Yard Party. |
 | A-0038 | Crane alarm, forklift tire squeal and tank whoosh | public/assets/audio/sfx/{crane_beep,forklift_skid,tank_whoosh}.wav | Original Wavesmith recipes in tools/audio/yeet_sounds.py | Yeetpowder project | Project's own | — | pre-generated | yes: synthesized | 2026-12-03 | Positional cues for moving Industrial Yard props. |
 
+| A-0040 | Kaboomerax canister reload audio | public/assets/audio/sfx/axe_canister_{loosen,seat,lock}.wav | Original Wavesmith recipes in tools/audio/yeet_sounds.py | Yeetpowder project | Project's own | — | pre-generated | yes: synthesized | 2026-12-03 | Cues for unscrewing, seating, and locking the grenade canister. |
+
 ## Rules
 - "AI-assisted?" uses one of: `no`, `dev-only` (AI helped, nothing AI-made ships), `pre-generated` (AI output ships in the build), `live` (generated at runtime). Steam's disclosure is built from the `pre-generated` and `live` rows (see SOP-04).
 - Unknown license means it does not go in. Prototype-only (NC) assets are tagged `PLACEHOLDER` in Notes and replaced before release.

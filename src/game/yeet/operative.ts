@@ -554,6 +554,11 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     fire(weapon) {
       const g = gunFor(weapon);
       g.animation?.fire();
+      if (weapon === "grenade") {
+        muzzleT = 0;
+        muzzle.group.visible = false;
+        return;
+      }
       g.mount.add(muzzle.group);
       muzzle.group.position.copy(g.muzzle).sub(g.grip).multiplyScalar(g.scale);
       muzzle.group.scale.setScalar(FLASH_SIZE[weapon] ?? 1.6);

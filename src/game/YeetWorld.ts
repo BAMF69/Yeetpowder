@@ -639,7 +639,7 @@ export class YeetWorld implements World {
   private applyFov(): void {
     this.camera.fov = fovForAspect(this.aimFov, this.camera.aspect);
     this.camera.updateProjectionMatrix();
-    if (this.scopeSights) alignReaperScope(this.camera, this.scopeSights);
+    if (this.scopeSights && this.vm.root.visible && !this.showcase) alignReaperScope(this.camera, this.scopeSights);
   }
 
   get liveWhilePaused(): boolean { return !!(this.link || this.brain); }
@@ -919,7 +919,8 @@ export class YeetWorld implements World {
     this.vm.setWeaponAnimationState(weaponAnimationState(pl));
     if (this.gripEditor && this.editingFirstPerson) this.updateFirstPersonGrip(pl.weapon, dt);
     this.vm.update(dt, copterFiring, this.weaponCue);
-    const scopeSights = !this.editingGrips && this.vm.scoped && pl.weapon === "reaper" ? this.hud.weaponSights("reaper") : undefined;
+    const scoped = !this.editingGrips && this.vm.root.visible && !this.showcase && this.vm.scoped;
+    const scopeSights = scoped && pl.weapon === "reaper" ? this.hud.weaponSights("reaper") : undefined;
     if (scopeSights !== this.scopeSights) {
       this.scopeSights = scopeSights;
       this.applyFov();
@@ -944,9 +945,9 @@ export class YeetWorld implements World {
       autoplay: this.autoplay,
       rush: this.third > 0.5 ? 0 : Math.max(0, (speed - 10) / 14),
       reduceMotion: shell.settings.access.reduce_motion,
-      scoped: !this.editingGrips && this.vm.scoped,
+      scoped,
       scopeKind: pl.weapon === "rocket" ? "digital" : pl.weapon === "reaper" ? "reaper" : "round",
-      scopeRange: this.vm.scoped && pl.weapon === "rocket" ? this.sightRange() : undefined,
+      scopeRange: scoped && pl.weapon === "rocket" ? this.sightRange() : undefined,
       tipsEnabled,
       tips: tipsEnabled ? this.gameplayTip(pl) : "",
       owned: TUNING.weaponOrder.map((w) => pl.owned.includes(w)),
@@ -967,7 +968,8 @@ export class YeetWorld implements World {
       heal: { uses: pl.healthUses, max: TUNING.supplies.healthUses, applying: pl.healing, cooldown: pl.healCooldown },
       mags: TUNING.weaponOrder.map((w) => pl.mag[firearmId(w)]),
       magSize: TUNING.weapons[firearmId(pl.weapon)].mag,
-      reload: pl.reloading > 0 ? pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
+      reload: pl.weapon === "axe" && pl.axeGrenadeReload > 0 ? pl.axeGrenadeReload / TUNING.axe.grenadeReload
+        : pl.reloading > 0 ? pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
     });
     if (this.cinema.playing) {
       this.grenadeGuide.root.visible = this.copterMarks.visible = false;
@@ -1163,7 +1165,7 @@ export class YeetWorld implements World {
     reload.textContent = "Preview reload";
     reload.onclick = () => { this.sandboxReloadPending = true; };
     const hint = document.createElement("span");
-    hint.textContent = "Fire · R reload · F + fire for Kaboomerax grenades · Hold fire to prime a grenade";
+    hint.textContent = "Fire · R reload (Kaboomerax grenades) · F + fire for grenade slash · Hold fire to prime a grenade";
     Object.assign(hint.style, { color: "white", background: "#171526", padding: "5px 8px", borderRadius: "4px", fontSize: "12px" });
     panel.append(select, camera, reload, hint);
     this.previewControls = panel;
@@ -1257,13 +1259,18 @@ export class YeetWorld implements World {
   private updateAim(held: boolean, dt: number): void {
     const step = dt / TUNING.aim.time;
     this.aim = held ? Math.min(1, this.aim + step) : Math.max(0, this.aim - step);
-    const target = this.editingGrips && !this.editingFirstPerson ? TUNING.aim.hipFov : TUNING.aim.fov[this.sim.player.weapon];
+    this.updateAimFov();
+    this.vm.setAim(this.aim);
+  }
+
+  private updateAimFov(): void {
+    const firstPerson = this.vm.root.visible && !this.showcase && (!this.editingGrips || this.editingFirstPerson);
+    const target = firstPerson ? TUNING.aim.fov[this.sim.player.weapon] : TUNING.aim.hipFov;
     const fov = TUNING.aim.hipFov + (target - TUNING.aim.hipFov) * this.aim;
     if (Math.abs(fov - this.aimFov) > 0.01) {
       this.aimFov = fov;
       this.applyFov();
     }
-    this.vm.setAim(this.aim);
   }
 
   /** Screen-space zoom relative to hip fire (1 at hip, smaller when zoomed in). */
@@ -1286,7 +1293,8 @@ export class YeetWorld implements World {
       this.sandboxReloadPending = false;
       const player = this.sim.player, weapon = firearmId(player.weapon);
       if (player.reloading === 0 && player.grenadeCook === undefined && player.dead === 0 && player.healing === 0) {
-        player.mag[weapon] = Math.min(player.mag[weapon], TUNING.weapons[weapon].mag - 1);
+        if (weapon === "axe") player.axeGrenades = Math.min(player.axeGrenades, TUNING.axe.grenadeMag - 1);
+        else player.mag[weapon] = Math.min(player.mag[weapon], TUNING.weapons[weapon].mag - 1);
         f.reload = true;
       }
     }
@@ -1784,6 +1792,9 @@ export class YeetWorld implements World {
       case "lunge":
         this.sound.play("swish");
         break;
+      case "axeCanisterCue":
+        this.sound.play(e.sound);
+        break;
       case "grenadeSlash":
         // Kaboomerax, F + Fire: the leap and flip are watched from outside (playtest 2026-11-24)
         this.vm.firedAlternate();
@@ -1891,7 +1902,7 @@ export class YeetWorld implements World {
     const eye = this.sim.eye();
     const s = this.shake.update(dt, effectiveShake(shell.settings));
     // The scope shows the sim's true yaw and pitch while braced. The post-shot flip still turns the view.
-    const steadyScope = !this.editingGrips && pl.weapon === "reaper" && this.aim > SCOPE_AT;
+    const steadyScope = !this.editingGrips && !this.showcase && this.vm.root.visible && pl.weapon === "reaper" && this.aim > SCOPE_AT;
     let roll = steadyScope ? 0 : s.angle;
     if (!steadyScope && pl.stun > 0 && !shell.settings.access.reduce_motion) roll += Math.sin(this.time * 22) * 0.07 * (pl.stun / TUNING.bonk.stun);
     this.camera.position.set(eye.x, eye.y, eye.z);
@@ -1934,6 +1945,7 @@ export class YeetWorld implements World {
     const out = steadyScope && !this.sim.helpless && !this.showcase ? 0 : Math.max(this.third, kick, flightCam ? this.flight : 0);
     this.vm.root.visible = out < 0.5;
     this.body.root.visible = out > 0.05;
+    this.updateAimFov();
     if (out === 0) {
       this.cameraClearance = null;
       return;
@@ -2441,6 +2453,11 @@ export class YeetWorld implements World {
         if (this.others[e.p]) this.slashTrail(false, this.others[e.p].root);
         this.sound.play(e.hits > 0 ? "shing" : "swish");
         break;
+      case "axeCanisterCue": {
+        const actor = this.others[e.p];
+        if (actor) this.sound.play(e.sound, falloffDb(actor.root.position.distanceTo(this.camera.position)));
+        break;
+      }
       case "grenadeSlash":
         this.others[e.p]?.fireAlternate("axe");
         this.sound.play("swish");

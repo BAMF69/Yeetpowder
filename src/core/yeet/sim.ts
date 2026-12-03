@@ -90,6 +90,13 @@ export interface Tracer {
   hit: boolean;
 }
 
+// Match the turns and the seating beat of the canister animation.
+const AXE_CANISTER_CUES = [
+  [0.10, "axe_canister_loosen"],
+  [0.71, "axe_canister_seat"],
+  [0.92, "axe_canister_lock"],
+] as const;
+
 export type YeetEvent =
   | { type: "fire"; weapon: WeaponId; tracers: Tracer[]; aimed: boolean }
   | { type: "yeet"; speed: number }
@@ -141,6 +148,7 @@ export type YeetEvent =
   | { type: "blast"; kind: "rocket" | "grenade"; at: Vec3; radius: number }
   | { type: "bounce"; at: Vec3 }
   | { type: "grenadeSlash" }
+  | { type: "axeCanisterCue"; sound: typeof AXE_CANISTER_CUES[number][1] }
   | { type: "grenadePrimed" }
   | { type: "yardImpact"; at: Vec3 }
   | { type: "explosiveBack"; index: number }
@@ -1183,7 +1191,7 @@ export class YeetSim {
         pl.mag[gun] = w.mag;
         ev.push({ type: "reloaded", weapon: gun });
       }
-    } else if (pl.grenadeCook === undefined && input.reload && pl.mag[gun] < w.mag && !pl.crashing) {
+    } else if (gun !== "axe" && pl.grenadeCook === undefined && input.reload && pl.mag[gun] < w.mag && !pl.crashing) {
       this.startReload(ev);
     }
     const loaded = pl.reloading === 0 && pl.mag[gun] > 0;
@@ -1424,16 +1432,25 @@ export class YeetSim {
     const pl = this.player;
     pl.slashCd = Math.max(0, pl.slashCd - dt);
     pl.grenadeCd = Math.max(0, (pl.grenadeCd ?? 0) - dt);
-    // the axe's grenade launcher reloads on its own once empty, whichever weapon is in hand
+    // The axe's grenade reload keeps counting down after a weapon switch. Its rocket auto-loads separately.
     if (pl.axeGrenadeReload > 0) {
+      const previous = 1 - pl.axeGrenadeReload / t.axe.grenadeReload;
       pl.axeGrenadeReload = Math.max(0, pl.axeGrenadeReload - dt);
+      if (pl.weapon === "axe") {
+        const progress = 1 - pl.axeGrenadeReload / t.axe.grenadeReload;
+        for (const [at, sound] of AXE_CANISTER_CUES) {
+          if (previous < at && at <= progress) ev.push({ type: "axeCanisterCue", sound });
+        }
+      }
       if (pl.axeGrenadeReload === 0) pl.axeGrenades = t.axe.grenadeMag;
+    } else if (pl.weapon === "axe" && input.reload && pl.axeGrenades < t.axe.grenadeMag && !pl.crashing) {
+      pl.axeGrenadeReload = t.axe.grenadeReload;
     }
     pl.slashRecover = Math.max(0, pl.slashRecover - dt);
     this.ultraFlurry(dt, ev);
     this.holdMoves(input, dt, ev);
     if (pl.stance || pl.hook >= 0) return; // a hold move owns F until it is released
-    if (pl.weapon === "axe" && input.slashHeld && input.firePressed && pl.grenadeCd <= 0 && pl.axeGrenades > 0) {
+    if (pl.weapon === "axe" && input.slashHeld && input.firePressed && pl.grenadeCd <= 0 && pl.axeGrenades > 0 && pl.axeGrenadeReload === 0) {
       this.grenadeSlash(ev);
       return;
     }

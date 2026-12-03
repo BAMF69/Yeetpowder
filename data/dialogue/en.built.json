@@ -5703,6 +5703,24 @@
    "min_s": 1.0,
    "directional": true
   },
+  "axe_canister_lock": {
+   "text": "[canister locks]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "axe_canister_loosen": {
+   "text": "[canister unscrews]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "axe_canister_seat": {
+   "text": "[canister seats]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
   "boing": {
    "text": "[boing]",
    "priority": 30,

@@ -91,6 +91,14 @@ SOUNDS = {
                             "punch": 0.73, "lowpass": 4900, "highpass": 850, "volume": 0.37}, [1.0]),
     "shotgun_break_close": ({"wave": "noise", "freq": 660, "slide": -1.5, "sustain": 0.022, "decay": 0.115,
                              "punch": 0.82, "lowpass": 3900, "highpass": 190, "volume": 0.42}, [1.0]),
+    # Kaboomerax canister: threads scrape, the fresh canister seats, then the collar locks.
+    "axe_canister_loosen": ({"wave": "noise", "freq": 940, "slide": -0.7, "repeat": 0.071, "attack": 0.008,
+                             "sustain": 0.155, "decay": 0.086, "punch": 0.4, "lowpass": 4100,
+                             "highpass": 500, "volume": 0.39}, [1.0]),
+    "axe_canister_seat": ({"wave": "noise", "freq": 430, "slide": -1.5, "sustain": 0.027, "decay": 0.098,
+                           "punch": 0.75, "lowpass": 2700, "highpass": 220, "volume": 0.48}, [1.0]),
+    "axe_canister_lock": ({"wave": "noise", "freq": 1630, "slide": -0.9, "repeat": 0.03, "sustain": 0.041,
+                           "decay": 0.07, "punch": 0.7, "lowpass": 5600, "highpass": 1000, "volume": 0.43}, [1.0]),
     # a ball splats on a wall
     "splat": ({"wave": "noise", "freq": 240, "slide": -1.6, "sustain": 0.01, "decay": 0.12, "punch": 0.5,
                "lowpass": 2200, "volume": 0.4}, [1.0, 0.9]),

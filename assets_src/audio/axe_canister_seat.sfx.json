@@ -1,0 +1,15 @@
+{
+ "tool": "sfx_synth",
+ "name": "axe_canister_seat",
+ "params": {
+  "wave": "noise",
+  "freq": 430.0,
+  "slide": -1.5,
+  "sustain": 0.027,
+  "decay": 0.098,
+  "punch": 0.75,
+  "lowpass": 2700,
+  "highpass": 220,
+  "volume": 0.48
+ }
+}

@@ -26,6 +26,14 @@ const shellRed = new THREE.MeshStandardMaterial({ color: 0xb23b45, roughness: 0.
 const shellBrass = new THREE.MeshStandardMaterial({ color: 0xc69a54, roughness: 0.38, metalness: 0.28 });
 const fireVentGeometry = new THREE.ConeGeometry(0.074, 1, 7).translate(0, 0.5, 0);
 const FLAME_DIRECTIONS = [new THREE.Vector3(0.38, -0.76, 0.52).normalize(), new THREE.Vector3(0.18, -0.76, -0.62).normalize()];
+const upperFlameGeometry = fireVentGeometry.clone();
+const jetPositions = upperFlameGeometry.getAttribute("position");
+const jetColors = new Float32Array(jetPositions.count * 4);
+for (let i = 0; i < jetPositions.count; i++) {
+  const tip = jetPositions.getY(i);
+  jetColors.set([1, 1 - 0.35 * tip, 1, 1 - tip * 0.99], i * 4);
+}
+upperFlameGeometry.setAttribute("color", new THREE.BufferAttribute(jetColors, 4));
 
 export class SandboxWeaponAnimation implements WeaponAnimation {
   static canBind(model: THREE.Object3D, id: SandboxWeapon): boolean {
@@ -38,6 +46,7 @@ export class SandboxWeaponAnimation implements WeaponAnimation {
   private readonly shells: THREE.Group[] = [];
   private readonly vents: THREE.Mesh<THREE.ConeGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly smoke: THREE.Sprite[] = [];
+  private upperJet: THREE.Group | null = null;
   private state: WeaponAnimationState = {};
   private shotAge = Infinity;
   private alternateAge = Infinity;
@@ -81,6 +90,20 @@ export class SandboxWeaponAnimation implements WeaponAnimation {
     if (this.id !== "axe") return;
     this.alternateAge = 0;
     if (this.smoke.length) return;
+    const jet = new THREE.Group();
+    jet.name = "axe_upper_flame_jet";
+    jet.visible = false;
+    const sheath = new THREE.Mesh(upperFlameGeometry, new THREE.MeshBasicMaterial({
+      color: 0xff309f, transparent: true, opacity: 0.88, depthWrite: false, toneMapped: false, vertexColors: true,
+    }));
+    const core = new THREE.Mesh(upperFlameGeometry, new THREE.MeshBasicMaterial({
+      color: 0xffc1ec, transparent: true, depthWrite: false, toneMapped: false, vertexColors: true,
+    }));
+    core.scale.set(0.50, 0.78, 0.50);
+    core.position.y = 0.045;
+    jet.add(sheath, core);
+    this.part("axe_grenade_muzzle").add(jet);
+    this.upperJet = jet;
     for (let i = 0; i < 12; i++) {
       const puff = new THREE.Sprite(new THREE.SpriteMaterial({
         map: smokeTexture(), color: 0xff7fc6, transparent: true, depthWrite: false, toneMapped: false,
@@ -132,6 +155,10 @@ export class SandboxWeaponAnimation implements WeaponAnimation {
     for (const fx of [...this.vents, ...this.smoke]) {
       fx.material.dispose();
       fx.removeFromParent();
+    }
+    if (this.upperJet) {
+      for (const jet of this.upperJet.children) (jet as THREE.Mesh<THREE.ConeGeometry, THREE.MeshBasicMaterial>).material.dispose();
+      this.upperJet.removeFromParent();
     }
   }
 
@@ -197,6 +224,12 @@ export class SandboxWeaponAnimation implements WeaponAnimation {
       flame.visible = power > 0;
       flame.scale.set(0.72, power * (0.62 + (i % 3) * 0.09), 0.72);
       flame.material.opacity = power;
+    }
+    if (this.upperJet) {
+      const power = pulse(this.alternateAge, -0.015, 0.026, 0.055, 0.23);
+      const width = 0.72 + power * 0.40;
+      this.upperJet.visible = power > 0;
+      this.upperJet.scale.set(width, power * 1.05, width);
     }
     for (const [i, puff] of this.smoke.entries()) {
       const phase = (this.alternateAge - i * 0.012) / 0.36;

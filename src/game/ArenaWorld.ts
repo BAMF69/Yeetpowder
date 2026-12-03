@@ -437,12 +437,14 @@ export class ArenaWorld implements World {
     return {
       weapon: TUNING.weaponOrder.indexOf(p.weapon), heat: p.heat / TUNING.copter.heatMax, overheated: p.overheated,
       showHeat: p.weapon === "copter" || p.heat > 0, speed, stunned: p.stun > 0, locked: true, autoplay: false,
-      rush: Math.max(0, (speed - 10) / 14), reduceMotion: shell.settings.access.reduce_motion, scoped: view.gun.scoped,
+      rush: Math.max(0, (speed - 10) / 14), reduceMotion: shell.settings.access.reduce_motion,
+      scoped: view.gun.scoped && !(p.sharkT > 0 || p.swallowed),
       owned: TUNING.weaponOrder.map((w) => p.owned.includes(w)), hp: this.sim.level.infiniteHp ? null : p.hp / TUNING.player.hp,
       banner: p.swimT > 0 && p.dead === 0 ? `SHARK INCOMING! ${Math.max(0, TUNING.shark.approach - p.swimT).toFixed(1)} s` : "",
       kos: null, level: this.sim.level.name, stamina: p.stamina / TUNING.sprint.stamina, winded: p.winded,
       tumbling: p.tumbling > 0 && p.dead === 0, ammo: p.mag[firearmId(p.weapon)], magSize: TUNING.weapons[firearmId(p.weapon)].mag,
-      reload: p.reloading > 0 ? p.reloading / TUNING.weapons[firearmId(p.weapon)].reload : 0,
+      reload: p.weapon === "axe" && p.axeGrenadeReload > 0 ? p.axeGrenadeReload / TUNING.axe.grenadeReload
+        : p.reloading > 0 ? p.reloading / TUNING.weapons[firearmId(p.weapon)].reload : 0,
       extra: (ringout ? `DAMAGE ${Math.round(p.damage)}% ` : "") + shieldStatus(p) + (p.weapon === "axe" ? `GRENADES ${p.axeGrenades}/${TUNING.axe.grenadeMag}` : ""),
       heal: { uses: p.healthUses, max: TUNING.supplies.healthUses, applying: p.healing, cooldown: p.healCooldown },
       mags: TUNING.weaponOrder.map((w) => p.mag[firearmId(w)]),
@@ -472,9 +474,10 @@ export class ArenaWorld implements World {
       const slot = this.slots[v], p = this.sim.players[slot], view = this.views[v];
       const x = Math.round(r.x * size.x), y = Math.round((1 - r.y - r.h) * size.y), w = Math.round(r.w * size.x), h = Math.round(r.h * size.y);
       renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
-      const zoom = TUNING.aim.hipFov + (TUNING.aim.fov[p.weapon] - TUNING.aim.hipFov) * view.aim;
+      const firstPerson = !(p.sharkT > 0 || p.swallowed);
+      const zoom = firstPerson ? TUNING.aim.hipFov + (TUNING.aim.fov[p.weapon] - TUNING.aim.hipFov) * view.aim : TUNING.aim.hipFov;
       view.camera.aspect = w / h; view.camera.fov = splitFov(zoom, view.camera.aspect); view.camera.updateProjectionMatrix();
-      if (p.weapon === "reaper" && view.gun.scoped) alignReaperScope(view.camera, view.hud.weaponSights("reaper"));
+      if (firstPerson && p.weapon === "reaper" && view.gun.scoped) alignReaperScope(view.camera, view.hud.weaponSights("reaper"));
       this.actors.forEach((op, s) => op.root.visible = this.active[s] && (s !== slot || p.sharkT > 0) && !this.sim.players[s].swallowed);
       this.views.forEach((other, u) => {
         other.gun.root.visible = u === v && p.dead === 0 && !p.sharkT && this.active[slot];
@@ -540,6 +543,7 @@ export class ArenaWorld implements World {
       for (const t of e.tracers) this.fx.tracer(muzzle ?? new THREE.Vector3(t.from.x, t.from.y, t.from.z), new THREE.Vector3(t.to.x, t.to.y, t.to.z), t.hit);
       this.sound.play(SHOT_SOUND[e.weapon]);
     }
+    if (e.type === "axeCanisterCue") this.sound.play(e.sound);
     if (e.type === "grenadeSlash" && e.p !== undefined) {
       this.actors[e.p]?.fireAlternate("axe");
       mine?.gun.firedAlternate();
