@@ -16,7 +16,7 @@ const controls = {
 export function tutorialPrompt(shell: Shell, tutorial: QuickTutorial, opts: {
   step: TutorialStep; touch: boolean; weapon: WeaponId; latched: boolean;
   hooked: boolean; shakeStatus?: "off" | "unavailable" | "pending"; demo: boolean;
-}): string {
+}): { text: string; voice: string[] } {
   const { i18n, input, settings } = shell;
   const pad = input.lastDevice.startsWith("pad");
   const set = pad ? glyphSet(settings.input.glyphs === "keyboard" ? "auto" : settings.input.glyphs, input.lastDevice) : "keyboard";
@@ -52,13 +52,15 @@ export function tutorialPrompt(shell: Shell, tutorial: QuickTutorial, opts: {
     weapon, equip,
     look: label("look"), move: label("move"), slash: label("slash"), heal: label("heal"),
   });
-  if (step === "intro") return `${text}\n${i18n.t("tutorial.board_intro")}`;
-  if (step === "health-pickup") return `${text}\n${i18n.t("tutorial.health_pickup_hint")}`;
+  const voice = [step === "pistol_bound" ? "pistol" : step === "equip" ? `equip-${wanted === "pistol" ? "pea-pistol" : wanted === "axe" ? "kaboomerax" : wanted}` : step];
+  if (step === "intro") return { text: `${text}\n${i18n.t("tutorial.board_intro")}`, voice };
+  if (step === "health-pickup") return { text: `${text}\n${i18n.t("tutorial.health_pickup_hint")}`, voice };
   if (opts.step === tutorial.step && tutorial.readingBoard && step !== "demo_running") {
     const projectile = "projectile" in TUNING.weapons[opts.weapon];
-    return `${text}\n${i18n.t(projectile ? "tutorial.board_axe" : opts.shakeStatus === "pending" ? "tutorial.shake_pending" : "tutorial.board_shoot", {
+    const footer = projectile ? "board_axe" : opts.shakeStatus === "pending" ? "shake_pending" : "board_shoot";
+    return { text: `${text}\n${i18n.t(`tutorial.${footer}`, {
       equip: touch ? i18n.t("tutorial.picker") : pad ? i18n.t("tutorial.bumpers") : i18n.t("tutorial.wheel", { shortcut: "2" }),
-    })}`;
+    })}`, voice: [...voice, footer] };
   }
-  return text;
+  return { text, voice };
 }
