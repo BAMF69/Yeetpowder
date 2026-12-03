@@ -102,6 +102,10 @@
 
 - none (license: Own work; check OpenAI's terms for commercial use before release; source: Made by BAMF69 with ChatGPT image generation (2026-11-19); made with AI assistance (pre-generated); modified)
 
+## Low-poly weapon, projectile and shield rigs
+
+- — (license: User-supplied for the Yeetpowder release; source: BAMF69 supplied the low-poly weapon pack and multiplayer equipment exports for the 2026-12-03 playtest. Model names, triangle counts and runtime hashes in docs/licenses/weapon-rig-sources.json.; made with AI assistance (pre-generated); modified)
+
 ## Menu fonts: Saira Stencil One, Teko (Medium, Bold), Black Ops One, Russo One (5 TTF)
 
 - Fonts under the SIL Open Font License 1.1 (see src/shell/fonts/OFL-*.txt) (license: SIL Open Font License 1.1; source: Google Fonts (fonts.gstatic.com), licence texts from github.com/google/fonts ofl/<name>/OFL.txt, fetched 2026-11-28)

@@ -17,7 +17,7 @@ import type { Box } from "../../core/yeet/arena";
 import type { ExplosiveState } from "../../core/yeet/hazards";
 import type { Decor, Level } from "../../core/yeet/levels";
 import type { Projectile } from "../../core/yeet/sim";
-import { grenadePreviewArt, reloadRocketRoundArt, rocketPreviewArt, sandboxAxeRoundArt } from "./meshyArt";
+import { grenadePreviewArt, reloadRocketRoundArt, rocketPreviewArt, axeRoundArt } from "./meshyArt";
 import { batchStaticMeshes } from "./staticBatch";
 
 const CAR_COLOURS = ["#8a3b2b", "#3b5a7a", "#7a7a3b", "#5d6b5e", "#a06a2c", "#6b4a6b", "#8c8c86"];
@@ -278,13 +278,13 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
       stock.add(new THREE.Mesh(art ? artFlameGeo : flameGeo, pink));
       const round = reloadRocketRoundArt();
       const launcher = round ? new THREE.Group().add(round, new THREE.Mesh(artFlameGeo, pink)) : null;
-      const axeRound = sandboxAxeRoundArt("rocket");
+      const axeRound = axeRoundArt("rocket");
       const axeRocket = axeRound ? new THREE.Group().add(axeRound, new THREE.Mesh(artFlameGeo, pink)) : null;
       rocket.add(stock);
       if (launcher) rocket.add(launcher);
       if (axeRocket) rocket.add(axeRocket);
       const handGrenade = grenadePreviewArt() ?? new THREE.Mesh(grenadeGeo, mat("#ff3fa4", 0.6, 0.1));
-      const axeGrenade = sandboxAxeRoundArt("grenade");
+      const axeGrenade = axeRoundArt("grenade");
       const grenade = new THREE.Group().add(handGrenade);
       if (axeGrenade) grenade.add(axeGrenade);
       handGrenade.castShadow = true;
