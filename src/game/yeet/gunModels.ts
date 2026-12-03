@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
 import type { WeaponId } from "../../core/yeet/tuning";
+import type { RocketAnimation } from "./rocketAnimation";
 
 export type MatKey =
   | "gunmetal" | "polymer" | "wood" | "blade" | "wrap" | "bone" | "leather" | "brass" | "pea" | "accent" | "hazard" | "lens";
@@ -39,6 +40,7 @@ export interface WeaponModel {
   /** Metres per model unit when held (the models are drawn larger than life; the Gatling is the big one). */
   scale: number;
   spinner?: THREE.Object3D;
+  rocketAnimation?: RocketAnimation;
   /** Shield only: canonical height of the viewport's centre. */
   viewportY?: number;
 }

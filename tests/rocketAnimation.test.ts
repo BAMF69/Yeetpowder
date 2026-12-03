@@ -1,0 +1,67 @@
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { RocketAnimation } from "../src/game/yeet/rocketAnimation";
+
+function rig() {
+  const model = new THREE.Group();
+  const joint = (name: string, parent: THREE.Object3D = model) => {
+    const node = new THREE.Group();
+    node.name = `rocket_${name}`;
+    parent.add(node);
+    return node;
+  };
+  const right = joint("port_right");
+  const left = joint("port_left");
+  const ammo = joint("round");
+  const bay = joint("bay");
+  const panelGrip = joint("port_grip", right);
+  const ammoGrip = joint("round_grip", ammo);
+  panelGrip.position.y = -0.2;
+  ammoGrip.position.y = -0.06;
+  const rear = joint("rear");
+  return { model, right, left, ammo, bay, panelGrip, ammoGrip, rear, animation: new RocketAnimation(model) };
+}
+
+describe("Rocket Animation", () => {
+  it("opens just the right side, guides the support hand through the loading motion, and resets", () => {
+    const { animation, model, right, left, ammo, bay, panelGrip, ammoGrip } = rig();
+    expect(RocketAnimation.canBind(model)).toBe(true);
+    animation.update(0, 0.23);
+    expect(right.rotation.x).toBeGreaterThan(1);
+    expect(left.rotation.x).toBeCloseTo(0);
+    expect(ammo.visible).toBe(false);
+    const target = new THREE.Vector3(1, 0, 0);
+    animation.guideSupportHand(0.23, target);
+    expect(target.distanceTo(panelGrip.getWorldPosition(new THREE.Vector3()))).toBeLessThan(0.001);
+
+    animation.update(0, 0.52);
+    expect(bay.visible).toBe(true);
+    expect(ammo.visible).toBe(true);
+    expect(ammo.position.z).toBeLessThan(0);
+    animation.guideSupportHand(0.52, target);
+    expect(target.distanceTo(ammoGrip.getWorldPosition(new THREE.Vector3()))).toBeLessThan(0.001);
+
+    animation.reset();
+    expect(right.rotation.x).toBe(0);
+    expect(ammo.visible).toBe(false);
+    expect(bay.visible).toBe(false);
+  });
+
+  it("flares both sides and keeps the drifting exhaust after the initial blast", () => {
+    const { animation, right, left, rear } = rig();
+    animation.fire();
+    animation.update(0.12, 0);
+    animation.update(0.42, 0);
+    expect(right.rotation.x).toBeGreaterThan(1);
+    expect(left.rotation.x).toBeLessThan(-1);
+    expect(rear.children[0]?.visible).toBe(true);
+
+    animation.update(0, 0);
+    expect(rear.children[0]?.visible).toBe(false);
+    expect(rear.children.slice(12).some(node => node.visible)).toBe(true);
+    animation.reset();
+    expect(rear.children.some(node => node.visible)).toBe(false);
+    animation.dispose();
+    expect(rear.children).toHaveLength(0);
+  });
+});

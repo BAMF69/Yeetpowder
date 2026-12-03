@@ -29,6 +29,7 @@
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
 import { Log } from "../core/log";
+import { getUpSeconds } from "../core/yeet/operatorMoves";
 import { effectiveShake } from "../core/settings";
 import { Shake } from "../core/shake";
 import { rayArena, type Arena } from "../core/yeet/arena";
@@ -78,7 +79,7 @@ import { firearmId } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { hitBearing } from "./yeet/hudLayout";
 import { SceneryViews } from "./yeet/scenery";
-import { captureReplayFrame } from "../net/highlight";
+import { captureReplayFrame, type ReplayFrame } from "../net/highlight";
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
@@ -230,6 +231,15 @@ export class YeetWorld implements World {
   private readonly botLines = this.brain && shell.params.has("debug") ? YeetWorld.makeBotLines() : null;
   /** Duel: every player's figure (yours is hidden), and their tumble angles. */
   private readonly others: Operative[] = [];
+  private killFrames: ReplayFrame[] = [];
+  private nextKillFrame = 0;
+  private killView: { slot: number; name?: string } | null = null;
+  private resultReplay: (() => void) | null = null;
+  private readonly copterMarks = new THREE.Group();
+  private readonly copterRing = new THREE.RingGeometry(.54, .64, 28);
+  private readonly copterGlow = new THREE.SphereGeometry(.67, 12, 8);
+  private readonly copterRingMaterial = new THREE.MeshBasicMaterial({ color: "#ff67bf", transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide });
+  private readonly copterGlowMaterial = new THREE.MeshBasicMaterial({ color: "#ff3599", transparent: true, opacity: .19, depthWrite: false, blending: THREE.AdditiveBlending });
   private readonly otherRoll: number[] = [];
   /** Other players' (and the bot's) flips and slashes, from their events, acted out by their figures. */
   private readonly otherAnim: OtherAnim[] = [];
@@ -391,6 +401,10 @@ export class YeetWorld implements World {
     if (this.link) this.link.onVoice = (id) => this.announce(id);
     if (this.link) this.link.onMatchReset = () => {
       this.cinema.stop();
+      this.killFrames = [];
+      this.nextKillFrame = 0;
+      this.killView = null;
+      this.resultReplay = null;
       this.padSprint = false;
       this.voiceQueue = this.voiceQueue.filter((cue) => cue !== "match_point");
       this.matchPointAt = 0;
@@ -400,7 +414,7 @@ export class YeetWorld implements World {
       this.touch?.letGo();
       shell.input.clearPresses();
     };
-    if (this.link) this.link.onReplay = () => {
+    if (this.link) this.link.onReplay = () => { this.resultReplay = () => {
       const link = this.link;
       if (!link?.match) return;
       this.voiceQueue = this.voiceQueue.filter((cue) => cue !== "match_point");
@@ -411,8 +425,8 @@ export class YeetWorld implements World {
       if (link.replay) this.cinema.play(link.replay, done, winners, link.slot);
       else this.cinema.showResult(captureReplayFrame(this.sim.time, this.sim.players, link.active),
         link.name(winners[0] ?? 0), winners, done, link.slot, link.profiles.map((p) => p.operator));
-    };
-    this.scene.add(this.camera);
+    }; };
+    this.scene.add(this.camera, this.copterMarks);
     this.camera.add(this.vm.root);
 
     // cool fluorescent fill from above, warm bounce from the floor, and one overhead key for shadows
@@ -469,6 +483,7 @@ export class YeetWorld implements World {
       i18n: shell.i18n, noart: shell.params.has("noart"),
       manualRespawn: this.sim.level.manualRespawn,
       onProfile: (p) => this.profileChanged(p),
+      onOperatorStep: () => this.sound.play("popin"),
       onLeave: () => this.training ? shell.leaveTutorial("solo") : shell.quitToTitle(),
     });
     this.scoreOverlay = this.link ? null : new ScoreOverlay(() => this.sim.players.map((_, i) => `${i === 0 ? localProfile().name : this.playerName(i)} · ${this.sim.kos[i] + (i === 0 ? this.kos : 0)} KOs`));
@@ -641,7 +656,8 @@ export class YeetWorld implements World {
 
   update(realDt: number, menuOpen = false): void {
     this.announceQueue(); // the announcer talks over the replay too ("Yeet of the match!")
-    if (this.cinema.playing) {
+    if (this.cinema.playing && !this.cinema.killcam) {
+      this.copterMarks.visible = false;
       this.grenadeGuide.root.visible = false;
       this.vm.root.visible = this.body.root.visible = false;
       for (const op of this.others) op.root.visible = false;
@@ -663,8 +679,8 @@ export class YeetWorld implements World {
     this.scoreOverlay?.update();
     this.touch?.holdMove(pl.stance || pl.hook >= 0);
     this.touch?.setZoneFires(pl.weapon === "copter"); // Gatling: hold anywhere on the right to fire, drag to aim
-    if (!menuOpen) this.mergeTouch(f);
-    menuOpen ||= shell.topId === "pause";
+    if (!menuOpen && !this.cinema.killcam) this.mergeTouch(f);
+    menuOpen ||= shell.topId === "pause" || this.cinema.killcam;
     const padLook = shell.input.lookStick();
     const usingPad = !menuOpen && shell.input.lastDevice.startsWith("pad_");
     if (!menuOpen && !this.autoplay && !this.editingGrips) this.mergePad(f, pl.dead === 0 && this.link?.match?.phase !== "finished");
@@ -712,7 +728,7 @@ export class YeetWorld implements World {
     }
     if (!menuOpen && f.cameraToggle) this.toggleKick();
     if (!menuOpen && f.hintToggle) this.hud.toggleHint();
-    const spawnPress = this.respawnFrame(!menuOpen);
+    const spawnPress = !this.cinema.killcam && !this.killView && this.respawnFrame(!menuOpen);
     let first = menuOpen ? NO_INPUT : this.frameInput(f, aiming);
     if (spawnPress) first = { ...first, spawn: true };
     if (this.carry) {
@@ -739,6 +755,9 @@ export class YeetWorld implements World {
         shell.settings.input.pad_aim_assist, combo, combo && comboFire);
     } else if (!menuOpen && this.touch && this.tf) {
       [dYaw, dPitch] = this.touchLook(dYaw, dPitch, f.fireHeld, dt);
+    }
+    if (!menuOpen && !usingPad && !this.touch && pl.weapon === "copter" && !pl.onGround && (aiming || f.fireHeld)) {
+      [dYaw, dPitch] = this.assistedLook(dYaw, dPitch, true, dt, true);
     }
     if (this.link) {
       // online, looking travels with the input so the server turns you exactly as your screen did
@@ -846,10 +865,18 @@ export class YeetWorld implements World {
       this.link.flush();
       for (const e of this.link.takeServerEvents()) this.onServerEvent(e);
     }
+    this.recordKillView();
+    if (this.killView && !this.cinema.playing) this.startKillcam();
+    if (this.resultReplay && !this.cinema.playing) {
+      const show = this.resultReplay;
+      this.resultReplay = null;
+      show();
+    }
     this.placeCamera(dt);
     this.grenadeGuide.update(this.sim, pl, aiming, dt);
     this.drawDummies(dt);
     this.drawOthers(dt);
+    this.updateCopterMarks(pl);
     const myOperator = this.link?.profiles[this.link.slot]?.operator ?? localProfile().operator;
     this.body.setOperator(myOperator);
     if (!this.editingFirstPerson) this.vm.setOperator(myOperator); // the grip editor fits the code hands
@@ -875,10 +902,13 @@ export class YeetWorld implements World {
       pl.mag.copter > 0 && pl.reloading === 0;
     if (copterFiring) this.sound.play("wup"); // its cooldown in the events file sets the chop rate
     this.sound.update(shell.settings.audio);
-    this.sound.warnLowHealth(realDt, !this.sim.level.infiniteHp && pl.dead === 0 ? pl.hp / TUNING.player.hp : 1);
+    const matchFinished = this.link?.match?.phase === "finished";
+    this.sound.warnLowHealth(realDt, !matchFinished && !this.sim.level.infiniteHp && pl.dead === 0 ? pl.hp / TUNING.player.hp : 1);
+    this.sound.grenadeFuse(realDt, !matchFinished && pl.grenadeCook !== undefined ? pl.grenadeCook / TUNING.projectile.grenade.fuse : undefined);
+    if (pl.grenadeCook === undefined) this.hud.clearNotice(shell.i18n.t("hud.grenadePrimed"));
     this.vm.setReload(pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0);
     this.vm.setTreatment(pl.healing > 0);
-    const hpShown = !this.sim.level.infiniteHp && !!(this.training || this.sim.level.dummiesFight || this.link || this.botSkill);
+    const hpShown = !this.sim.level.infiniteHp;
     this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, pl.hp >= TUNING.player.hp, hpShown);
     if (this.vm.weapon !== pl.weapon) this.vm.show(pl.weapon);
     if (this.gripEditor && this.editingFirstPerson) this.updateFirstPersonGrip(pl.weapon, dt);
@@ -928,6 +958,47 @@ export class YeetWorld implements World {
       magSize: TUNING.weapons[firearmId(pl.weapon)].mag,
       reload: pl.reloading > 0 ? pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
     });
+    if (this.cinema.playing) {
+      this.grenadeGuide.root.visible = this.copterMarks.visible = false;
+      this.vm.root.visible = this.body.root.visible = false;
+      for (const op of this.others) op.root.visible = false;
+      for (const view of this.views) view.fig.root.visible = false;
+      this.hud.setVisible(false);
+      this.cinema.update(realDt);
+    }
+  }
+
+  private recordKillView(): void {
+    const now = this.sim.time;
+    if (this.autoplay || this.training || (!this.killView && now < this.nextKillFrame)) return;
+    this.nextKillFrame = now + .05;
+    const frame = captureReplayFrame(now, this.sim.players, this.link?.active ?? this.sim.players.map(() => true));
+    for (const dummy of this.sim.dummies) {
+      frame.actors.push({ ...dummy.pos, yaw: dummy.face, pitch: 0, speed: len(dummy.vel), weapon: "pistol",
+        dead: dummy.down > 0, ground: dummy.onGround });
+    }
+    if (this.killFrames.at(-1)?.time === now) this.killFrames.pop();
+    this.killFrames.push(frame);
+    this.killFrames = this.killFrames.filter((sample) => now - sample.time <= 5).slice(-102);
+  }
+
+  private startKillcam(): void {
+    const view = this.killView;
+    this.killView = null;
+    if (!view || !this.killFrames.at(-1)?.actors[view.slot]) return;
+    const slot = this.link?.slot ?? 0;
+    const frames = this.killFrames.filter((frame) => frame.actors[view.slot]);
+    this.cinema.playKillcam({ slot, shooter: view.slot, shooterName: view.name, speed: 0,
+      peak: frames.at(-1)!.time, frames, operators: this.link?.profiles.map(p => p.operator) }, () => {
+      this.selfKnockout = false;
+      shell.input.clearPresses();
+      this.applyFov();
+      this.hud.setVisible(true);
+      this.link?.setReplayPlaying(false);
+    });
+    this.link?.setReplayPlaying(true);
+    this.respawn?.update(null);
+    this.onPause();
   }
 
   private mountTutorial(): void {
@@ -1322,6 +1393,29 @@ export class YeetWorld implements World {
   }
 
   /** The enemies as drawn (what you see: duel players, the bot, standing dummies), and a clear-line check per one. */
+  private updateCopterMarks(pl: PlayerState): void {
+    const show = pl.weapon === "copter" && !pl.onGround && pl.dead === 0 && !this.cinema.playing;
+    this.copterMarks.visible = show;
+    if (!show) return;
+    const { targets, visible } = this.enemiesInView();
+    targets.forEach((target, index) => {
+      let mark = this.copterMarks.children[index];
+      if (!mark) {
+        mark = new THREE.Group();
+        const ring = new THREE.Mesh(this.copterRing, this.copterRingMaterial);
+        ring.rotation.x = -Math.PI / 2;
+        const glow = new THREE.Mesh(this.copterGlow, this.copterGlowMaterial);
+        glow.position.y = .95;
+        glow.scale.y = 1.3;
+        mark.add(ring, glow);
+        this.copterMarks.add(mark);
+      }
+      mark.visible = visible(index);
+      mark.position.set(target.x, target.y - PIVOT + .06, target.z);
+    });
+    for (let index = targets.length; index < this.copterMarks.children.length; index++) this.copterMarks.children[index].visible = false;
+  }
+
   private enemiesInView(): { targets: Vec3[]; visible: (i: number) => boolean } {
     const targets: Vec3[] = [];
     this.others.forEach((fig, j) => {
@@ -1407,6 +1501,7 @@ export class YeetWorld implements World {
       this.sound.play("splat");
       const me = this.link?.slot ?? 0;
       if (e.who === "player" && (e as TaggedEvent).p === me) {
+        if (e.by < 0 && !this.training) this.killView = { slot: me, name: "Shark" };
         this.hud.pop("EATEN BY A SHARK!", true);
         this.sound.play("crowd_aww");
       } else if (e.who === "player") {
@@ -1564,6 +1659,7 @@ export class YeetWorld implements World {
         this.shake.addTrauma(0.35);
         break;
       case "playerDown":
+        if (!this.training) this.killView = { slot: this.sim.players.length + e.dummy, name: this.views[e.dummy]?.name };
         this.killer = this.views[e.dummy]?.name ?? "a dummy";
         this.killerOp = undefined;
         this.hud.feedLine("WAS KNOCKED OUT BY", this.killer);
@@ -1574,6 +1670,7 @@ export class YeetWorld implements World {
         if (e.target !== this.sim.localIndex) break;
         this.selfKnockout = true;
         this.killer = shell.i18n.t(`hud.ko_${e.cause}`);
+        if (e.cause !== "bonk" && !this.training) this.killView = { slot: this.sim.localIndex, name: this.killer };
         this.killerOp = undefined;
         break;
       case "playerRespawn":
@@ -1581,7 +1678,10 @@ export class YeetWorld implements World {
         this.vm.setHold("none"); // respawning ends any hold move
         this.vm.show(pl.weapon);
         break;
-      case "grenadePrimed": this.hud.notice(shell.i18n.t("hud.grenadePrimed")); break;
+      case "grenadePrimed":
+        this.vm.primeGrenade();
+        this.hud.notice(shell.i18n.t("hud.grenadePrimed"));
+        break;
       case "heal": this.hud.notice(`+${Math.round(e.amount)} HEALTH`); this.sound.play("heal_done"); break;
       case "healthPack": this.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); this.hud.notice(shell.input.lastDevice === "pad_playstation" ? "TRIANGLE TO HEAL" : shell.input.lastDevice.startsWith("pad_") ? "Y TO HEAL" : this.touch ? "TAP + TO HEAL" : "V TO HEAL"); this.sound.play("popin"); break;
       case "healing": this.hud.notice("HEALING"); break;
@@ -1596,8 +1696,8 @@ export class YeetWorld implements World {
         break;
       case "slash":
         this.vm.slashed(e.weapon, e.combo);
-        this.slashTrail(e.combo % 2 === 0);
-        this.sound.play(e.hits > 0 ? "shing" : "swish");
+        if (e.weapon !== "shield") this.slashTrail(e.combo % 2 === 0);
+        this.sound.play(e.hits > 0 ? (e.weapon === "shield" ? "bonk" : "shing") : "swish");
         if (e.reap && e.hits > 0) this.hud.pop("REAP!", true); // only a slash that hit (playtest 2026-11-29)
         else if (e.weapon === "sakura" && e.combo >= 2 && e.hits > 0) this.hud.pop(`x${e.combo}`);
         if (e.hits > 0) this.shake.addTrauma(e.reap ? 0.35 : 0.15);
@@ -1762,8 +1862,9 @@ export class YeetWorld implements World {
     const kicking = this.third === 0;
 
     // your body: facing where you face, flipping head over heels at the sim's tumble rate
-    this.bodyRoll = kicking ? 0 : pl.getUp > 0 ? settleRoll(this.bodyRoll, dt) : this.bodyRoll + pl.tumbleRoll * dt;
-    this.body.root.position.set(pl.pos.x, pl.pos.y + PIVOT - this.sim.kneelDepth(pl) * 0.6, pl.pos.z); // sinks into the hero landing
+    const faceDown = pl.grenadeRecovery && pl.getUp > getUpSeconds(pl.getUpId);
+    this.bodyRoll = faceDown ? Math.PI / 2 : kicking ? 0 : pl.getUp > 0 ? settleRoll(this.bodyRoll, dt) : this.bodyRoll + pl.tumbleRoll * dt;
+    this.body.root.position.set(pl.pos.x, pl.pos.y + (faceDown ? .24 : PIVOT) - this.sim.kneelDepth(pl) * 0.6, pl.pos.z); // sinks into the hero landing
     facing(pl.yaw, this.body.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.bodyRoll));
     // a flip seen from outside (the grenade slash pops the camera out for it): the body turns head over heels
     const flipping = this.flipT < TUNING.reaper.flipTime && !shell.settings.access.reduce_motion;
@@ -2210,6 +2311,7 @@ export class YeetWorld implements World {
       const verb = killVerb(e.how);
       if (e.target === me) {
         this.killer = this.playerName(e.by);
+        if (e.by >= 0 && e.by !== me) this.killView = { slot: e.by, name: this.killer };
         this.killerOp = this.link?.profiles[e.by]?.operator;
         this.hud.feedLine(`GOT ${verb} BY`, this.killer);
         this.sound.play("ko");

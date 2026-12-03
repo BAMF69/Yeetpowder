@@ -110,6 +110,10 @@
 
 - CC0 operators from the Meshy community, rigged and adapted for Yeetpowder. (license: CC0 1.0 Universal; Meshy Terms 2026-09-19 section 3.3 for Community 3D Customer Output; docs/licenses/CC0-1.0.txt; source: codex/approved-art-assets at 8a1f632; per-file hashes and paths docs/licenses/operator-sources.json; https://www.meshy.ai/terms-of-use; made with AI assistance (pre-generated); modified)
 
+## Rocket Launcher reload rig and low-poly test round
+
+- — (license: Local development preview; source: Launcher archive and loose ammo GLB from BAMF69's low-poly Meshy exports; modified)
+
 ## SFX (51 WAVs, 27 events)
 
 - none (license: Own work (procedural synthesis, no samples); source: Made in code: tools/audio/yeet_sounds.py with the kit's Wavesmith synth (tools/audio/wavesmith/sfx_synth.py))

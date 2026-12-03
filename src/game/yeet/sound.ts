@@ -276,6 +276,63 @@ export class YeetSound {
     return name in EVENTS.events;
   }
 
+  private fuseStarted = false;
+  private fusePulse = 0;
+  private fuseNoise: AudioBuffer | null = null;
+  private fuseTone(frequency: number, volume: number, length: number, type: OscillatorType): void {
+    const ctx = this.ctx;
+    if (ctx?.state !== "running") return;
+    const { master, sfx } = shell.settings.audio;
+    if (master * sfx === 0) return;
+    const tone = ctx.createOscillator(), gain = ctx.createGain();
+    const now = ctx.currentTime;
+    tone.type = type;
+    tone.frequency.value = frequency;
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(.0001, volume * master * sfx), now + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + length);
+    tone.connect(gain).connect(ctx.destination);
+    tone.start(now);
+    tone.stop(now + length);
+    tone.onended = () => { tone.disconnect(); gain.disconnect(); };
+  }
+
+  private crackleFuse(progress: number): void {
+    const ctx = this.ctx;
+    if (ctx?.state !== "running") return;
+    const { master, sfx } = shell.settings.audio;
+    if (master * sfx === 0) return;
+    if (!this.fuseNoise) {
+      this.fuseNoise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .1), ctx.sampleRate);
+      const samples = this.fuseNoise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    const now = ctx.currentTime;
+    const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    source.buffer = this.fuseNoise;
+    filter.type = "bandpass";
+    filter.frequency.value = 2600 + 1000 * progress;
+    gain.gain.setValueAtTime(Math.max(.0001, (.025 + .15 * progress) * master * sfx), now);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + .1);
+    source.connect(filter).connect(gain).connect(ctx.destination);
+    source.start();
+    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+  }
+
+  grenadeFuse(dt: number, progress?: number): void {
+    if (progress === undefined) { this.fuseStarted = false; this.fusePulse = 0; return; }
+    if (!this.fuseStarted) {
+      this.fuseTone(510, .13, .055, "square");
+      this.fuseStarted = true;
+    }
+    this.fusePulse -= dt;
+    if (this.fusePulse <= 0) {
+      const fizz = Math.min(1, progress);
+      this.crackleFuse(fizz);
+      this.fusePulse = .15 - .075 * fizz;
+    }
+  }
+
   warnLowHealth(dt: number, health: number): void {
     if (health <= 0 || health > 0.5) {
       this.healthWarningIn = 0;

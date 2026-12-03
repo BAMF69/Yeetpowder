@@ -56,6 +56,7 @@ export interface RespawnOptions {
   onTutorial?: () => void;
   onRoomCode?: (code: string) => void;
   manualRespawn?: boolean;
+  onOperatorStep?: () => void;
 }
 
 /** The auto-spawn setting (this device): the single-player respawn screen, couch seats and TV phones share it. */
@@ -258,6 +259,7 @@ export class RespawnScreen {
   private closePicker(): void { this.picker?.remove(); this.picker = null; }
 
   private stepOperator(d: number): void {
+    this.o.onOperatorStep?.();
     const k = (OPERATOR_IDS.indexOf(this.profile.operator) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;
     this.setProfile({ ...this.profile, operator: OPERATOR_IDS[k] }, true);
   }

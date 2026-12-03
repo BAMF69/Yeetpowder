@@ -24,6 +24,7 @@ import { registerWeaponArt, type WeaponModel } from "./gunModels";
 import { registerHealthPackPreview } from "./healthPack";
 import { openShieldViewport, SHIELD_WINDOW } from "./shieldViewport";
 import { applyScopeMount, SCOPE_MOUNTS } from "./scopeMount";
+import { RocketAnimation } from "./rocketAnimation";
 
 import { enableOperatorArt, operatorArtEnabled, loadOperatorArt } from "./operatorArt";
 
@@ -56,6 +57,7 @@ type P3 = readonly [number, number, number];
 interface WeaponArt {
   url: string;
   scale?: number;
+  rocketRig?: boolean;
   /**
    * Which way it lies in Meshy's space: "x-" (default) has its business end toward -x and +y up (the scythe, the
    * katana); "x-blade-down" also points -x forward but turns its blade (hanging toward -y) onto the top (the Rocket
@@ -140,6 +142,7 @@ function weaponBuilder(scene: THREE.Object3D, art: WeaponArt): () => WeaponModel
       fore: art.fore ? toGun(art.fore, art.fit, orient) : null,
       muzzle: toGun(art.muzzle, art.fit, orient),
       scale: art.scale ?? HELD_SCALE,
+      rocketAnimation: art.rocketRig ? new RocketAnimation(model) : undefined,
     };
   };
 }
@@ -189,9 +192,15 @@ async function loadArtOnce(progress: (v: number) => void, skip: boolean, preview
     return;
   }
   const loader = modelLoader();
-  const weapons = { ...WEAPONS, ...STANDARD_WEAPONS, shotgun: previewShotgun("shotgun-existing") };
+  const weapons: Partial<Record<WeaponId, WeaponArt>> = { ...WEAPONS, ...STANDARD_WEAPONS, shotgun: previewShotgun("shotgun-existing") };
   const jobs = [() => loadOperative()];
   if (isArtPreview(preview)) weapons.shotgun = previewShotgun(preview === "approved" ? "shotgun-existing" : preview);
+  if (import.meta.env.DEV && preview === "rocket-reload") {
+    weapons.rocket = {
+      url: "assets_src/reload-trial/rocket-reload-low.glb", rocketRig: true,
+      fit: 0.55, grip: [-0.36, -0.24, 0], fore: [0.30, -0.26, 0], muzzle: [-0.99, 0.09, 0],
+    };
+  }
   jobs.push(async () => {
     try { registerHealthPackPreview((await loader.loadAsync("assets/models/approved/equipment/health-pack.glb")).scene); }
     catch (err) { Log.warn("art", `Health pack model unavailable; procedural kit stays (${String(err)})`); }
@@ -255,6 +264,7 @@ async function loadOperative(): Promise<void> {
 async function loadWeapon(loader: GLTFLoader, id: WeaponId, art: WeaponArt): Promise<void> {
   try {
     const scene = (await loader.loadAsync(art.url)).scene;
+    if (art.rocketRig && !RocketAnimation.canBind(scene)) throw new Error("Rocket preview is missing a panel or attachment point");
     scene.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = true;
     });
