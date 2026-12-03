@@ -1,0 +1,15 @@
+{
+ "tool": "sfx_synth",
+ "name": "shotgun_break_close",
+ "params": {
+  "wave": "noise",
+  "freq": 660.0,
+  "slide": -1.5,
+  "sustain": 0.022,
+  "decay": 0.115,
+  "punch": 0.82,
+  "lowpass": 3900,
+  "highpass": 190,
+  "volume": 0.42
+ }
+}

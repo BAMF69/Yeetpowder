@@ -1,0 +1,17 @@
+{
+ "tool": "sfx_synth",
+ "name": "forklift_skid",
+ "params": {
+  "wave": "saw",
+  "freq": 1180.0,
+  "slide": -0.28,
+  "vibrato_depth": 7,
+  "vibrato_rate": 23,
+  "attack": 0.1,
+  "sustain": 0.34,
+  "decay": 0.21,
+  "highpass": 1050,
+  "lowpass": 4200,
+  "volume": 0.21
+ }
+}

@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "84f1a3cb7a032da12985c07468ccffa38692fd8bcfcd2843ebbca3110db9fa45",
+ "source_sha256": "aa2cfda4dd36827a0ce56c09eac6a68993e85dcfefea5e5c2dfb24321103da92",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -5727,6 +5727,12 @@
    "min_s": 1.0,
    "directional": false
   },
+  "crane_beep": {
+   "text": "[crane beeping]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
   "crowd_aww": {
    "text": "[crowd: awww]",
    "priority": 30,
@@ -5753,6 +5759,12 @@
   },
   "fizz": {
    "text": "[yeetpowder fizz]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "forklift_skid": {
+   "text": "[tires squealing]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false
@@ -5889,8 +5901,50 @@
    "min_s": 1.0,
    "directional": false
   },
+  "rocket_backblast": {
+   "text": "[rocket exhaust blasts]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "rocket_port_latch": {
+   "text": "[launcher latches shut]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "rocket_port_open": {
+   "text": "[launcher port opens]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "rocket_round_seat": {
+   "text": "[rocket slides into chamber]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
   "shing": {
    "text": "[blade hits]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "shotgun_break_close": {
+   "text": "[shotgun snaps shut]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "shotgun_break_open": {
+   "text": "[shotgun breaks open]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "shotgun_shell_seat": {
+   "text": "[shell slides in]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false
@@ -5909,6 +5963,12 @@
   },
   "swish": {
    "text": "[swish]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "tank_whoosh": {
+   "text": "[tank whooshing]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false

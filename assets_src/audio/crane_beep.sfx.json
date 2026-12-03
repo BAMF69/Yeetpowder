@@ -1,0 +1,14 @@
+{
+ "tool": "sfx_synth",
+ "name": "crane_beep",
+ "params": {
+  "wave": "square",
+  "freq": 1020.0,
+  "duty": 0.46,
+  "attack": 0.01,
+  "sustain": 0.18,
+  "decay": 0.025,
+  "lowpass": 2400,
+  "volume": 0.23
+ }
+}

@@ -24,6 +24,8 @@ const compressor = (x: number, z: number, quarter = 1) => explosive("compressor"
 const mixer = (x: number, z: number) => explosive("mixer", "machine", x, z, 1);
 const crate = (x: number, z: number, high = 1, y = 0) => place("crate", x, y, z, SCALE.crate, 0, true, high);
 const container = (x: number, z: number, quarter = 0, high = 1) => place("container", x, 0, z, SCALE.container, quarter, true, high);
+const cargo = (x: number, z: number): SceneryPlacement => ({ ...container(x, z), craneCargo: true });
+const pressureTank = (x: number, z: number) => place("pressureTank", x, 0, z, 1.05);
 /** Seven pallets make a 1.0 m step; a lone pallet would only snag feet, so pallets are always stacked. */
 const pallets = (x: number, z: number, quarter = 0, n = 7) => place("pallet", x, 0, z, SCALE.pallet, quarter, true, n);
 
@@ -47,7 +49,9 @@ function duel(): SceneryPlacement[] {
     decor("fuelCan", -31.6, 0, -19.4), decor("fuelCan", -31.2, 0, -19.5, 1, 1),
     // ---- yard ----
     truck(11.5, -12.7), truck(23.5, 11.3),
-    place("forklift", 17, 0, -17.6, SCALE.forklift), place("cementMixer", 7.3, 0, -17.6, SCALE.cement),
+    place("forklift", 18.5, 0, -17, SCALE.forklift), place("cementMixer", 7.3, 0, -17.6, SCALE.cement),
+    place("crane", 21, 0, -12.7, SCALE.crane), cargo(13.5, -8.3),
+    pressureTank(8, -10), pressureTank(26, 7), pressureTank(-10, -8),
     // the mid-yard container: crate steps on its west end lead to the health pack on its roof
     container(21.5, -4.2), crate(17.9, -4.2, 2), crate(16.9, -4.2),
     // a two-high stack in the north-east corner: the Gatling Copter's roost, reached by recoil
@@ -89,6 +93,7 @@ function party(): SceneryPlacement[] {
   out.push(truck(45, 13, 1), truck(46, -17.5));
   // the crane over the east perimeter, tracks against the fence, jib over the terminal
   out.push(place("crane", 53.2, 0, -8, SCALE.crane));
+  out.push(cargo(44, -7), pressureTank(35, -8), pressureTank(49, 18), pressureTank(-16, -11), pressureTank(-12, 17));
   // site-fence screens in front of the warehouse doors break the long door-to-fence sightlines
   out.push(place("siteFence", 8, 0, -27), place("siteFence", 8, 0, 6.5), place("siteFence", 8, 0, 27));
   // construction corner (south-east), cover between the two south-east spawns

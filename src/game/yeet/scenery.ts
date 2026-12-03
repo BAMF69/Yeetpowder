@@ -18,6 +18,7 @@ import { modelLoader } from "../modelLoader";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Box } from "../../core/yeet/arena";
 import type { ExplosiveState } from "../../core/yeet/hazards";
+import type { IndustrialYard } from "../../core/yeet/industrialYard";
 import type { Level } from "../../core/yeet/levels";
 import { SCENERY_ART, sceneryBoxes, type SceneryId, type SceneryPlacement } from "../../core/yeet/scenery";
 import { Log } from "../../core/log";
@@ -62,12 +63,18 @@ export class SceneryViews {
   private explosiveViews: ExplosiveView[] = [];
   private tinted: THREE.Material[] = [];
   private scrapGeometry: THREE.BufferGeometry[] = [];
+  private readonly movers: { slot: number; p: SceneryPlacement; group: THREE.Group; cue: number }[] = [];
+  private readonly cable = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3)),
+    new THREE.LineBasicMaterial({ color: 0xb9ac95 }));
   private readonly placements: readonly SceneryPlacement[];
 
   constructor(private readonly level: Pick<Level, "scenery" | "arena">, private readonly explosives: readonly ExplosiveState[] = [],
-    private readonly procedural: ProceduralProps | null = null) {
+    private readonly procedural: ProceduralProps | null = null, private readonly yard?: IndustrialYard) {
     this.placements = level.scenery ?? [];
     this.group.name = "scenery";
+    this.cable.visible = false;
+    this.cable.frustumCulled = false;
+    this.group.add(this.cable);
   }
 
   async load(noart: boolean): Promise<void> {
@@ -75,8 +82,19 @@ export class SceneryViews {
     if (this.disposed) { this.release(); return; }
     let instances = 0, clones = 0, fallbacks = 0;
     const statics = new Map<SceneryId, THREE.Matrix4[]>();
-    for (const p of this.placements) {
+    for (const [slot, p] of this.placements.entries()) {
       const source = sources.get(p.art);
+      if (this.yard?.props.some((prop) => prop.slot === slot && prop.kind !== "crane")) {
+        const first = this.group.children.length;
+        if (p.prop && source) clones += this.drawExplosive(p, source, sources);
+        else if (source) { this.place(p, source); clones++; }
+        else fallbacks += this.drawFallback(p, true);
+        const group = new THREE.Group();
+        group.add(...this.group.children.slice(first));
+        this.group.add(group);
+        this.movers.push({ slot, p, group, cue: 0 });
+        continue;
+      }
       if (!source) { fallbacks += this.drawFallback(p); continue; }
       if (p.prop) { clones += this.drawExplosive(p, source, sources); continue; }
       if (AMBIENT[p.art]) { this.drawAnimated(p, source); clones++; continue; }
@@ -90,7 +108,33 @@ export class SceneryViews {
     Log.info("scenery", `SCENERY_READY count=${this.placements.length} instances=${instances} clones=${clones} fallbacks=${fallbacks} noart=${noart}`);
   }
 
-  update(dt: number): void {
+  update(dt: number, cue?: (name: string, x: number, y: number, z: number) => void): void {
+    const crane = this.yard?.state.crane;
+    this.cable.visible = !!crane && crane.cargo >= 0;
+    for (const v of this.movers) {
+      const { offset, angle, active } = this.yard!.state.props[v.slot];
+      const { x, y, z } = v.p.pos;
+      const c = Math.cos(angle), s = Math.sin(angle);
+      v.group.rotation.y = angle;
+      v.group.position.set(x + offset.x - x * c - z * s, offset.y, z + offset.z + x * s - z * c);
+      const cargo = crane?.cargo === v.slot;
+      if (cargo) {
+        const rig = this.placements.find((p) => p.art === "crane")!;
+        const top = SCENERY_ART[v.p.art].size[1] * v.p.scale + y + offset.y;
+        const vertices = this.cable.geometry.getAttribute("position");
+        vertices.setXYZ(0, rig.pos.x - 7.5, rig.pos.y + 11, rig.pos.z);
+        vertices.setXYZ(1, x, rig.pos.y + 10, z);
+        vertices.setXYZ(2, x, top, z);
+        vertices.needsUpdate = true;
+      }
+      const sound = cargo && (crane.phase === "lift" || crane.phase === "drop") ? "crane_beep" :
+        active && v.p.art === "forklift" ? "forklift_skid" : active && v.p.art === "pressureTank" ? "tank_whoosh" : undefined;
+      v.cue = sound ? v.cue - dt : 0;
+      if (sound && v.cue <= 0) {
+        cue?.(sound, x + offset.x, y + offset.y, z + offset.z);
+        v.cue = sound === "crane_beep" ? 0.47 : 0.58;
+      }
+    }
     this.mixers.forEach((m) => m.update(dt));
     for (const v of this.explosiveViews) {
       const ex = this.explosives[v.slot];
@@ -108,6 +152,8 @@ export class SceneryViews {
   dispose(): void {
     this.disposed = true;
     this.group.removeFromParent();
+    this.cable.geometry.dispose();
+    this.cable.material.dispose();
     this.mixers.forEach((m) => m.stopAllAction());
     this.mixers = [];
     this.instanced.forEach((m) => m.dispose());
@@ -186,7 +232,7 @@ export class SceneryViews {
   /** An explosive's clone, its wreck model (if it has one), and the procedural stand-in hidden. */
   private drawExplosive(p: SceneryPlacement, source: THREE.Object3D, sources: Map<SceneryId, THREE.Object3D>): number {
     const hazard = sceneryBoxes(p)[0];
-    const index = this.level.arena.boxes.findIndex((b) => b.prop === p.prop && Math.abs(b.min.x - hazard.min.x) < 1e-6 && Math.abs(b.min.z - hazard.min.z) < 1e-6);
+    const index = this.yard?.boxIndex(this.placements.indexOf(p)) ?? this.level.arena.boxes.findIndex((b) => b.prop === p.prop && Math.abs(b.min.x - hazard.min.x) < 1e-6 && Math.abs(b.min.z - hazard.min.z) < 1e-6);
     const ex = this.explosives.find((e) => e.box === index);
     const whole = this.place(p, source);
     if (index < 0 || !ex) return 1; // drawn, but nothing to follow (a level without hazards)
@@ -252,7 +298,25 @@ export class SceneryViews {
   }
 
   /** ?noart or a failed load: each collider as a plain tinted box (decoration is simply left out). */
-  private drawFallback(p: SceneryPlacement): number {
+  private drawFallback(p: SceneryPlacement, moving = false): number {
+    if (p.prop && moving) {
+      const hazard = sceneryBoxes(p)[0];
+      const slot = this.placements.indexOf(p);
+      const index = this.yard!.boxIndex(slot)!;
+      const explosive = this.explosives.findIndex((e) => e.box === index);
+      const pivot = new THREE.Group();
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(hazard.max.x - hazard.min.x, hazard.max.y - hazard.min.y, hazard.max.z - hazard.min.z),
+        new THREE.MeshStandardMaterial({ color: "#766c51" }));
+      mesh.position.y = (hazard.max.y - hazard.min.y) / 2;
+      mesh.castShadow = mesh.receiveShadow = true;
+      pivot.position.set(p.pos.x, p.pos.y, p.pos.z);
+      pivot.add(mesh);
+      this.group.add(pivot);
+      this.originals.push(pivot);
+      this.procedural?.hide([index]);
+      this.explosiveViews.push({ slot: explosive, whole: pivot, box: this.level.arena.boxes[index], wreck: null, live: new Map(), materials: new Map() });
+      return 1;
+    }
     if (p.prop) return 0; // props.ts keeps drawing its procedural truck or drum
     const boxes = sceneryBoxes(p);
     for (const b of boxes) {

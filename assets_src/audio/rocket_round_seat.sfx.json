@@ -1,0 +1,16 @@
+{
+ "tool": "sfx_synth",
+ "name": "rocket_round_seat",
+ "params": {
+  "wave": "noise",
+  "freq": 620.0,
+  "slide": -1.9,
+  "attack": 0.024,
+  "sustain": 0.048,
+  "decay": 0.13,
+  "punch": 0.6,
+  "lowpass": 2900,
+  "highpass": 215,
+  "volume": 0.46
+ }
+}

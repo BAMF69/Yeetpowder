@@ -111,7 +111,7 @@ describe("recoil", () => {
     expect(pushed).toBeLessThan(8); // a shove, not a launch
   });
 
-  it("Pea Pistol and Spin Doctor shots in mid-air kick and twist twice as hard (playtest 5)", () => {
+  it("Pea Pistol and Spin Doctor shots in mid-air kick twice as hard (playtest 5)", () => {
     for (const gun of [0, 2]) {
       const w = TUNING.weapons[TUNING.weaponOrder[gun]];
       const air = newSim();
@@ -126,7 +126,7 @@ describe("recoil", () => {
       run(ground, 0.2);
       fire(ground);
       expect(air.player.vel.z, `gun ${gun} kick`).toBeCloseTo(w.recoil * 2, 0);
-      expect(air.player.spin / ground.player.spin, `gun ${gun} twist`).toBeCloseTo(2, 5);
+      expect(air.player.spin / ground.player.spin, `gun ${gun} twist`).toBeCloseTo(gun === 2 ? 1 : 2, 5);
     }
   });
 
@@ -189,13 +189,33 @@ describe("recoil", () => {
     expect(dist).toBeLessThan(27);
   });
 
+  it("rolls the Spin Doctor rotation and independently selects a back get-up", () => {
+    for (const [rotation, fall, expected] of [[0, .29, 145], [.9999, .30, 255]] as const) {
+      const sim = newSim();
+      parkDummies(sim);
+      sim.player.pos = vec(0, 0, 0);
+      sim.player.weapon = "sniper";
+      const rolls = [rotation, fall];
+      (sim as unknown as { rand: () => number }).rand = () => rolls.shift() ?? .5;
+      const heading = sim.player.yaw;
+      expect(has(fire(sim), "tumble")).toBe(fall < .30);
+      let backGetUp = false;
+      for (let i = 0; i < 300; i++) {
+        sim.step(NO_INPUT);
+        if (sim.player.getUpId >= 0) backGetUp ||= GET_UPS[sim.player.getUpId].from === "back";
+      }
+      expect(-(sim.player.yaw - heading) * 180 / Math.PI).toBeCloseTo(expected, 0);
+      expect(backGetUp).toBe(fall < .30);
+    }
+  });
+
   it("the Spin Doctor from the hip spins you right, and the spin settles in about a second", () => {
     const sim = newSim();
     select(sim, 2);
     run(sim, 0.2);
     const yaw0 = sim.player.yaw;
     fire(sim);
-    expect(sim.player.spin).toBeLessThan(-10); // negative = to the right
+    expect(sim.player.spin).toBeLessThan(-7); // negative = to the right
     run(sim, 1.2);
     expect(Math.abs(sim.player.spin)).toBeLessThan(0.5);
     expect(sim.player.yaw - yaw0).toBeLessThan(-Math.PI / 2); // at least a quarter turn right
@@ -219,7 +239,7 @@ describe("hip fire vs aimed fire (playtest 3: physics, not strength)", () => {
     const hip = shot(2, false).spin;
     const aimed = shot(2, true).spin;
     expect(aimed).toBeLessThan(-5); // still a real spin, to the right
-    expect(Math.abs(aimed)).toBeLessThan(Math.abs(hip));
+    expect(aimed).toBeCloseTo(hip);
   });
 
   it("every hip shot twists you right; aimed Pea Pistol and Boomstick shots barely twist", () => {
@@ -1150,6 +1170,15 @@ describe("duels: two players (vertical slice netcode groundwork)", () => {
     expect(hit).toMatchObject({ by: 0, target: 1, damage: TUNING.weapons.pistol.damage, p: 0 });
     expect(sim.players[1].hp).toBe(TUNING.player.hp - TUNING.weapons.pistol.damage);
     expect(sim.players[1].vel.x).toBeGreaterThan(1); // pushed away along the shot
+  });
+
+  it("a Spin Doctor torso shot can KO an unguarded player at full health", () => {
+    const sim = duel();
+    faceOff(sim, 10);
+    sim.players[0].weapon = "sniper";
+    sim.players[0].pitch = -.06;
+    const events = both(sim, TUNING.step, { aiming: true, firePressed: true });
+    expect(events).toContainEqual(expect.objectContaining({ type: "pvpDown", by: 0, target: 1, weapon: "sniper" }));
   });
 
   it("a hard hit from someone else knocks you down: a tumble, then a short 'hit' get-up; a pistol shot does not", () => {

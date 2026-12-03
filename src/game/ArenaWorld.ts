@@ -45,7 +45,7 @@ import { buildRoom } from "./yeet/room";
 import { buildProps } from "./yeet/props";
 import { makeOperative, type Operative } from "./yeet/operative";
 import { PIVOT } from "./yeet/figures";
-import { inputFromPlayer } from "./yeet/operativePose";
+import { inputFromPlayer, weaponAnimationState } from "./yeet/operativePose";
 import { Viewmodel } from "./yeet/viewmodel";
 import { PickupViews } from "./yeet/pickups";
 import { Effects } from "./yeet/effects";
@@ -418,6 +418,7 @@ export class ArenaWorld implements World {
     view.gun.setTreatment(p.healing > 0);
     if (p.grenadeCook === undefined) view.hud.clearNotice(shell.i18n.t("hud.grenadePrimed"));
     view.gun.setReload(p.reloading > 0 ? 1 - p.reloading / TUNING.weapons[firearmId(p.weapon)].reload : 0);
+    view.gun.setWeaponAnimationState(weaponAnimationState(p));
     view.gun.update(dt, p.weapon === "copter" && held.fireHeld);
     const down = p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
     view.badge.update(down ? { downFor: downFor(p, TUNING), killer: this.lastKiller[slot] ?? "", operator: this.profile(slot).operator,
@@ -533,8 +534,13 @@ export class ArenaWorld implements World {
     }
     if (e.type === "fire" && e.p !== undefined) {
       this.actors[e.p]?.fire(e.weapon); mine?.gun.fired(e.weapon, TUNING.weapons[e.weapon].trauma, e.aimed);
-      for (const t of e.tracers) this.fx.tracer(new THREE.Vector3(t.from.x, t.from.y, t.from.z), new THREE.Vector3(t.to.x, t.to.y, t.to.z), t.hit);
+      const muzzle = e.weapon === "copter" ? this.actors[e.p]?.muzzleWorld(e.weapon, new THREE.Vector3()) : null;
+      for (const t of e.tracers) this.fx.tracer(muzzle ?? new THREE.Vector3(t.from.x, t.from.y, t.from.z), new THREE.Vector3(t.to.x, t.to.y, t.to.z), t.hit);
       this.sound.play(SHOT_SOUND[e.weapon]);
+    }
+    if (e.type === "grenadeSlash" && e.p !== undefined) {
+      this.actors[e.p]?.fireAlternate("axe");
+      mine?.gun.firedAlternate();
     }
     if (!mine) return;
     if (e.type === "grenadePrimed") {

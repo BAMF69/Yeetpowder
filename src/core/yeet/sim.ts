@@ -1,3 +1,4 @@
+import { IndustrialYard, type YardState } from "./industrialYard";
 // ---------------------------------------------------------------------------
 // sim.ts
 // Purpose : Yeetpowder's toy simulation, engine-free: the player's run/jump/recoil movement, the four guns (Pea
@@ -141,6 +142,7 @@ export type YeetEvent =
   | { type: "bounce"; at: Vec3 }
   | { type: "grenadeSlash" }
   | { type: "grenadePrimed" }
+  | { type: "yardImpact"; at: Vec3 }
   | { type: "explosiveBack"; index: number }
   | { type: "eaten"; who: "player" | number; by: number; at: Vec3 };
 
@@ -210,6 +212,7 @@ export interface PlayerState {
   grenadeCook?: number;
   grenadeRecovery?: boolean;
   shortGetUp?: boolean;
+  sniperBackFall?: boolean;
   getUpLength?: number;
   /** The Kaboomerax's grenade launcher: grenades left, and s until its reload is done (0 = not reloading). */
   axeGrenades: number;
@@ -277,6 +280,7 @@ export interface SimState {
   kos: number[];
   explosives: ExplosiveState[];
   projectiles: Projectile[];
+  yard?: YardState;
 }
 
 /** A rocket or grenade in flight (TUNING.projectile). */
@@ -327,10 +331,13 @@ export class YeetSim {
 
   readonly t: Tuning;
   readonly level: Level;
+  readonly yard: IndustrialYard;
 
   constructor(t: Tuning, level: Level, playerCount = 1) {
     this.t = t;
-    this.level = level;
+    // Moving scenery and explosive wrecks belong to this match, even when callers reuse a level.
+    this.level = { ...level, arena: structuredClone(level.arena) };
+    this.yard = new IndustrialYard(this.level);
     this.seed = Math.max(1, Math.floor(level.seed) % PM_M);
     this.players = [];
     for (let i = 0; i < Math.max(1, playerCount); i++) this.players.push(this.makePlayer(i));
@@ -338,7 +345,7 @@ export class YeetSim {
     this.dummies = [];
     for (const spawn of level.arena.dummySpawns) this.addDummy(spawn);
     this.pickups = level.pickups.map((p) => ({ weapon: p.weapon, pos: copy(p.pos), taken: false }));
-    this.explosives = makeExplosives(level.arena, t);
+    this.explosives = makeExplosives(this.arena, t);
   }
 
   addDummy(spawn: Vec3): void {
@@ -358,6 +365,7 @@ export class YeetSim {
     return structuredClone({
       time: this.time, seed: this.seed, players: this.players, dummies: this.dummies, balls: this.balls,
       pickups: this.pickups, kos: this.kos, explosives: this.explosives, projectiles: this.projectiles,
+      ...(this.yard.props.length ? { yard: this.yard.state } : {}),
     });
   }
 
@@ -373,6 +381,7 @@ export class YeetSim {
     this.kos.splice(0, this.kos.length, ...c.kos);
     this.explosives.splice(0, this.explosives.length, ...(c.explosives ?? []));
     this.projectiles.splice(0, this.projectiles.length, ...(c.projectiles ?? []));
+    this.yard.restore(c.yard);
     // the boxes follow: a wreck is low, a whole one full height
     for (const ex of this.explosives) {
       const b = this.arena.boxes[ex.box];
@@ -440,7 +449,7 @@ export class YeetSim {
   /** No control right now (stunned, tumbling, getting up or knocked out). */
   get helpless(): boolean {
     const pl = this.player;
-    return pl.stun > 0 || pl.tumbling > 0 || pl.getUp > 0 || pl.dead > 0 || (pl.grenadeRecovery === true && pl.tumbleAge > 0);
+    return pl.stun > 0 || pl.tumbling > 0 || pl.getUp > 0 || pl.dead > 0 || ((pl.grenadeRecovery || pl.sniperBackFall) === true && pl.tumbleAge > 0);
   }
 
   eye(): Vec3 {
@@ -472,16 +481,20 @@ export class YeetSim {
     for (let i = 0; i < this.players.length; i++) {
       this.cur = i;
       const start = ev.length;
-      this.stepPlayer(inputs[i] ?? NO_INPUT, dt, ev);
+      const controls = inputs[i] ?? NO_INPUT;
+      const interacting = this.yard.hold(i, this.player.pos, this.player.dead === 0 && !!controls.slashHeld, dt);
+      this.stepPlayer(interacting ? { ...controls, slash: false, slashHeld: false } : controls, dt, ev);
       for (let k = start; k < ev.length; k++) if (ev[k].p === undefined) ev[k].p = i;
     }
     this.cur = this.localIndex;
     this.dummies.forEach((d, i) => this.stepDummy(d, i, dt, ev));
     this.stepBalls(dt, ev);
     this.stepProjectiles(dt, ev);
-    for (const ex of tickWrecks(this.explosives, this.arena, dt, (box, top) => this.someoneIn(box, top), this.t)) {
+    const suspended = this.yard.boxIndex(this.yard.state.crane.cargo);
+    for (const ex of tickWrecks(this.explosives, this.arena, dt, (box, top) => box === suspended || this.someoneIn(box, top), this.t)) {
       ev.push({ type: "explosiveBack", index: this.explosives.indexOf(ex) });
     }
+    this.stepYard(dt, ev);
     this.knockDowns(ev);
     return ev;
   }
@@ -502,6 +515,35 @@ export class YeetSim {
       v.spin = keepSpin - tt.spin;
       ev.push({ type: "knockedDown", by: k.by, p: j });
       ev.push({ type: "tumble", p: j });
+    });
+  }
+
+  private stepYard(dt: number, ev: TaggedEvent[]): void {
+    if (!this.yard.props.length) return;
+    const bodies = [
+      ...this.players.map((p, i) => ({ pos: p.pos, dead: p.dead > 0 || p.sharkT > 0, code: PLAYER_CODE + i })),
+      ...this.dummies.map((d, i) => ({ pos: d.pos, dead: d.down > 0, code: i })),
+    ];
+    this.yard.step(dt, bodies, this.t.player.halfWidth, this.t.player.height, (body, dir, owner, crush) => {
+      const target = body.code - PLAYER_CODE;
+      const previous = this.cur;
+      this.cur = this.players[owner] ? owner : this.localIndex;
+      this.hitTarget(body.code, dir, crush ? this.t.player.hp * 2 : 18, crush ? 0 : 19, copy(body.pos), ev, crush ? 0 : 5, false, true);
+      this.cur = previous;
+      if (target >= 0 && !crush) {
+        this.knocked[target] = { speed: 20, by: owner };
+      }
+      ev.push({ type: "yardImpact", at: copy(body.pos), p: owner });
+    }, (box, landed, owner) => {
+      const index = this.explosives.findIndex((e) => e.box === box);
+      if (index < 0) return;
+      const ex = this.explosives[index], b = this.arena.boxes[box];
+      if (!landed) ex.top = b.max.y;
+      if (ex.wreckT > 0) b.max.y = Math.min(ex.top, b.min.y + this.t.explosive[ex.kind].wreck);
+      if (landed && ex.wreckT <= 0) {
+        this.blastEvents = ev;
+        this.explode(index, ev, undefined, owner);
+      }
     });
   }
 
@@ -603,6 +645,7 @@ export class YeetSim {
       const r = blast(at, vec(d.pos.x, d.pos.y + mid, d.pos.z), spec);
       if (r.damage > 0) this.hitDummy(k, normalize(r.push), r.damage, len(r.push), copy(d.pos), ev);
     });
+    this.yard.hitBlast(at, spec.radius, spec.damage, by);
     this.explosives.forEach((other, k) => {
       if (k === skip || other.wreckT > 0) return;
       const r = blast(at, centerOf(other, this.arena), spec);
@@ -755,6 +798,7 @@ export class YeetSim {
     }
     pl.swimT += dt;
     pl.grenadeRecovery = false;
+    pl.sniperBackFall = false;
     pl.tumbling = 0;
     pl.getUp = 0;
     pl.getUpId = -1;
@@ -822,7 +866,7 @@ export class YeetSim {
   private hitHow: string | null = null;
 
   /** Damage and knock a target (a dummy, or another player in a duel). lift adds upward speed after the knock. */
-  private hitTarget(code: number, dir: Vec3, damage: number, knockback: number, at: Vec3, ev: YeetEvent[], lift = 0, bullet = false): void {
+  private hitTarget(code: number, dir: Vec3, damage: number, knockback: number, at: Vec3, ev: YeetEvent[], lift = 0, bullet = false, machinery = false): void {
     if (code < PLAYER_CODE) {
       this.hitDummy(code, dir, damage, knockback, at, ev);
       this.dummies[code].vel.y += lift;
@@ -833,8 +877,8 @@ export class YeetSim {
     if (!v || v.dead > 0 || v.sharkT > 0) return;
     let upward = this.t.dummy.lift * Math.min(1, knockback / 4);
     if (this.guarded(v, dir) && bullet) { damage = 0; knockback *= this.t.shield.forceScale; lift *= this.t.shield.forceScale; upward *= this.t.shield.forceScale; }
-    v.lastHitBy = this.cur;
-    v.lastHitWeapon = this.players[this.cur].weapon;
+    v.lastHitBy = machinery && j === this.cur ? -1 : this.cur;
+    v.lastHitWeapon = machinery ? undefined : this.players[this.cur].weapon;
     v.lastHitAt = this.time;
     const thrown = this.ringOutScale(v, damage);
     addScaled(v.vel, dir, knockback * thrown);
@@ -848,8 +892,12 @@ export class YeetSim {
     ev.push({ type: "pvpHit", by: this.cur, target: j, damage, at });
     if (v.hp <= 0) {
       this.knockOut(v);
+      if (machinery && j === this.cur) {
+        ev.push({ type: "selfDown", target: j, cause: "bonk" });
+        return;
+      }
       this.kos[this.cur]++;
-      ev.push({ type: "pvpDown", by: this.cur, target: j, how: this.hitHow ?? v.lastHitWeapon, weapon: v.lastHitWeapon });
+      ev.push({ type: "pvpDown", by: this.cur, target: j, how: machinery ? "bonk" : this.hitHow ?? v.lastHitWeapon, weapon: v.lastHitWeapon });
     }
   }
 
@@ -920,7 +968,7 @@ export class YeetSim {
     }
     if (pl.getUp > 0) {
       pl.getUp = Math.max(0, pl.getUp - dt);
-      if (pl.getUp === 0) { pl.getUpId = -1; pl.grenadeRecovery = false; pl.getUpLength = undefined; pl.shortGetUp = false; ev.push({ type: "recover" }); }
+      if (pl.getUp === 0) { pl.getUpId = -1; pl.grenadeRecovery = false; pl.getUpLength = undefined; pl.shortGetUp = false; pl.sniperBackFall = false; ev.push({ type: "recover" }); }
     }
     const control = !this.helpless;
 
@@ -992,14 +1040,15 @@ export class YeetSim {
 
     // a tumble ends once its time is up and you have landed: you lie where you fell and get up (a get-up picked
     // here, operatorMoves.ts), then "recover"; one that goes on too long in the air recovers straight away
-    if (pl.tumbleAge > 0 && pl.dead === 0 && ((pl.tumbling === 0 && pl.onGround) || (!pl.grenadeRecovery && pl.tumbleAge >= t.tumble.maxDuration))) {
+    if (pl.tumbleAge > 0 && pl.dead === 0 && ((pl.tumbling === 0 && pl.onGround) || (!pl.grenadeRecovery && !pl.sniperBackFall && pl.tumbleAge >= t.tumble.maxDuration))) {
       const landed = pl.tumbling === 0 && pl.onGround;
       pl.tumbling = 0;
       pl.tumbleAge = 0;
       pl.tumbleRoll = 0;
-      const front = pl.grenadeRecovery ? GET_UPS.findIndex(g => g.from === "front" && g.weight > 0) : -1;
+      const lying = pl.grenadeRecovery ? "front" : pl.sniperBackFall ? "back" : null;
+      const matching = lying ? GET_UPS.findIndex(g => g.from === lying && g.weight > 0) : -1;
       const id = landed && t.tumble.getUp
-        ? (front >= 0 ? front : pickGetUp(Math.round(this.time * 1000) * 31 + this.cur * 7919 + this.seed, pl.tumbleCause ?? "self")) : -1;
+        ? (matching >= 0 ? matching : pickGetUp(Math.round(this.time * 1000) * 31 + this.cur * 7919 + this.seed, pl.tumbleCause ?? "self")) : -1;
       if (id >= 0) {
         pl.getUpId = id;
         pl.getUpLength = pl.shortGetUp ? .55 : undefined;
@@ -1009,6 +1058,7 @@ export class YeetSim {
         ev.push({ type: "getUp", id });
       } else {
         pl.grenadeRecovery = false;
+        pl.sniperBackFall = false;
         ev.push({ type: "recover" });
       }
     }
@@ -1260,7 +1310,7 @@ export class YeetSim {
     }
     if (w.recoil > 0 && pl.onGround && aim.y < 0) pl.onGround = false; // a floor shot leaves the floor this step
     // hip fire twists you right; aimed, the gun is centred; in mid-air, some guns twist harder (airTwist)
-    pl.spin -= w.twist * (aimed ? w.aimedTwist : 1) * (grounded ? 1 : w.airTwist);
+    if (pl.weapon !== "sniper") pl.spin -= w.twist * (aimed ? w.aimedTwist : 1) * (grounded ? 1 : w.airTwist);
 
     // Reaper's Kick with an enemy hooked: the YEETREAP lands first (the bullet would otherwise knock them out)
     if (pl.weapon === "reaper" && pl.hook >= 0) this.yeetreap(ev);
@@ -1321,7 +1371,21 @@ export class YeetSim {
     // run-and-gun: firing while moving may send you tumbling (not the copter: it kicks you out of zoom instead)
     const moving = speedBefore >= t.tumble.minSpeed && Math.abs(input.moveX) + Math.abs(input.moveZ) > 0.1;
     // (the copter and the gunblades never tumble you: they are made to be used on the move)
-    if (moving && pl.weapon !== "copter" && pl.weapon !== "grenade" && !GUNBLADES.includes(pl.weapon) && pl.tumbling === 0) {
+    if (pl.weapon === "sniper") {
+      const { minDegrees, maxDegrees, backFallChance } = t.sniperRecoil;
+      const radians = (minDegrees + this.rand() * (maxDegrees - minDegrees)) * Math.PI / 180;
+      const knockdown = this.rand() < backFallChance;
+      if (knockdown) {
+        const { spin, onGround, vel: { y } } = pl;
+        this.startTumble(ev);
+        pl.spin = spin;
+        pl.vel.y = y;
+        pl.onGround = onGround;
+        pl.sniperBackFall = true;
+      }
+      // Integrate the same discrete spin decay as stepPlayer to get the rolled angle.
+      pl.spin -= radians * -Math.expm1(-t.player.spinDamping * t.step) / t.step;
+    } else if (moving && pl.weapon !== "copter" && pl.weapon !== "grenade" && !GUNBLADES.includes(pl.weapon) && pl.tumbling === 0) {
       const chance = this.tumbleChance(w, speedBefore, aimed, pl.sprinting);
       if (this.rand() < chance) this.startTumble(ev);
     }
@@ -1674,6 +1738,7 @@ export class YeetSim {
     const tt = this.t.tumble;
     const pl = who;
     pl.tumbleCause = cause;
+    pl.sniperBackFall = false;
     pl.shortGetUp = false;
     pl.getUpLength = undefined;
     pl.grenadeRecovery = false;
@@ -1728,12 +1793,15 @@ export class YeetSim {
     });
     const to = addScaled(copy(from), dir, dist);
     if (target >= 0) this.hitTarget(target, dir, w.damage, w.knockback, to, ev, 0, true);
-    else this.explosives.forEach((ex, i) => {
-      // the wall the shot stopped at is an explosive's box: it takes the hit
-      if (ex.wreckT > 0) return;
-      const b = this.arena.boxes[ex.box];
-      if (Math.abs(rayBox(from, dir, b.min, b.max) - dist) < 0.02) this.damageExplosive(i, w.damage, ev, this.cur, this.player.weapon);
-    });
+    else {
+      this.yard.hitRay(from, dir, dist, w.damage, this.cur);
+      this.explosives.forEach((ex, i) => {
+        // The shot stopped at an explosive's box.
+        if (ex.wreckT > 0) return;
+        const b = this.arena.boxes[ex.box];
+        if (Math.abs(rayBox(from, dir, b.min, b.max) - dist) < 0.02) this.damageExplosive(i, w.damage, ev, this.cur, this.player.weapon);
+      });
+    }
     return { from, to, hit: target >= 0 };
   }
 
@@ -1842,6 +1910,7 @@ export class YeetSim {
     pl.grenadeCook = undefined;
     pl.grenadeRecovery = false;
     pl.shortGetUp = false;
+    pl.sniperBackFall = false;
     pl.getUpLength = undefined;
     pl.dead = 0;
     pl.sharkT = 0; pl.swimT = 0; pl.damage = 0; pl.swallowed = false; pl.sharkBy = -1; pl.shielding = false;

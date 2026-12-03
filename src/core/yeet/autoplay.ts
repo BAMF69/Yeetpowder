@@ -44,10 +44,12 @@ export function autoplayStep(sim: YeetSim, t: number): ScriptStep {
     if (at(t, 3.5)) input.select = 2;
     if (t < 3.9) aim = aimAt(sim, 0);
     input.firePressed = at(t, 3.9);
-  } else if (t >= 5.5 && t < 12) {
-    if (at(t, 5.5)) input.select = 3;
-    if (t < 5.6) aim = { yaw: aimAt(sim, 0).yaw, pitch: -1.35 };
-    input.fireHeld = t >= 5.6;
+  } else if (t >= 5.5 && t < 14) {
+    if (sim.player.weapon !== "copter") {
+      // The Spin Doctor may have knocked us down. Keep trying until the get-up ends.
+      input.select = 3;
+      aim = { yaw: aimAt(sim, 0).yaw, pitch: -1.35 };
+    } else input.fireHeld = true;
   }
   return { input, aim };
 }

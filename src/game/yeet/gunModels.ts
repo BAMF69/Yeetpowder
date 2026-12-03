@@ -21,7 +21,6 @@
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
 import type { WeaponId } from "../../core/yeet/tuning";
-import type { RocketAnimation } from "./rocketAnimation";
 
 export type MatKey =
   | "gunmetal" | "polymer" | "wood" | "blade" | "wrap" | "bone" | "leather" | "brass" | "pea" | "accent" | "hazard" | "lens";
@@ -29,6 +28,22 @@ export type MatKey =
 export interface ModelKit {
   mat(key: MatKey): THREE.Material;
   geo<T extends THREE.BufferGeometry>(g: T): T;
+}
+
+export interface WeaponAnimation {
+  fire(): void;
+  fireAlternate?(): void;
+  setState?(state: WeaponAnimationState): void;
+  update(dt: number, reload: number, play?: (name: string) => void, firing?: boolean): void;
+  wantsSupportHand?(reload: number): boolean;
+  guideSupportHand(reload: number, target: THREE.Vector3): void;
+  reset(): void;
+  dispose?(): void;
+}
+
+export interface WeaponAnimationState {
+  alternateReload?: number;
+  grenadeCook?: number;
 }
 
 export interface WeaponModel {
@@ -40,7 +55,7 @@ export interface WeaponModel {
   /** Metres per model unit when held (the models are drawn larger than life; the Gatling is the big one). */
   scale: number;
   spinner?: THREE.Object3D;
-  rocketAnimation?: RocketAnimation;
+  animation?: WeaponAnimation;
   /** Shield only: canonical height of the viewport's centre. */
   viewportY?: number;
 }
