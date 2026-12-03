@@ -16,14 +16,15 @@ import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import { Log } from "../core/log";
 import { OPERATORS, OPERATOR_MODELS, type OperatorId } from "../net/profile";
 import { loadMeshyArt } from "../game/yeet/meshyArt";
-import { durationOf, sectionOf, viewsOf, type LabEntry, type LabView } from "./catalog";
+import { durationOf, sectionOf, viewsOf, weaponFor, type LabEntry, type LabView } from "./catalog";
 import { ClipActor } from "./clipActor";
 import { FitPanel } from "./fitPanel";
 import { GetUpPanel } from "./getUpPanel";
-import { GET_UPS, MOVE_SOURCES } from "../core/yeet/operatorMoves";
-import { useOperatorMovesFrom } from "../game/yeet/clipLayer";
+import { GET_UPS, MOVE_SOURCES, sourceOf } from "../core/yeet/operatorMoves";
+import { movesUrl, useOperatorMovesFrom } from "../game/yeet/clipLayer";
+import { ANIMATION_GAPS, GAP_CANDIDATES } from "./gaps";
 import { LibraryPane } from "./libraryPane";
-import { loadClipLibrary } from "./library";
+import { loadCandidateClips, loadClipLibrary } from "./library";
 import { PreviewRenderer } from "./previews";
 import { PROCEDURAL } from "./procedural";
 import { ProceduralBody, ProceduralView } from "./proceduralActors";
@@ -56,8 +57,6 @@ function loadState(): LabState {
 
 async function boot(): Promise<void> {
   const loading = $("loading");
-  // whole clips for the get-up tuner (the game's baked file holds only the trimmed ranges)
-  useOperatorMovesFrom((src) => `/lab-animations/${encodeURIComponent(MOVE_SOURCES[src].file)}`);
   const state = loadState();
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { /* fine */ } };
 
@@ -102,44 +101,101 @@ async function boot(): Promise<void> {
 
   // ---- catalog ----
   loading.textContent = "Loading animations…";
-  const lib = await loadClipLibrary((done, total) => (loading.textContent = `Loading animations… ${done} / ${total} files`));
-  const entries: LabEntry[] = [...lib.clips, ...PROCEDURAL];
+  const [lib, candidates] = await Promise.all([
+    loadClipLibrary((done, total) => (loading.textContent = `Loading animations… ${done} / ${total} files`)),
+    loadCandidateClips(),
+  ]);
+  const sourceFiles = new Set(lib.clips.flatMap(({ file, alsoIn }) => [file, ...alsoIn]));
+  // Prefer whole exports for tuning. A fresh checkout can still play the game's baked clips.
+  useOperatorMovesFrom((src) => {
+    const file = MOVE_SOURCES[src].file;
+    return sourceFiles.has(file) ? `/lab-animations/${encodeURIComponent(file)}` : movesUrl(src);
+  });
+  const entries: LabEntry[] = [...lib.clips, ...PROCEDURAL, ...ANIMATION_GAPS];
+  const moves = new Map(PROCEDURAL.map((move) => [move.id, move]));
   const previews = new PreviewRenderer();
   let entry: LabEntry = entries.find((e) => e.id === state.entry) ?? entries[0];
   let t = 0;
   let playing = true;
+  let showCandidate = true;
   let lookYaw = 0, lookPitch = 0;
   const procWeapon = (): WeaponId => state.weapon ?? "pistol";
+  const candidate = () => {
+    const spec = entry.kind === "gap" ? GAP_CANDIDATES[entry.id] : undefined;
+    const move = spec && candidates.get(spec.clip);
+    return spec && move ? { spec, move } : null;
+  };
+  const fallback = () => entry.kind === "gap" ? moves.get(`proc:${entry.fallback}`) : undefined;
+  const activeCandidate = () => showCandidate ? candidate() : null;
+  const preview = () => entry.kind !== "gap" ? entry : activeCandidate()?.move ?? fallback();
+  const previewWeapon = () => {
+    const current = activeCandidate();
+    return current ? current.spec.weapon : state.weapon;
+  };
+  const gameMove = () => {
+    const move = preview();
+    return move?.kind === "procedural" ? move : null;
+  };
 
-  const pane = new LibraryPane(entries, previews, (e) => select(e));
+  const pane = new LibraryPane(entries, previews, (e) => select(e), new Set(candidates.keys()));
   let previewJob = 0;
   /** Redraws every card for the current operator, weapon and fit (debounced through a job number). */
   function previewsChanged(): void {
     const job = ++previewJob;
     pane.invalidate(false);
-    void previews.configure(state.operator, state.weapon, clip.fit).then(() => { if (job === previewJob) pane.invalidate(true); });
+    const fit = state.weapon ? fits.get(state.weapon) : clip.fit;
+    void previews.configure(state.operator, state.weapon, fit).then(() => { if (job === previewJob) pane.invalidate(true); });
   }
 
   // ---- selection ----
-  function select(e: LabEntry): void {
+  function select(e: LabEntry, matchWeapon = true): void {
     entry = e;
     state.entry = e.id;
+    showCandidate = true;
     saveState();
     t = 0;
-    playing = true;
-    if (e.kind === "clip") clip.setClip(e);
-    body.set(e.kind === "procedural" ? e : null, procWeapon(), state.operator);
-    fpView.set(e.kind === "procedural" ? e : null, procWeapon(), state.operator);
+    setPlaying(!!preview());
+    const preferred = weaponFor(e, procWeapon());
+    if (matchWeapon && (preferred !== procWeapon() || (e.kind !== "clip" && e.weapons && state.weapon === null))) {
+      wSel.value = preferred;
+      setWeapon(preferred);
+    } else setGameActors();
+    setClipPreview();
     pane.setActive(e.id);
     refreshPanels();
+  }
+
+  function setClipPreview(): void {
+    const move = preview();
+    const weapon = previewWeapon();
+    if (move?.kind === "clip" && clip.clip !== move) clip.setClip(move);
+    if (weapon) clip.fit = fits.get(weapon);
+    clip.setWeapon(weapon);
+    fitPanel.show(weapon);
+    wSel.value = weapon ?? "";
+    wSel.disabled = !!activeCandidate();
+  }
+
+  function selectGapPreview(useCandidate: boolean): void {
+    showCandidate = useCandidate;
+    t = 0;
+    setPlaying(!!preview());
+    setGameActors();
+    setClipPreview();
+    refreshPanels();
+  }
+
+  function setGameActors(): void {
+    const move = gameMove();
+    body.set(move, procWeapon(), state.operator);
+    fpView.set(move, procWeapon(), state.operator);
   }
 
   async function setOperator(id: OperatorId): Promise<void> {
     state.operator = id;
     saveState();
     $("hudSub").textContent = "Loading operator…";
-    body.set(entry.kind === "procedural" ? entry : null, procWeapon(), id);
-    fpView.set(entry.kind === "procedural" ? entry : null, procWeapon(), id);
+    setGameActors();
     await clip.setOperator(id);
     previewsChanged();
     refreshPanels();
@@ -148,11 +204,8 @@ async function boot(): Promise<void> {
   function setWeapon(id: WeaponId | null): void {
     state.weapon = id;
     saveState();
-    clip.fit = id ? fits.get(id) : clip.fit;
-    clip.setWeapon(id);
-    body.set(entry.kind === "procedural" ? entry : null, procWeapon(), state.operator);
-    fpView.set(entry.kind === "procedural" ? entry : null, procWeapon(), state.operator);
-    fitPanel.show(id);
+    setClipPreview();
+    setGameActors();
     pane.markWeapon(procWeapon());
     previewsChanged();
     refreshPanels();
@@ -161,27 +214,56 @@ async function boot(): Promise<void> {
   function setView(v: LabView): void {
     state.view = v;
     saveState();
-    $("viewTp").classList.toggle("on", v === "tp");
-    $("viewFp").classList.toggle("on", v === "fp");
+    refreshViewControls();
     lookYaw = lookPitch = 0;
   }
 
   /** Which actor and camera draw now, and the note when the entry lacks the chosen view. */
-  function resolve(): { actor: "clip" | "body" | "view"; fp: boolean; note: string } {
-    if (entry.kind === "clip") return { actor: "clip", fp: state.view === "fp", note: "" };
-    const v = viewsOf(entry);
-    if (state.view === "fp") return v.fp ? { actor: "view", fp: true, note: "" } : { actor: "body", fp: false, note: "Third-person only: shown from outside" };
-    return v.tp ? { actor: "body", fp: false, note: "" } : { actor: "view", fp: true, note: "First-person only: shown from the eye" };
+  function resolve(): { actor: "clip" | "body" | "view" | null; fp: boolean; note: string } {
+    const move = preview();
+    if (!move) return { actor: null, fp: false, note: "Needs animation · No preview available" };
+    if (move.kind === "clip") {
+      const current = activeCandidate();
+      const note = current ? `${current.spec.reference ? "Reference clip" : "Candidate clip"} · ${move.name}` : "";
+      return { actor: "clip", fp: state.view === "fp", note };
+    }
+    const v = viewsOf(move);
+    const fp = state.view === "fp" ? v.fp : !v.tp;
+    const note = entry.kind === "gap" ? `Current fallback · ${move.name}${fp ? " (first person)" : " (third person)"}`
+      : fp === (state.view === "fp") ? "" : fp ? "First-person only: shown from the eye" : "Third-person only: shown from outside";
+    return { actor: fp ? "view" : "body", fp, note };
+  }
+
+  function refreshViewControls(): void {
+    const move = preview();
+    const views = move ? viewsOf(move) : { tp: false, fp: false };
+    const fp = resolve().fp;
+    for (const [id, view, active] of [["viewTp", "tp", !fp], ["viewFp", "fp", fp]] as const) {
+      const button = $<HTMLButtonElement>(id);
+      button.disabled = !views[view];
+      button.classList.toggle("on", !!move && active);
+      button.setAttribute("aria-pressed", String(!!move && active));
+    }
   }
 
   function refreshPanels(): void {
-    const isClip = entry.kind === "clip";
+    const isClip = preview()?.kind === "clip";
+    const source = candidate();
+    const weapon = previewWeapon();
     $("clipOptions").hidden = !isClip;
-    $("fitPanel").hidden = !isClip;
-    $("procOptions").hidden = isClip;
-    getUpPanel.show(entry.id.startsWith("proc:getup:") ? GET_UPS.findIndex((g) => `proc:getup:${g.id}` === entry.id) : -1);
+    $("fitPanel").hidden = !isClip || !weapon;
+    $("gapPreviewOptions").hidden = !source || !fallback();
+    for (const [id, pressed] of [["candidatePreview", showCandidate], ["fallbackPreview", !showCandidate]] as const) {
+      $(id).classList.toggle("on", pressed);
+      $(id).setAttribute("aria-pressed", String(pressed));
+    }
+    $("procOptions").hidden = !gameMove();
+    $("timeline").hidden = !preview();
+    refreshViewControls();
+    const getUpIndex = GET_UPS.findIndex((g) => `proc:getup:${g.id}` === entry.id);
+    getUpPanel.show(getUpIndex);
     $("hudName").textContent = entry.name;
-    const weaponName = state.weapon ? TUNING.weapons[state.weapon].name : "no weapon";
+    const weaponName = isClip && !weapon ? "no weapon" : TUNING.weapons[weapon ?? "pistol"].name;
     $("hudSub").textContent = `${sectionOf(entry)} · ${OPERATORS[state.operator].name} · ${weaponName}`;
     $("gripState").textContent = fpView.hasSavedGrips ? "Saved first-person grips found in this browser." : "No saved first-person grips in this browser: the game's own holds show.";
     const info = $("info");
@@ -194,12 +276,24 @@ async function boot(): Promise<void> {
       line("Length", `${entry.duration.toFixed(2)} s, ${keys} keys (${(keys / entry.duration).toFixed(0)} fps)`);
       line("Rig", clip.missing.length ? `missing on this operator: ${clip.missing.join(", ")}` : "every bone matched");
       line("Folder", lib.folder);
+    } else if (entry.kind === "gap") {
+      line("Animation needed", entry.blurb);
+      const gameFallback = fallback();
+      if (source) {
+        line(source.spec.reference ? "Reference" : "Candidate", `${source.move.name} · ${source.move.group}`);
+        line("Fit review", source.spec.note);
+      }
+      if (gameFallback) line("Game fallback", gameFallback.name);
+      if (entry.weapons) line("Made for", entry.weapons.map((w) => TUNING.weapons[w].name).join(", "));
     } else {
       line("Game move", entry.blurb);
       const v = viewsOf(entry);
       line("Views", [v.tp && "third person", v.fp && "first person"].filter(Boolean).join(", "));
       if (entry.weapons) line("Made for", entry.weapons.map((w) => TUNING.weapons[w].name).join(", "));
       if (!state.weapon) line("Weapon", "game moves need a weapon: showing the Pea Pistol");
+      if (getUpIndex >= 0 && !sourceFiles.has(MOVE_SOURCES[sourceOf(GET_UPS[getUpIndex])].file)) {
+        line("Clip source", "Game bake. Add the original export for tuning beyond the baked range.");
+      }
     }
   }
 
@@ -219,6 +313,8 @@ async function boot(): Promise<void> {
   wSel.append(new Option("No weapon (clips)", ""));
   wSel.value = state.weapon ?? "";
   wSel.addEventListener("change", () => setWeapon((wSel.value || null) as WeaponId | null));
+  $("candidatePreview").addEventListener("click", () => selectGapPreview(true));
+  $("fallbackPreview").addEventListener("click", () => selectGapPreview(false));
   $("viewTp").addEventListener("click", () => setView("tp"));
   $("viewFp").addEventListener("click", () => setView("fp"));
   const check = (id: string, key: "inPlace" | "leftIk" | "headLock" | "skeleton" | "live" | "loop" | "savedGrips", after?: () => void) => {
@@ -241,12 +337,16 @@ async function boot(): Promise<void> {
 
   // ---- timeline ----
   const playBtn = $("play"), scrub = $<HTMLInputElement>("scrub");
+  const duration = () => {
+    const move = preview();
+    return move ? durationOf(move, procWeapon()) : 0;
+  };
   const setPlaying = (p: boolean) => { playing = p; playBtn.textContent = p ? "Pause" : "Play"; };
   playBtn.addEventListener("click", () => setPlaying(!playing));
-  const stepFrame = (dir: number) => { setPlaying(false); t = THREE.MathUtils.clamp(t + dir * FRAME_STEP, 0, durationOf(entry, procWeapon())); };
+  const stepFrame = (dir: number) => { setPlaying(false); t = THREE.MathUtils.clamp(t + dir * FRAME_STEP, 0, duration()); };
   $("prev").addEventListener("click", () => stepFrame(-1));
   $("next").addEventListener("click", () => stepFrame(1));
-  scrub.addEventListener("input", () => { setPlaying(false); t = (Number(scrub.value) / 1000) * durationOf(entry, procWeapon()); });
+  scrub.addEventListener("input", () => { setPlaying(false); t = (Number(scrub.value) / 1000) * duration(); });
 
   // ---- first-person look (drag) ----
   let dragging = false;
@@ -263,7 +363,8 @@ async function boot(): Promise<void> {
   window.addEventListener("keydown", (ev) => {
     const tag = (ev.target as HTMLElement).tagName;
     if (tag === "INPUT" && (ev.target as HTMLInputElement).type !== "checkbox" && (ev.target as HTMLInputElement).type !== "range" || tag === "SELECT" || tag === "TEXTAREA") return;
-    if (ev.key === " ") { setPlaying(!playing); ev.preventDefault(); }
+    if (ev.key === " " && (tag === "BUTTON" || tag === "INPUT")) return;
+    if (ev.key === " " && preview()) { setPlaying(!playing); ev.preventDefault(); }
     else if (ev.key === "ArrowLeft") { stepFrame(-1); ev.preventDefault(); }
     else if (ev.key === "ArrowRight") { stepFrame(1); ev.preventDefault(); }
     else if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
@@ -272,17 +373,20 @@ async function boot(): Promise<void> {
       const next = list[THREE.MathUtils.clamp(i + (ev.key === "ArrowUp" ? -1 : 1), 0, list.length - 1)];
       if (next && next !== entry) select(next);
       ev.preventDefault();
-    } else if (ev.key.toLowerCase() === "v") setView(state.view === "tp" ? "fp" : "tp");
+    } else if (ev.key.toLowerCase() === "v") {
+      const move = preview();
+      if (move) {
+        const { tp, fp } = viewsOf(move);
+        if (tp && fp) setView(state.view === "tp" ? "fp" : "tp");
+      }
+    }
   });
 
   // ---- start ----
   setView(state.view);
-  fitPanel.show(state.weapon);
-  clip.fit = state.weapon ? fits.get(state.weapon) : clip.fit;
-  clip.setWeapon(state.weapon);
   pane.markWeapon(procWeapon());
   await clip.setOperator(state.operator);
-  select(entry);
+  select(entry, false);
   previewsChanged();
   loading.classList.add("done");
   (window as unknown as { lab: unknown }).lab = { clip, body, fpView, previews, pane, entries, scene, state };
@@ -292,8 +396,8 @@ async function boot(): Promise<void> {
   const frame = (now: number) => {
     timer.update(now);
     const dt = Math.min(timer.getDelta(), 0.1);
-    const dur = durationOf(entry, procWeapon());
-    if (playing) {
+    const dur = duration();
+    if (playing && dur > 0) {
       t += dt * state.speed;
       if (t >= dur) {
         if (state.loop) t %= dur;
@@ -331,7 +435,7 @@ async function boot(): Promise<void> {
     } else if (r.actor === "body") {
       if (playing) body.seek(t);
       else { body.seek(t); body.idle(dt); }
-    } else {
+    } else if (r.actor === "view") {
       fpView.seek(t);
       fpCam.position.copy(FP_EYE);
       fpCam.rotation.set(lookPitch, Math.PI + lookYaw, 0, "YXZ");
@@ -339,8 +443,10 @@ async function boot(): Promise<void> {
     if (!r.fp) orbit.update();
     renderer.render(scene, r.fp ? fpCam : tpCam);
     pane.tick(now, procWeapon());
-    if (document.activeElement !== scrub) scrub.value = String(Math.round((t / dur) * 1000));
-    $("time").textContent = `${t.toFixed(2)} / ${dur.toFixed(2)} s`;
+    if (dur > 0) {
+      if (document.activeElement !== scrub) scrub.value = String(Math.round((t / dur) * 1000));
+      $("time").textContent = `${t.toFixed(2)} / ${dur.toFixed(2)} s`;
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

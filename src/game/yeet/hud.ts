@@ -26,6 +26,10 @@ import { TUNING, type WeaponId } from "../../core/yeet/tuning";
 import { HUD_TUNING, stampSlot, wedgeAt } from "./hudLayout";
 import { weaponIconSvg } from "./weaponIcons";
 import { TOUCH_HP_WIDTH, TOUCH_STRIP_RIGHT } from "../touchControls";
+import { AIM_HUD_CSS, AimHud } from "./aimHud";
+import { gameReticleSettings, readReticleSettings, RETICLE_STORAGE, scopeKindFor, type ScopeKind, type WeaponSights } from "./reticleSettings";
+
+const STANDARD_SIGHTS: WeaponSights = {};
 
 export interface HudState {
   weapon: number;
@@ -42,7 +46,7 @@ export interface HudState {
   /** The Spin Doctor's scope covers the view. */
   scoped: boolean;
   /** Which sight: the Spin Doctor's round glass, or the rocket launcher's rectangular digital screen. */
-  scopeKind?: "round" | "digital" | "reaper";
+  scopeKind?: ScopeKind;
   tips?: string;
   tipsEnabled?: boolean;
   /** Metres to what the crosshair is on (the digital sight's readout), if known. */
@@ -110,29 +114,7 @@ export const HUD_CSS = `
 .yh-rush { position: absolute; inset: 0; opacity: 0;
   background: repeating-conic-gradient(from 0deg, rgba(232,220,196,0.45) 0deg 1.2deg, transparent 1.2deg 9deg);
   -webkit-mask: radial-gradient(circle, transparent 38%, #000 75%); mask: radial-gradient(circle, transparent 38%, #000 75%); }
-.yh-scope { position: absolute; inset: 0; display: none; --r: min(44vh, 40vw); --cx: 50%; --cy: 50%; --angle: 0deg;
-  background: radial-gradient(circle var(--r) at var(--cx) var(--cy), transparent calc(var(--r) - 1px), #000 var(--r)); }
-.yh-scope::before, .yh-scope::after { content: ""; position: absolute; background: rgba(0, 0, 0, 0.85); }
-.yh-scope.reaper { --cx: 38%; --cy: 38%; --angle: 45deg; --r: min(33vh, 36vw); }
-.yh-scope::before, .yh-scope::after { left: var(--cx); top: var(--cy); height: 5px; width: calc(var(--r) * 2); }
-.yh-scope::before { transform: translate(-50%, -50%) rotate(var(--angle)); }
-.yh-scope::after { transform: translate(-50%, -50%) rotate(calc(var(--angle) + 90deg)); }
-/* the rocket launcher's digital sight (playtest 2026-11-29): a rectangular screen, black around it, green tint,
-   scanlines, corner brackets, a chevron and a range readout */
-.yh-dscope { position: absolute; inset: 0; display: none; --w: min(78vw, 120vh); --h: min(62vh, 52vw);
-  box-shadow: 0 0 0 200vmax #000; left: calc(50% - var(--w) / 2); top: calc(50% - var(--h) / 2); width: var(--w); height: var(--h);
-  border: 3px solid #1b2a1d; background: repeating-linear-gradient(0deg, rgba(120,255,160,.07) 0 1px, transparent 1px 3px), rgba(40,120,60,.18);
-  font-family: "Saira Stencil One", monospace; color: #8dffb0; text-shadow: 0 0 4px rgba(120,255,160,.7); }
-.yh-dscope i { position: absolute; width: 9%; height: 12%; border: 3px solid #8dffb0; }
-.yh-dscope i:nth-child(1) { left: 3%; top: 4%; border-right: 0; border-bottom: 0; }
-.yh-dscope i:nth-child(2) { right: 3%; top: 4%; border-left: 0; border-bottom: 0; }
-.yh-dscope i:nth-child(3) { left: 3%; bottom: 4%; border-right: 0; border-top: 0; }
-.yh-dscope i:nth-child(4) { right: 3%; bottom: 4%; border-left: 0; border-top: 0; }
-.yh-dscope .yh-chev { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%);
-  background: linear-gradient(#8dffb0,#8dffb0) center / 2px 100% no-repeat, linear-gradient(#8dffb0,#8dffb0) center / 100% 2px no-repeat;
-  border-radius: 50%; outline: 2px solid rgba(141,255,176,.6); outline-offset: 10px; }
-.yh-dscope .yh-rng { position: absolute; right: 6%; top: 7%; font-size: clamp(14px, 2.6vh, 22px); letter-spacing: .1em; }
-.yh-dscope .yh-zm { position: absolute; left: 6%; top: 7%; font-size: clamp(14px, 2.6vh, 22px); letter-spacing: .1em; }
+${AIM_HUD_CSS}
 .yh-wedge { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s;
   background: radial-gradient(ellipse 34% 60% at var(--wx, 0%) var(--wy, 50%), rgba(255,46,136,.45), transparent 70%); }
 .yh-wedge.on { opacity: 1; transition: none; }
@@ -140,10 +122,6 @@ export const HUD_CSS = `
 .yh-low.on { opacity: 1; }
 
 /* ---- crosshair, hit marker, stars ---- */
-.yh-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
-.yh-cross i { position: absolute; background: var(--cream); box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
-.yh-cross i:nth-child(1) { left: 10px; top: 0; width: 2px; height: 7px; } .yh-cross i:nth-child(2) { left: 10px; bottom: 0; width: 2px; height: 7px; }
-.yh-cross i:nth-child(3) { top: 10px; left: 0; height: 2px; width: 7px; } .yh-cross i:nth-child(4) { top: 10px; right: 0; height: 2px; width: 7px; }
 .yh-hit { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%) rotate(45deg);
   opacity: 0; transition: opacity 0.12s; }
 .yh-hit i { position: absolute; background: var(--pink); box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
@@ -341,7 +319,6 @@ export const HUD_CSS = `
    container units replace vw/vh, safe areas are the TV's edge (none), and --split-k scales it for TV distance. ---- */
 .yh.split { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; container-type: size; --sl: 0px; --sr: 0px; --st: 0px; --sb: 0px;
   --k: calc(var(--ui-scale, 1) * var(--split-k, .85)); --tk: calc(var(--ui-scale, 1) * var(--text-scale, 1) * var(--split-k, .85)); }
-.yh.split .yh-scope { --r: min(44cqh, 40cqw); }
 .yh.split .yh-notice, .yh.split .yh-tip { max-width: 80cqw; }
 .yh.split .yh-extra { max-width: 46cqw; }
 .yh.split .yh-hint, .yh.split .yh-click { display: none !important; }
@@ -405,10 +382,8 @@ export class YeetHud {
   private readonly rush: HTMLDivElement;
   private readonly click: HTMLDivElement;
   private readonly hint: HTMLDivElement;
-  private readonly scope: HTMLDivElement;
-  private readonly dscope: HTMLDivElement;
-  private readonly drange: HTMLDivElement;
-  private readonly cross: HTMLDivElement;
+  private readonly aimHud: AimHud;
+  private reticles = gameReticleSettings(import.meta.env.DEV ? readReticleSettings() : undefined);
   private readonly hp: HTMLDivElement;
   private readonly onboarding: HTMLDivElement;
   private readonly hpVal: HTMLDivElement;
@@ -453,7 +428,7 @@ export class YeetHud {
    * the controls hint and "Click to play"; seatTag() names the player in its top left corner.
    */
   /** `pad`: a phone used as a TV controller (PadWorld): no 3D view here, so no crosshair, scope or speed lines. */
-  constructor(host: HTMLElement, weapons: readonly WeaponId[], opts: { split?: boolean; pad?: boolean } = {}) {
+  constructor(host: HTMLElement, weapons: readonly WeaponId[], private readonly opts: { split?: boolean; pad?: boolean } = {}) {
     this.weapons = [...weapons];
     this.style = document.createElement("style");
     this.style.textContent = HUD_CSS;
@@ -462,16 +437,15 @@ export class YeetHud {
     this.root.insertAdjacentHTML("beforeend", GRIT_SVG);
     // effects first (drawn underneath)
     this.rush = el("yh-rush", this.root);
-    this.scope = el("yh-scope", this.root);
-    this.dscope = el("yh-dscope", this.root);
-    for (let k = 0; k < 4; k++) this.dscope.append(document.createElement("i"));
-    el("yh-chev", this.dscope);
-    el("yh-zm", this.dscope).textContent = "AT-2X · 3.1×";
-    this.drange = el("yh-rng", this.dscope);
+    this.aimHud = new AimHud(this.root);
     this.wedge = el("yh-wedge", this.root);
     this.low = el("yh-low", this.root);
-    this.cross = el("yh-cross", this.root);
-    this.cross.innerHTML = "<i></i><i></i><i></i><i></i>";
+    this.root.append(this.aimHud.hip);
+    if (import.meta.env.DEV) {
+      this.listen(window, "storage", (event) => {
+        if (event.key === RETICLE_STORAGE || event.key === null) this.reticles = gameReticleSettings(readReticleSettings());
+      });
+    }
     this.hit = el("yh-hit", this.root);
     this.hit.innerHTML = "<i></i><i></i><i></i><i></i>";
     this.stars = el("yh-stars", this.root);
@@ -841,12 +815,9 @@ export class YeetHud {
     this.rush.style.opacity = s.reduceMotion ? "0" : String(Math.min(0.85, s.rush));
     this.click.style.display = s.locked || s.autoplay ? "none" : "block";
     this.scoped = s.scoped;
-    const digital = s.scoped && s.scopeKind === "digital";
-    this.scope.style.display = s.scoped && !digital ? "block" : "none";
-    this.dscope.style.display = digital ? "block" : "none";
-    if (digital) setText(this.drange, s.scopeRange !== undefined ? `RNG ${String(Math.round(s.scopeRange)).padStart(3, "0")} m` : "RNG --- m");
-    this.scope.classList.toggle("reaper", s.scopeKind === "reaper");
-    this.cross.style.display = s.scoped ? "none" : "block";
+    const weapon = this.weapons[s.weapon] ?? "pistol";
+    const scope = s.scoped ? s.scopeKind ?? scopeKindFor(weapon) ?? "round" : undefined;
+    this.aimHud.update(weapon, scope, this.weaponSights(weapon), s.scopeRange, !this.opts.pad);
     this.stars.style.display = s.stunned ? "block" : "none";
     if (s.stunned) {
       this.starT += dt;
@@ -856,6 +827,10 @@ export class YeetHud {
         (c as HTMLElement).style.top = `${Math.sin(a) * 20 - 30}px`;
       });
     }
+  }
+
+  weaponSights(weapon: WeaponId): WeaponSights {
+    return this.reticles.weapons[weapon] ?? STANDARD_SIGHTS;
   }
 
   private drawPick(e: HTMLDivElement, i: number, s: HudState): void {

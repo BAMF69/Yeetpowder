@@ -47,6 +47,7 @@ import { makeOperative, type Operative } from "./yeet/operative";
 import { PIVOT } from "./yeet/figures";
 import { inputFromPlayer } from "./yeet/operativePose";
 import { Viewmodel } from "./yeet/viewmodel";
+import { alignReaperScope } from "./yeet/scopedAim";
 import { PickupViews } from "./yeet/pickups";
 import { Effects } from "./yeet/effects";
 import { YeetSound } from "./yeet/sound";
@@ -472,6 +473,7 @@ export class ArenaWorld implements World {
       renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
       const zoom = TUNING.aim.hipFov + (TUNING.aim.fov[p.weapon] - TUNING.aim.hipFov) * view.aim;
       view.camera.aspect = w / h; view.camera.fov = splitFov(zoom, view.camera.aspect); view.camera.updateProjectionMatrix();
+      if (p.weapon === "reaper" && view.gun.scoped) alignReaperScope(view.camera, view.hud.weaponSights("reaper"));
       this.actors.forEach((op, s) => op.root.visible = this.active[s] && (s !== slot || p.sharkT > 0) && !this.sim.players[s].swallowed);
       this.views.forEach((other, u) => {
         other.gun.root.visible = u === v && p.dead === 0 && !p.sharkT && this.active[slot];

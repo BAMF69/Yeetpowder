@@ -14,7 +14,7 @@ import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import type { OperatorId } from "../net/profile";
 import { loadOperatorArt } from "../game/yeet/operatorArt";
 import { ClipActor } from "./clipActor";
-import type { LabEntry } from "./catalog";
+import { weaponFor, type PlayableEntry } from "./catalog";
 import { ProceduralBody, ProceduralView } from "./proceduralActors";
 import { buildRange } from "./stage";
 import type { WeaponFit } from "./weaponFit";
@@ -30,7 +30,7 @@ export class PreviewRenderer {
   private readonly body = new ProceduralBody();
   private readonly view = new ProceduralView();
   private weapon: WeaponId = "pistol";
-  private lastEntry: LabEntry | null = null;
+  private lastEntry: PlayableEntry | null = null;
 
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -61,7 +61,7 @@ export class PreviewRenderer {
   }
 
   /** Draws entry at t s into ctx (scaled to fill). */
-  draw(entry: LabEntry, t: number, ctx: CanvasRenderingContext2D): void {
+  draw(entry: PlayableEntry, t: number, ctx: CanvasRenderingContext2D): void {
     const fresh = entry !== this.lastEntry;
     this.lastEntry = entry;
     let camera: THREE.Camera = this.tpCam;
@@ -72,11 +72,11 @@ export class PreviewRenderer {
       this.clip.root.visible = true;
       this.clip.setTime(t);
     } else if (entry.tp) {
-      if (fresh) this.body.set(entry, this.weapon, this.clip.operator ?? "navy");
+      if (fresh) this.body.set(entry, weaponFor(entry, this.weapon), this.clip.operator ?? "navy");
       this.body.root.visible = true;
       this.body.seek(t);
     } else {
-      if (fresh) this.view.set(entry, this.weapon, this.clip.operator ?? "navy");
+      if (fresh) this.view.set(entry, weaponFor(entry, this.weapon), this.clip.operator ?? "navy");
       this.view.root.visible = true;
       this.view.seek(t);
       camera = this.fpCam;
