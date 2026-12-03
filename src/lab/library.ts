@@ -30,6 +30,22 @@ export interface ClipEntry {
 
 interface Listing { folder: string; files: { file: string; size: number }[] }
 
+const SWAT_SOURCE = "assets/models/quaternius/modular_men/Swat.gltf";
+
+/** Retargetable body clips from the bundled, CC0 SWAT preview rig. The game catalog remains separate. */
+export async function loadCandidateClips(): Promise<Map<string, ClipEntry>> {
+  try {
+    const { scene, animations } = await new GLTFLoader().loadAsync(SWAT_SOURCE);
+    return new Map(animations.map((clip) => [clip.name, {
+      kind: "clip", id: `candidate:${clip.name}`, name: prettyClipName(clip.name), duration: clip.duration,
+      clip, source: scene, file: SWAT_SOURCE, alsoIn: [], group: "Quaternius SWAT",
+    }]));
+  } catch (err) {
+    Log.warn("lab", `Candidate animations did not load: ${String(err)}`);
+    return new Map();
+  }
+}
+
 /** "Meshy_AI_..._animated_mixamo_All_animation (1).glb" -> "All animation (1)". */
 export function shortFileLabel(file: string): string {
   const base = file.replace(/\.glb$/i, "");

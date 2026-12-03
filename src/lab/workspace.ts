@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // workspace.ts (workspace.html, dev server only)
-// Purpose : One dev workspace for the art tools: the Animation Lab, the third- and first-person grip editors, the
-//           reload comparison and the scope editor, each in its own tab. Each tool runs as its own page in an iframe,
+// Purpose : One dev workspace for the art tools: the Animation Lab, the grip editors, the reload comparison,
+//           the scope editor and the reticle editor. Each tool runs as its own page in an iframe,
 //           loaded the first time its tab opens and kept alive after, so switching tabs keeps your place.
 // Usage   : python tools/dev.py run, open /workspace.html (or /workspace.html#third-person to start on a tab).
 //           A link inside a tool to another tool (the lab's "First-person grip editor") switches tabs instead of
@@ -25,6 +25,7 @@ export const TABS: readonly Tab[] = [
   { id: "reloads", label: "Reloads", url: "reload-compare.html", hint: "Reload blocking: Blender cuts vs Arsenal stand-ins" },
   { id: "weapon-sandbox", label: "Weapon sandbox", url: "./?play&art-preview=weapon-animations", hint: "Fire and reload every weapon in first or third person" },
   { id: "scope", label: "Scope editor", url: "scope-editor.html", hint: "Scope mounts per weapon" },
+  { id: "reticle", label: "Reticle Editor", url: "reticle-editor.html", hint: "Hip-fire reticles, scoped marks and optical overlays" },
 ];
 
 const STORE_KEY = "yeetpowder.workspace.tab";

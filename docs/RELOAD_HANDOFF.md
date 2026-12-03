@@ -125,8 +125,7 @@ in.
   - Each operator's skin follows it (`operativeSkin.ts`).
   - Since 2026-11-29 the code arms are fitted to each operator's shoulders and arm length (`gripFit` in
     `operative.ts`), so hand targets you add are reached on every operator.
-  - `src/game/yeet/clipLayer.ts` adds clip leg motion and upper-body sway, then re-solves the arms onto the gun.
-    Reload hand targets must stay compatible with that: the sway re-solves to wherever the code put the hands.
+  - `src/game/yeet/clipLayer.ts` layers the stride onto the legs. The operative pose continues to drive the torso, arms and reload hand targets.
 - **No finger bones:** the operators have 24 bones and hands end at the wrist, so hand poses are wrist position and
   turn only. The Mixamo pipeline keeps fingers (`tools/blender/mixamo_to_glb.py`) for when operators are re-rigged.
 

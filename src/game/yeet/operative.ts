@@ -18,9 +18,9 @@ import { loadOperatorArt, operatorArtEnabled } from "./operatorArt";
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
-import { buildHealthPack } from "./healthPack";
+import { buildHealthPack, healthPackGrip } from "./healthPack";
 import { OPERATORS, type OperatorId } from "../../net/profile";
-import type { WeaponId } from "../../core/yeet/tuning";
+import { TUNING, type WeaponId } from "../../core/yeet/tuning";
 import type { DummyFigure } from "./figures";
 import { PIVOT } from "./figures";
 import { buildGlove } from "./glove";
@@ -29,7 +29,7 @@ import { buildWeapon, hasWeaponArt, type WeaponAnimation } from "./gunModels";
 import { rocketReloadPresentation } from "./rocketAnimation";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
-import { POSE, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
+import { POSE, heroLandingBodyDrop, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
 import { ClipLayer } from "./clipLayer";
 import { attachSkin, type Skin } from "./operativeSkin";
 
@@ -228,7 +228,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
 
   // guns: built on first use, held at a pose-driven point in torso space
   const guns = new Map<WeaponId, HeldGun>();
-  const treatment = new THREE.Group(); treatment.position.set(0, 0.17, 0.32); torso.add(treatment);
+  let treatment: THREE.Group | null = null;
   let wasHealing = false;
   const gunFor = (id: WeaponId): HeldGun => {
     let g = guns.get(id);
@@ -367,8 +367,14 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   };
 
   const apply = (t: PoseTargets, k: number, dt: number) => {
-    if (input.healing && !wasHealing) { treatment.clear(); treatment.add(buildHealthPack(bank)); }
-    treatment.visible = !!input.healing && !input.dead; wasHealing = !!input.healing;
+    if (input.healing && !wasHealing) {
+      treatment?.removeFromParent();
+      treatment = buildHealthPack(bank);
+      treatment.position.set(0, 0.17, 0.32);
+      torso.add(treatment);
+    }
+    if (treatment) treatment.visible = !!input.healing && !input.dead;
+    wasHealing = !!input.healing;
     const poseRotation = (key: "head" | "torso" | "leftFoot" | "rightFoot", x = 0, y = 0): V3 => {
       const degrees = adjustedGrip?.[key]?.rotation;
       return degrees ? [x + THREE.MathUtils.degToRad(degrees[0]), y + THREE.MathUtils.degToRad(degrees[1]), THREE.MathUtils.degToRad(degrees[2])] : [x, y, 0];
@@ -463,6 +469,21 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
         if (held) held.holder.visible = false;
         solveArm(armR, shield.mount.localToWorld(tmpB.copy(shield.fore).sub(shield.grip).multiplyScalar(shield.scale)), torso);
       }
+    }
+    if (treatment?.visible) {
+      solveArm(armL, healthPackGrip(treatment, 1, tmpA), torso);
+      solveArm(armR, healthPackGrip(treatment, -1, tmpA), torso);
+      leftAdjusted = rightAdjusted = true;
+    } else if (input.kneel > 0.15 && !input.dead) {
+      const depth = heroLandingBodyDrop(input.kneel * TUNING.reaper.heroLanding.kneel);
+      // The anchor is at the wrist. Leave clearance for the hand below it.
+      const groundGrip = root.localToWorld(tmpB.set(0.23, -PIVOT + depth + 0.115, 0.3));
+      const contact = THREE.MathUtils.smoothstep(input.kneel, 0.15, 0.9);
+      const target = armL.wrist.getWorldPosition(tmpA).lerp(groundGrip, contact);
+      solveArm(armL, target, torso);
+      const wrist = armL.wrist.rotation;
+      wrist.set(wrist.x * (1 - contact), wrist.y * (1 - contact), wrist.z * (1 - contact));
+      leftAdjusted = true;
     }
   };
 
@@ -575,11 +596,14 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt);
       first = false;
       worn?.update();
+      // Reset wrist translation before the get-up takes over. Pinning after the blend stretches the
+      // forearm back toward a grip that is already hidden, and the clip only drives wrist rotation.
+      const recovering = !!input.getUp || (clips?.bodyWeight ?? 0) > 0.001;
+      worn?.positionHand("right", !recovering && rightAdjusted ? armR.wrist.getWorldPosition(tmpA) : null);
+      worn?.positionHand("left", !recovering && leftAdjusted ? armL.wrist.getWorldPosition(tmpA) : null);
       clips?.update(input, frozen ? 0 : dt);
       // getting up: the clip has the whole body, so the code figure's grip is not where the hand is: no gun
       if (clips && clips.bodyWeight > 0.3) for (const g of guns.values()) g.holder.visible = false;
-      worn?.positionHand("right", rightAdjusted ? armR.wrist.getWorldPosition(tmpA) : null);
-      worn?.positionHand("left", leftAdjusted ? armL.wrist.getWorldPosition(tmpA) : null);
       if (input.weapon === "pistol" && worn?.rightHand) {
         const pistol = guns.get("pistol");
         if (pistol?.art && pistol.holder.visible && !adjustedGrip) {

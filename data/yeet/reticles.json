@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "weapons": {
+    "shotgun": {
+      "hip": {
+        "x": 0,
+        "y": 0,
+        "angle": 45,
+        "size": 229.5,
+        "shape": "classic",
+        "color": "#e89c9c"
+      }
+    },
+    "sniper": {
+      "hip": {
+        "x": 0,
+        "y": 0,
+        "angle": 0,
+        "size": 159.1,
+        "shape": "classic",
+        "color": "#000000"
+      },
+      "scope": {
+        "x": 0,
+        "y": 0,
+        "angle": 0,
+        "size": 122.7,
+        "shape": "classic",
+        "color": "#000000"
+      }
+    },
+    "copter": {
+      "hip": {
+        "x": 0,
+        "y": 0,
+        "angle": 45,
+        "size": 250,
+        "shape": "classic",
+        "color": "#f96ca2"
+      }
+    },
+    "reaper": {
+      "hip": {
+        "x": 0,
+        "y": 0,
+        "angle": 45,
+        "size": 163.6,
+        "shape": "classic",
+        "color": "#000000"
+      },
+      "overlay": {
+        "x": 4.5,
+        "y": 0,
+        "angle": 0,
+        "size": 100
+      },
+      "scope": {
+        "x": 0,
+        "y": 0,
+        "angle": 0,
+        "size": 100,
+        "anchor": "hip",
+        "shape": "classic",
+        "color": "#000000"
+      }
+    },
+    "rocket": {
+      "hip": {
+        "x": 0,
+        "y": 0,
+        "angle": 0,
+        "size": 170.5,
+        "shape": "classic",
+        "color": "#2bf377"
+      },
+      "overlay": {
+        "x": 0,
+        "y": 0,
+        "angle": 0,
+        "size": 115.9
+      }
+    },
+    "axe": {
+      "hip": {
+        "x": 0,
+        "y": 0,
+        "angle": 0,
+        "size": 168.2,
+        "shape": "classic",
+        "color": "#4ae37d"
+      }
+    }
+  }
+}

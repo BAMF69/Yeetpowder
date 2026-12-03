@@ -11,26 +11,31 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5) for the Animation Lab, 2026-11-27
 // ---------------------------------------------------------------------------
 import type { WeaponId } from "../core/yeet/tuning";
-import { durationOf, searchText, sectionOf, thumbTime, viewsOf, type LabEntry } from "./catalog";
+import { durationOf, searchText, sectionOf, thumbTime, viewsOf, weaponFor, type LabEntry, type PlayableEntry } from "./catalog";
 import { PREVIEW_SIZE, type PreviewRenderer } from "./previews";
+import { GAP_CANDIDATES } from "./gaps";
 
 const BUDGET_MS = 7;
 const STRIP_FRAMES = 12;
 /** Animate all: strip frames shown per second. */
 const STRIP_FPS = 8;
 
-type Filter = "all" | "clips" | "tp" | "fp";
-const FILTERS: [Filter, string][] = [["all", "All"], ["clips", "Imported"], ["tp", "3rd person"], ["fp", "1st person"]];
+type Filter = "all" | "game" | "gaps" | "clips" | "tp" | "fp";
+const FILTERS: [Filter, string][] = [["all", "All"], ["game", "In game"], ["gaps", "Needs animation"],
+  ["clips", "Imported"], ["tp", "3rd person"], ["fp", "1st person"]];
 
 interface Card {
   entry: LabEntry;
   el: HTMLButtonElement;
-  ctx: CanvasRenderingContext2D;
+  ctx: CanvasRenderingContext2D | null;
   stillDone: boolean;
   strip: HTMLCanvasElement | null;
   stripDone: number;
   visible: boolean;
 }
+
+type PlayableCard = Card & { entry: PlayableEntry; ctx: CanvasRenderingContext2D };
+const canPreview = (card: Card): card is PlayableCard => card.ctx !== null;
 
 export class LibraryPane {
   private readonly cards: Card[] = [];
@@ -44,7 +49,8 @@ export class LibraryPane {
   private ready = false;
   private readonly observer: IntersectionObserver;
 
-  constructor(entries: LabEntry[], private readonly previews: PreviewRenderer, private readonly onSelect: (e: LabEntry) => void) {
+  constructor(entries: LabEntry[], private readonly previews: PreviewRenderer, private readonly onSelect: (e: LabEntry) => void,
+    private readonly candidateNames: ReadonlySet<string>) {
     this.observer = new IntersectionObserver((list) => {
       for (const io of list) {
         const card = this.cards.find((c) => c.el === io.target);
@@ -54,10 +60,19 @@ export class LibraryPane {
     const chips = document.getElementById("filters")!;
     for (const [id, label] of FILTERS) {
       const b = document.createElement("button");
+      b.type = "button";
       b.textContent = label;
       b.dataset.filter = id;
       b.classList.toggle("on", id === this.filter);
-      b.addEventListener("click", () => { this.filter = id; chips.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); this.layout(); });
+      b.setAttribute("aria-pressed", String(id === this.filter));
+      b.addEventListener("click", () => {
+        this.filter = id;
+        for (const x of chips.querySelectorAll("button")) {
+          x.classList.toggle("on", x === b);
+          x.setAttribute("aria-pressed", String(x === b));
+        }
+        this.layout();
+      });
       chips.append(b);
     }
     this.search.addEventListener("input", () => this.layout());
@@ -67,7 +82,7 @@ export class LibraryPane {
 
   /** Entries in the order they are shown (filtered), for ↑/↓. */
   shown(): LabEntry[] {
-    return this.cards.filter((c) => !c.el.hidden).map((c) => c.entry);
+    return [...this.host.querySelectorAll("button.card")].map((el) => this.cards.find((card) => card.el === el)!.entry);
   }
 
   setActive(id: string): void {
@@ -75,7 +90,8 @@ export class LibraryPane {
     for (const c of this.cards) {
       const on = c.entry.id === id;
       c.el.classList.toggle("active", on);
-      if (on) c.el.scrollIntoView({ block: "nearest" });
+      c.el.setAttribute("aria-pressed", String(on));
+      if (on && !c.el.hidden) c.el.scrollIntoView({ block: "nearest" });
     }
   }
 
@@ -88,7 +104,7 @@ export class LibraryPane {
   /** Marks entries that do not fit the chosen weapon (gunblade moves with a pistol, etc.). */
   markWeapon(weapon: WeaponId): void {
     for (const c of this.cards) {
-      const ws = c.entry.kind === "procedural" ? c.entry.weapons : undefined;
+      const ws = c.entry.kind === "clip" ? undefined : c.entry.weapons;
       const unfit = !!ws && !ws.includes(weapon);
       c.el.classList.toggle("unfit", unfit);
       c.el.title = unfit ? `Made for ${ws!.join(", ")}` : "";
@@ -100,16 +116,16 @@ export class LibraryPane {
     const start = performance.now();
     const spent = () => performance.now() - start > BUDGET_MS;
     // 1. the hovered card plays for real
-    if (this.hovered) {
+    if (this.hovered && canPreview(this.hovered)) {
       const e = this.hovered.entry;
-      const d = durationOf(e, weapon);
+      const d = durationOf(e, weaponFor(e, weapon));
       this.previews.draw(e, ((now - this.hoverStart) / 1000) % d, this.hovered.ctx);
     }
-    const visible = this.cards.filter((c) => c.visible && !c.el.hidden && c !== this.hovered);
+    const visible = this.cards.filter(canPreview).filter((c) => c.visible && !c.el.hidden && c !== this.hovered);
     // 2. stills, visible cards first
     for (const c of visible) {
       if (spent()) return;
-      if (!c.stillDone) { this.previews.draw(c.entry, thumbTime(c.entry, weapon), c.ctx); c.stillDone = true; }
+      if (!c.stillDone) { this.previews.draw(c.entry, thumbTime(c.entry, weaponFor(c.entry, weapon)), c.ctx); c.stillDone = true; }
     }
     if (!this.live.checked) return;
     // 3. filmstrips for Animate all, one frame at a time
@@ -120,14 +136,14 @@ export class LibraryPane {
       const sctx = c.strip.getContext("2d")!;
       const i = c.stripDone;
       // draw into the card first (the renderer's canvas is the source), then keep a copy in the strip
-      this.previews.draw(c.entry, (durationOf(c.entry, weapon) * i) / STRIP_FRAMES, c.ctx);
+      this.previews.draw(c.entry, (durationOf(c.entry, weaponFor(c.entry, weapon)) * i) / STRIP_FRAMES, c.ctx);
       sctx.drawImage(c.ctx.canvas, i * PREVIEW_SIZE.w, 0);
       c.stripDone++;
     }
     // 4. play the finished strips
     for (const c of visible) {
       if (!c.strip || c.stripDone < STRIP_FRAMES) continue;
-      const loop = Math.max(durationOf(c.entry, weapon), STRIP_FRAMES / STRIP_FPS);
+      const loop = Math.max(durationOf(c.entry, weaponFor(c.entry, weapon)), STRIP_FRAMES / STRIP_FPS);
       const i = Math.floor(((now / 1000) % loop) / loop * STRIP_FRAMES);
       c.ctx.drawImage(c.strip, i * PREVIEW_SIZE.w, 0, PREVIEW_SIZE.w, PREVIEW_SIZE.h, 0, 0, PREVIEW_SIZE.w, PREVIEW_SIZE.h);
     }
@@ -137,10 +153,6 @@ export class LibraryPane {
     const el = document.createElement("button");
     el.className = "card";
     el.type = "button";
-    const canvas = document.createElement("canvas");
-    canvas.width = PREVIEW_SIZE.w;
-    canvas.height = PREVIEW_SIZE.h;
-    canvas.setAttribute("aria-hidden", "true");
     const meta = document.createElement("div");
     meta.className = "meta";
     const name = document.createElement("div");
@@ -151,23 +163,38 @@ export class LibraryPane {
     const views = viewsOf(entry);
     const badges: [string, string][] = [];
     if (entry.kind === "clip") badges.push(["clip", "GLB"]);
+    if (entry.kind === "gap") {
+      const candidate = GAP_CANDIDATES[entry.id];
+      const label = candidate && this.candidateNames.has(candidate.clip)
+        ? (candidate.reference ? "Reference clip" : "Candidate clip")
+        : entry.fallback ? "Fallback available" : "No preview";
+      badges.push(["gap", label]);
+    }
     if (views.tp) badges.push(["tp", "3P"]);
     if (views.fp) badges.push(["fp", "1P"]);
     for (const [cls, text] of badges) { const b = document.createElement("span"); b.className = `badge ${cls}`; b.textContent = text; sub.append(b); }
-    const dur = document.createElement("span");
-    dur.textContent = entry.kind === "clip" ? `${entry.duration.toFixed(2)} s` : "code";
-    sub.append(dur);
     meta.append(name, sub);
-    el.append(canvas, meta);
+    let ctx: CanvasRenderingContext2D | null = null;
+    if (entry.kind === "gap") {
+      el.classList.add("gap");
+    } else {
+      const dur = document.createElement("span");
+      dur.textContent = entry.kind === "clip" ? `${entry.duration.toFixed(2)} s` : "code";
+      sub.append(dur);
+      const canvas = document.createElement("canvas");
+      canvas.width = PREVIEW_SIZE.w;
+      canvas.height = PREVIEW_SIZE.h;
+      canvas.setAttribute("aria-hidden", "true");
+      el.append(canvas);
+      ctx = canvas.getContext("2d")!;
+    }
+    el.append(meta);
     el.setAttribute("aria-label", `${entry.name}, ${sectionOf(entry)}`);
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#0b0d14";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
     const card: Card = { entry, el, ctx, stillDone: false, strip: null, stripDone: 0, visible: false };
     el.addEventListener("click", () => this.onSelect(entry));
     el.addEventListener("pointerenter", () => { this.hovered = card; this.hoverStart = performance.now(); });
     el.addEventListener("pointerleave", () => { if (this.hovered === card) { this.hovered = null; card.stillDone = false; } });
-    this.observer.observe(el);
+    if (ctx) this.observer.observe(el);
     return card;
   }
 
@@ -180,6 +207,7 @@ export class LibraryPane {
     for (const c of this.cards) {
       const views = viewsOf(c.entry);
       const pass = (this.filter === "all" || (this.filter === "clips" && c.entry.kind === "clip")
+        || (this.filter === "game" && c.entry.kind === "procedural") || (this.filter === "gaps" && c.entry.kind === "gap")
         || (this.filter === "tp" && views.tp) || (this.filter === "fp" && views.fp))
         && (!q || searchText(c.entry).includes(q));
       c.el.hidden = !pass;
@@ -197,6 +225,14 @@ export class LibraryPane {
         this.host.append(h, grid);
       }
       grid.append(c.el);
+    }
+    this.hovered = null;
+    this.live.disabled = this.filter === "gaps";
+    if (!n) {
+      const empty = document.createElement("p");
+      empty.className = "info";
+      empty.textContent = q ? "No animations match your search." : "No animations in this view.";
+      this.host.append(empty);
     }
     document.getElementById("count")!.textContent = `${n} of ${this.cards.length}`;
     if (this.active) this.setActive(this.active);

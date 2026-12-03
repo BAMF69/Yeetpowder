@@ -50,9 +50,14 @@ Engine notes and setup details: [`docs/ENGINE.md`](docs/ENGINE.md). Architecture
 
 ### Dev tools (dev server only)
 
-- **Animation Lab** at `/animation-lab.html`: every animation on every operator and weapon, first and third person,
-  with animated previews and weapon-in-hand fitting.
+- **Animation Lab** at `/animation-lab.html` or in `/workspace.html`: preview the game's first- and third-person
+  moves on different operators and weapons. Use **In game** for playable moves and **Needs animation** to review
+  gaps, candidate clips, and game fallbacks. **Imported** loads local `.glb` exports for preview and fitting.
+  [Fit review and Meshy briefs](docs/ANIMATION_LAB_AUDIT.md)
 - **Grip editors:** `?play&art-preview=approved&grip-editor=first-person` (or `third-person`).
+- **Reticle Editor** at `/workspace.html#reticle` or `/reticle-editor.html` previews per-weapon hip-fire and scoped
+  reticles. Scope frames have their own position, size, and rotation. Edits apply to the dev game in the same
+  browser, and can be backed up or transferred as JSON.
 
 ## Game details
 
