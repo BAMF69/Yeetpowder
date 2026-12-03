@@ -57,6 +57,8 @@
 
 | A-0040 | Kaboomerax canister reload audio | public/assets/audio/sfx/axe_canister_{loosen,seat,lock}.wav | Original Wavesmith recipes in tools/audio/yeet_sounds.py | Yeetpowder project | Project's own | — | pre-generated | yes: synthesized | 2026-12-03 | Cues for unscrewing, seating, and locking the grenade canister. |
 
+| A-0039 | Rex Thunder tutorial narration (38 clips) | public/assets/audio/vo/tutorial/*.mp3, assets_src/voice/tutorial/*.wav, assets_src/voice/tutorial/rex-lines.json | ElevenLabs text-to-speech (eleven_v4), Rex Thunder - Deep N Tough, generated on the Starter plan | BAMF69 with Codex and ElevenLabs | Same voice and service terms as A-0030 | none required | pre-generated | yes: encoded as 64 kbps mono MP3 | 2026-12-03 | Reads the 26 tutorial boards and variant instructions. Downloads during tutorial loading. The existing A-0030 announcer WAV masters are kept under assets_src/voice/announcer and runtime playback uses MP3. |
+
 ## Rules
 - "AI-assisted?" uses one of: `no`, `dev-only` (AI helped, nothing AI-made ships), `pre-generated` (AI output ships in the build), `live` (generated at runtime). Steam's disclosure is built from the `pre-generated` and `live` rows (see SOP-04).
 - Unknown license means it does not go in. Prototype-only (NC) assets are tagged `PLACEHOLDER` in Notes and replaced before release.

@@ -348,6 +348,8 @@ export class YeetWorld implements World {
   /** Announcer lines waiting their turn, and when the voice is next free (performance.now ms). */
   private voiceQueue: string[] = [];
   private voiceFreeAt = 0;
+  private narratedTutorialStep = "";
+  private readonly narratedTutorialCues = new Set<string>();
   private matchPointAt = 0;
   private lastMatch: CueMatch | null = null;
   private lastKos = 0;
@@ -539,7 +541,7 @@ export class YeetWorld implements World {
     progress(0.02);
     await this.scenery.load(shell.params.has("noart"));
     progress(0.15);
-    await Promise.all([this.sound.load((v) => progress(0.15 + v * 0.55), this.sim.level.id), loadVinishVfx(), loadTerrainTextures()]);
+    await Promise.all([this.sound.load((v) => progress(0.15 + v * 0.55), this.sim.level.id, this.training), loadVinishVfx(), loadTerrainTextures()]);
     progress(0.75);
     if (!stream) await loadArt();
     if (stream) void loadArt().then(() => { if (!this.disposed) this.applyArt(); }).catch((err) => Log.warn("art", `weapon art failed, code-built guns stay (${String(err)})`));
@@ -1095,6 +1097,10 @@ export class YeetWorld implements World {
   }
 
   private tutorialText(step = this.tutorial!.step): string {
+    return this.tutorialBoardPrompt(step).text;
+  }
+
+  private tutorialBoardPrompt(step = this.tutorial!.step) {
     const p = this.sim.player;
     const shakeStatus = step.includes("-shake") ? this.touch?.shakeStatus : undefined;
     return tutorialPrompt(shell, this.tutorial!, {
@@ -1134,6 +1140,27 @@ export class YeetWorld implements World {
     this.tutorialSign?.update(dt);
     const show = step !== "pistol" && step !== "launch" && step !== "done" && step !== "free-practice" && step !== "completion-delay";
     this.tutorialSign?.show(show ? guide.board : null, show ? this.tutorialText() : "");
+    if (show || step === "pistol" || step === "launch") this.narrateTutorialBoard();
+  }
+
+  private narrateTutorialBoard(): void {
+    const { step, board } = this.tutorial!;
+    if (step !== this.narratedTutorialStep) {
+      this.narratedTutorialStep = step;
+      this.narratedTutorialCues.clear();
+    }
+    const now = performance.now();
+    const { x, y, z } = this.sim.player.pos;
+    if (!this.sound.isRunning() || shell.volume("voice") <= 0 || now < this.voiceFreeAt
+      || Math.hypot(x - board.center.x, z - board.center.z) > 8 || Math.abs(y - board.center.y) > 3) return;
+    for (const cue of this.tutorialBoardPrompt().voice) {
+      const event = `vo_tutorial_${cue}`;
+      if (this.narratedTutorialCues.has(cue) || !this.sound.has(event)) continue;
+      this.narratedTutorialCues.add(cue);
+      this.sound.play(event);
+      this.voiceFreeAt = now + (this.sound.duration(event) + ANNOUNCE_GAP) * 1000;
+      break;
+    }
   }
 
   private addAnimationSandboxControls(): void {
