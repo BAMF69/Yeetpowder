@@ -99,7 +99,7 @@ export class ArenaWorld implements World {
   private readonly hudLayer = document.createElement("div");
   private readonly overlay = new ArenaOverlay();
   private readonly cinema: MatchReplay;
-  private readonly sound = new YeetSound();
+  private readonly sound: YeetSound;
   private readonly fx: Effects;
   private readonly pickups: PickupViews;
   private readonly props: ReturnType<typeof buildProps>;
@@ -141,6 +141,7 @@ export class ArenaWorld implements World {
 
   constructor(aspect: number, source: CouchSetup | TvSetup | PartySession) {
     this.session = source instanceof PartySession ? source : null;
+    this.sound = new YeetSound(this.session?.dropIn === true);
     this.mode = this.session ? "spectator" : "tv" in source ? "tv" : "couch";
     const options = source.options;
     const kept = !this.session && "tv" in source ? source.keep : undefined;
@@ -265,6 +266,7 @@ export class ArenaWorld implements World {
   onPause(): void { this.controls?.onPause(); }
 
   update(dt: number, menuOpen = false): void {
+    this.sound.startOpeningFade();
     if (this.fpsOn && dt > 0) this.perf.fps += (1 / dt - this.perf.fps) * 0.05;
     if (this.cinema.playing) { this.cinema.update(dt); return; }
     if (this.session) this.matchChanged();

@@ -111,6 +111,19 @@ const FADE_IN = 2;
 
 export class YeetSound {
   private ctx: AudioContext | null = null;
+  private openingGain: GainNode | null = null;
+  private openingFadeStarted = false;
+
+  constructor(private readonly openingSpectator = false) {}
+
+  startOpeningFade(): void {
+    const ctx = this.ctx, gate = this.openingGain;
+    if (!ctx || !gate || this.openingFadeStarted) return;
+    this.openingFadeStarted = true;
+    const now = ctx.currentTime;
+    gate.gain.setValueAtTime(0, now);
+    gate.gain.linearRampToValueAtTime(0.5, now + 10);
+  }
   private player: AudioPlayer | null = null;
   private music: MusicPlayer | null = null;
   private musicStarted = false;
@@ -172,7 +185,12 @@ export class YeetSound {
     // a context made after a click can start already running (the title's drop-in): resume() never runs then,
     // so the fade starts here too (playtest 2026-11-30: gunfire right after the title click)
     this.fadeFrom = performance.now();
-    this.player = new AudioPlayer(ctx, { ...EVENTS, events }, buffers);
+    if (this.openingSpectator) {
+      this.openingGain = ctx.createGain();
+      this.openingGain.gain.value = 0;
+      this.openingGain.connect(ctx.destination);
+    }
+    this.player = new AudioPlayer(ctx, { ...EVENTS, events }, buffers, this.openingGain ?? ctx.destination);
     this.update(shell.settings.audio);
     if (soundtrack) {
       const setup = soundtrack.then((musicBuffers) => {
@@ -231,7 +249,7 @@ export class YeetSound {
   /** offsetDb: extra gain (e.g. falloffDb(distance) for a sound far from the listener); -Infinity skips it. */
   play(name: string, offsetDb = 0): void {
     if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return;
-    if (!name.startsWith("vo_")) offsetDb += this.fadeDb(); // the match fades in; the announcer never does
+    if (!this.openingSpectator && !name.startsWith("vo_")) offsetDb += this.fadeDb(); // the match fades in; the announcer never does
     this.player.play(name, undefined, offsetDb);
     for (const layer of LAYERS[name] ?? []) this.player.play(layer, undefined, offsetDb); // no caption: the key's covers it
     // sound captions (Settings: access.captions_sfx, off by default; SOP-20), throttled per sound
