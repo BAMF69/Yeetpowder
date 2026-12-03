@@ -80,9 +80,10 @@ interface WeaponArt {
 }
 
 const WEAPONS: Partial<Record<WeaponId, WeaponArt>> = {
-  // pistol grip: the low point at x +0.58; the barrel runs along y 0 out to the blade at x -0.95; grip to muzzle
-  // then matches the code-built scythe's (1.15 against 1.11 model units)
-  reaper: { url: "assets/models/meshy/reaper_scythe.glb", fit: 0.75, grip: [0.58, -0.17, 0], fore: [-0.3, -0.05, 0], muzzle: [-0.95, -0.03, 0] },
+  reaper: {
+    url: "assets/models/meshy/reaper_scythe.glb", sandboxRig: "reaper",
+    fit: 0.75 * 1.3, grip: [0.59, -0.19, 0], fore: [-0.22, -0.025, 0], muzzle: [-0.91, 0.03, 0],
+  },
   // handle x +0.6..+0.95, guard and revolver cylinder x +0.3..+0.55, blade from x +0.25 to the tip at -0.95; held
   // one-handed just behind the guard (as the code Sakura), shots leave in front of the cylinder; 1.4 long as before
   sakura: { url: "assets/models/meshy/sakura_katana.glb", fit: 0.74, grip: [0.7, 0, 0], fore: null, muzzle: [0.27, 0, 0] },
@@ -188,11 +189,10 @@ const STANDARD_WEAPONS = {
 const SANDBOX_GUNS = {
   shotgun: { fit: 0.59, grip: [0.42, -0.065, 0], fore: [-0.44, 0.01, 0], muzzle: [-1, 0.155, 0] },
   sniper: { fit: 0.69, grip: [0.57, -0.17, 0], fore: [-0.27, -0.035, 0], muzzle: [-1, 0.02, 0] },
-  reaper: { fit: 0.75 * 1.3, grip: [0.59, -0.19, 0], fore: [-0.22, -0.025, 0], muzzle: [-0.91, 0.03, 0] },
   sakura: { fit: 0.74, length: 1.25, grip: [0.75, -0.025, 0], fore: null, muzzle: [-0.13, 0.105, 0] },
   axe: { orient: "x-blade-down", fit: 0.68 * LARGE_PREVIEW, grip: [0.06, -0.13, 0.04], fore: [-0.50, -0.105, 0.04], muzzle: [-1, -0.095, 0.047] },
   grenade: { orient: "upright", fit: 0.10, grip: [0, -0.22, 0], fore: null, muzzle: [0, 0.06, -1.2] },
-} satisfies Record<SandboxWeapon, Omit<WeaponArt, "url">>;
+} satisfies Record<Exclude<SandboxWeapon, "reaper">, Omit<WeaponArt, "url">>;
 
 export function isArtPreview(value: string | null): value is "approved" | "shotgun-existing" | "weathered-shotgun" {
   return import.meta.env.DEV && (value === "approved" || value === "shotgun-existing" || value === "weathered-shotgun");
@@ -245,7 +245,7 @@ async function loadArtOnce(progress: (v: number) => void, skip: boolean, preview
       url: "assets_src/reload-trial/copter-animation-low.glb", magazineRig: "copter", scale: 0.88,
       fit: 0.71, grip: [0.83, 0.19, 0], fore: [-0.32, 0.30, 0], muzzle: [-1, 0.113, 0.013],
     };
-    for (const id of Object.keys(SANDBOX_GUNS) as SandboxWeapon[]) {
+    for (const id of Object.keys(SANDBOX_GUNS) as (keyof typeof SANDBOX_GUNS)[]) {
       weapons[id] = { ...SANDBOX_GUNS[id], url: `assets_src/reload-trial/${id}-animation-low.glb`, sandboxRig: id };
     }
   }
