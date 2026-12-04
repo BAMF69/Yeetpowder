@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "a030e0bbe4c624b09085b1a9fb13d570896368558b30a129eee1d308c0ebe188",
+ "source_sha256": "ef2cfce3a766333811a713667f5b473294fa8ad7b20b24f88b792228f48617c4",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -5694,6 +5694,426 @@
     }
    ],
    "audio": "vo/announcer_got_ko_h.mp3"
+  },
+  "announcer.yeet": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "YEET!",
+   "kind": "line",
+   "priority": 40,
+   "interrupt": "lower",
+   "cooldown_s": 6,
+   "duration_s": 1.086,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0376
+    },
+    {
+     "i": 1,
+     "t": 0.1213
+    },
+    {
+     "i": 2,
+     "t": 0.205
+    },
+    {
+     "i": 3,
+     "t": 0.2887
+    },
+    {
+     "i": 4,
+     "t": 0.3725
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.038,
+     "end": 1.086,
+     "lines": [
+      "YEET!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_yeet.mp3"
+  },
+  "announcer.kaboom": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "KABOOM!",
+   "kind": "line",
+   "priority": 40,
+   "interrupt": "lower",
+   "cooldown_s": 6,
+   "duration_s": 1.582,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0385
+    },
+    {
+     "i": 1,
+     "t": 0.1501
+    },
+    {
+     "i": 2,
+     "t": 0.2616
+    },
+    {
+     "i": 3,
+     "t": 0.3731
+    },
+    {
+     "i": 4,
+     "t": 0.4847
+    },
+    {
+     "i": 5,
+     "t": 0.5962
+    },
+    {
+     "i": 6,
+     "t": 0.7077
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.038,
+     "end": 1.582,
+     "lines": [
+      "KABOOM!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_kaboom.mp3"
+  },
+  "announcer.whoa_a": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "Whoa!",
+   "kind": "line",
+   "priority": 40,
+   "interrupt": "lower",
+   "cooldown_s": 6,
+   "duration_s": 2.066,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0395
+    },
+    {
+     "i": 1,
+     "t": 0.2195
+    },
+    {
+     "i": 2,
+     "t": 0.3996
+    },
+    {
+     "i": 3,
+     "t": 0.5796
+    },
+    {
+     "i": 4,
+     "t": 0.7597
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.04,
+     "end": 2.066,
+     "lines": [
+      "Whoa!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_whoa_a.mp3"
+  },
+  "announcer.shark_a": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "SHARKED!",
+   "kind": "line",
+   "priority": 40,
+   "interrupt": "lower",
+   "cooldown_s": 6,
+   "duration_s": 1.538,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0284
+    },
+    {
+     "i": 1,
+     "t": 0.1249
+    },
+    {
+     "i": 2,
+     "t": 0.2214
+    },
+    {
+     "i": 3,
+     "t": 0.3179
+    },
+    {
+     "i": 4,
+     "t": 0.4145
+    },
+    {
+     "i": 5,
+     "t": 0.511
+    },
+    {
+     "i": 6,
+     "t": 0.6075
+    },
+    {
+     "i": 7,
+     "t": 0.704
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.028,
+     "end": 1.538,
+     "lines": [
+      "SHARKED!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_shark_a.mp3"
+  },
+  "announcer.shark_b": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "Shark snack!",
+   "kind": "line",
+   "priority": 40,
+   "interrupt": "lower",
+   "cooldown_s": 6,
+   "duration_s": 1.579,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0269
+    },
+    {
+     "i": 1,
+     "t": 0.105
+    },
+    {
+     "i": 2,
+     "t": 0.1831
+    },
+    {
+     "i": 3,
+     "t": 0.2612
+    },
+    {
+     "i": 4,
+     "t": 0.3392
+    },
+    {
+     "i": 5,
+     "t": 0.4173
+    },
+    {
+     "i": 6,
+     "t": 0.4954
+    },
+    {
+     "i": 7,
+     "t": 0.5735
+    },
+    {
+     "i": 8,
+     "t": 0.6516
+    },
+    {
+     "i": 9,
+     "t": 0.7297
+    },
+    {
+     "i": 10,
+     "t": 0.8077
+    },
+    {
+     "i": 11,
+     "t": 0.8858
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.027,
+     "end": 1.579,
+     "lines": [
+      "Shark snack!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_shark_b.mp3"
+  },
+  "announcer.ultraslash": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "ULTRA-SLASH!",
+   "kind": "line",
+   "priority": 40,
+   "interrupt": "lower",
+   "cooldown_s": 6,
+   "duration_s": 1.642,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0317
+    },
+    {
+     "i": 1,
+     "t": 0.1149
+    },
+    {
+     "i": 2,
+     "t": 0.1981
+    },
+    {
+     "i": 3,
+     "t": 0.2814
+    },
+    {
+     "i": 4,
+     "t": 0.3646
+    },
+    {
+     "i": 5,
+     "t": 0.4479
+    },
+    {
+     "i": 6,
+     "t": 0.5311
+    },
+    {
+     "i": 7,
+     "t": 0.6143
+    },
+    {
+     "i": 8,
+     "t": 0.6976
+    },
+    {
+     "i": 9,
+     "t": 0.7808
+    },
+    {
+     "i": 10,
+     "t": 0.8641
+    },
+    {
+     "i": 11,
+     "t": 0.9473
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.032,
+     "end": 1.642,
+     "lines": [
+      "ULTRA-SLASH!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_ultraslash.mp3"
+  },
+  "announcer.grenade_slash": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "Grenade slash!",
+   "kind": "line",
+   "priority": 40,
+   "interrupt": "lower",
+   "cooldown_s": 6,
+   "duration_s": 1.892,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.039
+    },
+    {
+     "i": 1,
+     "t": 0.1257
+    },
+    {
+     "i": 2,
+     "t": 0.2124
+    },
+    {
+     "i": 3,
+     "t": 0.299
+    },
+    {
+     "i": 4,
+     "t": 0.3857
+    },
+    {
+     "i": 5,
+     "t": 0.4724
+    },
+    {
+     "i": 6,
+     "t": 0.5591
+    },
+    {
+     "i": 7,
+     "t": 0.6457
+    },
+    {
+     "i": 8,
+     "t": 0.7324
+    },
+    {
+     "i": 9,
+     "t": 0.8191
+    },
+    {
+     "i": 10,
+     "t": 0.9058
+    },
+    {
+     "i": 11,
+     "t": 0.9924
+    },
+    {
+     "i": 12,
+     "t": 1.0791
+    },
+    {
+     "i": 13,
+     "t": 1.1658
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.039,
+     "end": 1.892,
+     "lines": [
+      "Grenade slash!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_grenade_slash.mp3"
   }
  },
  "captions": {

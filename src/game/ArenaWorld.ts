@@ -561,6 +561,9 @@ export class ArenaWorld implements World {
       this.actors[e.p]?.fireAlternate("axe");
       mine?.gun.firedAlternate();
     }
+    if (e.type === "yeet") this.sound.play("whistle");
+    if (e.type === "bonk") this.sound.play("bonk");
+    if (e.type === "tumble") this.sound.play("tumble");
     if (!mine) return;
     if (e.type === "grenadePrimed") {
       mine.gun.primeGrenade();

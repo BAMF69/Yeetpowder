@@ -348,6 +348,8 @@ export class YeetWorld implements World {
   /** Announcer lines waiting their turn, and when the voice is next free (performance.now ms). */
   private voiceQueue: string[] = [];
   private voiceFreeAt = 0;
+  private lastVoiceUntil = 0;
+  private nextStampVoiceAt = 0;
   private narratedTutorialStep = "";
   private readonly narratedTutorialCues = new Set<string>();
   private matchPointAt = 0;
@@ -1568,7 +1570,10 @@ export class YeetWorld implements World {
       const pl = this.sim.player;
       const near = Math.hypot(pl.pos.x - e.at.x, pl.pos.z - e.at.z);
       this.shake.addTrauma(near < spec.radius * 2 ? (e.kind === "truck" ? 1 : 0.8) : e.kind === "truck" ? 0.55 : 0.35);
-      if (e.kind !== "drum") this.hud.pop("KABOOM!", true);
+      if (e.kind !== "drum") {
+        this.hud.pop("KABOOM!", true);
+        if (near < spec.radius * 2) this.announceStamp("kaboom");
+      }
       return true;
     }
     if (e.type === "explosiveBack") return true;
@@ -1593,6 +1598,7 @@ export class YeetWorld implements World {
       if (e.who !== "player") this.props.shark(e.at);
       this.sound.play("splat");
       const me = this.link?.slot ?? 0;
+      if (e.who === "player" && ((e as TaggedEvent).p === me || e.by === me)) this.announceStamp("shark");
       if (e.who === "player" && (e as TaggedEvent).p === me) {
         if (e.by < 0 && !this.training) this.killView = { slot: me, name: "Shark" };
         this.hud.pop("EATEN BY A SHARK!", true);
@@ -1701,6 +1707,7 @@ export class YeetWorld implements World {
       case "yeet":
         if (this.third < 0.5) this.hud.pop("YEET!");
         this.sound.play("whistle");
+        if (e.speed >= TUNING.yeetSpeed * 1.5) this.announceStamp("yeet");
         // Boomstick launches stay in first person: the legs swinging into view sell those (playtest)
         if (this.sim.player.weapon !== "shotgun") this.startKick(e.speed);
         break;
@@ -1743,6 +1750,7 @@ export class YeetWorld implements World {
       case "tumble":
         this.hud.pop("WHOA!", true);
         this.sound.play("tumble");
+        if (pl.dead <= 0) this.announceStamp("whoa");
         break;
       case "getUp":
         this.sound.play("thud"); // the body hits the ground in its get-up's lying pose
@@ -1832,6 +1840,7 @@ export class YeetWorld implements World {
         this.vm.firedAlternate();
         this.body.fireAlternate("axe");
         this.hud.pop("GRENADE SLASH!", true);
+        this.announceStamp("grenade_slash");
         this.sound.play("swish");
         this.startKick(0, TUNING.axe.camera, 0);
         break;
@@ -1872,7 +1881,10 @@ export class YeetWorld implements World {
       case "ultraslash":
         this.vm.ultra();
         this.slashTrail(e.round % 2 === 0);
-        if (e.round === 1) this.hud.pop("ULTRASLASH!", true);
+        if (e.round === 1) {
+          this.hud.pop("ULTRASLASH!", true);
+          this.announceStamp("ultraslash");
+        }
         this.sound.play("revolver");
         this.sound.play(e.hits > 0 ? "shing" : "swish");
         if (e.hits > 0) this.shake.addTrauma(e.last ? 0.45 : 0.2);
@@ -2087,8 +2099,19 @@ export class YeetWorld implements World {
       this.matchPointAt = Math.max(this.matchPointAt, performance.now() + (duration + .35) * 1000);
     }
     this.sound.play(`vo_${pick}`);
+    this.lastVoiceUntil = performance.now() + duration * 1000;
     shell.subtitles.say(`announcer.${pick}`, { typewriter: false });
     return duration;
+  }
+
+  /** Personal stamp reactions drop when Rex is busy or a match line is queued. */
+  private announceStamp(id: string): boolean {
+    const now = performance.now();
+    if (this.training || this.autoplay || !this.sound.isRunning() || shell.volume("voice") <= 0
+      || this.voiceQueue.length || now < Math.max(this.nextStampVoiceAt, this.lastVoiceUntil, this.voiceFreeAt)) return false;
+    if (this.announce(id) <= 0) return false;
+    this.nextStampVoiceAt = now + 6000;
+    return true;
   }
 
   /** Lines in order, each after the last has finished ("TIME!" then "YOU WIN!"); stepped by announceQueue(). */
@@ -2098,7 +2121,7 @@ export class YeetWorld implements World {
 
   private announceQueue(): void {
     const now = performance.now();
-    if (!this.voiceQueue.length || now < this.voiceFreeAt) return;
+    if (!this.voiceQueue.length || now < Math.max(this.voiceFreeAt, this.lastVoiceUntil)) return;
     if (this.voiceQueue[0] === "match_point" && now < this.matchPointAt) return;
     this.voiceFreeAt = now + (this.announce(this.voiceQueue.shift()!) + ANNOUNCE_GAP) * 1000;
   }
@@ -2446,7 +2469,9 @@ export class YeetWorld implements World {
         // the authoritative YEETREAP (the predicted hook can miss online): its own stamp
         this.hud.pop(e.how === "yeetreap" ? "YEETREAP!" : "KNOCKOUT!", true);
         // bots and players: the announcer only knew dummy knockouts (playtest 2026-11-30); YEETREAP has its own line
-        if (e.how !== "yeetreap") this.announce("knockout");
+        if (e.how !== "yeetreap" && e.how !== "shark" && !(e.how === "blast" && this.announceStamp("kaboom"))) {
+          this.announce("knockout");
+        }
         this.sound.play("ko");
         this.sound.play("crowd_cheer");
       } else {

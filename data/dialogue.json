@@ -73,7 +73,14 @@
   {"id": "announcer.got_ko_d", "speaker": "announcer", "text": "Yeeted!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_d.mp3"},
   {"id": "announcer.got_ko_e", "speaker": "announcer", "text": "Out of powder!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_e.mp3"},
   {"id": "announcer.got_ko_g", "speaker": "announcer", "text": "Down goes the yeeter!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_g.mp3"},
-  {"id": "announcer.got_ko_h", "speaker": "announcer", "text": "Yeeted into next week!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_h.mp3"}
+  {"id": "announcer.got_ko_h", "speaker": "announcer", "text": "Yeeted into next week!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_got_ko_h.mp3"},
+  {"id": "announcer.yeet", "speaker": "announcer", "text": "YEET!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_yeet.mp3"},
+  {"id": "announcer.kaboom", "speaker": "announcer", "text": "KABOOM!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_kaboom.mp3"},
+  {"id": "announcer.whoa_a", "speaker": "announcer", "text": "Whoa!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_whoa_a.mp3"},
+  {"id": "announcer.shark_a", "speaker": "announcer", "text": "SHARKED!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_shark_a.mp3"},
+  {"id": "announcer.shark_b", "speaker": "announcer", "text": "Shark snack!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_shark_b.mp3"},
+  {"id": "announcer.ultraslash", "speaker": "announcer", "text": "ULTRA-SLASH!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_ultraslash.mp3"},
+  {"id": "announcer.grenade_slash", "speaker": "announcer", "text": "Grenade slash!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_grenade_slash.mp3"}
  ],
  "sequences": {}
 }
