@@ -42,6 +42,10 @@
 
 - Weapons and equipment from the Meshy community (CC0), fitted for Yeetpowder. (license: CC0 1.0 Universal; docs/licenses/CC0-1.0.txt; user-supplied provenance; source: User-approved exports; CC0 community origin confirmed by BAMF69 2026-11-26; exact source/runtime hashes and available shopping-list links: docs/licenses/weapon-sources.json; made with AI assistance (pre-generated); modified)
 
+## Arcade sound-effects pilot (10 clips)
+
+- none required (license: ElevenLabs generated audio, Starter plan; source: ElevenLabs SFX v3; briefs assets_src/audio/sfx/elevenlabs-pilot/prompts.json; made with AI assistance (pre-generated))
+
 ## Arena scenery (17 original GLBs)
 
 - 3D models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0. Runtime placement, scaling and gameplay colliders adapted for Yeetpowder. (license: CC BY 4.0; docs/licenses/vinish-CC-BY-4.0.txt; source: https://vinish.dev/free-3d-models/ ; per-file metadata/hashes: docs/licenses/scenery-sources.json; modified)
@@ -129,6 +133,10 @@
 ## Remaining weapons and ammo for the animation sandbox
 
 - — (license: Local development preview; source: BAMF69's low-poly Meshy exports; modified)
+
+## Rex Thunder gameplay reactions (7 clips)
+
+- none required (license: Same voice and service terms as A-0030; source: ElevenLabs Eleven v4, Rex Thunder; delivery prompts in assets_src/voice/rex-stamp-pilot/rex-lines.json; made with AI assistance (pre-generated); modified)
 
 ## Rex Thunder tutorial narration (38 clips)
 
