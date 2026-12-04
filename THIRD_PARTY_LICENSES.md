@@ -25,13 +25,12 @@
 - **Own work (procedural synthesis, no samples)**: A-0001 (public/assets/audio/sfx/*.wav; recipes assets_src/audio/*.sfx.json; data/audio_events.json)
 - **Own work (procedural)**: A-0006 (made at runtime by src/game/yeet/paint.ts (no files)), A-0007 (built at runtime by src/game/yeet/gunModels.ts, viewmodel.ts and paint.ts (no files)), A-0008 (built at runtime by src/game/yeet/operative.ts, operativePose.ts, glove.ts and paint.ts (no files)), A-0009 (public/assets/audio/sfx/crowd_*.wav, fizz_*.wav; events in data/audio_events.json), A-0010 (public/assets/audio/music/theme.wav; song assets_src/audio/music/theme.song.json)
 - **Own work; check OpenAI's terms for commercial use before release**: A-0002 (was public/assets/ui/title_logo.jpg (from docs/concept/keyframes/09 yeetpowder logo.png, JPEG q86)), A-0023 (public/assets/ui/title_metal.webp, title_burst.webp, load_flames.webp, bg_plate.webp, bg_metal.webp, load_barrel.webp; play_tile.webp (a 270x360 crop of load_flames above its logo, scaled to 405x540); dark_metal.webp (the top-left 560x360 of title_metal, brightness x1.35: the plates and buttons, 2026-12-01))
-- **Project's own**: A-0025 (src/game/yeet/weaponIcons.ts, src/game/yeet/bulletHole.ts), A-0033 (public/assets/audio/sfx/rocket_*.wav), A-0036 (public/assets/audio/sfx/shotgun_{break_open,shell_seat,break_close}.wav), A-0038 (public/assets/audio/sfx/{crane_beep,forklift_skid,tank_whoosh}.wav), A-0040 (public/assets/audio/sfx/axe_canister_{loosen,seat,lock}.wav)
+- **Project's own**: A-0025 (src/game/yeet/weaponIcons.ts, src/game/yeet/bulletHole.ts), A-0033 (public/assets/audio/sfx/rocket_*.wav), A-0036 (public/assets/audio/sfx/shotgun_{break_open,shell_seat,break_close}.wav), A-0037 (public/assets/models/scenery/community/pressurized-tank.glb), A-0038 (public/assets/audio/sfx/{crane_beep,forklift_skid,tank_whoosh}.wav), A-0040 (public/assets/audio/sfx/axe_canister_{loosen,seat,lock}.wav)
 - **Same source terms as A-0001 and A-0027**: A-0045 (public/assets/audio/sfx/layered/{pea-pistol,boomstick}.mp3)
 - **Same voice and service terms as A-0030**: A-0039 (public/assets/audio/vo/tutorial/*.mp3, assets_src/voice/tutorial/*.wav, assets_src/voice/tutorial/rex-lines.json), A-0043 (public/assets/audio/vo/announcer_{kaboom,shark_a,shark_b,ultraslash,grenade_slash}.mp3), A-0044 (assets_src/voice/announcer/yeet_slam.wav, public/assets/audio/vo/announcer_yeet_slam.mp3)
 - **SIL Open Font License 1.1**: A-0024 (src/shell/fonts/SairaStencilOne-Regular.ttf, Teko-Medium.ttf, Teko-Bold.ttf, BlackOpsOne-Regular.ttf, RussoOne-Regular.ttf; licences src/shell/fonts/OFL-sairastencilone.txt, OFL-teko.txt, OFL-blackopsone.txt, OFL-russoone.txt)
 - **Store-page terms: "All sounds can be used commercially, and credit is not needed"; docs/licenses/A-0027.txt**: A-0027 (public/assets/audio/sfx/snake/*.ogg; picks and edits in tools/audio/prepare_snake.py; layers data/audio_layers.json)
 - **User-supplied for the Yeetpowder release**: A-0041 (public/assets/models/meshy/rigs/)
-- **User-supplied for this project**: A-0037 (public/assets/models/scenery/community/pressurized-tank.glb)
 
 ## License texts
 
@@ -1090,15 +1089,14 @@ The game's visible Credits screen includes these attributions, generated from AS
     },
     {
       "runtimeFile": "public/assets/models/scenery/community/pressurized-tank.glb",
-      "bytes": 1433872,
-      "sha256": "5bfc770ab3b6fb3a0023e08ebb915273f3f5aceda8df0d27cf0345b5cb10de45",
-      "triangles": 13413,
+      "bytes": 17540,
+      "sha256": "a9ec7e3bfd904cc477b5b1dc4855fd080044575358ee804fcb7346d908e85103",
+      "triangles": 644,
       "title": "Pressurized Gas Tank",
-      "sourceKind": "user-supplied",
-      "originalDownload": "Meshy_AI_A_small_cylindrical_pressurized_gas_tank_20261203_texture_remesh_tri.zip",
-      "sourceSha256": "e9b948cfc87ffba3060bde14a9d21bbbb76864ab47ed215dcd4e3a8b2c7b0830",
-      "modification": "FBX normalized and exported as GLB, with embedded base color.",
-      "credit": "Pressurized Gas Tank, user-supplied Meshy export"
+      "sourceKind": "original",
+      "originalDownload": "tools/blender/make_pressure_tank.py",
+      "modification": "Low-poly replacement for the user-supplied Meshy remesh; same size, shape and colours.",
+      "credit": "Pressurized Gas Tank, modelled for Yeetpowder"
     }
   ]
 }
@@ -1904,8 +1902,8 @@ Playback pitch and volume varied in game.
     {
       "runtime": "public/assets/models/meshy/rigs/rocket.glb",
       "model": "Rocket Launcher",
-      "runtimeSha256": "dfe6ccdc17f4bc563f55802a5abc7c926d75da6ce0f68a1d4edead817f09c145",
-      "runtimeBytes": 962912,
+      "runtimeSha256": "c13ac7ba7fd7878711869d1182041159893150e0a8cd65eb62dbe2c3c85f82d9",
+      "runtimeBytes": 689768,
       "triangles": 5659,
       "animationNodes": [
         "rocket_port_right",
@@ -1944,8 +1942,8 @@ Playback pitch and volume varied in game.
     {
       "runtime": "public/assets/models/meshy/rigs/axe.glb",
       "model": "Heavy Cannon Cleaver Blade",
-      "runtimeSha256": "b007a233638546bfaf2dc776654a82fcc3ba7a9947333dae32c9ef898af39263",
-      "runtimeBytes": 842216,
+      "runtimeSha256": "3c890faf0d9c61b6da9dc852d39791b06939fc00d50f5f460587ce84ba4d8d72",
+      "runtimeBytes": 563876,
       "triangles": 4072,
       "animationNodes": [
         "canister_pivot",
@@ -1959,16 +1957,16 @@ Playback pitch and volume varied in game.
     {
       "runtime": "public/assets/models/meshy/rigs/axe-grenade.glb",
       "model": "Kaboomerax multiplayer sub-1k grenade",
-      "runtimeSha256": "6592e81e556c7b53f10443b09d4a82141c3e488f410620026847c209a09c55fb",
-      "runtimeBytes": 311580,
+      "runtimeSha256": "b9df3adb3daed461ebbf35b493750c2a9edf34c156d369b04a15006be81c756c",
+      "runtimeBytes": 73696,
       "triangles": 998,
       "animationNodes": []
     },
     {
       "runtime": "public/assets/models/meshy/rigs/shield.glb",
       "model": "Yeet Shield multiplayer sub-2k",
-      "runtimeSha256": "6866cfef1c5523af0a353beaef1f5d9cb8e8f98f25607d0ebea3e649cbe991d8",
-      "runtimeBytes": 433160,
+      "runtimeSha256": "18025eb9dfd46faa98118072c0c6de0537089e4d83072cd5af921b6353fcc66a",
+      "runtimeBytes": 245808,
       "triangles": 1997,
       "animationNodes": []
     }

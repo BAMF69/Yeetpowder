@@ -9,7 +9,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5) for the Animation Lab, 2026-11-27
 // ---------------------------------------------------------------------------
 import type * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { modelLoader } from "../game/modelLoader";
 import { Log } from "../core/log";
 
 export interface ClipEntry {
@@ -35,7 +35,7 @@ const SWAT_SOURCE = "assets/models/quaternius/modular_men/Swat.gltf";
 /** Retargetable body clips from the bundled, CC0 SWAT preview rig. The game catalog remains separate. */
 export async function loadCandidateClips(): Promise<Map<string, ClipEntry>> {
   try {
-    const { scene, animations } = await new GLTFLoader().loadAsync(SWAT_SOURCE);
+    const { scene, animations } = await modelLoader().loadAsync(SWAT_SOURCE);
     return new Map(animations.map((clip) => [clip.name, {
       kind: "clip", id: `candidate:${clip.name}`, name: prettyClipName(clip.name), duration: clip.duration,
       clip, source: scene, file: SWAT_SOURCE, alsoIn: [], group: "Quaternius SWAT",
@@ -62,7 +62,7 @@ export async function loadClipLibrary(progress: (done: number, total: number) =>
   const res = await fetch("lab-animations/index.json");
   if (!res.ok) throw new Error(`Animation listing failed (${res.status}): is this the Vite dev server?`);
   const listing = (await res.json()) as Listing;
-  const loader = new GLTFLoader();
+  const loader = modelLoader();
   const clips: ClipEntry[] = [];
   let done = 0;
   progress(0, listing.files.length);

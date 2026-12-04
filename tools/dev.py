@@ -418,6 +418,15 @@ def cmd_build(args):
         return 1
     if DEBUG and out.strip():
         print(out.rstrip())
+    # shrink models, fonts and unused audio inside dist/ only (tools/optimize_assets.mjs, ADR 0012)
+    if os.environ.get("YEET_NO_OPTIMIZE") != "1":
+        cmd = ["node", str(ROOT / "tools" / "optimize_assets.mjs")] + (["--debug"] if DEBUG else [])
+        opt = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=TEST_TIMEOUT_S)
+        print(opt.stdout.rstrip())
+        if opt.returncode != 0:
+            print(opt.stderr.rstrip())
+            print("[FAIL] asset optimization failed (YEET_NO_OPTIMIZE=1 builds without it)")
+            return 1
     size = sum(p.stat().st_size for p in (ROOT / "dist").rglob("*") if p.is_file())
     print(f"[ OK ] built dist/ ({size // 1024} KB). Upload the dist/ folder (zip its contents for itch.io).")
     return 0

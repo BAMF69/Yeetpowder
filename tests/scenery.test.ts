@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { levelById } from "../src/core/yeet/levels";
 import { sceneryBoxes, SCENERY_ART } from "../src/core/yeet/scenery";
@@ -52,6 +52,12 @@ describe("reviewed scenery and playable routes", () => {
         expect(gltf.asset.extras.originalDownload).toBe(a.originalDownload);
         expect(a.sourceSha256).toMatch(/^[0-9a-f]{64}$/);
         expect(gltf.images[0].bufferView).toBeDefined();
+        continue;
+      }
+      if (a.sourceKind === "original") {
+        // built by a project script (the pressurized tank: tools/blender/make_pressure_tank.py), not downloaded
+        expect(gltf.asset.extras.originalDownload).toBe(a.originalDownload);
+        expect(existsSync(a.originalDownload), a.originalDownload).toBe(true);
         continue;
       }
       const source = readFileSync(a.sourceFile);

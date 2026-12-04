@@ -23,6 +23,7 @@
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { modelLoader } from "./modelLoader";
 
 const FADE_S = 0.2; // seconds of crossfade when play() switches clips
 
@@ -74,10 +75,10 @@ export function characterFromGltf(gltf: GLTF): Character {
   return ch;
 }
 
-export async function loadCharacter(url: string, loader: GLTFLoader = new GLTFLoader()): Promise<Character> {
+export async function loadCharacter(url: string, loader: GLTFLoader = modelLoader()): Promise<Character> {
   return characterFromGltf(await loader.loadAsync(url));
 }
 
-export async function parseCharacter(data: ArrayBuffer, path = "", loader: GLTFLoader = new GLTFLoader()): Promise<Character> {
+export async function parseCharacter(data: ArrayBuffer, path = "", loader: GLTFLoader = modelLoader()): Promise<Character> {
   return characterFromGltf(await loader.parseAsync(data, path));
 }
