@@ -30,7 +30,7 @@ describe.each(["industrial", "industrial-party"])("%s machinery", (id) => {
     const b = sim.arena.boxes[crane.indices[0]];
     sim.player.pos = vec(b.min.x - 0.65, 0, (b.min.z + b.max.z) / 2);
     const hold = { ...NO_INPUT, slash: true, slashHeld: true };
-    step(sim, 3.2, hold);
+    step(sim, 5.8, hold);
     const craneState = sim.yard.state.crane;
     expect(craneState.phase).toBe("hold");
     const cargoIndex = sim.yard.boxIndex(craneState.cargo)!;
@@ -57,7 +57,7 @@ describe.each(["industrial", "industrial-party"])("%s machinery", (id) => {
     const cargo = sim.yard.props.filter((p) => p.kind === "cargo");
     for (const _ of cargo) {
       activate();
-      step(sim, 2.6);
+      step(sim, 5.2);
       const load = sim.yard.boxIndex(sim.yard.state.crane.cargo)!;
       activate();
       const events = step(sim, 0.7);
@@ -74,7 +74,7 @@ describe.each(["industrial", "industrial-party"])("%s machinery", (id) => {
     const sim = setup();
     const crane = sim.yard.props.find((p) => p.kind === "crane")!;
     shoot(sim, crane.indices[0], 100);
-    step(sim, 2.6);
+    step(sim, 5.2);
     const boxIndex = sim.yard.boxIndex(sim.yard.state.crane.cargo)!;
     const truck = sim.explosives.findIndex((ex) => ex.box === boxIndex);
     expect(truck).toBeGreaterThanOrEqual(0);
@@ -89,7 +89,7 @@ describe.each(["industrial", "industrial-party"])("%s machinery", (id) => {
     const sim = setup();
     const crane = sim.yard.props.find((p) => p.kind === "crane")!;
     shoot(sim, crane.indices[0], 100);
-    step(sim, 2.6);
+    step(sim, 5.2);
     const load = sim.arena.boxes[sim.yard.boxIndex(sim.yard.state.crane.cargo)!];
     const centerZ = (load.min.z + load.max.z) / 2;
     sim.player.pos = vec((load.min.x + load.max.x) / 2, 0, load.min.z - 1.4);
@@ -153,7 +153,11 @@ describe.each(["junkyard", "junkyard-party"])("%s crane", (id) => {
     for (let i = 0; i < 2; i++) {
       trigger();
       expect(sim.yard.state.crane.phase).toBe("align");
-      for (let t = 0; t < 2.6; t += TUNING.step) sim.step(NO_INPUT);
+      for (let t = 0; t < 2; t += TUNING.step) sim.step(NO_INPUT);
+      expect(sim.yard.state.crane.phase).toBe("align");
+      const pickupStart = sim.time - 2;
+      while (sim.yard.state.crane.phase !== "hold" && sim.time - pickupStart < 6) sim.step(NO_INPUT);
+      expect(sim.time - pickupStart).toBeCloseTo(5, 1);
       const { cargo, phase } = sim.yard.state.crane;
       expect(phase).toBe("hold");
       const load = sim.level.scenery![cargo], crane = sim.level.scenery![rig.slot];

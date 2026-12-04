@@ -16,10 +16,13 @@ interface PropState {
 export interface YardState {
   props: Record<number, PropState>;
   holds: { target: number; time: number; fired: boolean }[];
-  crane: { cargo: number; next: number; phase: "idle" | "align" | "lift" | "hold" | "drop" };
+  crane: { cargo: number; next: number; phase: "idle" | "align" | "lift" | "hold" | "drop"; swing?: { from: number; elapsed: number } };
 }
 
 type Kind = "crane" | "forklift" | "pressureTank" | "cargo";
+const CRANE_SWING_SECONDS = 2.75;
+const CRANE_LIFT_SECONDS = 2.25;
+const CRANE_LIFT_HEIGHT = 4;
 interface YardProp {
   slot: number;
   kind: Kind;
@@ -115,9 +118,11 @@ export class IndustrialYard {
       this.state.props[load.slot].owner = by;
       this.state.props[load.slot].speed.y = 0;
       c.cargo = load.slot;
+      c.swing = { from: s.angle, elapsed: 0 };
       c.phase = "align";
     } else if (c.phase === "align") {
       c.cargo = -1;
+      delete c.swing;
       c.phase = "idle";
     } else if (c.phase === "hold" || c.phase === "lift") {
       this.state.props[c.cargo].owner = by;
@@ -200,10 +205,16 @@ export class IndustrialYard {
       const rig = this.level.scenery![crane.slot], load = this.level.scenery![craneState.cargo];
       const pivot = craneSwivel(rig), state = this.state.props[crane.slot];
       const target = Math.atan2(load.pos.z - pivot.z, pivot.x - load.pos.x) - rig.quarter * Math.PI / 2;
-      const diff = Math.atan2(Math.sin(target - state.angle), Math.cos(target - state.angle));
-      const turn = 3.6 * dt;
-      state.angle += Math.max(-turn, Math.min(turn, diff));
-      if (Math.abs(diff) <= turn) craneState.phase = "lift";
+      const swing = craneState.swing ??= { from: state.angle, elapsed: 0 };
+      swing.elapsed += dt;
+      const progress = Math.min(1, swing.elapsed / CRANE_SWING_SECONDS);
+      const eased = progress * progress * (3 - 2 * progress);
+      const diff = Math.atan2(Math.sin(target - swing.from), Math.cos(target - swing.from));
+      state.angle = swing.from + diff * eased;
+      if (progress === 1) {
+        delete craneState.swing;
+        craneState.phase = "lift";
+      }
     }
     for (const p of this.props) {
       const s = this.state.props[p.slot], c = this.state.crane;
@@ -214,8 +225,8 @@ export class IndustrialYard {
       if (p.kind === "cargo" && c.cargo === p.slot) {
         if (c.phase === "hold" || c.phase === "align") continue;
         if (c.phase === "lift") {
-          s.offset.y = Math.min(4, s.offset.y + 2.5 * dt);
-          if (s.offset.y === 4) c.phase = "hold";
+          s.offset.y = Math.min(CRANE_LIFT_HEIGHT, s.offset.y + CRANE_LIFT_HEIGHT / CRANE_LIFT_SECONDS * dt);
+          if (s.offset.y === CRANE_LIFT_HEIGHT) c.phase = "hold";
         } else {
           s.speed.y -= 26 * dt;
           s.offset.y = Math.max(0, s.offset.y + s.speed.y * dt);
