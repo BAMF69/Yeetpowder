@@ -13,7 +13,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-29
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { modelLoader } from "../game/modelLoader";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import { buildRange } from "./stage";
@@ -214,7 +214,7 @@ async function boot(): Promise<void> {
   sel.value = key;
   sel.addEventListener("change", () => { location.search = `?gun=${sel.value}`; });
 
-  const loader = new GLTFLoader();
+  const loader = modelLoader();
   const view = document.getElementById("view")!;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));

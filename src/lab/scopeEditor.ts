@@ -9,7 +9,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-30
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { modelLoader } from "../game/modelLoader";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { applyScopeMount, readMount, SCOPE_MOUNTS, SCOPE_NODE, ZERO_MOUNT, type ScopeMount, type V3 } from "../game/yeet/scopeMount";
@@ -200,7 +200,7 @@ for (const [id, m] of Object.entries(MODELS)) pick.add(new Option(m.name, id, id
 pick.addEventListener("change", () => { location.search = `?weapon=${pick.value}`; });
 
 async function load() {
-  const gltf = await new GLTFLoader().loadAsync(`${MODELS[weapon].url}?v=${Date.now()}`);
+  const gltf = await modelLoader().loadAsync(`${MODELS[weapon].url}?v=${Date.now()}`);
   model = gltf.scene;
   scene.add(model);
   node = model.getObjectByName(SCOPE_NODE) ?? null;
