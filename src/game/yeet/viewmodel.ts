@@ -379,19 +379,19 @@ export class Viewmodel {
     this.aim = Math.max(0, Math.min(1, a));
   }
 
+  /**
+   * The current gun's model and the gloves holding it (the left one only when it is on the gun): for copying grips
+   * between views (gripTransfer.ts). Positions and turns are read after update().
+   */
+  editorHandFrames(): { model: THREE.Object3D; right: THREE.Object3D; left: THREE.Object3D | null } | null {
+    const g = this.guns.get(this.current);
+    if (!g || this.current === "shield") return null;
+    return { model: g.group, right: this.pistolGlove.visible ? this.pistolGlove : this.gloveR, left: this.gloveL.visible ? this.gloveL : null };
+  }
+
   /** A grip editor's fit for the current gun; null goes back to the game's own hold (the Animation Lab toggles it). */
   setEditorGrip(grip: GripAdjustment | null): void {
     this.editorGrip = grip;
-  }
-
-  setEditorOperator(id: string): void {
-    const suit = id === "soldier" ? this.bank.plain("#555c45")
-      : id === "robot" ? this.bank.plain("#687681") : this.bank.paint("navy");
-    this.sleeveR.material = this.sleeveL.material = suit;
-    for (const leg of this.legs) (leg.children[0] as THREE.Mesh).material = suit;
-    for (const glove of [this.gloveR, this.pistolGlove, this.gloveL]) {
-      (glove.children[glove.children.length - 1] as THREE.Mesh).material = suit;
-    }
   }
 
   /**

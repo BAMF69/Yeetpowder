@@ -25,11 +25,12 @@ const TARGETS = {
 type AdjustmentTarget = keyof typeof TARGETS;
 export type GripAdjustment = Partial<Record<AdjustmentTarget, HandAdjustment>>;
 type GripPresets = Partial<Record<WeaponId, GripAdjustment>>;
-type Stance = "ready" | "aimed";
+export type Stance = "ready" | "aimed";
 type PosePresets = Record<Stance, GripPresets>;
 export type EditorPresets = PosePresets & { special?: Record<string, PosePresets> };
 const STORAGE_KEY = "yeetpowder.grip-editor.poses.v1";
 const LEGACY_STORAGE_KEY = "yeetpowder.grip-editor.v1";
+const FIRST_PERSON_STORAGE_KEY = "yeetpowder.first-person-grips.v1";
 const axes = ["X", "Y", "Z"];
 const GUNBLADE_STATES: Partial<Record<WeaponId, readonly [string, string][]>> = {
   reaper: [["slash", "Slash"], ["hook", "Hook hold"], ["reap", "Yeetreap tuck"]],
@@ -78,6 +79,31 @@ export function readEditorPresets(value: unknown): EditorPresets {
   return result;
 }
 
+/** What one editor saved in this browser (or its shipped defaults), as that editor loads it. */
+export function savedEditorPresets(firstPerson: boolean, defaults?: EditorPresets): EditorPresets {
+  let poses: EditorPresets = defaults ? structuredClone(defaults) : { ready: {}, aimed: {} };
+  try {
+    const saved = localStorage.getItem(firstPerson ? FIRST_PERSON_STORAGE_KEY : STORAGE_KEY);
+    if (saved) {
+      poses = readEditorPresets(JSON.parse(saved));
+    } else if (!firstPerson) {
+      const legacy: GripPresets = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) ?? "{}") ?? {};
+      if (Object.keys(legacy).length) poses = { ready: legacy, aimed: structuredClone(legacy) };
+    }
+  } catch { /* use defaults */ }
+  return poses;
+}
+
+/** One weapon's grip in a stance and gunblade state ("" = normal): the state's edits over the normal pose. */
+export function gripFor(poses: EditorPresets, weapon: WeaponId, stance: Stance, state: string): GripAdjustment {
+  const normal = poses[stance][weapon] ?? {};
+  const override = state ? poses.special?.[state]?.[stance]?.[weapon] : undefined;
+  return override ? { ...normal, ...override } : normal;
+}
+
+/** Asks the world for the other view's hands on this gun, solved into this editor's offsets (or why it could not). */
+export type CrossViewCopy = (want: { weapon: WeaponId; stance: Stance; state: string }) => Promise<GripConnections | string>;
+
 export function makeGripEditor(
   host: HTMLElement,
   canvas: HTMLElement,
@@ -89,20 +115,12 @@ export function makeGripEditor(
   operators: OperatorControls,
   defaults?: EditorPresets,
   firstPerson = false,
+  crossView?: CrossViewCopy,
 ) {
   const editorTitle = firstPerson ? "First-person grip editor" : "Third-person grip editor";
-  const storageKey = firstPerson ? "yeetpowder.first-person-grips.v1" : STORAGE_KEY;
+  const storageKey = firstPerson ? FIRST_PERSON_STORAGE_KEY : STORAGE_KEY;
   const adjustable: AdjustmentTarget[] = firstPerson ? ["right", "left", "gun"] : Object.keys(TARGETS) as AdjustmentTarget[];
-  let poses: EditorPresets = defaults ? structuredClone(defaults) : { ready: {}, aimed: {} };
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      poses = readEditorPresets(JSON.parse(saved));
-    } else if (!firstPerson) {
-      const legacy: GripPresets = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) ?? "{}") ?? {};
-      if (Object.keys(legacy).length) poses = { ready: legacy, aimed: structuredClone(legacy) };
-    }
-  } catch { /* use defaults */ }
+  let poses = savedEditorPresets(firstPerson, defaults);
   let weapon = startWeapon;
   let target: AdjustmentTarget = "right";
   const history: EditorPresets[] = [];
@@ -293,7 +311,7 @@ export function makeGripEditor(
     weapons.value = weapon;
     targets.value = target;
     if (weapon !== specialWeapon) {
-      const states = firstPerson ? undefined : GUNBLADE_STATES[weapon];
+      const states = GUNBLADE_STATES[weapon];
       special.replaceChildren(new Option("Normal", ""), ...(states ?? []).map(([id, title]) => new Option(title, id)));
       specialField.style.display = states ? "flex" : "none";
       specialStart = null;
@@ -426,6 +444,29 @@ export function makeGripEditor(
   };
   const copyHands = button("Copy hands to aimed", () => copyToOtherPose(false));
   const copyHandsAndGun = button("Copy hands + gun to aimed", () => copyToOtherPose(true));
+  // The other view's hands on this gun, in this stance and gunblade state, measured on the gun model and solved into
+  // this view's offsets (gripTransfer.ts): a starting point to touch up, not an exact copy.
+  const otherView = firstPerson ? "third person" : "first person";
+  const crossButton = crossView && button(`Copy hands from ${otherView}`, () => {
+    const want = { weapon, stance: poseName(), state: special.value };
+    crossButton!.disabled = true;
+    status.textContent = `Measuring the ${otherView} hands...`;
+    void crossView(want).then((result) => {
+      crossButton!.disabled = false;
+      if (typeof result === "string") { status.textContent = result; return; }
+      if (want.weapon !== weapon || want.stance !== poseName() || want.state !== special.value) {
+        status.textContent = "The weapon or pose changed while measuring: try again.";
+        return;
+      }
+      remember();
+      const pose = presets()[weapon] ??= {};
+      if (result.right) pose.right = result.right;
+      if (result.left) pose.left = result.left;
+      save();
+      refresh();
+      status.textContent = `Copied the ${otherView} hands${result.left ? "" : " (right hand only: no left hand on this gun)"}.`;
+    });
+  });
   button("Copy adjustments", () => {
     const parts: AdjustmentTarget[] = copyScope.value === "feet" ? ["leftFoot", "rightFoot"]
       : copyScope.value === "stance" ? ["leftFoot", "rightFoot", "torso", "head"]
@@ -515,6 +556,8 @@ export function makeGripEditor(
     distance: () => distance.valueAsNumber,
     aiming: () => aim.checked,
     animating: () => animation.checked,
+    /** The gunblade state being edited ("" = normal), for views that pose it themselves (the first-person viewmodel). */
+    specialState: () => special.value,
     specialPose(time: number): Partial<PoseInput> {
       const start = specialStart ??= time;
       const phase = (duration: number) => animation.checked

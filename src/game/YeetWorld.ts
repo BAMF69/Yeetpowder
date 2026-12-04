@@ -63,7 +63,8 @@ import { makeDummy, makeStars, PIVOT, type DummyFigure, type Stars } from "./yee
 import { makeOperative, type Operative } from "./yeet/operative";
 import { loadLevelArt } from "./yeet/levelArt";
 import { THIRD_PERSON_GRIPS } from "./yeet/thirdPersonGrips";
-import { makeGripEditor } from "./yeet/gripEditor";
+import { makeGripEditor, type GripAdjustment } from "./yeet/gripEditor";
+import { GripCopier } from "./yeet/gripCopier";
 import { heroLandingBodyDrop, inputFromPlayer, weaponAnimationState, type PoseInput } from "./yeet/operativePose";
 import { Effects } from "./yeet/effects";
 import { loadVinishVfx, disposeVinishVfx } from "./yeet/vinishVfx";
@@ -77,6 +78,7 @@ import { buildRoom } from "./yeet/room";
 import { SCOPE_AT, Viewmodel } from "./yeet/viewmodel";
 import { fovForAspect } from "../core/yeet/view";
 import { ART_WEAPONS, healthPackPreviewArt, isArtPreview, loadGripOperators, loadMeshyArt, operativeArt, shieldPreviewArt } from "./yeet/meshyArt";
+import { loadOperatorArt } from "./yeet/operatorArt";
 import { firearmId } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { hitBearing } from "./yeet/hudLayout";
@@ -84,7 +86,7 @@ import { SceneryViews } from "./yeet/scenery";
 import { captureReplayFrame, type ReplayFrame } from "../net/highlight";
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
-import { OPERATORS, type PlayerProfile } from "../net/profile";
+import { OPERATORS, type OperatorId, type PlayerProfile } from "../net/profile";
 import { readAuto, RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { ScoreOverlay } from "./yeet/scoreOverlay";
@@ -194,6 +196,17 @@ export class YeetWorld implements World {
   private sandboxWeaponSelect: HTMLSelectElement | null = null;
   private sandboxReloadPending = false;
   private gripEditor: ReturnType<typeof makeGripEditor> | null = null;
+  /** The operator picked in a grip editor's list (null: the player's own, from the profile). */
+  private editorOperator: OperatorId | null = null;
+  /** First-person grip editor: the gunblade state on show, time since its last preview cut, and the cut count. */
+  private gripStateShown = "";
+  /**
+   * A grip copy between views (gripCopier.ts) wearing a grip on the third-person body: the grip and stance it wears,
+   * frames left before it resolves, and the resolve. null: the body wears the editor's own grip.
+   */
+  private gripCopyBody: { grip: GripAdjustment; aimed: boolean; frames: number; done: () => void } | null = null;
+  private gripSlashT = Infinity;
+  private gripSlashCombo = 0;
   private equipment: "shield" | "health" | null = null;
   private levelArt: Awaited<ReturnType<typeof loadLevelArt>> | null = null;
   private readonly previewKey = (event: KeyboardEvent): void => {
@@ -558,22 +571,34 @@ export class YeetWorld implements World {
     }
     if (this.animationSandbox && !this.previewControls) this.addAnimationSandboxControls();
     if (this.editingGrips && !this.gripEditor) {
-      const operators = this.editingFirstPerson
-        ? [{ id: "operative", name: "Current operative", scene: null },
-          { id: "soldier", name: "Tactical Soldier prototype", scene: null },
-          { id: "robot", name: "Robot prototype", scene: null }]
-        : [{ id: "operative", name: "Current operative", scene: skin }, ...await loadGripOperators()];
+      // The game's own operators (OPERATORS: the chosen models, and the colour variants of the default one), then in
+      // third person the raw rigged sources the grips were first made on (assets_src/additional-art, dev only).
+      const roster = (Object.keys(OPERATORS) as OperatorId[]).map((id) => ({ id, name: OPERATORS[id].name, scene: null, real: true }));
+      const sources = this.editingFirstPerson ? [] : (await loadGripOperators()).map((o) => ({ ...o, name: `${o.name} (source rig)`, real: false }));
+      const operators = [{ id: "operative", name: "Current operative", scene: skin, real: false }, ...roster, ...sources];
       this.gripEditor ??= makeGripEditor(document.getElementById("game")!, this.canvas, (id) => {
         if (!this.sim.player.owned.includes(id)) this.sim.player.owned.push(id);
         this.slotTap = TUNING.weaponOrder.indexOf(id);
       }, (side, pinned) => this.body.gripHandPosition(side, pinned),
       (side, pinned) => this.body.captureGripHand(side, pinned), this.sim.player.weapon, this.showcaseSide, {
-        options: operators.map(({ id, name, scene }) => ({ id, name, available: this.editingFirstPerson || id === "operative" || scene !== null })),
+        options: operators.map(({ id, name, scene, real }) => ({ id, name, available: real || id === "operative" || scene !== null })),
         select: (id) => {
-          if (this.editingFirstPerson) this.vm.setEditorOperator(id);
-          else this.body.useSkin(operators.find((operator) => operator.id === id)?.scene ?? skin);
+          const pick = operators.find((operator) => operator.id === id);
+          this.editorOperator = pick?.real ? id as OperatorId : null;
+          const operator = this.editorOperator ?? localProfile().operator;
+          if (this.editingFirstPerson) { this.vm.setOperator(operator); return; }
+          if (pick?.real || id === "operative") {
+            this.body.setOperator(operator);
+            void loadOperatorArt(operator).then((art) => { if (art && (this.editorOperator ?? localProfile().operator) === operator) this.body.useSkin(art); });
+          } else this.body.useSkin(pick?.scene ?? skin);
         },
-      }, this.editingFirstPerson ? undefined : THIRD_PERSON_GRIPS, this.editingFirstPerson);
+      }, this.editingFirstPerson ? undefined : THIRD_PERSON_GRIPS, this.editingFirstPerson,
+      (want) => {
+        const copier = new GripCopier(this.vm, this.body, (grip, stance, frames) => new Promise<void>((done) => {
+          this.gripCopyBody = { grip, aimed: stance === "aimed", frames, done };
+        }));
+        return copier.copy(this.editingFirstPerson, want, this.gripEditor?.adjustment(want.weapon) ?? {});
+      });
     }
     progress(0.8);
     if (shell.params.has("operative")) {
@@ -884,9 +909,10 @@ export class YeetWorld implements World {
     this.drawDummies(dt);
     this.drawOthers(dt);
     this.updateCopterMarks(pl);
-    const myOperator = this.link?.profiles[this.link.slot]?.operator ?? localProfile().operator;
+    const myOperator = this.editorOperator ?? this.link?.profiles[this.link.slot]?.operator ?? localProfile().operator;
     this.body.setOperator(myOperator);
-    if (!this.editingFirstPerson) this.vm.setOperator(myOperator); // the grip editor fits the code hands
+    // the first-person grip editor fits the code hands: it wears an operator's arms only when one is picked in it
+    if (!this.editingFirstPerson || this.editorOperator) this.vm.setOperator(myOperator);
     this.others.forEach((op, i) => { const profile = this.link?.profiles[i]; if (profile) op.setOperator(profile.operator); });
     if (pl.swallowed) { this.vm.root.visible = false; this.body.root.visible = false; }
     this.drawBalls();
@@ -1943,6 +1969,48 @@ export class YeetWorld implements World {
       if (this.gripPreviewTime >= 3) this.gripPreviewTime = 0;
     }
     this.vm.setReload((this.gripPreviewTime - 1.1) / 1.1);
+    this.previewFirstPersonState(weapon, editor.specialState(), dt);
+  }
+
+  /**
+   * The first-person grip editor's gunblade state, posed with the viewmodel's own moves (the same ones play uses): the
+   * hold poses held steady, the cuts swung again and again so the grip can be checked through the swing.
+   */
+  private previewFirstPersonState(weapon: WeaponId, state: string, dt: number): void {
+    const hold = state === "stance" || state === "dash" ? "stance" : state === "hook" || state === "reap" ? "hook"
+      : state === "raise" || state === "grenade" ? "raise" : "none";
+    this.vm.setHold(hold);
+    const cut = state === "slash" || state === "ultra" || state === "grenade";
+    if (!cut || this.gripStateShown !== `${weapon}|${state}`) this.gripSlashT = Infinity;
+    this.gripStateShown = `${weapon}|${state}`;
+    if (!cut) return;
+    this.gripSlashT += dt;
+    if (this.gripSlashT < (state === "ultra" ? 1.1 : 0.8)) return;
+    this.gripSlashT = 0;
+    if (state === "ultra") this.vm.ultra();
+    else this.vm.slashed(weapon, this.gripSlashCombo++);
+  }
+
+  /**
+   * The first-person grip editor does not draw the third-person body, but a copy from third person needs it posed
+   * (hidden) with the saved third-person grip: the editor's frozen pose in the copy's stance and gunblade state.
+   */
+  private poseBodyForGripCopy(dt: number, pl: PlayerState): void {
+    const copy = this.gripCopyBody;
+    if (!copy || !this.gripEditor) return;
+    const pose: PoseInput = { weapon: pl.weapon, speed: 0, onGround: true, aim: Number(copy.aimed), pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 };
+    this.body.setGripAdjustment(copy.grip);
+    this.body.setPose(this.posed({ ...pose, ...this.gripEditor.specialPose(this.time) }));
+    this.body.update(dt, this.camera, true);
+    this.tickGripCopy();
+  }
+
+  /** Counts down the frames a grip copy wears on the body, then hands control back to the editor. */
+  private tickGripCopy(): void {
+    const copy = this.gripCopyBody;
+    if (!copy || --copy.frames > 0) return;
+    this.gripCopyBody = null;
+    copy.done();
   }
 
   private placeCamera(dt: number): void {
@@ -1980,6 +2048,7 @@ export class YeetWorld implements World {
     if (this.editingGrips && this.editingFirstPerson) {
       this.vm.root.visible = true;
       this.body.root.visible = false;
+      this.poseBodyForGripCopy(dt, pl);
       return;
     }
 
@@ -2034,10 +2103,11 @@ export class YeetWorld implements World {
         ? { ...livePose, speed: 2.5 }
         : livePose;
     this.gripEditor?.setWeapon(pl.weapon);
-    if (this.gripEditor) this.body.setGripAdjustment(this.gripEditor.adjustment(pl.weapon) ?? {});
+    if (this.gripEditor) this.body.setGripAdjustment(this.gripCopyBody?.grip ?? this.gripEditor.adjustment(pl.weapon) ?? {});
     const previewPose = this.gripEditor ? { ...bodyIn, ...this.gripEditor.specialPose(this.time) } : bodyIn;
     this.body.setPose(this.posed(flipping ? { ...previewPose, flip: flipK, onGround: false } : previewPose));
     this.body.update(dt, this.camera, frozen);
+    this.tickGripCopy();
 
     // the chase point, pulled in if a wall is in the way
     const mid = vec(pl.pos.x, pl.pos.y + 1, pl.pos.z);
