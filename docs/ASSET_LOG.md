@@ -65,6 +65,10 @@
 
 | A-0041 | Low-poly weapon, projectile and shield rigs | public/assets/models/meshy/rigs/ | BAMF69 supplied the low-poly weapon pack and multiplayer equipment exports for the 2026-12-03 playtest. Model names, triangle counts and runtime hashes in docs/licenses/weapon-rig-sources.json. | BAMF69 (AI-assisted, Meshy) | User-supplied for the Yeetpowder release | — | pre-generated | yes: Blender cuts and pivots, textured low-poly GLB export | 2026-12-03 | Pea Pistol, Boomstick, Spin Doctor, Gatling Copter, Rocket Launcher, grenade, Six-Shot Sakura, Kaboomerax and its grenade projectile, and shield. Shared by the standard game modes. |
 
+| A-0042 | Arcade sound-effects pilot (10 clips) | public/assets/audio/sfx/elevenlabs-pilot/*.mp3 | ElevenLabs SFX v3; briefs assets_src/audio/sfx/elevenlabs-pilot/prompts.json | BAMF69 with Codex and ElevenLabs | ElevenLabs generated audio, Starter plan | none required | pre-generated | no | 2026-12-03 | Two takes each for Pea Pistol, Boomstick, recoil launch, wall bonk, and knockdown. |
+
+| A-0043 | Rex Thunder gameplay reactions (7 clips) | public/assets/audio/vo/announcer_{yeet,kaboom,whoa_a,shark_a,shark_b,ultraslash,grenade_slash}.mp3 | ElevenLabs Eleven v4, Rex Thunder; delivery prompts in assets_src/voice/rex-stamp-pilot/rex-lines.json | BAMF69 with Codex and ElevenLabs | Same voice and service terms as A-0030 | none required | pre-generated | yes: stadium PA processing and 64 kbps mono MP3 | 2026-12-03 | Personal reactions share a six-second cooldown. |
+
 ## Rules
 - "AI-assisted?" uses one of: `no`, `dev-only` (AI helped, nothing AI-made ships), `pre-generated` (AI output ships in the build), `live` (generated at runtime). Steam's disclosure is built from the `pre-generated` and `live` rows (see SOP-04).
 - Unknown license means it does not go in. Prototype-only (NC) assets are tagged `PLACEHOLDER` in Notes and replaced before release.
