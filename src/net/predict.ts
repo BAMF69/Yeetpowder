@@ -18,6 +18,7 @@ import { roomLevel, roomOptions, type RoomOptions } from "./roomOptions";
 import { NO_INPUT, YeetSim, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
 import { TUNING } from "../core/yeet/tuning";
 import type { NetInput, Snapshot } from "./protocol";
+import { LookLimiter } from "./lookLimit";
 
 
 export class Predictor {
@@ -25,6 +26,7 @@ export class Predictor {
   /** Inputs sent but not yet acknowledged by the server, oldest first. */
   readonly pending: NetInput[] = [];
   private seq = 0;
+  private readonly look = new LookLimiter();
   /** The last correction's size (m) and the tick of the last snapshot applied. */
   lastError = 0;
   lastTick = -1;
@@ -60,6 +62,8 @@ export class Predictor {
 
   /** Predicts one step of your own input now; returns it numbered for the server, and the step's events. */
   local(input: YeetInput, dYaw: number, dPitch: number): { msg: NetInput; events: TaggedEvent[] } {
+    // spread over steps exactly as the room does (lookLimit.ts), so the room's carry stays zero and nothing diverges
+    ({ dYaw, dPitch } = this.look.take(dYaw, dPitch));
     const msg: NetInput = { ...input, seq: ++this.seq, dYaw, dPitch };
     this.pending.push(msg);
     this.sim.look(dYaw, dPitch, this.slot);

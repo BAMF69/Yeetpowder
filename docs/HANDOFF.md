@@ -3,9 +3,23 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-12-01 (Quick Tutorial)
+**Last updated:** 2026-12-04 (security hardening)
 **Branch:** codex/quick-tutorial, based on public main 668654c
 **Engine version:** see `docs/ENGINE.md`
+
+## 2026-12-04: security hardening (docs/SECURITY_AUDIT.md), branch claude/laughing-lamport-i1li6d
+- Audit plus fixes: server per-IP and global limits, message rate, ping timeout, Origin check, join throttle, crypto
+  codes, look cap (anti-snap, `TUNING.maxLookPerStep`), name hardening and rename throttle, KO log rotation.
+  Verified: check, 850 tests (tests/security.test.ts new), smoke, live attack re-probe, test_party_network OK.
+- Network test rigs need `YEET_SOCKETS_PER_IP=100 YEET_ROOMS_PER_IP=50` on the server (many sockets from one address).
+- test_quick_rotation.mjs: its bot now aims under the cap and reloads. It still fails at line 27 (replay.name is 'Player 2',
+  expected 'Alpha'), and so does main without these changes. This is a pre-existing replay expectation, not looked into.
+- Anti-cheat evidence logging: `src/net/cheatWatch.ts` (Room.watch, set by the server), `cheat-watch.jsonl`, review with
+  `python tools/cheat_report.py`. Flags: input-rate, look-over-cap (hard), snap-hits and hidden-aim (statistical). Bots
+  are the baseline. Verified: 856 tests (tests/cheatWatch.test.ts new) and a live run in which a fake cheater (2x
+  input rate plus snaps) was flagged while the honest client from the same address was not.
+- Next: BAMF69 fills `BLOCKED_WORDS` (src/net/profile.ts), checks that mouse flicks feel unchanged under the 0.5 rad
+  cap, and sets the release env vars (audit doc, "Release deployment").
 
 ## 2026-12-01: Quick Tutorial
 - The opening spectate screen links straight to Tutorial alongside Join. Solo → Tutorial is also available. The first two pink signs are visible at spawn. The Boomstick sign explains the yellow ring and white aim dot, then shatters when the ledge dummy is cleared. The route still guides players back to the pad. Weapons unlock into inventory for manual selection, and the tutorial HUD has a fullscreen chip.

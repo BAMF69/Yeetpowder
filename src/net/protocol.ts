@@ -91,7 +91,17 @@ export type ServerMsg =
   | { t: "error"; reason: string }
   | { t: "pong"; at: number };
 
-/** A 4-letter room code from a random source in [0, 1). */
+/**
+ * A uniform number in [0, 1) from the platform's cryptographic generator (Web Crypto: browsers and Node 22), for room
+ * codes and anything a guesser must not predict; Math.random is not built for that (SECURITY_AUDIT.md finding 5).
+ */
+export function secureRandom(): number {
+  const word = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(word);
+  return word[0] / 2 ** 32;
+}
+
+/** A 4-letter room code from a random source in [0, 1) (pass secureRandom outside tests). */
 export function makeCode(rand: () => number): string {
   let s = "";
   for (let i = 0; i < 4; i++) s += CODE_LETTERS[Math.floor(rand() * CODE_LETTERS.length) % CODE_LETTERS.length];

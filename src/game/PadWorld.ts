@@ -47,7 +47,7 @@ function seatToken(code: string): string {
   try {
     const old = sessionStorage.getItem(key);
     if (old) return old;
-    const token = Math.random().toString(36).slice(2, 12);
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
     sessionStorage.setItem(key, token);
     return token;
   } catch {

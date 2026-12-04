@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 import { Peer, type DataConnection } from "peerjs";
 import { Log } from "../../core/log";
-import { makeCode, type ClientMsg, type NetInput, type ServerMsg, type Snapshot } from "../../net/protocol";
+import { makeCode, secureRandom, type ClientMsg, type NetInput, type ServerMsg, type Snapshot } from "../../net/protocol";
 import type { PlayerProfile } from "../../net/profile";
 import type { Room } from "../../net/room";
 import type { RoomOptions } from "../../net/roomOptions";
@@ -49,7 +49,7 @@ class PeerListener implements LinkListener {
   private peer: Peer | null = null;
   constructor(private readonly onConnection: (c: LinkConn) => void) { this.register(0); }
   private register(tries: number): void {
-    this.code = makeCode(Math.random);
+    this.code = makeCode(secureRandom);
     const peer = new Peer(PREFIX + this.code);
     this.peer = peer;
     peer.on("open", () => { this.status = "open"; Log.debug("net", `TV hosting as ${this.code}`); });

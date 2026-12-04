@@ -1,13 +1,13 @@
 // Transport-free public matchmaking. Private rooms can only be joined by code.
 import { Room } from "./room";
-import { makeCode } from "./protocol";
+import { makeCode, secureRandom } from "./protocol";
 import { quickOptions, type RoomOptions } from "./roomOptions";
 import { PARTY_LEVELS } from "../core/yeet/levelsParty";
 const MATCH_LEVELS = [...PARTY_LEVELS, "coliseum"] as const;
 
 export class RoomDirectory {
   readonly rooms = new Map<string, Room>();
-  constructor(private readonly random = Math.random) {}
+  constructor(private readonly random = secureRandom) {}
 
   create(options?: Partial<RoomOptions>): Room {
     for (let attempt = 0; attempt < 1000; attempt++) {

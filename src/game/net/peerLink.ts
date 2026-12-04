@@ -18,7 +18,7 @@
 import { Peer, type DataConnection } from "peerjs";
 import { Log } from "../../core/log";
 import { TUNING } from "../../core/yeet/tuning";
-import { makeCode, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
+import { makeCode, secureRandom, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
 import { shell } from "../../shell/app";
 import { trackLocalWeaponKos } from "../weaponKos";
 import { Room } from "../../net/room";
@@ -94,7 +94,7 @@ export class PeerHost implements Transport {
 
   /** Takes a free room code on the broker (a taken one: try another). */
   private register(tries: number): void {
-    this.code = makeCode(Math.random);
+    this.code = makeCode(secureRandom);
     const peer = new Peer(PREFIX + this.code);
     this.peer = peer;
     peer.on("open", () => {

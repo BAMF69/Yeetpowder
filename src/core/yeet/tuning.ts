@@ -82,6 +82,12 @@ const PEA_PISTOL: WeaponTuning = {
 export const TUNING = {
   /** Fixed simulation step (s). The render loop runs as many steps as real time needs. */
   step: 1 / 120,
+  /**
+   * Anti-cheat (docs/SECURITY_AUDIT.md finding 6): most look change one sim step may apply (rad). 0.5 rad per 1/120 s
+   * is ~3400 deg/s, above a human flick; larger deltas are spread over later steps (net/lookLimit.ts) so a one-tick
+   * aimbot snap cannot land, while honest low-frame-rate batches still arrive whole a few steps later.
+   */
+  maxLookPerStep: 0.5,
   gravity: 22,
 
   player: {

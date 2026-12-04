@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 const clients = [];
+// aim like a fast human: the server caps look change per step (TUNING.maxLookPerStep, SECURITY_AUDIT.md finding 6)
+const cap = (v) => Math.max(-0.45, Math.min(0.45, v));
 const wait = async (test, detail) => { const deadline = Date.now() + 25000; while (!test()) { if (Date.now() > deadline) throw new Error('Timed out: ' + detail); await new Promise(r => setTimeout(r, 20)); } };
 async function connect(request) {
   const ws = new WebSocket('ws://127.0.0.1:7357'), c = { ws, joined: null, snap: null, replay: null, round: null };
@@ -19,7 +21,7 @@ try {
     const s=a.snap; if(!s || s.match.phase!=='playing')return;
     const p=s.state.players[0],q=s.state.players[1],dx=q.pos.x-p.pos.x,dz=q.pos.z-p.pos.z;
     const yaw=Math.atan2(-dx,-dz),pitch=Math.atan2(q.pos.y+1.1-p.pos.y-1.55,Math.hypot(dx,dz));
-    a.ws.send(JSON.stringify({t:'in',inputs:[{seq:++seq,round:1,dYaw:Math.atan2(Math.sin(yaw-p.yaw),Math.cos(yaw-p.yaw)),dPitch:pitch-p.pitch,moveX:0,moveZ:0,select:0,firePressed:true,fireHeld:false,aiming:true}]}));
+    a.ws.send(JSON.stringify({t:'in',inputs:[{seq:++seq,round:1,dYaw:cap(Math.atan2(Math.sin(yaw-p.yaw),Math.cos(yaw-p.yaw))),dPitch:cap(pitch-p.pitch),moveX:0,moveZ:0,select:0,firePressed:seq%25!==0,reload:seq%25===0,fireHeld:false,aiming:true}]}));
   },34);
   await wait(()=>a.snap?.match.phase==='finished','pistol knockout'); clearInterval(aimTimer);
   assert(a.replay?.killAt>=0); assert.equal(a.replay.name,'Alpha'); assert.equal(a.replay.winner.name,'Alpha'); assert(a.snap.match.nextRoundIn<=30);
