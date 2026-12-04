@@ -219,7 +219,8 @@ async function loadArtOnce(progress: (v: number) => void, skip: boolean, preview
   const loader = modelLoader();
   const weapons: Partial<Record<WeaponId, WeaponArt>> = { ...WEAPONS };
   const jobs = [() => loadOperative()];
-  if (isArtPreview(preview)) weapons.shotgun = previewShotgun(preview === "approved" ? "shotgun-existing" : preview);
+  // "approved" is the shipped set (the low-poly rigs, incl. the Boomstick); the older shotguns are previewed by name
+  if (isArtPreview(preview) && preview !== "approved") weapons.shotgun = previewShotgun(preview);
   jobs.push(async () => {
     try { registerHealthPackPreview((await loader.loadAsync("assets/models/approved/equipment/health-pack.glb")).scene); }
     catch (err) { Log.warn("art", `Health pack model unavailable; procedural kit stays (${String(err)})`); }
