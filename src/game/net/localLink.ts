@@ -11,7 +11,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-28
 // ---------------------------------------------------------------------------
 import { Log } from "../../core/log";
-import { makeCode, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
+import { makeCode, secureRandom, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
 import type { NetStatus, Transport } from "./transport";
 import type { LinkConn, LinkListener } from "./tvHost";
 
@@ -24,7 +24,7 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 export class LocalListener implements LinkListener {
   status: NetStatus = "open";
   failReason = "";
-  readonly code = makeCode(Math.random);
+  readonly code = makeCode(secureRandom);
   private readonly ch = new BroadcastChannel(CHANNEL);
   private readonly conns = new Map<string, LocalConn>();
 

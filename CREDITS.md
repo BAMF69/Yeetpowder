@@ -102,6 +102,10 @@
 
 - — (license: Project's own; source: Original Wavesmith recipes in tools/audio/yeet_sounds.py; made with AI assistance (pre-generated); modified)
 
+## Layered Pea Pistol and Boomstick
+
+- SnakeF8 credited under A-0027 (license: Same source terms as A-0001 and A-0027; source: Original procedural effects (A-0001) mixed with SnakeF8 9mm and 20-gauge recordings (A-0027); modified)
+
 ## Logo / title art (RETIRED 2026-11-27: superseded by A-0023 bg_metal.webp, the same design)
 
 - none (license: Own work; check OpenAI's terms for commercial use before release; source: Made by BAMF69 with ChatGPT image generation (2026-11-19); made with AI assistance (pre-generated); modified)
