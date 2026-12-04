@@ -1,5 +1,5 @@
 {
- "_note": "Events that play together (src/game/yeet/sound.ts). SnakeF8 layers sit under the sniper, copter and revolver. The Pea Pistol and Boomstick use the pilot recordings directly. Layers share the base cue's caption.",
+ "_note": "Events that play together (src/game/yeet/sound.ts). SnakeF8 layers sit under the sniper, copter and revolver. The Pea Pistol and Boomstick use pre-mixed cartoon and SnakeF8 layers. Layers share the base cue's caption.",
  "layers": {
   "krak": ["gun_sniper"],
   "brrt": ["gun_copter"],
