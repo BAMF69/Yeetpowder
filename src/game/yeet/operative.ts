@@ -74,6 +74,8 @@ export interface Operative extends DummyFigure {
   setGripAdjustment(value: GripAdjustment | null): void;
   gripHandPosition(side: "right" | "left", pinned: boolean): V3 | null;
   captureGripHand(side: "right" | "left", pinned: boolean): HandAdjustment | undefined;
+  /** The held gun's model, its mount, both wrists and the left hand's foregrip offset: for copying grips between views. */
+  gripFrames(): { model: THREE.Object3D; mount: THREE.Object3D; right: THREE.Object3D; left: THREE.Object3D; leftGrip: THREE.Vector3 } | null;
 }
 
 export interface Arm {
@@ -103,6 +105,8 @@ interface HeldGun {
   fore: THREE.Vector3 | null;
   muzzle: THREE.Vector3;
   scale: number;
+  /** The gun model itself (in the mount, scaled): the space a copied grip is measured in (gripTransfer.ts). */
+  model: THREE.Group;
   /** Built from an art model (meshyArt.ts): when that changes (the art loaded later), the gun is built again. */
   art: boolean;
   animation?: WeaponAnimation;
@@ -247,7 +251,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       m.group.position.copy(m.grip).multiplyScalar(-m.scale); // the grip at the holder's origin
       m.group.traverse((o) => (o.castShadow = true));
       mount.add(m.group);
-      g = { holder, mount, grip: m.grip, fore: m.fore, muzzle: m.muzzle, scale: m.scale, art: hasWeaponArt(id),
+      g = { holder, mount, grip: m.grip, fore: m.fore, muzzle: m.muzzle, scale: m.scale, model: m.group, art: hasWeaponArt(id),
         animation: m.animation };
       guns.set(id, g);
     }
@@ -534,6 +538,11 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       (pinned ? torso : held.mount).worldToLocal(wrist);
       if (!pinned && side === "left") wrist.sub(leftGrip(held, tmpB));
       return [wrist.x, wrist.y, wrist.z].map((axis) => Number(axis.toFixed(4))) as V3;
+    },
+    gripFrames() {
+      const held = input.weapon ? guns.get(input.weapon) : undefined;
+      if (!held?.holder.visible) return null;
+      return { model: held.model, mount: held.mount, right: armR.wrist, left: armL.wrist, leftGrip: leftGrip(held, new THREE.Vector3()) };
     },
     captureGripHand(side, pinned) {
       const held = input.weapon ? guns.get(input.weapon) : undefined;
