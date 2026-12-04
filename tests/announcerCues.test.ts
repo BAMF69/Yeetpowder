@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type CueContext, type CueMatch, matchCues, pickVariant } from "../src/core/announcerCues";
+import { type CueContext, type CueMatch, leader, matchCues, pickVariant, type SharedContext, type SharedMatch, sharedCues, worstGaps }
+  from "../src/core/announcerCues";
 
 const m = (o: Partial<CueMatch> = {}): CueMatch => ({ phase: "playing", remaining: 300, lives: [5, 5], winners: [], ...o });
 const c = (o: Partial<CueContext> = {}): CueContext =>
@@ -40,4 +41,46 @@ describe("pickVariant", () => {
     expect(pickVariant("time", has(["time"]), 0.5)).toBe("time");
     expect(pickVariant("nope", has([]), 0.5)).toBeNull();
   });
+});
+
+describe("sharedCues (couch and TV: the whole room on one screen)", () => {
+  const all = [true, true, true, true];
+  const s = (o: Partial<SharedMatch> = {}): SharedMatch =>
+    ({ phase: "playing", remaining: 300, lives: [5, 5, 5, 5], winners: [], kos: [0, 0, 0, 0], active: all, ...o });
+  const sc = (o: Partial<SharedContext> = {}): SharedContext => ({ mode: "kills", scoreLimit: 10, startLives: 5, minutes: 5, ...o });
+
+  it("says nothing on the first status", () => expect(sharedCues(null, s(), sc())).toEqual([]));
+  it("starts the fight and nothing else that step", () =>
+    expect(sharedCues(s({ phase: "waiting" }), s({ kos: [1, 0, 0, 0] }), sc())).toEqual(["fight"]));
+  it("names the new sole leader by seat", () =>
+    expect(sharedCues(s({ kos: [1, 1, 0, 0] }), s({ kos: [1, 2, 0, 0] }), sc())).toEqual(["lead_2"]));
+  it("is quiet while the leader holds or the top is tied", () => {
+    expect(sharedCues(s({ kos: [0, 2, 0, 0] }), s({ kos: [0, 3, 0, 0] }), sc())).toEqual([]);
+    expect(sharedCues(s({ kos: [2, 1, 0, 0] }), s({ kos: [2, 2, 0, 0] }), sc())).toEqual([]);
+  });
+  it("calls a comeback when the new leader was once far behind", () => {
+    const gaps = worstGaps(worstGaps([], [3, 0, 0, 0], all), [4, 0, 0, 3], all); // seat 4 was 3 behind at one point
+    expect(gaps[3]).toBe(3);
+    expect(sharedCues(s({ kos: [4, 0, 0, 3] }), s({ kos: [4, 0, 0, 5] }), sc({ worstGap: gaps }))).toEqual(["comeback"]);
+    expect(sharedCues(s({ kos: [4, 0, 0, 3] }), s({ kos: [4, 0, 0, 5] }), sc({ worstGap: [0, 0, 0, 1] }))).toEqual(["lead_4"]);
+  });
+  it("calls match point once, for the first seat to reach it", () => {
+    expect(sharedCues(s({ kos: [8, 8, 0, 0] }), s({ kos: [9, 8, 0, 0] }), sc())).toEqual(["lead_1", "match_point"]);
+    expect(sharedCues(s({ kos: [9, 8, 0, 0] }), s({ kos: [9, 9, 0, 0] }), sc())).toEqual([]);
+  });
+  it("calls each seat's last life by number", () =>
+    expect(sharedCues(s({ lives: [2, 5, 2, 5] }), s({ lives: [1, 5, 1, 5] }), sc({ mode: "lives" })))
+      .toEqual(["last_life_1", "last_life_3"]));
+  it("counts down a timed match", () => {
+    expect(sharedCues(s({ remaining: 60.2 }), s({ remaining: 59.9 }), sc({ mode: "timed" }))).toEqual(["one_minute"]);
+    expect(sharedCues(s({ remaining: 10.1 }), s({ remaining: 9.9 }), sc({ mode: "timed" }))).toEqual(["ten_seconds"]);
+  });
+  it("greets a phone that joins mid-match and notes one that leaves", () => {
+    expect(sharedCues(s({ active: [true, true, false, false] }), s({ active: [true, true, true, false] }), sc())).toEqual(["player_joined"]);
+    expect(sharedCues(s({ active: [true, true, true, false] }), s({ active: [true, true, false, false] }), sc())).toEqual(["player_left"]);
+  });
+  it("leaves the result to the replay", () =>
+    expect(sharedCues(s(), s({ phase: "finished", winners: [2] }), sc())).toEqual([]));
+  it("ignores seats that are not playing when finding the leader", () =>
+    expect(leader([5, 2, 0, 0], [false, true, true, true])).toBe(1));
 });

@@ -62,6 +62,26 @@ random so repeats do not grate.
 | match_point | "Match point!" | HYPE | one kill from the target | LATER |
 | time | "TIME!" | PUNCH | timer runs out | LATER |
 
+## 4b. Couch party: the shared screen (DRAFT, for BAMF69's review 2026-12-04)
+Couch and TV split views share one speaker, so Rex names the **seat** ("Player two ..."), never a personal stamp
+nobody can place. Wired in `ArenaWorld.sharedVoice()` from `sharedCues()` (src/core/announcerCues.ts): every id below
+already has a trigger and stays silent until its audio exists. One line at a time; lead calls at most every 8 s; a
+queued line older than 3 s is dropped. Results stay with the replay (`player_wins_N`).
+
+Already voiced and now also spoken on the shared screen: `fight`, `one_minute`, `ten_seconds`, `match_point`.
+
+| ID | Line | Delivery | Trigger | Status |
+|---|---|---|---|---|
+| lead_1 .. lead_8 | "Player one takes the lead!" ... "Player eight takes the lead!" | HYPE | a new sole leader on knockouts (kills, ring-out) | DRAFT |
+| comeback | "COMEBACK!" / "Never count them out!" | HYPE | the new leader was once 3+ knockouts behind | DRAFT |
+| last_life_1 .. last_life_8 | "Player one, last life!" ... | SMUG | a seat down to its last life (limited lives) | DRAFT |
+| player_joined | "New challenger!" / "Fresh meat on the couch!" | HYPE | a phone or pad joins mid-match | DRAFT |
+| player_left | "Rage quit!" / "And they're gone." | SMUG | a seat leaves mid-match | DRAFT |
+
+16 seat files + 6 variants = 22 lines. Variants are `_a` / `_b` files (comeback_a, comeback_b ...).
+Questions for BAMF69: the wording; "fresh meat" tone; whether bots leaving should ever trigger `player_left`
+(today it follows any seat leaving, bots included).
+
 ## 4. Results and Yeet of the match
 | ID | Line | Delivery | Trigger | Status |
 |---|---|---|---|---|
@@ -139,4 +159,4 @@ random so repeats do not grate.
 - Rate limit: at most one non-result line every ~1.2 s per player, or `bonk`/`yeet` spam wins every fight.
 - Captions: every line needs a caption entry (SOP-20); the IDs above are the caption keys (`ann.<id>`).
 - Settings: an "Announcer" volume slider and an on/off toggle (SOP-19).
-- Split views (couch/TV): only results and match-flow lines are spoken; personal stamps are skipped.
+- Split views (couch/TV): only results, match-flow and seat lines (section 4b) are spoken; personal stamps are skipped.
