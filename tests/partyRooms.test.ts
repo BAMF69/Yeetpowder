@@ -7,6 +7,25 @@ import { TUNING } from "../src/core/yeet/tuning";
 import { Predictor } from "../src/net/predict";
 import type { NetInput } from "../src/net/protocol";
 
+describe("online seat queue", () => {
+  it("admits waiting spectators in order as players leave and skips cancelled entries", () => {
+    const room = new Room("WAIT", roomOptions({ capacity: 2, botFill: false }));
+    room.join(); const guest = room.join();
+    const admitted: string[] = [];
+    const cancelled = {};
+    room.queueJoin({}, { name: "First", operator: "navy" }, slot => admitted.push(room.profiles[slot].name));
+    room.queueJoin(cancelled, { name: "Cancelled", operator: "navy" }, slot => admitted.push(room.profiles[slot].name));
+    room.queueJoin({}, { name: "Last", operator: "navy" }, slot => admitted.push(room.profiles[slot].name));
+    room.cancelJoin(cancelled);
+    room.step();
+    expect(admitted).toEqual([]);
+    room.leave(guest); room.step();
+    expect(admitted).toEqual(["First"]);
+    room.leave(guest); room.step();
+    expect(admitted).toEqual(["First", "Last"]);
+  });
+});
+
 describe("eight-combatant matchmaking", () => {
   it("replaces bots on join and restores easy/medium bots immediately on leave", () => {
     const room = new Room("PART", quickOptions());

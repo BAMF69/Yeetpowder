@@ -15,6 +15,7 @@
 // ---------------------------------------------------------------------------
 import type { BotSkill } from "../../core/yeet/bot";
 import type { MatchStatus } from "../../net/roomOptions";
+import { OnlineSplit } from "./onlineSplit";
 import type { PartySession } from "./partySession";
 import { shell } from "../../shell/app";
 import type { TaggedEvent, YeetInput } from "../../core/yeet/sim";
@@ -216,6 +217,7 @@ export class DuelLink {
     if (!this.ready || this.net?.status !== "open" || this.party && (this.match?.phase === "finished" || this.match?.launching || !this.active[this.slot])) return [];
     const { msg, events } = this.predictor.local(input, dYaw, dPitch);
     msg.round = this.party?.round ?? 1;
+    if (this.party) this.party.inputSeq = msg.seq;
     this.net?.queue(msg);
     // only your own moves: the other player's (their landing, pickups, bonks) come from the server, and hits are its call
     return events.filter((e) => e.p === this.slot && e.type !== "pvpHit" && e.type !== "pvpDown");
@@ -462,6 +464,10 @@ export class DuelLink {
       const b = document.createElement("button"); b.textContent = label; b.onclick = action; (inRow ? row : this.panel).append(b);
       return b;
     };
+    if (!finished && this.roomOpen && !party.offline) button("Local split-screen", () => {
+      party.split = new OnlineSplit(party);
+      party.reloadWorld();
+    });
     if (finished && this.replay) button("Yeet of the match", () => { shell.resumeGame(); this.onReplay?.(); });
     if (finished && party.options.visibility === "public") button("Next match · new map", () => { this.onVoice?.("new_map"); this.net?.send({ t: "next" }); shell.resumeGame(); });
     if (!finished) button("Players", () => { this.detailsOpen = !this.detailsOpen; this.showParty(true); }, true).classList.toggle("on", this.detailsOpen);

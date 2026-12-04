@@ -242,6 +242,8 @@ body.yt-touch .tutorial-menu {
   background:radial-gradient(120% 90% at 85% 10%, #3a1640 0%, transparent 55%), radial-gradient(90% 80% at 0% 100%, #0d3550 0%, transparent 60%), rgba(7,13,28,.94);
   color:#eef3fb; justify-content:flex-start; align-items:stretch; }
 .mk.mk-over { background:radial-gradient(ellipse at center, rgba(7,13,28,.35), rgba(7,13,28,.85) 80%); }
+.mk-split-devices { display: flex; align-items: center; justify-content: center; gap: .35em; }
+.mk-split-devices .mk-icon { width: clamp(17px, 4vmin, 34px); height: clamp(17px, 4vmin, 34px); flex: none; }
 .mk-icon { width:2.6em; height:2.6em; flex:none; }
 .mk-hidden-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .mk-logo { display:flex; align-items:baseline; gap:.8em; flex-wrap:wrap; }

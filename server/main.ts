@@ -70,6 +70,10 @@ function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfi
       : !room.full && room.options.mode === "lives" ? "That elimination round has started. Join after the rematch." : "That room is full." });
     return;
   }
+  attachPlayer(ws, room, slot);
+}
+
+function attachPlayer(ws: WebSocket, room: Room, slot: number): void {
   const list = sockets.get(room) ?? Array(room.options.capacity).fill(null);
   list[slot] = ws;
   sockets.set(room, list);
@@ -83,6 +87,7 @@ function leave(ws: WebSocket): void {
   const s = seats.get(ws);
   if (!s) return;
   seats.delete(ws);
+  s.room.cancelJoin(ws);
   if (s.slot < 0) {
     const watchers = spectators.get(s.room);
     watchers?.delete(ws);
@@ -128,10 +133,18 @@ function onMessage(ws: WebSocket, raw: string): void {
   if (msg.t === "rematch") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.restart(s.slot); return; }
   if (msg.t === "profile") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.setProfile(s.slot, msg.profile); return; }
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
+  if (msg.t === "cancelClaim") { seats.get(ws)?.room.cancelJoin(ws); return; }
   if (msg.t === "claim") {
     // a spectator takes a seat in the room it watches (the warm start's drop-in); full: it stays a spectator
     const s = seats.get(ws);
     if (!s || s.slot >= 0) return;
+    if (msg.wait === true) {
+      s.room.queueJoin(ws, msg.profile, slot => {
+        spectators.get(s.room)?.delete(ws);
+        attachPlayer(ws, s.room, slot);
+      });
+      return;
+    }
     if (s.room.full || s.room.match.phase === "finished") { send(ws, { t: "error", reason: "That room is full." }); return; }
     spectators.get(s.room)?.delete(ws); seats.delete(ws);
     seat(ws, s.room, false, msg.profile);

@@ -65,6 +65,8 @@
 
 | A-0043 | Rex Thunder gameplay reactions (5 clips) | public/assets/audio/vo/announcer_{kaboom,shark_a,shark_b,ultraslash,grenade_slash}.mp3 | ElevenLabs Eleven v4, Rex Thunder; delivery prompts in assets_src/voice/rex-stamp-pilot/rex-lines.json | BAMF69 with Codex and ElevenLabs | Same voice and service terms as A-0030 | none required | pre-generated | yes: stadium PA processing and 64 kbps mono MP3 | 2026-12-03 | Personal reactions share a six-second cooldown. |
 
+| A-0044 | Rex Thunder Yeet Slam reaction | assets_src/voice/announcer/yeet_slam.wav, public/assets/audio/vo/announcer_yeet_slam.mp3 | ElevenLabs Eleven v4, Rex Thunder, prompt `[shouting] YEET SLAM!` | BAMF69 with Codex and ElevenLabs | Same voice and service terms as A-0030 | none required | pre-generated | yes: stadium PA processing and 64 kbps mono MP3 | 2026-12-04 | Local player's Yeet Slam, with the existing shared reaction cooldown. |
+
 ## Rules
 - "AI-assisted?" uses one of: `no`, `dev-only` (AI helped, nothing AI-made ships), `pre-generated` (AI output ships in the build), `live` (generated at runtime). Steam's disclosure is built from the `pre-generated` and `live` rows (see SOP-04).
 - Unknown license means it does not go in. Prototype-only (NC) assets are tagged `PLACEHOLDER` in Notes and replaced before release.

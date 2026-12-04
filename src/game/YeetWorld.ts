@@ -1921,10 +1921,13 @@ export class YeetWorld implements World {
         if (e.hits > 0) this.shake.addTrauma(e.last ? 0.45 : 0.2);
         break;
       case "yeetSlam":
+        this.fx.slam(this.tmpA.set(pl.pos.x, pl.pos.y, pl.pos.z));
+        this.sound.play("bonk");
         this.sound.play("thud");
         this.sound.play("crowd_cheer");
         this.shake.addTrauma(.55);
         this.hud.pop("YEET SLAM!", true);
+        this.announceStamp("yeet_slam");
         this.startKick(0, TUNING.reaper.heroLanding.time);
         break;
       case "heroLanding":
@@ -2610,6 +2613,16 @@ export class YeetWorld implements World {
       case "yeet":
         this.sound.play("whistle");
         break;
+      case "yeetSlam": {
+        const p = this.sim.players[e.p];
+        if (!p) break;
+        const at = this.tmpA.set(p.pos.x, p.pos.y, p.pos.z);
+        this.fx.slam(at);
+        const distance = at.distanceTo(this.camera.position);
+        this.sound.play("thud", falloffDb(distance));
+        this.shake.addTrauma(Math.max(0, .55 - distance / 28));
+        break;
+      }
       case "crash":
         this.sound.play("kaboom");
         this.fx.puff(this.tmpA.set(e.at.x, e.at.y + 0.3, e.at.z), true);

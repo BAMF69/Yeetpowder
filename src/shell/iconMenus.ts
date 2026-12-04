@@ -166,8 +166,12 @@ export function couchHub(shell: Shell): Screen {
   return mkScreen("couch", (root, m) => {
     const head = bar(m, shell.i18n, "mk.couch", () => shell.back());
     const grid = el("div", "mk-grid mk-cols-3");
-    grid.append(tile(m, shell.i18n, { id: "couch-split", icon: "pad", label: "mk.split", sub: "mk.split_sub",
-      accept: () => shell.push(roomSetup(shell, "couch", 4)) }).el);
+    const split = tile(m, shell.i18n, { id: "couch-split", label: "mk.split", sub: "mk.split_sub",
+      accept: () => shell.push(roomSetup(shell, "couch", 4)) }).el;
+    const devices = el("div", "mk-split-devices");
+    devices.append(icon("mouse"), icon("keyboard"), icon("pad"), icon("tablet"));
+    split.prepend(devices);
+    grid.append(split);
     // TV (ADR 0010): this screen, a cast TV or a TV browser hosts; phones scan in and the screen splits as they join
     grid.append(tile(m, shell.i18n, { id: "couch-tv", icon: "screen", label: "mk.tv", sub: "mk.tv_sub", accept: () => shell.push(roomSetup(shell, "tv")) }).el);
     // join a TV from inside the app: type its code or scan its QR code with the camera

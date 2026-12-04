@@ -124,10 +124,19 @@ export class PeerHost implements Transport {
     if (msg.t === "next") { this.room?.nextRound(this.hostSlot); return; }
     if (msg.t === "rematch") { this.room?.restart(this.hostSlot); return; }
     if (msg.t === "profile") { this.room?.setProfile(this.hostSlot, msg.profile); return; }
+    if (msg.t === "cancelClaim") { this.room?.cancelJoin(this); return; }
     if (msg.t === "claim") {
       // the host stops watching its own room and takes a seat (the warm start's drop-in)
       if (!this.room || this.hostSlot >= 0) return;
-      this.hostSlot = this.room.join(msg.profile);
+      const room = this.room;
+      if (msg.wait) {
+        room.queueJoin(this, msg.profile, slot => {
+          this.hostSlot = slot;
+          this.onMsg({ t: "joined", code: this.code, slot, level: room.options.level, options: room.options });
+        });
+        return;
+      }
+      this.hostSlot = room.join(msg.profile);
       this.onMsg(this.hostSlot < 0 ? { t: "error", reason: "That room is full." }
         : { t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options });
       return;
@@ -170,6 +179,23 @@ export class PeerHost implements Transport {
       else if (msg.t === "rematch" && slot >= 0) this.room.restart(slot);
       else if (msg.t === "start" && slot >= 0) this.room.start(slot);
       else if (msg.t === "ready" && slot >= 0) this.room.ready(slot);
+      else if (msg.t === "cancelClaim") this.room.cancelJoin(conn);
+      else if (msg.t === "claim" && watching) {
+        const room = this.room;
+        const admit = (joined: number) => {
+          slot = joined;
+          watching = false;
+          this.watchers.delete(conn);
+          this.conns[slot] = conn;
+          conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: room.options.level, options: room.options } satisfies ServerMsg));
+        };
+        if (msg.wait) room.queueJoin(conn, msg.profile, admit);
+        else {
+          const joined = room.join(msg.profile);
+          if (joined < 0) conn.send(JSON.stringify({ t: "error", reason: "That room is full." } satisfies ServerMsg));
+          else admit(joined);
+        }
+      }
       else if (msg.t === "join" && slot < 0 && !watching) {
         if (msg.spectate) {
           if (this.watchers.size >= 16) { conn.send(JSON.stringify({ t: "error", reason: "Too many spectators." } satisfies ServerMsg)); return; }
@@ -190,6 +216,7 @@ export class PeerHost implements Transport {
       }
     });
     const gone = () => {
+      this.room?.cancelJoin(conn);
       if (watching) { this.watchers.delete(conn); watching = false; return; }
       if (slot < 0 || !this.room) return;
       this.room.leave(slot);

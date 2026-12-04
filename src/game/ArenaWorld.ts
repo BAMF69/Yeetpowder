@@ -18,6 +18,8 @@
 import * as THREE from "three";
 import { shell } from "../shell/app";
 import { getUpSeconds } from "../core/yeet/operatorMoves";
+import { Shake } from "../core/shake";
+import { effectiveShake } from "../core/settings";
 import { Log } from "../core/log";
 import { couchViews, splitFov, type CouchFrame } from "../core/yeet/couch";
 import { YeetSim, downFor, NO_INPUT, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
@@ -35,6 +37,7 @@ import { roomLevel, type MatchStatus, type RoomOptions } from "../net/roomOption
 import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_MAX_LAG, TV_SEATS } from "../net/tvCouch";
 import LAN_HOSTS from "virtual:lan-hosts";
 import type { ReplayClip } from "../net/highlight";
+import type { SplitGuest } from "./net/onlineSplit";
 import { PartySession } from "./net/partySession";
 import { TvHost } from "./net/tvHost";
 import { reportTvCode } from "./net/tvCast";
@@ -64,7 +67,7 @@ import { renderBudget, splitScale } from "../core/quality";
 import { HUD_TUNING, hitBearing } from "./yeet/hudLayout";
 import { localProfile, saveProfile } from "./playerProfile";
 import { CouchRespawnBadge, RespawnScreen, readAuto, writeAuto, type ScoreRow } from "./respawnScreen";
-import { ArenaOverlay, BAR_ICONS } from "./arenaOverlay";
+import { ArenaOverlay, BAR_ICONS, type BarButton } from "./arenaOverlay";
 import { pickVariant } from "../core/announcerCues";
 import { replaySoundNames } from "./yeet/replaySounds";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
@@ -82,13 +85,17 @@ const SEAT_COLORS = ["#1e88e5", "#fb8c00", "#e53935", "#43a047", "#8e24aa", "#fd
 const SHOT_SOUND = { pistol: "pea", shotgun: "boom", sniper: "krak", copter: "brrt", reaper: "krak", sakura: "revolver", rocket: "lob", grenade: "lob", axe: "lob", shield: "bonk" } as const;
 
 /** One split-screen view: everything drawn for one seat. */
-interface View { camera: THREE.PerspectiveCamera; gun: Viewmodel; guide: GrenadeGuide; region: HTMLDivElement; hud: YeetHud; badge: CouchRespawnBadge; aim: number; weapon: string }
+interface View { camera: THREE.PerspectiveCamera; gun: Viewmodel; guide: GrenadeGuide; region: HTMLDivElement; hud: YeetHud; badge: CouchRespawnBadge; shake: Shake; aim: number; weapon: string; lobby: HTMLDivElement }
 
 export class ArenaWorld implements World {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   private readonly mode: "couch" | "tv" | "spectator";
   private readonly mixed: boolean;
+  private readonly onlineSplit;
+  private splitGuests: SplitGuest[] = [];
+  private splitInputs = new Map<PartySession, CouchFrame>();
+  private showLocalQr: boolean;
   private readonly localSeats: number[] = [];
   private couchLobby = false;
   private lobbyTime = 0;
@@ -128,6 +135,24 @@ export class ArenaWorld implements World {
   private finished = false;
   private target = 0;
   private overview = false;
+  private spectatorYaw = Math.PI / 4;
+  private spectatorPitch = .48;
+  private spectatorDistance = 13;
+  private spectating = false;
+  private queued = false;
+  private queuedProfile: PlayerProfile | null = null;
+  private readonly flyKeys = new Set<string>();
+  private readonly stopFlying = () => this.flyKeys.clear();
+  private readonly moveSpectator = (e: PointerEvent) => {
+    if (!this.canMoveSpectator() || !(e.buttons & 1)) return;
+    this.spectatorYaw -= e.movementX * .005;
+    this.spectatorPitch = THREE.MathUtils.clamp(this.spectatorPitch + e.movementY * .005, -1.5, 1.5);
+  };
+  private readonly zoomSpectator = (e: WheelEvent) => {
+    if (!this.canMoveSpectator()) return;
+    e.preventDefault();
+    this.spectatorDistance = THREE.MathUtils.clamp(this.spectatorDistance * Math.exp(e.deltaY * .002), 2, 70);
+  };
   private orbit = 0;
   private scoresHeld = false;
   /** The landing page's drop-in (warmStart.ts): the join screen over the watched match, and its claim state. */
@@ -140,14 +165,20 @@ export class ArenaWorld implements World {
   private readonly resumeSound = () => this.sound.resume();
   private readonly key = (e: KeyboardEvent) => {
     if (e.code === "Tab" && shell.top?.gameplay && !this.joinScreen?.visible) { e.preventDefault(); this.scoresHeld = true; return; }
-    if (!this.session || !shell.top?.gameplay || this.joinScreen) return; // the join screen uses the arrows (operator)
+    if (!this.canMoveSpectator()) return;
+    if (["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE"].includes(e.code)) this.flyKeys.add(e.code); // the join screen uses the arrows (operator)
+    if (e.repeat) return;
     if (e.code === "ArrowRight") this.cycle(1);
     if (e.code === "ArrowLeft") this.cycle(-1);
   };
-  private readonly keyUp = (e: KeyboardEvent) => { if (e.code === "Tab") { this.scoresHeld = false; this.overlay.board(null); } };
+  private readonly keyUp = (e: KeyboardEvent) => { this.flyKeys.delete(e.code); if (e.code === "Tab") { this.scoresHeld = false; this.overlay.board(null); } };
 
   constructor(aspect: number, source: CouchSetup | TvSetup | PartySession) {
     this.session = source instanceof PartySession ? source : null;
+    this.queued = this.session?.waitingForSeat ?? false;
+    this.onlineSplit = this.session?.split ?? null;
+    this.showLocalQr = this.onlineSplit?.openQrOnEntry ?? false;
+    if (this.onlineSplit) this.onlineSplit.openQrOnEntry = false;
     this.sound = new YeetSound(this.session?.dropIn === true);
     this.mode = this.session ? "spectator" : "tv" in source ? "tv" : "couch";
     this.mixed = this.mode === "couch" && (source as CouchSetup).mixed === true;
@@ -168,7 +199,7 @@ export class ArenaWorld implements World {
     if (this.tv && !this.mixed) this.tv.onSetup = (slot, o) => this.captainSetup(slot, o);
     if (this.tv) { const tv = this.tv; this.stopCastReport = reportTvCode(() => tv.code); }
     this.canvas = document.querySelector("#game canvas") as HTMLElement;
-    this.controls = this.mode === "couch" ? new CouchControls(this.canvas, (source as CouchSetup).keyboard) : null;
+    this.controls = this.onlineSplit ? new CouchControls(this.canvas, this.onlineSplit.keyboard) : this.mode === "couch" ? new CouchControls(this.canvas, (source as CouchSetup).keyboard) : null;
     this.scene.background = new THREE.Color("#8ec5e8"); this.scene.fog = new THREE.Fog("#b8d8ec", 90, 260);
     this.scene.add(new THREE.HemisphereLight("#d6e2ef", "#4a3f33", 1.3));
     const sun = new THREE.DirectionalLight("#fff1dc", 2.3); sun.position.set(30, 60, 18); this.scene.add(sun);
@@ -179,7 +210,7 @@ export class ArenaWorld implements World {
     this.pickups = new PickupViews(this.scene, this.sim.pickups); this.fx = new Effects(this.scene);
     this.hudLayer.style.cssText = "position:fixed;inset:var(--play-top, 0px) auto auto var(--play-left, 0px);width:var(--play-width, 100%);height:var(--play-height, 100%);pointer-events:none;z-index:5";
     document.body.append(this.hudLayer);
-    const viewCount = this.mode === "tv" ? TV_SEATS : this.count;
+    const viewCount = this.mode === "tv" || this.onlineSplit ? TV_SEATS : this.count;
     for (let v = 0; v < Math.max(1, viewCount); v++) this.views.push(this.makeView(aspect, v < viewCount));
     this.camera = this.views[0].camera; this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
     this.cinema.onCue = (id) => this.voice(id);
@@ -188,13 +219,20 @@ export class ArenaWorld implements World {
       const op = makeOperative(SEAT_COLORS[i % SEAT_COLORS.length]);
       this.actors.push(op); this.scene.add(op.root);
     });
-    if (this.mode === "couch" && !this.mixed) this.layout(Array.from({ length: this.count }, (_, i) => i));
+    if (this.onlineSplit && this.session) this.layout([this.session.slot]);
+    else if (this.mode === "couch" && !this.mixed) this.layout(Array.from({ length: this.count }, (_, i) => i));
     else this.layout([]);
     if (this.session?.dropIn && this.session.watching) {
       this.joinScreen = new RespawnScreen(document.getElementById("game")!, {
         i18n: shell.i18n, noart: shell.params.has("noart"), join: true,
         onOperatorStep: () => this.sound.play("popin"),
-        onProfile: () => {}, // not seated yet: the profile goes with the claim
+        onSpectate: () => {
+          this.spectating = true;
+          this.session!.dropIn = false;
+          this.joinScreen?.close();
+          this.showBar();
+        },
+        onProfile: profile => { if (this.queued) this.session?.updateClaimProfile(profile); },
         onLeave: () => shell.quitToTitle(),
         onRoomCode: (code) => { if (!this.claiming) shell.push(joinScreen(shell, false, false, code)); },
         onTutorial: () => {
@@ -206,6 +244,11 @@ export class ArenaWorld implements World {
     }
     this.showBar();
     this.canvas.addEventListener("click", this.resumeSound); window.addEventListener("keydown", this.key); window.addEventListener("keyup", this.keyUp);
+    if (this.session) {
+      this.canvas.addEventListener("pointermove", this.moveSpectator);
+      this.canvas.addEventListener("wheel", this.zoomSpectator, { passive: false });
+      window.addEventListener("blur", this.stopFlying);
+    }
     this.session?.subscribe((m) => {
       if (m.t !== "snap") return;
       this.sim.importState(m.state); this.remote.push(performance.now(), m.state.players);
@@ -226,10 +269,13 @@ export class ArenaWorld implements World {
     const guide = new GrenadeGuide(this.scene, TUNING.projectile.grenade.blast.radius);
     const region = document.createElement("div");
     region.style.cssText = "position:absolute;box-sizing:border-box;display:none;outline:1px solid #0b0b0c";
-    if (seat) this.hudLayer.append(region);
-    const hud = new YeetHud(region, TUNING.weaponOrder, { split: true });
+    this.hudLayer.append(region);
+    const hud = new YeetHud(region, TUNING.weaponOrder, { split: true, pad: !seat });
     const badge = new CouchRespawnBadge(region, shell.i18n, this.mode === "tv" ? `${shell.i18n.t("mk.spawn")} · ${shell.i18n.t("mk.on_phone")}` : undefined);
-    return { camera, gun, guide, region, hud, badge, aim: 0, weapon: "" };
+    const lobby = document.createElement("div");
+    lobby.style.cssText = "display:none;position:absolute;inset:0;place-content:center;text-align:center;background:#141416e8;color:#e8dcc4;font:600 clamp(12px,3vmin,24px) Teko,sans-serif;white-space:pre-line;padding:8px";
+    region.append(lobby);
+    return { camera, gun, guide, region, hud, badge, shake: new Shake(), aim: 0, weapon: "", lobby };
   }
 
   /**
@@ -265,7 +311,7 @@ export class ArenaWorld implements World {
   }
 
   resize(aspect: number): void {
-    const rects = this.room ? couchViews(this.slots.length) : [];
+    const rects = this.room || this.onlineSplit ? couchViews(this.slots.length) : [];
     this.views.forEach((view, v) => { const r = rects[v] ?? { w: 1, h: 1 }; view.camera.aspect = aspect * r.w / r.h; view.camera.updateProjectionMatrix(); });
   }
 
@@ -332,9 +378,102 @@ export class ArenaWorld implements World {
         i < this.count && this.active[i] && p.dead === 0 && p.hp > 0 ? Math.min(lowest, p.hp / TUNING.player.hp) : lowest, 1);
       this.sound.warnLowHealth(dt, health);
     }
-    if (!this.room) { this.spectatorCamera(); this.updateJoin(); return; }
+    if (this.onlineSplit) { this.updateOnlineSplit(dt, menuOpen); return; }
+    if (!this.room) {
+      this.spectatorCamera(dt);
+      this.updateJoin();
+      return;
+    }
     this.slots.forEach((slot, v) => this.updateView(this.views[v], slot, dt));
     if (!this.slots.length) this.orbitCamera(dt);
+  }
+
+  private updateOnlineSplit(dt: number, menuOpen: boolean): void {
+    const split = this.onlineSplit!, primary = this.session!;
+    const frames = this.controls!.take(TV_SEATS, dt, device => {
+      const slot = device === 0 ? primary.slot : split.devices.get(device)?.session?.slot ?? -1;
+      return !!this.active[slot] && this.sim.players[slot].dead === 0;
+    });
+    if (this.match.launching) {
+      primary.transport.send({ t: "ready" });
+      for (const guest of split.guests) {
+        if (guest.session && !guest.session.watching) guest.session.transport.send({ t: "ready" });
+      }
+    }
+    const live = new Set<PartySession>();
+    frames.forEach(({ frame, connected }, device) => {
+      const guest = device ? split.device(device, connected) : undefined;
+      const session = device ? guest?.session : primary;
+      if (guest && !menuOpen && frame.cycle && (!session || session.watching || !this.active[session.slot])) {
+        split.cycle(guest, frame.cycle);
+      }
+      if (!session || session.watching) return;
+      live.add(session);
+      const slot = session.slot, p = this.sim.players[slot];
+      if (frame.pause && !menuOpen) shell.pauseGame();
+      if (menuOpen || shell.topId === "pause" || !p || !this.active[slot]) {
+        Object.assign(frame, { input: { ...NO_INPUT }, dYaw: 0, dPitch: 0 });
+        this.splitInputs.delete(session);
+      } else if (p.dead > 0) {
+        frame.input.spawn = frame.input.jump || this.autoSpawn[slot];
+        frame.input.jump = false;
+        if (frame.input.reload) this.autoSpawn[slot] = !this.autoSpawn[slot];
+        if (guest && frame.cycle) split.cycle(guest, frame.cycle);
+      } else {
+        if (device || !split.keyboard) this.couchPadCombat(slot, frame, dt, connected);
+        if (frame.cycle) frame.input.select = TUNING.weaponOrder.indexOf(p.owned[(p.owned.indexOf(p.weapon) + frame.cycle + p.owned.length) % p.owned.length]);
+      }
+      const old = this.splitInputs.get(session);
+      if (old) {
+        frame.dYaw += old.dYaw; frame.dPitch += old.dPitch;
+        frame.input = { ...frame.input, jump: old.input.jump || frame.input.jump, spawn: old.input.spawn || frame.input.spawn,
+          firePressed: old.input.firePressed || frame.input.firePressed, reload: old.input.reload || frame.input.reload,
+          heal: old.input.heal || frame.input.heal, slash: old.input.slash || frame.input.slash,
+          select: frame.input.select >= 0 ? frame.input.select : old.input.select };
+      }
+      this.splitInputs.set(session, frame);
+    });
+    this.acc = Math.min(.1, this.acc + dt);
+    while (this.acc >= TUNING.step) {
+      this.acc -= TUNING.step;
+      for (const session of live) {
+        const frame = this.splitInputs.get(session)!;
+        const p = this.sim.players[session.slot];
+        const move = p ? this.padMoves[session.slot]?.step(TUNING.step, p) : undefined;
+        session.transport.queue({ ...frame.input, ...move, seq: ++session.inputSeq, round: session.round, dYaw: frame.dYaw, dPitch: frame.dPitch });
+        this.splitInputs.set(session, { ...frame, dYaw: 0, dPitch: 0, input: { ...frame.input, jump: false, spawn: false, firePressed: false, reload: false, heal: false, slash: false, select: -1 } });
+      }
+    }
+    for (const session of this.splitInputs.keys()) {
+      if (live.has(session)) session.transport.flush();
+      else this.splitInputs.delete(session);
+    }
+    split.update();
+    this.splitGuests = split.guests;
+    const slots = [primary.slot, ...this.splitGuests.map((guest, i) => {
+      const slot = guest.session?.slot ?? -1;
+      return slot >= 0 && primary.latest?.present[slot] && this.active[slot] ? slot : -1 - i;
+    })];
+    if (slots.join() !== this.slots.join()) this.layout(slots);
+    slots.forEach((slot, i) => {
+      const view = this.views[i];
+      view.lobby.style.display = slot < 0 ? "grid" : "none";
+      if (slot >= 0) this.updateView(view, slot, dt);
+      else {
+        view.badge.update(null);
+        view.hud.setVisible(false);
+        const guest = this.splitGuests[i - 1];
+        view.lobby.textContent = `${guest.profile.name} · ${OPERATORS[guest.profile.operator].name}
+${guest.note || "Waiting for the next match"}
+${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on your phone"}`;
+      }
+    });
+    const local = shell.params.has("local-link");
+    const { base, warning } = local ? { base: location.origin + location.pathname, warning: "" } : joinBase(location.href, LAN_HOSTS);
+    this.overlay.join(this.showLocalQr && !this.finished ? {
+      local: true, code: split.host.code, views: slots.length, open: true,
+      link: padLink(base, split.host.code, local), status: split.host.failReason || warning || (split.host.code ? "" : "Opening the local room…"),
+    } : null);
   }
 
   /** Local couch: this frame's keyboard and pads into each seat's pending input (as before ADR 0010). */
@@ -455,6 +594,7 @@ export class ArenaWorld implements World {
     const p = this.sim.players[slot], held = this.heldOf(slot);
     view.camera.position.set(p.pos.x, p.pos.y + TUNING.player.eyeHeight, p.pos.z); view.camera.rotation.set(p.pitch, p.yaw, 0);
     if (p.sharkT > 0 || p.swallowed) followCamera(view.camera, this.sim.arena, new THREE.Vector3(p.pos.x, p.pos.y + 1, p.pos.z), new THREE.Vector3(8, 4, 8));
+    this.applyCameraShake(view, dt);
     const step = dt / TUNING.aim.time;
     view.aim = held.aiming && p.dead === 0 ? Math.min(1, view.aim + step) : Math.max(0, view.aim - step);
     view.guide.update(this.sim, p, held.aiming, dt);
@@ -479,7 +619,7 @@ export class ArenaWorld implements World {
   /** The Blast Zone HUD's state for one seat (the same fields YeetWorld fills for a single player). */
   private hudState(slot: number, view: View): HudState {
     const p = this.sim.players[slot], speed = Math.hypot(p.vel.x, p.vel.y, p.vel.z);
-    const ringout = this.room?.options.mode === "ringout";
+    const ringout = (this.room?.options ?? this.session?.options)?.mode === "ringout";
     return {
       weapon: TUNING.weaponOrder.indexOf(p.weapon), heat: p.heat / TUNING.copter.heatMax, overheated: p.overheated,
       showHeat: p.weapon === "copter" || p.heat > 0, speed, stunned: p.stun > 0, locked: true, autoplay: false,
@@ -500,13 +640,13 @@ export class ArenaWorld implements World {
   /** What a seat holds down now: local pads from their pending frame, phones from the room's last input. */
   private heldOf(slot: number): YeetInput {
     if (this.mode === "couch" && (!this.mixed || this.localSeats.includes(slot))) return this.pending[slot]?.input ?? NO_INPUT;
-    return this.room?.heldInput(slot) ?? NO_INPUT;
+    return this.room?.heldInput(slot) ?? this.session?.latest?.held?.[slot] ?? NO_INPUT;
   }
 
   render(renderer: THREE.WebGLRenderer): void {
     if (this.fpsOn) { renderer.info.autoReset = false; this.perf.tris = renderer.info.render.triangles; this.perf.ratio = renderer.getPixelRatio(); renderer.info.reset(); }
     const size = renderer.getSize(new THREE.Vector2());
-    if (this.cinema.playing || !this.room || !this.slots.length) {
+    if (this.cinema.playing || (!this.room && !this.onlineSplit) || !this.slots.length) {
       renderer.setScissorTest(false); renderer.setViewport(0, 0, size.x, size.y);
       this.camera.aspect = size.x / size.y; this.camera.fov = splitFov(TUNING.aim.hipFov, this.camera.aspect); this.camera.updateProjectionMatrix();
       for (const view of this.views) { view.gun.root.visible = false; view.guide.root.visible = false; }
@@ -519,6 +659,7 @@ export class ArenaWorld implements World {
     couchViews(this.slots.length).forEach((r, v) => {
       const slot = this.slots[v], p = this.sim.players[slot], view = this.views[v];
       const x = Math.round(r.x * size.x), y = Math.round((1 - r.y - r.h) * size.y), w = Math.round(r.w * size.x), h = Math.round(r.h * size.y);
+      if (slot < 0) return;
       renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
       const firstPerson = !(p.sharkT > 0 || p.swallowed);
       const zoom = firstPerson ? TUNING.aim.hipFov + (TUNING.aim.fov[p.weapon] - TUNING.aim.hipFov) * view.aim : TUNING.aim.hipFov;
@@ -599,6 +740,15 @@ export class ArenaWorld implements World {
     if (e.type === "yeet") this.sound.play("whistle");
     if (e.type === "bonk") this.sound.play("bonk");
     if (e.type === "tumble") this.sound.play("tumble");
+    if (e.type === "yeetSlam" && e.p !== undefined) {
+      const p = this.sim.players[e.p];
+      this.fx.slam(new THREE.Vector3(p.pos.x, p.pos.y, p.pos.z));
+      this.sound.play("bonk");
+      this.sound.play("thud");
+      if (mine) this.voice("yeet_slam");
+      for (const v of this.views) v.shake.addTrauma(v === mine ? .8 : Math.max(0, .55 - v.camera.position.distanceTo(this.actors[e.p].root.position) / 28));
+      mine?.hud.pop("YEET SLAM!", true);
+    }
     if (!mine) return;
     if (e.type === "grenadePrimed") {
       mine.gun.primeGrenade();
@@ -608,7 +758,6 @@ export class ArenaWorld implements World {
     if (e.type === "healthPack") { mine.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); mine.hud.notice(this.mode === "tv" ? "TAP + TO HEAL" : this.controls?.keyboard && e.p === 0 ? "V TO HEAL" : "TRIANGLE / Y TO HEAL"); }
     if (e.type === "heal") mine.hud.notice(`+${Math.round(e.amount)} HEALTH`);
     if (e.type === "yeet") mine.hud.pop("YEET!");
-    if (e.type === "yeetSlam") { mine.hud.pop("YEET SLAM!", true); this.sound.play("thud"); }
     if (e.type === "bonk" && e.who === "player") mine.hud.pop("BONK!", false, true);
     if (e.type === "tumble") mine.hud.pop("WHOA!", true);
     if (e.type === "overheat") mine.hud.pop("OVERYEATED!", true);
@@ -631,11 +780,53 @@ export class ArenaWorld implements World {
 
   private profile(i: number): PlayerProfile { return this.room?.profiles[i] ?? this.session?.latest?.profiles?.[i] ?? { name: `Player ${i + 1}`, operator: "navy" }; }
 
-  private spectatorCamera(): void {
-    if (!this.active[this.target]) this.cycle(1);
-    const p = this.actors[this.target]?.root.position ?? new THREE.Vector3();
-    if (this.overview) { this.camera.position.set(0, 95, 65); this.camera.lookAt(0, 0, 0); }
-    else followCamera(this.camera, this.sim.arena, p.clone().add(new THREE.Vector3(0, 0.5, 0)), new THREE.Vector3(9, 6, 9));
+  private canMoveSpectator(): boolean {
+    return !!this.session?.watching && (!this.joinScreen || this.spectating) && !!shell.top?.gameplay && !this.cinema.playing;
+  }
+
+  private applyCameraShake(view: View, dt: number): void {
+    const shake = view.shake.update(dt, effectiveShake(shell.settings));
+    view.camera.rotateX(shake.y * .004);
+    view.camera.rotateY(shake.x * .004);
+    view.camera.rotateZ(shake.angle);
+  }
+
+  private spectatorCamera(dt: number): void {
+    if (!this.overview && !this.active[this.target] && this.active.some(Boolean)) this.cycle(1);
+    const view = this.views[0];
+    const following = this.active[this.target] && !this.overview;
+    view.region.style.inset = "0";
+    view.region.style.display = following && this.canMoveSpectator() ? "block" : "none";
+    if (following) {
+      const p = this.actors[this.target].root.position.clone().add(new THREE.Vector3(0, .5, 0));
+      const r = Math.cos(this.spectatorPitch) * this.spectatorDistance;
+      const offset = new THREE.Vector3(Math.sin(this.spectatorYaw) * r, Math.sin(this.spectatorPitch) * this.spectatorDistance, Math.cos(this.spectatorYaw) * r);
+      followCamera(this.camera, this.sim.arena, p, offset);
+      view.hud.seatTag(this.profile(this.target).name, SEAT_COLORS[this.target % SEAT_COLORS.length], "");
+      view.hud.update(dt, this.hudState(this.target, view));
+    } else if (this.overview) {
+      this.camera.rotation.set(-this.spectatorPitch, this.spectatorYaw, 0);
+      const axis = (positive: string, negative: string) => Number(this.flyKeys.has(positive)) - Number(this.flyKeys.has(negative));
+      const motion = new THREE.Vector3(axis("KeyD", "KeyA"), axis("KeyE", "KeyQ"), axis("KeyS", "KeyW"));
+      this.camera.position.addScaledVector(motion.normalize().applyQuaternion(this.camera.quaternion), 18 * dt);
+    } else this.orbitCamera(dt);
+    this.applyCameraShake(view, dt);
+  }
+
+  private claimSeat(wait = false): void {
+    const session = this.session;
+    if (!session || this.claiming || !session.watching || session.transport.status !== "open") return;
+    this.claiming = !wait;
+    this.queued = wait;
+    if (wait) this.showBar();
+    session.claim(this.queuedProfile ?? this.joinScreen?.chosen ?? localProfile(), (ok) => {
+      if (ok) return;
+      this.claiming = false;
+      this.queued = false;
+      this.joinNote = wait ? "Could not join this room" : "Waiting for an open slot";
+      if (!wait) this.claimSeat(true);
+      else this.showBar();
+    }, wait);
   }
 
   /** The drop-in's join screen: scores of the watched match; JOIN asks the room for a seat (PartySession.claim). */
@@ -644,21 +835,17 @@ export class ArenaWorld implements World {
     // not before the play screen is up: the title's own key press is still queued while the world loads (it
     // joined at once), and entering the game clears it
     if (!js || !session || !shell.top?.gameplay) return;
-    js.root.style.display = this.cinema.playing ? "none" : "";
+    js.root.style.display = this.cinema.playing || this.spectating ? "none" : "";
+    if (this.spectating) return;
     this.overlay.showBar(false);
     const scores: ScoreRow[] = this.sim.kos.map((score, i) => ({ name: this.profile(i).name, score, me: false, i }))
       .filter((r) => this.active[r.i]).sort((a, b) => b.score - a.score).slice(0, 8).map(({ name, score, me }) => ({ name, score, me }));
     const where = this.sim.level.name; // the chip's own label says "Watching live"
     const goal = session.options.mode === "timed" ? `${Math.ceil(this.match.remaining)} s` : session.options.mode === "lives" ? "" : `→ ${session.options.scoreLimit}`;
-    if (js.updateJoin({ where, scores, goal, busy: this.claiming, note: this.claiming ? shell.i18n.t("mk.joining") : this.joinNote })) {
+    if (js.updateJoin({ where, scores, goal, busy: this.claiming || this.queued, note: this.queued ? "Waiting for an open slot" : this.claiming ? shell.i18n.t("mk.joining") : this.joinNote })) {
       this.sound.resume();
-      this.claiming = true; this.joinNote = "";
-      session.claim(js.chosen, (ok) => {
-        if (ok) return; // the session reloads the world as a player
-        this.claiming = false;
-        this.joinNote = shell.i18n.t("mk.seats_full");
-        Log.warn("net", "CLAIM_REFUSED (the room is full): still watching");
-      });
+      this.queuedProfile = js.chosen;
+      this.claimSeat();
     }
   }
 
@@ -672,7 +859,10 @@ export class ArenaWorld implements World {
   }
 
   private matchChanged(): void {
-    if (this.match.phase === "playing" && this.lastPhase === "waiting") this.voice("fight");
+    if (this.match.phase === "playing" && this.lastPhase === "waiting") {
+      this.voice("fight");
+      if (this.onlineSplit) this.showBar();
+    }
     this.lastPhase = this.match.phase;
     if (this.match.phase === "finished" && !this.finished) {
       // the shared screen names the winner by seat: "Player three wins!" (couch and TV results)
@@ -734,6 +924,16 @@ export class ArenaWorld implements World {
     this.overlay.bar(`Split screen · Room ${this.tv?.code || "…"}`, names, buttons, "", "lobby");
   }
 
+  private spectatorJoinButton(button: (text: string, action: () => void) => BarButton) {
+    return button(this.queued ? "Leave join queue" : "Join game", () => {
+      if (this.queued) {
+        this.session?.cancelClaim();
+        this.queued = false;
+        this.showBar();
+      } else this.claimSeat(true);
+    });
+  }
+
   private showBar(): void {
     if (this.couchLobby) { this.showCouchLobby(); return; }
     const button = (text: string, action: () => void, icon?: string, on?: boolean) =>
@@ -742,15 +942,28 @@ export class ArenaWorld implements World {
       const w = this.match.winners;
       const rows = this.sim.kos.flatMap((score, i) => this.active[i] || this.room?.present[i] || this.session?.latest?.present[i] ? [`${this.profile(i).name} · ${score} KOs`] : []);
       const buttons = [];
+      if (this.onlineSplit && this.session) {
+        if (this.session.options.visibility === "public") buttons.push(button("Next match", () => this.session?.transport.send({ t: "next" })));
+        buttons.push(button("Rematch", () => this.session?.transport.send({ t: "rematch" })));
+      }
       if (this.room) buttons.push(button("Rematch", () => { this.room!.restart(this.room!.owner >= 0 ? this.room!.owner : 0); shell.resumeGame(); }));
       if (this.replay) buttons.push(button("Yeet of the match", () => this.playReplay()));
+      if (this.session?.watching) buttons.push(this.spectatorJoinButton(button));
       buttons.push(button("Back to menu", () => shell.quitToTitle()));
       this.overlay.bar(`Match complete · ${w.length === 1 ? `${this.profile(w[0]).name} wins` : "Draw"}`, rows, buttons, "", true);
+    } else if (this.onlineSplit && this.session) {
+      this.overlay.bar(this.sim.level.name, [], [
+        ...(this.match.phase === "waiting" && this.session.latest?.owner === this.session.slot ? [button("Start match", () => this.session?.transport.send({ t: "start" }))] : []),
+        button(this.session.code, () => { this.showLocalQr = !this.showLocalQr; this.showBar(); }),
+        ...(this.showLocalQr ? [button("Close local join", () => { this.showLocalQr = false; this.showBar(); })] : []),
+        button("Menu", () => shell.pauseGame(), BAR_ICONS.exit),
+      ]);
     } else if (this.session) {
       // compact (2026-12-01): one row, the watched player's name and icon chips; the arrow keys also cycle
-      this.overlay.bar(this.overview ? "Arena overview" : this.profile(this.target).name, [], [
+      this.overlay.bar(this.overview ? "Free fly" : this.profile(this.target).name, [], [
         button("Previous player", () => this.cycle(-1), BAR_ICONS.prev), button("Next player", () => this.cycle(1), BAR_ICONS.next),
-        button("Arena overview", () => { this.overview = true; this.showBar(); }, BAR_ICONS.overview, this.overview),
+        button("Free fly · WASD / Q E", () => { this.overview = true; this.showBar(); }, BAR_ICONS.overview, this.overview),
+        this.spectatorJoinButton(button),
         button("Back to menu", () => shell.quitToTitle(), BAR_ICONS.exit)], `Watching ${this.session.code} ·`);
     } else this.overlay.bar(this.barLine());
   }
@@ -774,6 +987,9 @@ export class ArenaWorld implements World {
     renderBudget.split = 1;
     this.stopCastReport(); if (!this.handedOff) this.tv?.close(); this.joinScreen?.dispose();
     this.overlay.dispose(); window.removeEventListener("keyup", this.keyUp);
+    this.canvas.removeEventListener("pointermove", this.moveSpectator);
+    this.canvas.removeEventListener("wheel", this.zoomSpectator);
+    window.removeEventListener("blur", this.stopFlying);
     for (const view of this.views) { view.guide.dispose(); view.hud.dispose(); view.gun.dispose(); }
     this.session?.close(); this.controls?.dispose(); this.cinema.dispose(); this.hudLayer.remove();
     this.sound.dispose(); this.fx.dispose(); this.pickups.dispose(); this.props.dispose(); this.surroundings.dispose(); this.scenery.dispose(); this.roomView.dispose();

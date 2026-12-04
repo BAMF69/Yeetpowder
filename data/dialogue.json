@@ -78,7 +78,8 @@
   {"id": "announcer.shark_a", "speaker": "announcer", "text": "SHARKED!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_shark_a.mp3"},
   {"id": "announcer.shark_b", "speaker": "announcer", "text": "Shark snack!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_shark_b.mp3"},
   {"id": "announcer.ultraslash", "speaker": "announcer", "text": "ULTRA-SLASH!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_ultraslash.mp3"},
-  {"id": "announcer.grenade_slash", "speaker": "announcer", "text": "Grenade slash!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_grenade_slash.mp3"}
+  {"id": "announcer.grenade_slash", "speaker": "announcer", "text": "Grenade slash!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_grenade_slash.mp3"},
+  {"id": "announcer.yeet_slam", "speaker": "announcer", "text": "YEET SLAM!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_yeet_slam.mp3"}
  ],
  "sequences": {}
 }

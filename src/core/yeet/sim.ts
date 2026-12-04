@@ -1033,17 +1033,19 @@ export class YeetSim {
     if (res.onGround && !pl.onGround && res.landSpeed > 4) ev.push({ type: "land", speed: res.landSpeed });
     if (res.onGround && pl.slamAir) {
       pl.slamAir = false;
-      pl.slamLand = true;
-      pl.heroLand = t.reaper.heroLanding.time;
       const speed = Math.hypot(pl.vel.x, res.landSpeed, pl.vel.z);
-      pl.vel.x *= .2; pl.vel.z *= .2;
-      ev.push({ type: "yeetSlam", speed });
-      this.eachTarget((code, pos) => {
-        const offset = vec(pos.x - pl.pos.x, pos.y - pl.pos.y, pos.z - pl.pos.z);
-        if (len(offset) <= t.shield.slam.radius) {
-          this.hitTarget(code, normalize(offset), speed * t.shield.slam.damagePerSpeed, 8, copy(pos), ev, 3);
-        }
-      });
+      if (speed >= t.shield.slam.minSpeed) {
+        pl.slamLand = true;
+        pl.heroLand = t.reaper.heroLanding.time;
+        pl.vel.x *= .2; pl.vel.z *= .2;
+        ev.push({ type: "yeetSlam", speed });
+        this.eachTarget((code, pos) => {
+          const offset = vec(pos.x - pl.pos.x, pos.y - pl.pos.y, pos.z - pl.pos.z);
+          if (len(offset) <= t.shield.slam.radius) {
+            this.hitTarget(code, normalize(offset), speed * t.shield.slam.damagePerSpeed, 8, copy(pos), ev, 3);
+          }
+        });
+      }
     }
     if (res.onGround && !pl.onGround && pl.backflipAir) {
       pl.backflipAir = false;

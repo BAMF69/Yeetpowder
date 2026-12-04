@@ -165,7 +165,8 @@ export class PadWorld implements World {
       this.acc = Math.min(0.25, this.acc + dt);
       while (this.acc >= TUNING.step) { this.acc -= TUNING.step; this.transport.queue(this.stepInput()); }
       this.transport.flush();
-      this.drawHud(dt, me);
+      if (this.latest?.localWaiting) this.hud.setVisible(false);
+      else this.drawHud(dt, me);
     } else this.hud.setVisible(false);
     this.drawCard();
   }
@@ -272,6 +273,7 @@ export class PadWorld implements World {
   private receive(m: ServerMsg): void {
     if (m.t === "error") { this.error = m.reason; return; }
     if (m.t === "joined") {
+      this.latest = null;
       this.slot = m.slot; this.options = roomOptions(m.options ?? {});
       this.sim = new YeetSim(TUNING, roomLevel(this.options), this.options.capacity);
       Log.info("net", `PAD_JOINED ${m.code} slot=${m.slot}`);
@@ -335,16 +337,18 @@ export class PadWorld implements World {
     const snap = this.latest, p = this.me();
     const profile = snap?.profiles?.[this.slot] ?? localProfile();
     const views = snap ? tvViewSlots(snap.present) : [];
+    const viewIndex = snap?.localView?.index ?? views.indexOf(this.slot);
+    const viewCount = snap?.localView?.count ?? views.length;
     const humans = snap ? snap.present.filter(Boolean).length : 0;
     const captain = snap ? snap.owner === this.slot : false;
-    const phase = snap?.match?.phase ?? "waiting";
-    const down = !!p && p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
+    const phase = snap?.localWaiting ? "waiting" : snap?.match?.phase ?? "waiting";
+    const down = !snap?.localWaiting && !!p && p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
     const rv = down && p ? respawnView(downFor(p, TUNING), TUNING.player, false) : null;
     if (down && rv && !rv.locked && this.auto) this.carry.spawn = true;
     const state = this.error ? `e|${this.error}` : this.slot < 0 ? `joining|${this.stage}`
       : down ? `down|${rv!.locked}|${rv!.seconds}|${profile.operator}`
       : phase === "waiting" ? `wait|${captain}|${humans >= 2}|${profile.operator}` : phase === "finished" ? `fin|${captain}` : "play";
-    const key = `${state}|${this.slot}|${views.indexOf(this.slot)}|${views.length}|${profile.name}|${captain}`;
+    const key = `${snap?.localWaiting ?? ""}|${state}|${this.slot}|${viewIndex}|${viewCount}|${profile.name}|${captain}`;
     if (key === this.cardKey) return;
     this.cardKey = key;
     this.card.replaceChildren();
@@ -366,7 +370,7 @@ export class PadWorld implements World {
     if (captain) button("MENU", () => void this.openMenu(), "menu");
     add("seat", `P${this.slot + 1}`);
     add("who", profile.name);
-    add("where", `Your view on the shared screen: ${seatName(views.indexOf(this.slot), views.length)}`);
+    if (!snap?.localWaiting) add("where", `Your view on the shared screen: ${seatName(viewIndex, viewCount)}`);
     if (down && rv) {
       button(rv.locked ? `SPAWN ${rv.seconds}` : "SPAWN", () => { this.carry.spawn = true; }, "go").disabled = rv.locked;
       button(`${shell.i18n.t("mk.autospawn")} · ${shell.i18n.t(this.auto ? "opt.on" : "opt.off")}`, () => { this.auto = !this.auto; writeAuto(this.auto); this.cardKey = ""; }, "auto");
@@ -382,7 +386,7 @@ export class PadWorld implements World {
       row.append(operator);
       button("▶", () => this.stepOperator(profile, 1), "arrow", row);
       if (captain && humans >= 2) button("START MATCH", () => this.transport.send({ t: "start" }), "go");
-      else add("msg", captain ? "Waiting for the match to start" : `Warm-up · ${snap?.profiles?.[snap.owner ?? 0]?.name ?? "the captain"} starts the match`);
+      else add("msg", snap?.localWaiting ?? (captain ? "Waiting for the match to start" : `Warm-up · ${snap?.profiles?.[snap.owner ?? 0]?.name ?? "the captain"} starts the match`));
     } else if (state.startsWith("fin")) {
       if (captain) button("REMATCH", () => this.transport.send({ t: "rematch" }), "go");
       else add("msg", "Match over · the captain starts the rematch");

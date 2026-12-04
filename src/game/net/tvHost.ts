@@ -13,7 +13,8 @@
 // ---------------------------------------------------------------------------
 import { Peer, type DataConnection } from "peerjs";
 import { Log } from "../../core/log";
-import { makeCode, type ClientMsg, type ServerMsg, type Snapshot } from "../../net/protocol";
+import { makeCode, type ClientMsg, type NetInput, type ServerMsg, type Snapshot } from "../../net/protocol";
+import type { PlayerProfile } from "../../net/profile";
 import type { Room } from "../../net/room";
 import type { RoomOptions } from "../../net/roomOptions";
 import { tvHasSeat, TV_SILENT_S } from "../../net/tvCouch";
@@ -73,6 +74,28 @@ export class TvHost {
   /** The world's answer to a captain's setup message (ArenaWorld: reconfigure the room, rebuild the world). */
   onSetup: (slot: number, options: Partial<RoomOptions>) => void = () => {};
   private failedIce = "";
+  onJoin: (slot: number, profile: PlayerProfile) => void = () => {};
+  onLeave: (slot: number) => void = () => {};
+  onInput: (slot: number, inputs: NetInput[]) => void = (slot, inputs) => this.room.push(slot, inputs);
+  onProfile: (slot: number, profile: PlayerProfile | undefined) => void = (slot, profile) => this.room.setProfile(slot, profile);
+
+  sendSeat(slot: number, actual: number, options: RoomOptions, snap: Snapshot): void {
+    const conn = this.conns.get(slot)?.conn;
+    if (!conn?.open) return;
+    conn.send(JSON.stringify({ t: "joined", code: this.code, slot: actual, level: options.level, options } satisfies ServerMsg));
+    conn.send(JSON.stringify(snap));
+  }
+
+  rejectSeat(slot: number, reason: string): void {
+    const conn = this.conns.get(slot)?.conn;
+    if (conn?.open) conn.send(JSON.stringify({ t: "error", reason } satisfies ServerMsg));
+    this.free(slot, "left");
+  }
+
+  sendSnapshot(slot: number, snap: Snapshot): void {
+    const conn = this.conns.get(slot)?.conn;
+    if (conn?.open) conn.send(JSON.stringify(snap));
+  }
 
   constructor(private readonly room: Room, local: boolean) {
     const accept = (c: LinkConn) => this.accept(c);
@@ -141,8 +164,8 @@ export class TvHost {
       if (held && held.conn === conn) held.seen = performance.now();
       if (msg.t === "ping") send({ t: "pong", at: msg.at });
       else if (!held || held.conn !== conn) { if (msg.t === "join" && slot < 0) this.seat(conn, seat, msg, send); }
-      else if (msg.t === "in" && Array.isArray(msg.inputs)) room.push(slot, msg.inputs);
-      else if (msg.t === "profile") room.setProfile(slot, msg.profile);
+      else if (msg.t === "in" && Array.isArray(msg.inputs)) this.onInput(slot, msg.inputs);
+      else if (msg.t === "profile") this.onProfile(slot, msg.profile);
       else if (msg.t === "start") room.begin(slot);
       else if (msg.t === "rematch") room.restart(slot);
       else if (msg.t === "setup" && msg.options && typeof msg.options === "object") this.onSetup(slot, msg.options);
@@ -171,7 +194,7 @@ export class TvHost {
       const old = this.conns.get(slot)!.conn;
       this.conns.set(slot, { conn, token, seen: performance.now() });
       old.close();
-      room.setProfile(slot, msg.profile);
+      this.onProfile(slot, msg.profile);
       Log.info("net", `TV_PHONE_BACK slot=${slot}`);
     } else {
       if (!tvHasSeat(room.present)) { send({ t: "error", reason: "The TV is full (4 players)." }); return; }
@@ -183,6 +206,7 @@ export class TvHost {
     seat.slot = slot; this.pending.delete(conn);
     send({ t: "joined", code: this.listener.code, slot, level: room.options.level, options: room.options });
     send({ ...room.snapshot(false), events: [] });
+    this.onJoin(slot, room.profiles[slot]);
   }
 
   /** A seat's phone left or went silent: the seat goes back to a bot (or empty) and the views close up. */
@@ -191,6 +215,7 @@ export class TvHost {
     if (!held) return;
     this.conns.delete(slot);
     this.room.leave(slot);
+    this.onLeave(slot);
     if (held.conn.open) held.conn.close();
     Log.info("net", `TV_PHONE_${why === "silent" ? "SILENT" : "LEFT"} slot=${slot} phones=${this.conns.size}`);
   }

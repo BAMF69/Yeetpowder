@@ -69,7 +69,7 @@ export const game = new ThreeHost(
     if (tv) return new ArenaWorld(a, tv);
     if (hasPad()) return new PadWorld(takePad()); // a phone as a TV controller (?pad=CODE, ADR 0010)
     if (shell.params.has("tv") && shell.params.has("o")) return new ArenaWorld(a, { tv: true, options: decodeTvOptions(shell.params.get("o")) });
-    if (peekParty()?.slot === -1) return new ArenaWorld(a, takeParty()!);
+    if (peekParty()?.slot === -1 || peekParty()?.split) return new ArenaWorld(a, takeParty()!);
     if (shell.params.has("couch")) return new ArenaWorld(a, { options: roomOptions({ level: "coliseum" }),
       players: Math.max(2, Math.min(4, Number(shell.params.get("couch")) || 2)), keyboard: true });
     return new YeetWorld(a);
