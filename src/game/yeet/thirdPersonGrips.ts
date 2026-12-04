@@ -3,10 +3,9 @@ import { gripFor, readEditorPresets, type EditorPresets, type GripAdjustment, ty
 import type { PoseInput, V3 } from "./operativePose";
 
 export const THIRD_PERSON_GRIPS = readEditorPresets(source.poses);
-/** Version-4 editor coordinates: weapon/torso metres, rotations in degrees; no first-person consumers. */
+/** Shipped third-person grip adjustments for art-backed weapons. */
 export function calibratedGrip(input: PoseInput): GripAdjustment | null {
-  if (!input.weapon || input.weapon === "shield" || input.dead || input.healing) return null;
-  return blendGrip(THIRD_PERSON_GRIPS, input);
+  return blendGrip(THIRD_PERSON_GRIPS, input, input.gripState);
 }
 
 /** Apply the same stance and move selection to shipped and locally edited grips. */

@@ -62,6 +62,7 @@ import type { World } from "./threeHost";
 import { makeDummy, makeStars, PIVOT, type DummyFigure, type Stars } from "./yeet/figures";
 import { makeOperative, type Operative } from "./yeet/operative";
 import { loadLevelArt } from "./yeet/levelArt";
+import { FIRST_PERSON_GRIPS } from "./yeet/firstPersonGrips";
 import { blendGrip, THIRD_PERSON_GRIPS } from "./yeet/thirdPersonGrips";
 import { isGripStorageKey, makeGripEditor, savedEditorPresets, type EditorPresets, type GripAdjustment } from "./yeet/gripEditor";
 import { GripCopier } from "./yeet/gripCopier";
@@ -195,16 +196,16 @@ export class YeetWorld implements World {
   private previewControls: HTMLDivElement | null = null;
   private sandboxWeaponSelect: HTMLSelectElement | null = null;
   private sandboxReloadPending = false;
-  private sandboxGripState: string | undefined;
-  private sandboxUltraUntil = 0;
-  private sandboxGrenadeUntil = 0;
+  private gripState: string | undefined;
+  private gripUltraUntil = 0;
+  private gripGrenadeUntil = 0;
   private sandboxGrips: { first: EditorPresets; third: EditorPresets } | null = null;
   private readonly onSandboxGripStorage = (event: StorageEvent): void => {
     if (isGripStorageKey(event.key)) this.loadSandboxGrips();
   };
 
   private loadSandboxGrips(): void {
-    this.sandboxGrips = { first: savedEditorPresets(true), third: savedEditorPresets(false, THIRD_PERSON_GRIPS) };
+    this.sandboxGrips = { first: savedEditorPresets(true, FIRST_PERSON_GRIPS), third: savedEditorPresets(false, THIRD_PERSON_GRIPS) };
   }
 
   private gripEditor: ReturnType<typeof makeGripEditor> | null = null;
@@ -608,7 +609,7 @@ export class YeetWorld implements World {
             void loadOperatorArt(operator).then((art) => { if (art && (this.editorOperator ?? localProfile().operator) === operator) this.body.useSkin(art); });
           } else this.body.useSkin(pick?.scene ?? skin);
         },
-      }, this.editingFirstPerson ? undefined : THIRD_PERSON_GRIPS, this.editingFirstPerson,
+      }, this.editingFirstPerson ? FIRST_PERSON_GRIPS : THIRD_PERSON_GRIPS, this.editingFirstPerson,
       (want) => {
         const copier = new GripCopier(this.vm, this.body, (grip, stance, frames) => new Promise<void>((done) => {
           this.gripCopyBody = { grip, aimed: stance === "aimed", frames, done };
@@ -965,10 +966,10 @@ export class YeetWorld implements World {
     this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, pl.hp >= TUNING.player.hp, hpShown);
     if (this.vm.weapon !== pl.weapon) this.vm.show(pl.weapon);
     this.vm.setWeaponAnimationState(weaponAnimationState(pl));
-    if (this.sandboxGrips) {
+    this.gripState = this.moveGrip(pl, axeHeld);
+    if (!this.editingGrips && !shell.params.has("noart")) {
       const pose = inputFromPlayer(pl, this.sim.time, this.aim, 0);
-      this.sandboxGripState = this.sandboxMoveGrip(pl, axeHeld);
-      this.vm.setEditorGrip(blendGrip(this.sandboxGrips.first, pose, this.sandboxGripState), false);
+      this.vm.setEditorGrip(blendGrip(this.sandboxGrips?.first ?? FIRST_PERSON_GRIPS, pose, this.gripState), false);
     }
     const holdSlash = this.gripEditor && this.editingFirstPerson ? this.updateFirstPersonGrip(pl.weapon, dt) : false;
     this.vm.update(dt, copterFiring, this.weaponCue, holdSlash);
@@ -1891,7 +1892,7 @@ export class YeetWorld implements World {
         this.sound.play(e.sound);
         break;
       case "grenadeSlash":
-        if (this.animationSandbox) this.sandboxGrenadeUntil = this.time + TUNING.reaper.flipTime;
+        this.gripGrenadeUntil = this.time + TUNING.reaper.flipTime;
         // Kaboomerax, F + Fire: the leap and flip are watched from outside (playtest 2026-11-24)
         this.vm.firedAlternate();
         this.body.fireAlternate("axe");
@@ -1935,7 +1936,7 @@ export class YeetWorld implements World {
         this.shake.addTrauma(0.2);
         break;
       case "ultraslash":
-        if (this.animationSandbox) this.sandboxUltraUntil = this.time + TUNING.sakura.ultra.interval;
+        this.gripUltraUntil = this.time + TUNING.sakura.ultra.interval;
         this.vm.ultra();
         this.slashTrail(e.round % 2 === 0);
         if (e.round === 1) {
@@ -1976,13 +1977,13 @@ export class YeetWorld implements World {
   }
 
   /** Special grip states that need more information than the normal body pose supplies. */
-  private sandboxMoveGrip(pl: PlayerState, axeHeld: boolean): string | undefined {
+  private moveGrip(pl: PlayerState, axeHeld: boolean): string | undefined {
     if (pl.weapon === "sakura") {
-      if (pl.ultraLeft > 0 || this.time < this.sandboxUltraUntil) return "ultra";
+      if (pl.ultraLeft > 0 || this.time < this.gripUltraUntil) return "ultra";
       if (pl.stance && pl.stanceDashed && !pl.onGround) return "dash";
     }
     if (pl.weapon === "axe") {
-      if (this.time < this.sandboxGrenadeUntil) return "grenade";
+      if (this.time < this.gripGrenadeUntil) return "grenade";
       if (axeHeld) return "raise";
     }
     if (pl.weapon === "reaper" && this.flipT < TUNING.reaper.flipTime) return "reap";
@@ -2149,11 +2150,11 @@ export class YeetWorld implements World {
     this.gripEditor?.setWeapon(pl.weapon);
     if (this.gripEditor) this.body.setGripAdjustment(this.gripCopyBody?.grip ?? this.gripEditor.adjustment(pl.weapon) ?? {});
     else if (this.sandboxGrips) {
-      this.body.setGripAdjustment(blendGrip(this.sandboxGrips.third, livePose, this.sandboxGripState));
+      this.body.setGripAdjustment(blendGrip(this.sandboxGrips.third, livePose, this.gripState));
     }
     const previewPose = this.gripEditor
       ? { ...bodyIn, ...this.gripEditor.specialPose(this.time), previewShieldPistol: this.gripEditor.adjustingShieldPistol() }
-      : bodyIn;
+      : { ...bodyIn, gripState: this.gripState };
     this.body.setPose(this.posed(flipping ? { ...previewPose, flip: flipK, onGround: false } : previewPose));
     this.body.update(dt, this.camera, frozen);
     this.tickGripCopy();

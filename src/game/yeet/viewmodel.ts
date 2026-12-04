@@ -277,10 +277,6 @@ export class Viewmodel {
     this.gloveR.visible = !this.pistolGlove.visible;
     const g = this.guns.get(id)!;
     g.group.visible = !this.equipment;
-    const firing = id === "shield" ? this.guns.get("pistol")! : g;
-    this.flash.position.copy(firing.muzzle).sub(firing.grip).multiplyScalar(firing.scale);
-    const tilt = HOLD[id]?.tilt;
-    if (tilt) this.flash.position.applyEuler(tilt); // the gun is tilted about the grip
     this.kickAmt = -0.4; // a little dip as the new gun comes up
     this.blowT = this.flingT = 99;
   }
@@ -605,6 +601,10 @@ export class Viewmodel {
     // visible first, then count down: a shot always shows for at least one drawn frame, even when a frame takes
     // longer than the flash (slow devices, the headless smoke browser)
     this.flash.visible = this.flashT > 0;
+    if (this.flash.visible) {
+      this.flash.position.copy(g.muzzle).sub(g.grip).multiplyScalar(g.scale)
+        .applyQuaternion(g.pivot.quaternion).add(g.pivot.position);
+    }
     this.updateFlash(0.05 - this.flashT);
     this.flashT = Math.max(0, this.flashT - dt);
     this.flash.scale.setScalar(this.current === "shotgun" ? 2.2 : this.current === "sniper" ? 1.8 : 1);
