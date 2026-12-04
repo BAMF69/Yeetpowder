@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AdaptiveScale, pickQuality, QUALITY } from "../src/core/quality";
+import { AdaptiveScale, isTvAgent, pickQuality, QUALITY } from "../src/core/quality";
 
 describe("render quality", () => {
   it("tablets and small machines start Low: 1x pixels, no antialias, no shadows", () => {
@@ -24,6 +24,18 @@ describe("render quality", () => {
     expect(s.ratio).toBe(QUALITY.floor);
     feed(1 / 60, 60);
     expect(s.ratio).toBe(1);
+  });
+  it("Fire TV starts on the TV tier: 540 lines, no antialias, no shadows; ?quality=tv forces it", () => {
+    expect(isTvAgent("Mozilla/5.0 (Linux; Android 9; AFTMM Build/PS7633) AppleWebKit/537.36 Silk/120")).toBe(true);
+    expect(isTvAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130")).toBe(false);
+    expect(pickQuality({ dpr: 1, cores: 4, touch: false, tv: true, cssHeight: 1080 })).toEqual({ tier: "tv", pixelRatio: 0.5, antialias: false, shadows: false });
+    expect(pickQuality({ dpr: 1, cores: 4, touch: false, tv: true, cssHeight: 720 }).pixelRatio).toBe(0.75);
+    expect(pickQuality({ dpr: 2, cores: 16, touch: false, cssHeight: 900 }, "tv").tier).toBe("tv");
+  });
+  it("a custom floor (TV tier) holds", () => {
+    const s = new AdaptiveScale(0.5, 0.35);
+    for (let t = 0; t < 60; t += 1 / 10) s.frame(1 / 10);
+    expect(s.ratio).toBeCloseTo(0.35);
   });
   it("steady middling frames leave it alone", () => {
     const s = new AdaptiveScale(1);

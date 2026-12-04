@@ -28,7 +28,8 @@ import { PadWorld, hasPad, takePad } from "./game/PadWorld";
 import { decodeTvOptions } from "./net/tvCouch";
 import { peekParty, takeParty } from "./game/net/partySession";
 import { roomOptions } from "./net/roomOptions";
-import { AdaptiveScale, pickQuality, renderBudget } from "./core/quality";
+import { AdaptiveScale, isTvAgent, pickQuality, QUALITY, renderBudget } from "./core/quality";
+import { useCheapShading } from "./core/cheapShading";
 import { Log } from "./core/log";
 import { mountFullscreenButton } from "./game/fullscreen";
 import { cancelWarm, canDropIn, dropIn, startWarm } from "./game/warmStart";
@@ -43,12 +44,14 @@ const host = document.getElementById("game")!;
 // (tablet playtest 2026-11-28: "slow and choppy" on an old tablet).
 const nav = navigator as Navigator & { deviceMemory?: number };
 const quality = pickQuality({ dpr: window.devicePixelRatio || 1, cores: nav.hardwareConcurrency || 4, memoryGb: nav.deviceMemory,
-  touch: matchMedia("(pointer: coarse)").matches }, new URLSearchParams(location.search).get("quality"));
-renderBudget.tier = quality.tier; renderBudget.lowDetail = quality.tier === "low";
+  touch: matchMedia("(pointer: coarse)").matches, tv: isTvAgent(navigator.userAgent), cssHeight: host.clientHeight },
+  new URLSearchParams(location.search).get("quality"));
+renderBudget.tier = quality.tier; renderBudget.lowDetail = quality.tier !== "high";
+if (quality.tier === "tv") useCheapShading(); // Fire TV and similar: Lambert everywhere (core/cheapShading.ts)
 Log.info("render", `QUALITY ${quality.tier} ratio=${quality.pixelRatio} antialias=${quality.antialias} shadows=${quality.shadows}`);
 let renderer: THREE.WebGLRenderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: quality.antialias });
+  renderer = new THREE.WebGLRenderer({ antialias: quality.antialias, powerPreference: quality.tier === "high" ? "default" : "high-performance" });
 } catch (err) {
   host.textContent = "This game needs WebGL, which this browser or machine does not provide.";
   throw new Error(`WebGL renderer could not start: ${String(err)}`);
@@ -77,7 +80,8 @@ export const game = new ThreeHost(
   (err) => shell.crash(err),
 );
 // adaptive resolution while playing; never under Playwright (smoke screenshots compare at fixed sizes)
-if (!navigator.webdriver) game.scaler = new AdaptiveScale(quality.pixelRatio);
+if (!navigator.webdriver) game.scaler = new AdaptiveScale(quality.pixelRatio,
+  quality.tier === "tv" ? quality.pixelRatio * QUALITY.tvFloorFraction : undefined);
 const viewport = window.visualViewport;
 const touchViewport = matchMedia("(any-pointer: coarse)").matches || shell.params.has("touch")
   || (navigator as Navigator & { standalone?: boolean }).standalone === true;

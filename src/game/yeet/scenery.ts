@@ -23,6 +23,7 @@ import type { Level } from "../../core/yeet/levels";
 import { CRANE_GUIDE, CRANE_SWIVEL, SCENERY_ART, craneSwivel, sceneryBoxes, type SceneryId, type SceneryPlacement } from "../../core/yeet/scenery";
 import { TankGas } from "./tankGas";
 import { Log } from "../../core/log";
+import { renderBudget } from "../../core/quality";
 import { TUNING } from "../../core/yeet/tuning";
 
 /** What props.ts offers so its procedural stand-ins step aside once the real models are in. */
@@ -292,6 +293,7 @@ export class SceneryViews {
 
   private drawAnimated(p: SceneryPlacement, source: THREE.Object3D): void {
     const pivot = this.place(p, source);
+    if (renderBudget.tier === "tv") return; // TV tier: ambient animals and mixers stand still (no mixer on a weak CPU)
     const clip = source.animations.find((a) => a.name === AMBIENT[p.art]);
     if (!clip) return;
     const mixer = new THREE.AnimationMixer(pivot.children[0]);
