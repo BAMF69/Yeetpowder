@@ -197,6 +197,10 @@ export class YeetWorld implements World {
   private gripEditor: ReturnType<typeof makeGripEditor> | null = null;
   /** The operator picked in a grip editor's list (null: the player's own, from the profile). */
   private editorOperator: OperatorId | null = null;
+  /** First-person grip editor: the gunblade state on show, time since its last preview cut, and the cut count. */
+  private gripStateShown = "";
+  private gripSlashT = Infinity;
+  private gripSlashCombo = 0;
   private equipment: "shield" | "health" | null = null;
   private levelArt: Awaited<ReturnType<typeof loadLevelArt>> | null = null;
   private readonly previewKey = (event: KeyboardEvent): void => {
@@ -1927,6 +1931,26 @@ export class YeetWorld implements World {
       if (this.gripPreviewTime >= 3) this.gripPreviewTime = 0;
     }
     this.vm.setReload((this.gripPreviewTime - 1.1) / 1.1);
+    this.previewFirstPersonState(weapon, editor.specialState(), dt);
+  }
+
+  /**
+   * The first-person grip editor's gunblade state, posed with the viewmodel's own moves (the same ones play uses): the
+   * hold poses held steady, the cuts swung again and again so the grip can be checked through the swing.
+   */
+  private previewFirstPersonState(weapon: WeaponId, state: string, dt: number): void {
+    const hold = state === "stance" || state === "dash" ? "stance" : state === "hook" || state === "reap" ? "hook"
+      : state === "raise" || state === "grenade" ? "raise" : "none";
+    this.vm.setHold(hold);
+    const cut = state === "slash" || state === "ultra" || state === "grenade";
+    if (!cut || this.gripStateShown !== `${weapon}|${state}`) this.gripSlashT = Infinity;
+    this.gripStateShown = `${weapon}|${state}`;
+    if (!cut) return;
+    this.gripSlashT += dt;
+    if (this.gripSlashT < (state === "ultra" ? 1.1 : 0.8)) return;
+    this.gripSlashT = 0;
+    if (state === "ultra") this.vm.ultra();
+    else this.vm.slashed(weapon, this.gripSlashCombo++);
   }
 
   private placeCamera(dt: number): void {

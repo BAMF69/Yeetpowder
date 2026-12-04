@@ -293,7 +293,7 @@ export function makeGripEditor(
     weapons.value = weapon;
     targets.value = target;
     if (weapon !== specialWeapon) {
-      const states = firstPerson ? undefined : GUNBLADE_STATES[weapon];
+      const states = GUNBLADE_STATES[weapon];
       special.replaceChildren(new Option("Normal", ""), ...(states ?? []).map(([id, title]) => new Option(title, id)));
       specialField.style.display = states ? "flex" : "none";
       specialStart = null;
@@ -515,6 +515,8 @@ export function makeGripEditor(
     distance: () => distance.valueAsNumber,
     aiming: () => aim.checked,
     animating: () => animation.checked,
+    /** The gunblade state being edited ("" = normal), for views that pose it themselves (the first-person viewmodel). */
+    specialState: () => special.value,
     specialPose(time: number): Partial<PoseInput> {
       const start = specialStart ??= time;
       const phase = (duration: number) => animation.checked
