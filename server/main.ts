@@ -12,6 +12,7 @@
 /// <reference types="node" />
 import { appendFileSync, renameSync, statSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
+import { createHash, randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { WebSocketServer, type WebSocket } from "ws";
 import { TUNING } from "../src/core/yeet/tuning";
@@ -19,6 +20,7 @@ import { cleanCode, DUEL_PORT, SNAP_EVERY, type ClientMsg, type ServerMsg } from
 import { Room } from "../src/net/room";
 import { RoomDirectory } from "../src/net/roomDirectory";
 import type { PlayerProfile } from "../src/net/profile";
+import { CheatWatch, type WatchRow } from "../src/net/cheatWatch";
 import { originAllowed, SERVER_LIMITS, ServerGuard, TokenBucket } from "../src/net/serverGuard";
 
 const STEP_MS = TUNING.step * 1000;
@@ -45,6 +47,33 @@ const refuse = (what: string) => { if (debug) console.log(`[duel] refused: ${wha
 function clientIp(req: IncomingMessage): string {
   const fwd = trustProxy ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() : "";
   return fwd || req.socket.remoteAddress || "unknown";
+}
+
+// ---- anti-cheat evidence (src/net/cheatWatch.ts; review with python tools/cheat_report.py) -----------------
+// YEET_CHEAT_LOG: where rows go (default cheat-watch.jsonl). YEET_LOG_SALT: keep it fixed across restarts so one
+// player's id stays the same between sessions; otherwise a random salt per run (ids then match within a run only).
+// Rows carry a salted hash of the address, never the address itself.
+const cheatLog = process.env.YEET_CHEAT_LOG || "cheat-watch.jsonl";
+const logSalt = process.env.YEET_LOG_SALT || randomBytes(16).toString("hex");
+const hashIp = (ip: string) => createHash("sha256").update(logSalt + ip).digest("hex").slice(0, 16);
+let cheatRows = 0, cheatWriteFailed = false;
+function writeCheatRow(row: WatchRow): void {
+  if (debug && row.flags.length) console.log(`[duel] cheat-watch ${row.room} slot ${row.slot} "${row.name}": ${row.flags.join(", ")}`);
+  try {
+    if (++cheatRows % 500 === 1) {
+      try { if (statSync(cheatLog).size > BALANCE_LOG_MAX) renameSync(cheatLog, `${cheatLog}.1`); } catch { /* no file yet */ }
+    }
+    appendFileSync(cheatLog, JSON.stringify(row) + "\n", "utf8");
+    cheatWriteFailed = false;
+  } catch (error) {
+    if (!cheatWriteFailed) console.error("[duel] could not write the cheat-watch log", error);
+    cheatWriteFailed = true;
+  }
+}
+function watchRoom(room: Room): void {
+  if (room.watch) return;
+  room.watch = new CheatWatch(room, writeCheatRow);
+  room.watch.idOf = (slot) => { const ws = sockets.get(room)?.[slot]; const ip = ws ? ipOf.get(ws) : undefined; return ip ? hashIp(ip) : ""; };
 }
 
 function trackWeaponKos(room: Room): void {
@@ -82,6 +111,7 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
 
 function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfile): void {
   trackWeaponKos(room);
+  watchRoom(room);
   if (spectate) {
     const watchers = spectators.get(room) ?? new Set<WebSocket>();
     if (watchers.size >= 16) { send(ws, { t: "error", reason: "That room has enough spectators." }); return; }

@@ -16,6 +16,7 @@ import { NO_INPUT, YeetSim, type TaggedEvent, type YeetInput } from "../core/yee
 import { TUNING } from "../core/yeet/tuning";
 import { MAX_QUEUE, type NetInput, type Snapshot } from "./protocol";
 import { LookLimiter } from "./lookLimit";
+import type { CheatWatch } from "./cheatWatch";
 
 /** Seconds between accepted renames per seat (anti-spam; docs/SECURITY_AUDIT.md finding 7). */
 const RENAME_GAP = 1;
@@ -81,6 +82,8 @@ export class Room {
   private startedAt: number | null = null;
   readonly match: MatchStatus;
   tick = 0;
+  /** Anti-cheat evidence (cheatWatch.ts): set by the server; local and P2P rooms leave it unset. */
+  watch?: CheatWatch;
   readonly legacy: boolean;
   private recorder = new HighlightRecorder();
   private replaySent = false;
@@ -215,6 +218,7 @@ export class Room {
 
   leave(slot: number): void {
     if (slot < 0 || slot >= this.present.length || !this.present[slot]) return;
+    this.watch?.seatLeft(slot);
     this.present[slot] = false;
     this.readySeats.delete(slot);
     this.queues[slot].length = 0;
@@ -242,6 +246,7 @@ export class Room {
       if (!i || !Number.isSafeInteger(i.seq) || i.seq <= this.queuedSeq[slot] ||
           ![i.dYaw, i.dPitch, i.moveX, i.moveZ, i.select].every(Number.isFinite)) continue;
       this.queuedSeq[slot] = i.seq;
+      this.watch?.received(slot, i.dYaw, i.dPitch);
       const clean: NetInput = { ...NO_INPUT, round: this.round, seq: i.seq, moveX: Math.max(-1, Math.min(1, i.moveX)), moveZ: Math.max(-1, Math.min(1, i.moveZ)),
         ...this.looks[slot].take(i.dYaw, i.dPitch),
         select: Math.max(-1, Math.min(TUNING.weaponOrder.length - 1, Math.floor(i.select))), reset: false };
@@ -286,6 +291,7 @@ export class Room {
     }
     const alive = this.sim.players.map((p, s) => active[s] && p.dead === 0);
     const inputs: YeetInput[] = [];
+    const looks: number[] = [];
     for (let s = 0; s < this.present.length; s++) {
       if (!active[s]) {
         this.sim.players[s].dead = 1e9;
@@ -293,7 +299,7 @@ export class Room {
       }
       if (this.brains[s]) {
         const out = this.brains[s]!.think(this.sim);
-        this.sim.look(out.dYaw, out.dPitch, s);
+        this.sim.look(out.dYaw, out.dPitch, s); looks[s] = Math.hypot(out.dYaw, out.dPitch);
         this.last[s] = { ...out.input, seq: 0, dYaw: out.dYaw, dPitch: out.dPitch };
         inputs.push(out.input); continue;
       }
@@ -301,10 +307,14 @@ export class Room {
       const next = this.queues[s].shift();
       const inp = next ?? quiet(this.last[s]);
       if (next) { this.last[s] = next; this.acks[s] = next.seq; }
-      this.sim.look(inp.dYaw, inp.dPitch, s);
+      this.sim.look(inp.dYaw, inp.dPitch, s); looks[s] = Math.hypot(inp.dYaw, inp.dPitch);
       inputs.push(inp);
     }
     const stepEvents = this.sim.step(inputs); this.events.push(...stepEvents);
+    if (this.watch) {
+      const playing = this.match.phase === "playing";
+      this.watch.afterStep(this.sim, stepEvents, looks, alive, playing);
+    }
     if (this.legacy || this.match.phase === "playing") {
       for (const event of stepEvents) {
         if (event.type === "pvpDown" && event.weapon && event.by >= 0 && event.by !== event.target) this.onWeaponKo?.(event);
@@ -332,6 +342,7 @@ export class Room {
 
   private finish(winners: number[]): void {
     this.match.phase = "finished"; this.match.winners = winners; this.finishedTick = this.tick;
+    this.watch?.summary(); // one evidence row per combatant (bots are the honest baseline)
     if (this.options.visibility === "public") this.match.nextRoundIn = 30;
   }
 
@@ -353,6 +364,7 @@ export class Room {
    */
   reconfigure(slot: number, raw: Partial<RoomOptions>): boolean {
     if (slot < 0 || slot !== this.owner || !raw || typeof raw !== "object") return false;
+    this.watch?.summary(); // before the map changes, so the rows name the map that was played
     const next = roomOptions({ ...this.options, ...raw, capacity: this.options.capacity, visibility: this.options.visibility });
     if (next.botCount === undefined) delete this.options.botCount;
     Object.assign(this.options, next);

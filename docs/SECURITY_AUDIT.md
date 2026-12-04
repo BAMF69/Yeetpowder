@@ -140,9 +140,44 @@ snapshots kept flowing, the ping flood socket was closed, and the socket cap sto
 
 **Still open:** finding 2 (P2P stays casual by design: keep ranked play off it), PeerJS squatting and the TURN relay
 (finding 5, needs your own server), spectating private rooms without the host's consent, TLS (deployment, below), and
-anti-cheat steps 2 and 5-8.
+anti-cheat steps 6-8. **Steps 2 and 5 (evidence logging) are built: see below.**
 
 **Release deployment:** run the server behind Caddy or nginx with TLS on `/duel-ws`, firewall port 7357 to localhost, and set
 `YEET_ALLOWED_ORIGINS=https://<your domain>` and `YEET_TRUST_PROXY=1` (otherwise every player shares the proxy's
 address and the per-IP limits apply to everyone together). `YEET_SOCKETS_PER_IP` / `YEET_ROOMS_PER_IP` /
 `YEET_MAX_ROOMS` override the limits (test rigs use 100/50).
+
+## Anti-cheat evidence logging (2026-12-04, plan steps 2 and 5)
+The server writes `cheat-watch.jsonl` (`YEET_CHEAT_LOG`; rotates at 20 MB; gitignored) from `src/net/cheatWatch.ts`.
+For every seat it measures:
+- input rate against the step rate
+- look deltas over the cap
+- hitscan accuracy and headshot ratio per weapon
+- **snap hits** (a flick of at least 0.3 rad that stops dead, then a hit within 4 steps)
+- **hidden aim** (about 10 times a second: the share of samples where the aim sits within 3° of an enemy behind a wall,
+  up to 40 m away)
+
+Server-side hits through walls are impossible (hitscan stops at walls), so hidden aim is the wallhack signal.
+
+**Rows written:**
+- a `window` row every 30 s, only for flagged humans
+- a `left` row when a player leaves mid-match
+- a `match` row per combatant at the finish
+
+Bots get rows too and are never flagged, so they are the honest baseline.
+
+**Ids:** each row carries a salted address hash (`YEET_LOG_SALT` keeps it stable across restarts), never an address.
+
+**Review:**
+
+```bash
+python tools/cheat_report.py cheat-watch.jsonl cheat-watch.jsonl.1
+```
+
+The report lists HARD flags first. `look-over-cap` and `input-rate` never come from the real client. After those come
+statistical outliers (z-score against everyone) and players well above every bot. It is evidence for review, never a
+verdict, and nothing is kicked or banned automatically. The thresholds are in `WATCH` (cheatWatch.ts): tune them once
+real logs show what honest play looks like.
+
+Privacy: the log holds player names and address hashes. Mention it in the privacy policy (`docs/LEGAL.md`), and
+delete old logs on a schedule.

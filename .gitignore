@@ -91,3 +91,6 @@ public/assets/models/meshy/operator-moves-mixamo.glb
 
 # Reload comparison trial files (Arsenal 128 parts may not be redistributed as files; cut prototypes)
 assets_src/reload-trial/
+
+# anti-cheat evidence from the duel server (src/net/cheatWatch.ts): player data, never commit
+cheat-watch.jsonl*
