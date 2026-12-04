@@ -22,7 +22,7 @@ import type { WeaponId } from "../../core/yeet/tuning";
 import { Log } from "../../core/log";
 import { registerWeaponArt, type WeaponModel } from "./gunModels";
 import { registerHealthPackPreview } from "./healthPack";
-import { openShieldViewport, SHIELD_WINDOW } from "./shieldViewport";
+import { openShieldViewport } from "./shieldViewport";
 import { applyScopeMount, SCOPE_MOUNTS } from "./scopeMount";
 import { RocketAnimation, shapeRocketRound } from "./rocketAnimation";
 import { MagazineAnimation, type MagazineWeapon } from "./magazineAnimation";
@@ -79,19 +79,29 @@ interface WeaponArt {
   muzzle: P3;
 }
 
-const WEAPONS: Partial<Record<WeaponId, WeaponArt>> = {
-  // pistol grip: the low point at x +0.58; the barrel runs along y 0 out to the blade at x -0.95; grip to muzzle
-  // then matches the code-built scythe's (1.15 against 1.11 model units)
-  reaper: { url: "assets/models/meshy/reaper_scythe.glb", fit: 0.75, grip: [0.58, -0.17, 0], fore: [-0.3, -0.05, 0], muzzle: [-0.95, -0.03, 0] },
-  // handle x +0.6..+0.95, guard and revolver cylinder x +0.3..+0.55, blade from x +0.25 to the tip at -0.95; held
-  // one-handed just behind the guard (as the code Sakura), shots leave in front of the cylinder; 1.4 long as before
-  sakura: { url: "assets/models/meshy/sakura_katana.glb", fit: 0.74, grip: [0.7, 0, 0], fore: null, muzzle: [0.27, 0, 0] },
-  // haft along x (centre y +0.02), the blade hanging under its middle (x -0.5..+0.3), the block with its flared
-  // nozzle at the +x end, the knobbed handle butt at -x, where the rockets leave (BAMF69, playtest 2026-11-24): in
-  // gun space the butt points forward with the blade on top (the over-the-shoulder hold, aimed); from the hip the
-  // view tilts it butt-down at your feet, the blade forward and the block up (viewmodel.ts HOLD.axe, operativePose.ts)
-  axe: { url: "assets/models/meshy/rocket_axe.glb", fit: 0.7, orient: "x-blade-down", grip: [0.35, 0.02, 0], fore: [-0.25, 0.02, 0], muzzle: [-0.98, 0.06, 0] },
-};
+const RUNTIME_WEAPON_ROOT = "assets/models/approved/weapons/";
+const RIG_ROOT = "assets/models/meshy/rigs/";
+
+const WEAPONS = {
+  pistol: { url: RIG_ROOT + "pistol.glb", magazineRig: "pistol", fit: 0.18,
+    grip: [0.65, -0.31, 0], fore: null, muzzle: [-1, 0.49, 0] },
+  shotgun: { url: RIG_ROOT + "shotgun.glb", sandboxRig: "shotgun", fit: 0.59,
+    grip: [0.42, -0.065, 0], fore: [-0.44, 0.01, 0], muzzle: [-1, 0.155, 0] },
+  sniper: { url: RIG_ROOT + "sniper.glb", sandboxRig: "sniper", fit: 0.69,
+    grip: [0.57, -0.17, 0], fore: [-0.27, -0.035, 0], muzzle: [-1, 0.02, 0] },
+  copter: { url: RIG_ROOT + "copter.glb", magazineRig: "copter", scale: 0.88, fit: 0.71,
+    grip: [0.83, 0.19, 0], fore: [-0.32, 0.30, 0], muzzle: [-1, 0.113, 0.013] },
+  rocket: { url: RIG_ROOT + "rocket.glb", rocketRig: true, fit: 0.55 * LARGE_PREVIEW,
+    grip: [-0.36, -0.24, 0], fore: [0.30, -0.26, 0], muzzle: [-0.99, 0.09, 0] },
+  grenade: { url: RIG_ROOT + "grenade.glb", sandboxRig: "grenade", orient: "upright", fit: 0.10,
+    grip: [0, -0.22, 0], fore: null, muzzle: [0, 0.06, -1.2] },
+  reaper: { url: "assets/models/meshy/reaper_scythe.glb", sandboxRig: "reaper", fit: 0.75 * 1.3,
+    grip: [0.59, -0.19, 0], fore: [-0.22, -0.025, 0], muzzle: [-0.91, 0.03, 0] },
+  sakura: { url: RIG_ROOT + "sakura.glb", sandboxRig: "sakura", fit: 0.74, length: 1.25,
+    grip: [0.75, -0.025, 0], fore: null, muzzle: [-0.13, 0.105, 0] },
+  axe: { url: RIG_ROOT + "axe.glb", sandboxRig: "axe", orient: "x-blade-down", fit: 0.68 * LARGE_PREVIEW,
+    grip: [0.06, -0.13, 0.04], fore: [-0.50, -0.105, 0.04], muzzle: [-1, -0.095, 0.047] },
+} satisfies Record<Exclude<WeaponId, "shield">, WeaponArt>;
 
 let operative: THREE.Object3D | null = null;
 let rocketPreview: THREE.Object3D | null = null;
@@ -119,7 +129,7 @@ export function reloadRocketRoundArt(): THREE.Object3D | null {
   return reloadRocketRound?.clone() ?? null;
 }
 
-export function sandboxAxeRoundArt(kind: "rocket" | "grenade"): THREE.Object3D | null {
+export function axeRoundArt(kind: "rocket" | "grenade"): THREE.Object3D | null {
   return (kind === "rocket" ? axeRocketRound : axeGrenadeRound)?.clone() ?? null;
 }
 
@@ -175,25 +185,6 @@ function weaponBuilder(scene: THREE.Object3D, art: WeaponArt): () => WeaponModel
 /** The weapons that have art (the first-person view rebuilds these after loading). */
 export const ART_WEAPONS = new Set(Object.keys(WEAPONS) as WeaponId[]);
 
-// Approved runtime copies are shipped by Vite/Pages in every build.
-const RUNTIME_WEAPON_ROOT = "assets/models/approved/weapons/";
-const STANDARD_WEAPONS = {
-  pistol: { url: RUNTIME_WEAPON_ROOT + "glock-17.glb", fit: 0.18, grip: [0.76, -0.23, 0], fore: null, muzzle: [-1, 0.45, 0] },
-  sniper: { url: RUNTIME_WEAPON_ROOT + "sniper.glb", fit: 0.69, grip: [0.43, -0.14, 0], fore: [-0.34, -0.02, 0], muzzle: [-1, 0.09, 0] },
-  copter: { url: RUNTIME_WEAPON_ROOT + "minigun.glb", fit: 0.71, scale: 0.88, grip: [0.9, 0.18, 0], fore: [0.15, 0.29, 0], muzzle: [-1, -0.07, 0.01] },
-  rocket: { url: RUNTIME_WEAPON_ROOT + "at-2x-launcher.glb", fit: 0.55, grip: [0.19, -0.29, 0], fore: [-0.32, -0.29, 0], muzzle: [-0.99, 0.09, 0] },
-  grenade: { url: "assets/models/approved/equipment/grenade.glb", orient: "upright", fit: 0.09, grip: [0, -0.12, 0], fore: null, muzzle: [0, 0.06, -1.2] },
-} satisfies Partial<Record<WeaponId, WeaponArt>>;
-
-const SANDBOX_GUNS = {
-  shotgun: { fit: 0.59, grip: [0.42, -0.065, 0], fore: [-0.44, 0.01, 0], muzzle: [-1, 0.155, 0] },
-  sniper: { fit: 0.69, grip: [0.57, -0.17, 0], fore: [-0.27, -0.035, 0], muzzle: [-1, 0.02, 0] },
-  reaper: { fit: 0.75 * 1.3, grip: [0.59, -0.19, 0], fore: [-0.22, -0.025, 0], muzzle: [-0.91, 0.03, 0] },
-  sakura: { fit: 0.74, length: 1.25, grip: [0.75, -0.025, 0], fore: null, muzzle: [-0.13, 0.105, 0] },
-  axe: { orient: "x-blade-down", fit: 0.68 * LARGE_PREVIEW, grip: [0.06, -0.13, 0.04], fore: [-0.50, -0.105, 0.04], muzzle: [-1, -0.095, 0.047] },
-  grenade: { orient: "upright", fit: 0.10, grip: [0, -0.22, 0], fore: null, muzzle: [0, 0.06, -1.2] },
-} satisfies Record<SandboxWeapon, Omit<WeaponArt, "url">>;
-
 export function isArtPreview(value: string | null): value is "approved" | "shotgun-existing" | "weathered-shotgun" {
   return import.meta.env.DEV && (value === "approved" || value === "shotgun-existing" || value === "weathered-shotgun");
 }
@@ -226,41 +217,20 @@ async function loadArtOnce(progress: (v: number) => void, skip: boolean, preview
     return;
   }
   const loader = modelLoader();
-  const weapons: Partial<Record<WeaponId, WeaponArt>> = { ...WEAPONS, ...STANDARD_WEAPONS, shotgun: previewShotgun("shotgun-existing") };
-  const sandbox = import.meta.env.DEV && preview === "weapon-animations";
+  const weapons: Partial<Record<WeaponId, WeaponArt>> = { ...WEAPONS };
   const jobs = [() => loadOperative()];
   if (isArtPreview(preview)) weapons.shotgun = previewShotgun(preview === "approved" ? "shotgun-existing" : preview);
-  if (import.meta.env.DEV && (preview === "rocket-reload" || preview === "weapon-animations")) {
-    weapons.rocket = {
-      url: "assets_src/reload-trial/rocket-reload-low.glb", rocketRig: true,
-      fit: 0.55 * LARGE_PREVIEW, grip: [-0.36, -0.24, 0], fore: [0.30, -0.26, 0], muzzle: [-0.99, 0.09, 0],
-    };
-  }
-  if (sandbox) {
-    weapons.pistol = {
-      url: "assets_src/reload-trial/pistol-animation-low.glb", magazineRig: "pistol",
-      fit: 0.18, grip: [0.65, -0.31, 0], fore: null, muzzle: [-1, 0.49, 0],
-    };
-    weapons.copter = {
-      url: "assets_src/reload-trial/copter-animation-low.glb", magazineRig: "copter", scale: 0.88,
-      fit: 0.71, grip: [0.83, 0.19, 0], fore: [-0.32, 0.30, 0], muzzle: [-1, 0.113, 0.013],
-    };
-    for (const id of Object.keys(SANDBOX_GUNS) as SandboxWeapon[]) {
-      weapons[id] = { ...SANDBOX_GUNS[id], url: `assets_src/reload-trial/${id}-animation-low.glb`, sandboxRig: id };
-    }
-  }
   jobs.push(async () => {
     try { registerHealthPackPreview((await loader.loadAsync("assets/models/approved/equipment/health-pack.glb")).scene); }
     catch (err) { Log.warn("art", `Health pack model unavailable; procedural kit stays (${String(err)})`); }
   });
   jobs.push(async () => {
     try {
-      const shieldWindow = sandbox ? { halfWidth: 0.33, bottom: 0.40, top: 0.66 } : SHIELD_WINDOW;
-      const shieldUrl = sandbox ? "assets_src/reload-trial/shield-animation-low.glb" : RUNTIME_WEAPON_ROOT + "ballistic-shield.glb";
-      const source = (await loader.loadAsync(shieldUrl)).scene;
+      const shieldWindow = { halfWidth: 0.33, bottom: 0.40, top: 0.66 };
+      const source = (await loader.loadAsync(RIG_ROOT + "shield.glb")).scene;
       let bounds = new THREE.Box3().setFromObject(source), size = bounds.getSize(new THREE.Vector3());
       if (size.x < size.z) source.rotation.y = Math.PI / 2;
-      if (sandbox) source.rotateY(Math.PI); // face the armor outward and the straps toward the support hand
+      source.rotateY(Math.PI); // face the armor outward and the straps toward the support hand
       source.updateMatrixWorld(true);
       bounds = new THREE.Box3().setFromObject(source); size = bounds.getSize(new THREE.Vector3());
       source.position.sub(bounds.getCenter(new THREE.Vector3()));
@@ -270,14 +240,14 @@ async function loadArtOnce(progress: (v: number) => void, skip: boolean, preview
         const group = new THREE.Group(); group.add(normalized.clone());
         return { group, grip: new THREE.Vector3(-0.18, -0.1, 0.18),
           fore: new THREE.Vector3(0.18, -0.1, 0.18), muzzle: new THREE.Vector3(0, 0, -0.2),
-          scale: HELD_SCALE * (sandbox ? LARGE_PREVIEW : 1), viewportY: (shieldWindow.bottom + shieldWindow.top) / 2 };
+          scale: HELD_SCALE * LARGE_PREVIEW, viewportY: (shieldWindow.bottom + shieldWindow.top) / 2 };
       });
       ART_WEAPONS.add("shield");
     } catch (err) { Log.warn("art", `Shield model unavailable; procedural viewport stays (${String(err)})`); }
   });
   axeGrenadeRound = null;
-  if (sandbox) jobs.push(async () => {
-    try { axeGrenadeRound = (await loader.loadAsync("assets_src/reload-trial/axe-grenade-animation-low.glb")).scene; }
+  jobs.push(async () => {
+    try { axeGrenadeRound = (await loader.loadAsync(RIG_ROOT + "axe-grenade.glb")).scene; }
     catch (err) { Log.warn("art", `Kaboomerax grenade preview unavailable (${String(err)})`); }
   });
   jobs.push(async () => {

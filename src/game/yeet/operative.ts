@@ -58,7 +58,7 @@ export interface Operative extends DummyFigure {
   setOperator(operator: OperatorId): void;
   /** What the operative is doing (operativePose.ts): applied, eased, on the next update. */
   setPose(input: PoseInput): void;
-  update(dt: number, camera: THREE.Camera, frozen?: boolean): void;
+  update(dt: number, camera: THREE.Camera, frozen?: boolean, playCue?: (name: string) => void): void;
   /** A shot: the pink muzzle flash at the held gun's barrel for a moment. */
   fire(weapon: WeaponId): void;
   fireAlternate(weapon: WeaponId): void;
@@ -366,7 +366,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     o.rotation.z += (to[2] - o.rotation.z) * k;
   };
 
-  const apply = (t: PoseTargets, k: number, dt: number) => {
+  const apply = (t: PoseTargets, k: number, dt: number, playCue?: (name: string) => void) => {
     if (input.healing && !wasHealing) {
       treatment?.removeFromParent();
       treatment = buildHealthPack(bank);
@@ -395,7 +395,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     if (input.weapon && t.gun) {
       held = gunFor(input.weapon === "shield" ? "pistol" : input.weapon);
       held.animation?.setState?.(interrupted ? {} : input);
-      held.animation?.update(dt, reload);
+      held.animation?.update(dt, reload, playCue);
       held.holder.visible = true;
       held.mount.visible = !equipment;
       if (input.weapon === "pistol" && adjustedGrip) held.mount.position.set(0, 0, 0);
@@ -587,7 +587,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     setAlert(v) {
       alert = Math.max(0, Math.min(1, v));
     },
-    update(dt, camera, frozen = false) {
+    update(dt, camera, frozen = false, playCue) {
       if (operatorArtEnabled() && selectedOperator && requestedOperator !== selectedOperator) {
         const id = selectedOperator; requestedOperator = id;
         void loadOperatorArt(id).then(source => {
@@ -598,7 +598,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
         time += dt;
         stride += (input.weapon === "copter" && !input.onGround ? 13 : input.speed * POSE.runRate) * dt;
       }
-      apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt);
+      apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt, playCue);
       first = false;
       worn?.update();
       // Reset wrist translation before the get-up takes over. Pinning after the blend stretches the

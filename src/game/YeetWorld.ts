@@ -896,7 +896,7 @@ export class YeetWorld implements World {
       this.pickupCount = this.sim.pickups.length;
     }
     this.pickups.update(dt, this.sim.pickups);
-    this.props.update(dt, this.animationSandbox ? this.sandboxLaunchPoint : undefined);
+    this.props.update(dt, this.projectileLaunchPoint);
     this.scenery.update(dt, (name, x, y, z) => {
       const eye = this.camera.position;
       this.sound.play(name, falloffDb(Math.hypot(x - eye.x, y - eye.y, z - eye.z)));
@@ -1631,14 +1631,19 @@ export class YeetWorld implements World {
   }
 
   private readonly weaponCue = (name: string): void => this.sound.play(name);
-  private readonly sandboxLaunchPoint: NonNullable<Parameters<typeof this.props.update>[1]> = (projectile, out) => {
-    if (projectile.owner !== 0 || projectile.weapon !== this.sim.player.weapon) return null;
-    const third = !this.vm.root.visible;
-    if (projectile.weapon === "axe" && projectile.kind === "grenade") {
-      return third ? this.body.alternateMuzzleWorld("axe", out) : this.vm.alternateMuzzleWorld(out);
+  private readonly projectileLaunchPoint: NonNullable<Parameters<typeof this.props.update>[1]> = (projectile, out) => {
+    const { owner, weapon, kind } = projectile;
+    const alternate = weapon === "axe" && kind === "grenade";
+    if (!alternate && kind !== "rocket") return null;
+    if (owner !== (this.link?.slot ?? 0)) {
+      const actor = this.others[owner];
+      if (!actor?.root.visible || this.sim.players[owner]?.weapon !== weapon) return null;
+      return alternate ? actor.alternateMuzzleWorld(weapon, out) : actor.muzzleWorld(weapon, out);
     }
-    if (projectile.kind !== "rocket") return null;
-    return third ? this.body.muzzleWorld(projectile.weapon, out) : this.vm.muzzleWorld(out, true);
+    if (weapon !== this.sim.player.weapon) return null;
+    if (!this.vm.root.visible) return alternate ? this.body.alternateMuzzleWorld(weapon, out) : this.body.muzzleWorld(weapon, out);
+    if (this.vm.weapon !== weapon) return null;
+    return alternate ? this.vm.alternateMuzzleWorld(out) : this.vm.muzzleWorld(out, true);
   };
 
   private onEvent(e: YeetEvent): void {
@@ -2255,7 +2260,7 @@ export class YeetWorld implements World {
     facing(st.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[1]));
     fig.setPose(this.otherPose(1, st, this.botAiming, kneel, dt, fig.root.quaternion));
     fig.setHp(st.hp / TUNING.player.hp);
-    fig.update(dt, this.camera);
+    fig.update(dt, this.camera, false, (name) => this.sound.play(name, falloffDb(fig.root.position.distanceTo(this.camera.position))));
     if (!this.botLines || !this.brain) return;
     // ?debug: pink aim line (grey while it cannot see you), cyan line to where it is going, a state label
     const d = this.brain.debug;
@@ -2408,7 +2413,7 @@ export class YeetWorld implements World {
       const aiming = link.predictor.heldBy(j)?.aiming ?? false;
       fig.setPose(this.otherPose(j, st, aiming, this.sim.kneelDepth(st), dt, fig.root.quaternion));
       fig.setHp(st.hp / TUNING.player.hp);
-      fig.update(dt, this.camera);
+      fig.update(dt, this.camera, false, (name) => this.sound.play(name, falloffDb(fig.root.position.distanceTo(this.camera.position))));
     });
   }
 
@@ -2504,7 +2509,7 @@ export class YeetWorld implements World {
         // their shot is quieter the farther away it is (playtest 2026-11-30: "always loud, even far away")
         const shooter = this.others[e.p]?.root.position;
         const db = shooter ? falloffDb(shooter.distanceTo(this.camera.position)) : 0;
-        this.sound.play(FIRE_SOUND[e.weapon], db);
+        this.sound.play(e.weapon === "rocket" ? "rocket_backblast" : FIRE_SOUND[e.weapon], db);
         this.others[e.p]?.fire(e.weapon);
         this.sound.play("fizz", db);
         for (const t of e.tracers) {

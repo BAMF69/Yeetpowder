@@ -1,0 +1,123 @@
+{
+  "provenance": "BAMF69 supplied the low-poly weapon pack and multiplayer projectile and shield exports used for the December 3 animation playtest.",
+  "modifications": "Blender splits and pivots for reload and firing, texture size reduced where needed. Includes only the low-poly release exports.",
+  "models": [
+    {
+      "runtime": "public/assets/models/meshy/rigs/pistol.glb",
+      "model": "Tactical Sci-Fi Pistol",
+      "runtimeSha256": "3576e009f786990b9c7aca52af1878b90498063c2c31d02b428451d8270036f1",
+      "runtimeBytes": 289256,
+      "triangles": 2447,
+      "animationNodes": [
+        "magazine_pivot",
+        "magazine_grip",
+        "slide_pivot"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/shotgun.glb",
+      "model": "Sci-Fi Double Barrel Shotgun",
+      "runtimeSha256": "8b24cae0fc1607f8cb7d2a9f818669c915959871a870c2c285935a8759f99122",
+      "runtimeBytes": 292520,
+      "triangles": 2712,
+      "animationNodes": [
+        "barrel_hinge",
+        "moving_grip"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/sniper.glb",
+      "model": "Sci-Fi Sniper Rifle",
+      "runtimeSha256": "fbd8bddddff0d15df212ad9d4dba3dc67482d1ea8d7c282a54a60b1af37fb6c7",
+      "runtimeBytes": 377400,
+      "triangles": 3159,
+      "animationNodes": [
+        "magazine_pivot",
+        "moving_grip"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/copter.glb",
+      "model": "Minigun Drum Magazine",
+      "runtimeSha256": "f1e2b129f589fdb071822f535d0e0ca9ed938afde2fdeb81d7fca5e42257e989",
+      "runtimeBytes": 400332,
+      "triangles": 4375,
+      "animationNodes": [
+        "magazine_pivot",
+        "magazine_grip",
+        "barrel_pivot"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/rocket.glb",
+      "model": "Rocket Launcher",
+      "runtimeSha256": "dfe6ccdc17f4bc563f55802a5abc7c926d75da6ce0f68a1d4edead817f09c145",
+      "runtimeBytes": 962912,
+      "triangles": 5659,
+      "animationNodes": [
+        "rocket_port_right",
+        "rocket_port_left",
+        "rocket_ammo_mesh",
+        "rocket_rear",
+        "rocket_round",
+        "rocket_bay",
+        "rocket_port_grip",
+        "rocket_round_grip"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/grenade.glb",
+      "model": "Sci-Fi Fragmentation Grenade",
+      "runtimeSha256": "e0e310bb68580cd9808643e637e488d6f088a481b66c8de8c5e2664a70da2821",
+      "runtimeBytes": 386972,
+      "triangles": 5858,
+      "animationNodes": [
+        "pin_pivot",
+        "handle_pivot",
+        "moving_grip"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/sakura.glb",
+      "model": "Revolver Katana Gunblade v2",
+      "runtimeSha256": "b19d1989c5ea27b98e5b886f662e95ca1c868cfab60c98fffe4238cc6c72293c",
+      "runtimeBytes": 360268,
+      "triangles": 3159,
+      "animationNodes": [
+        "cylinder_pivot",
+        "moving_grip"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/axe.glb",
+      "model": "Heavy Cannon Cleaver Blade",
+      "runtimeSha256": "b007a233638546bfaf2dc776654a82fcc3ba7a9947333dae32c9ef898af39263",
+      "runtimeBytes": 842216,
+      "triangles": 4072,
+      "animationNodes": [
+        "canister_pivot",
+        "axe_rocket_pivot",
+        "moving_grip",
+        "canister_grip",
+        "axe_grenade_muzzle",
+        "axe_rocket_ammo"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/axe-grenade.glb",
+      "model": "Kaboomerax multiplayer sub-1k grenade",
+      "runtimeSha256": "6592e81e556c7b53f10443b09d4a82141c3e488f410620026847c209a09c55fb",
+      "runtimeBytes": 311580,
+      "triangles": 998,
+      "animationNodes": []
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/shield.glb",
+      "model": "Yeet Shield multiplayer sub-2k",
+      "runtimeSha256": "6866cfef1c5523af0a353beaef1f5d9cb8e8f98f25607d0ebea3e649cbe991d8",
+      "runtimeBytes": 433160,
+      "triangles": 1997,
+      "animationNodes": []
+    }
+  ]
+}

@@ -17,16 +17,19 @@
 - **Local development preview**: A-0032 (assets_src/reload-trial/rocket-reload-low.glb (ignored local preview)), A-0034 (assets_src/reload-trial/{pistol,copter}-animation-low.glb (ignored local previews)), A-0035 (assets_src/reload-trial/*-animation-low.glb (ignored local previews))
 - **Meshy terms (verify before any use)**: A-0005 (Meshy_AI_Tactical_Sentinel_1122004834_generate.glb, ..._generate-quads.glb, ..._generate-quads (1).glb (repo root))
 - **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output; 3.1: the rig and clips are licensed as part of that output**: A-0013 (public/assets/models/meshy/operative.glb (raw export kept local: Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation.glb, gitignored)), A-0028 (public/assets/models/meshy/operator-moves.glb (raw export kept local: Yeetpowder/animations/Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation (1).glb))
-- **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output; Pro lists commercial rights**: A-0012 (public/assets/models/meshy/reaper_scythe.glb (raw export kept local: Meshy_AI_Sniper_Scythe_2500_Tr_1124032545_texture.glb, gitignored)), A-0014 (public/assets/models/meshy/sakura_katana.glb (raw export kept outside the repo: Documents/game assets/Meshy_AI_Katana_Gunblade_2500__1124040550_texture.glb)), A-0015 (public/assets/models/meshy/rocket_axe.glb (raw export kept outside the repo: Documents/game assets/guns/Meshy_AI_Rocket_Axe_2500_Tris_1124060351_texture.glb))
+- **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output; Pro lists commercial rights**: A-0012 (public/assets/models/meshy/reaper_scythe.glb), A-0014 (public/assets/models/meshy/sakura_katana.glb (raw export kept outside the repo: Documents/game assets/Meshy_AI_Katana_Gunblade_2500__1124040550_texture.glb)), A-0015 (public/assets/models/meshy/rocket_axe.glb (raw export kept outside the repo: Documents/game assets/guns/Meshy_AI_Rocket_Axe_2500_Tris_1124060351_texture.glb))
 - **Not cleared for release; development-only previews**: A-0020 (assets_src/runtime-preview/)
 - **OFL-1.1**: K-0001 (src/shell/fonts/AtkinsonHyperlegible-Regular.ttf)
 - **Own work**: A-0011 (public/icons/*.png; public/manifest.webmanifest)
 - **Own work (procedural synthesis, no samples)**: A-0001 (public/assets/audio/sfx/*.wav; recipes assets_src/audio/*.sfx.json; data/audio_events.json)
 - **Own work (procedural)**: A-0006 (made at runtime by src/game/yeet/paint.ts (no files)), A-0007 (built at runtime by src/game/yeet/gunModels.ts, viewmodel.ts and paint.ts (no files)), A-0008 (built at runtime by src/game/yeet/operative.ts, operativePose.ts, glove.ts and paint.ts (no files)), A-0009 (public/assets/audio/sfx/crowd_*.wav, fizz_*.wav; events in data/audio_events.json), A-0010 (public/assets/audio/music/theme.wav; song assets_src/audio/music/theme.song.json)
 - **Own work; check OpenAI's terms for commercial use before release**: A-0002 (was public/assets/ui/title_logo.jpg (from docs/concept/keyframes/09 yeetpowder logo.png, JPEG q86)), A-0023 (public/assets/ui/title_metal.webp, title_burst.webp, load_flames.webp, bg_plate.webp, bg_metal.webp, load_barrel.webp; play_tile.webp (a 270x360 crop of load_flames above its logo, scaled to 405x540); dark_metal.webp (the top-left 560x360 of title_metal, brightness x1.35: the plates and buttons, 2026-12-01))
-- **Project's own**: A-0025 (src/game/yeet/weaponIcons.ts, src/game/yeet/bulletHole.ts), A-0033 (public/assets/audio/sfx/rocket_*.wav), A-0036 (public/assets/audio/sfx/shotgun_{break_open,shell_seat,break_close}.wav)
+- **Project's own**: A-0025 (src/game/yeet/weaponIcons.ts, src/game/yeet/bulletHole.ts), A-0033 (public/assets/audio/sfx/rocket_*.wav), A-0036 (public/assets/audio/sfx/shotgun_{break_open,shell_seat,break_close}.wav), A-0038 (public/assets/audio/sfx/{crane_beep,forklift_skid,tank_whoosh}.wav), A-0040 (public/assets/audio/sfx/axe_canister_{loosen,seat,lock}.wav)
+- **Same voice and service terms as A-0030**: A-0039 (public/assets/audio/vo/tutorial/*.mp3, assets_src/voice/tutorial/*.wav, assets_src/voice/tutorial/rex-lines.json)
 - **SIL Open Font License 1.1**: A-0024 (src/shell/fonts/SairaStencilOne-Regular.ttf, Teko-Medium.ttf, Teko-Bold.ttf, BlackOpsOne-Regular.ttf, RussoOne-Regular.ttf; licences src/shell/fonts/OFL-sairastencilone.txt, OFL-teko.txt, OFL-blackopsone.txt, OFL-russoone.txt)
 - **Store-page terms: "All sounds can be used commercially, and credit is not needed"; docs/licenses/A-0027.txt**: A-0027 (public/assets/audio/sfx/snake/*.ogg; picks and edits in tools/audio/prepare_snake.py; layers data/audio_layers.json)
+- **User-supplied for the Yeetpowder release**: A-0041 (public/assets/models/meshy/rigs/)
+- **User-supplied for this project**: A-0037 (public/assets/models/scenery/community/pressurized-tank.glb)
 
 ## License texts
 
@@ -1082,6 +1085,18 @@ The game's visible Credits screen includes these attributions, generated from AS
       "originalDownload": "shipping-container.glb (vinish.dev original, embedded CC BY 4.0 metadata)",
       "remeshTask": "01a2134c-c1d3-740b-aa90-cff9faabcd7c",
       "evidence": "Remesh input is the vinish.dev Shipping Container with embedded CC BY 4.0 attribution; staged file equals the recorded remesh output."
+    },
+    {
+      "runtimeFile": "public/assets/models/scenery/community/pressurized-tank.glb",
+      "bytes": 1433872,
+      "sha256": "5bfc770ab3b6fb3a0023e08ebb915273f3f5aceda8df0d27cf0345b5cb10de45",
+      "triangles": 13413,
+      "title": "Pressurized Gas Tank",
+      "sourceKind": "user-supplied",
+      "originalDownload": "Meshy_AI_A_small_cylindrical_pressurized_gas_tank_20261203_texture_remesh_tri.zip",
+      "sourceSha256": "e9b948cfc87ffba3060bde14a9d21bbbb76864ab47ed215dcd4e3a8b2c7b0830",
+      "modification": "FBX normalized and exported as GLB, with embedded base color.",
+      "credit": "Pressurized Gas Tank, user-supplied Meshy export"
     }
   ]
 }
@@ -1829,6 +1844,134 @@ Playback pitch and volume varied in game.
     "bytes": 38655
   }
 ]
+```
+
+### weapon-rig-sources.json
+
+```
+{
+  "provenance": "BAMF69 supplied the low-poly weapon pack and multiplayer projectile and shield exports used for the December 3 animation playtest.",
+  "modifications": "Blender splits and pivots for reload and firing, texture size reduced where needed. Includes only the low-poly release exports.",
+  "models": [
+    {
+      "runtime": "public/assets/models/meshy/rigs/pistol.glb",
+      "model": "Tactical Sci-Fi Pistol",
+      "runtimeSha256": "3576e009f786990b9c7aca52af1878b90498063c2c31d02b428451d8270036f1",
+      "runtimeBytes": 289256,
+      "triangles": 2447,
+      "animationNodes": [
+        "magazine_pivot",
+        "magazine_grip",
+        "slide_pivot"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/shotgun.glb",
+      "model": "Sci-Fi Double Barrel Shotgun",
+      "runtimeSha256": "8b24cae0fc1607f8cb7d2a9f818669c915959871a870c2c285935a8759f99122",
+      "runtimeBytes": 292520,
+      "triangles": 2712,
+      "animationNodes": [
+        "barrel_hinge",
+        "moving_grip"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/sniper.glb",
+      "model": "Sci-Fi Sniper Rifle",
+      "runtimeSha256": "fbd8bddddff0d15df212ad9d4dba3dc67482d1ea8d7c282a54a60b1af37fb6c7",
+      "runtimeBytes": 377400,
+      "triangles": 3159,
+      "animationNodes": [
+        "magazine_pivot",
+        "moving_grip"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/copter.glb",
+      "model": "Minigun Drum Magazine",
+      "runtimeSha256": "f1e2b129f589fdb071822f535d0e0ca9ed938afde2fdeb81d7fca5e42257e989",
+      "runtimeBytes": 400332,
+      "triangles": 4375,
+      "animationNodes": [
+        "magazine_pivot",
+        "magazine_grip",
+        "barrel_pivot"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/rocket.glb",
+      "model": "Rocket Launcher",
+      "runtimeSha256": "dfe6ccdc17f4bc563f55802a5abc7c926d75da6ce0f68a1d4edead817f09c145",
+      "runtimeBytes": 962912,
+      "triangles": 5659,
+      "animationNodes": [
+        "rocket_port_right",
+        "rocket_port_left",
+        "rocket_ammo_mesh",
+        "rocket_rear",
+        "rocket_round",
+        "rocket_bay",
+        "rocket_port_grip",
+        "rocket_round_grip"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/grenade.glb",
+      "model": "Sci-Fi Fragmentation Grenade",
+      "runtimeSha256": "e0e310bb68580cd9808643e637e488d6f088a481b66c8de8c5e2664a70da2821",
+      "runtimeBytes": 386972,
+      "triangles": 5858,
+      "animationNodes": [
+        "pin_pivot",
+        "handle_pivot",
+        "moving_grip"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/sakura.glb",
+      "model": "Revolver Katana Gunblade v2",
+      "runtimeSha256": "b19d1989c5ea27b98e5b886f662e95ca1c868cfab60c98fffe4238cc6c72293c",
+      "runtimeBytes": 360268,
+      "triangles": 3159,
+      "animationNodes": [
+        "cylinder_pivot",
+        "moving_grip"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/axe.glb",
+      "model": "Heavy Cannon Cleaver Blade",
+      "runtimeSha256": "b007a233638546bfaf2dc776654a82fcc3ba7a9947333dae32c9ef898af39263",
+      "runtimeBytes": 842216,
+      "triangles": 4072,
+      "animationNodes": [
+        "canister_pivot",
+        "axe_rocket_pivot",
+        "moving_grip",
+        "canister_grip",
+        "axe_grenade_muzzle",
+        "axe_rocket_ammo"
+      ]
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/axe-grenade.glb",
+      "model": "Kaboomerax multiplayer sub-1k grenade",
+      "runtimeSha256": "6592e81e556c7b53f10443b09d4a82141c3e488f410620026847c209a09c55fb",
+      "runtimeBytes": 311580,
+      "triangles": 998,
+      "animationNodes": []
+    },
+    {
+      "runtime": "public/assets/models/meshy/rigs/shield.glb",
+      "model": "Yeet Shield multiplayer sub-2k",
+      "runtimeSha256": "6866cfef1c5523af0a353beaef1f5d9cb8e8f98f25607d0ebea3e649cbe991d8",
+      "runtimeBytes": 433160,
+      "triangles": 1997,
+      "animationNodes": []
+    }
+  ]
+}
 ```
 
 ### weapon-sources.json

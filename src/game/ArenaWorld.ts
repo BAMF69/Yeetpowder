@@ -259,6 +259,7 @@ export class ArenaWorld implements World {
     await Promise.all([loadTerrainTextures(), loadVinishVfx(), this.sound.load(progress, this.sim.level.id), loadMeshyArt(() => {}, shell.params.has("noart"), shell.params.get("art-preview"))]);
     const skin = operativeArt(); if (skin) for (const op of this.actors) op.useSkin(skin);
     this.pickups.rebuildModels();
+    this.props.refreshArt();
     for (const view of this.views) { for (const id of ART_WEAPONS) view.gun.rebuildGun(id); view.gun.rebuildHealthPack(); }
     progress(1); Log.info("yeet", `YEET_LEVEL_READY ${this.sim.level.id} ${this.mode}`);
   }
@@ -318,9 +319,11 @@ export class ArenaWorld implements World {
       op.root.visible = this.active[i] && !p.swallowed;
       op.root.position.set(pos.x, pos.y + (faceDown ? .24 : PIVOT), pos.z);
       op.root.rotation.set(faceDown ? Math.PI / 2 : p.dead > 0 ? -Math.PI / 2 : 0, (view?.yaw ?? p.yaw) + Math.PI, 0, "YXZ");
-      op.setPose(inputFromPlayer(p, this.sim.time, 0, 0)); op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp); op.update(dt, this.camera);
+      op.setPose(inputFromPlayer(view?.state ?? p, this.sim.time, 0, 0));
+      op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp);
+      op.update(dt, this.camera, false, op.root.visible && !this.viewOf(i) ? this.weaponCue : undefined);
     });
-    this.pickups.update(dt, this.sim.pickups); this.props.update(dt); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
+    this.pickups.update(dt, this.sim.pickups); this.props.update(dt, this.projectileLaunchPoint); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
     const cooks = this.mode === "couch" && !this.finished
       ? this.sim.players.slice(0, this.count).flatMap(p => p.grenadeCook === undefined ? [] : [p.grenadeCook]) : [];
     this.sound.grenadeFuse(dt, cooks.length ? Math.max(...cooks) / TUNING.projectile.grenade.fuse : undefined);
@@ -440,6 +443,13 @@ export class ArenaWorld implements World {
       open: tvHasSeat(room.present) && room.match.phase !== "finished", status });
   }
 
+  private readonly projectileLaunchPoint: NonNullable<Parameters<typeof this.props.update>[1]> = ({ owner, weapon, kind }, out) => {
+    const actor = this.actors[owner];
+    if (!actor?.root.visible || this.sim.players[owner]?.weapon !== weapon) return null;
+    if (weapon === "axe" && kind === "grenade") return actor.alternateMuzzleWorld(weapon, out);
+    return kind === "rocket" ? actor.muzzleWorld(weapon, out) : null;
+  };
+
   /** One view's frame: camera on its player, aim zoom, gun, guide, HUD, respawn badge. */
   private updateView(view: View, slot: number, dt: number): void {
     const p = this.sim.players[slot], held = this.heldOf(slot);
@@ -455,7 +465,8 @@ export class ArenaWorld implements World {
     if (p.grenadeCook === undefined) view.hud.clearNotice(shell.i18n.t("hud.grenadePrimed"));
     view.gun.setReload(p.reloading > 0 ? 1 - p.reloading / TUNING.weapons[firearmId(p.weapon)].reload : 0);
     view.gun.setWeaponAnimationState(weaponAnimationState(p));
-    view.gun.update(dt, p.weapon === "copter" && held.fireHeld);
+    view.gun.update(dt, p.weapon === "copter" && held.fireHeld && p.mag.copter > 0 && !p.overheated && p.reloading === 0,
+      this.weaponCue);
     const down = p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
     view.badge.update(down ? { downFor: downFor(p, TUNING), killer: this.lastKiller[slot] ?? "", operator: this.profile(slot).operator,
       auto: this.mode === "couch" && (!this.mixed || this.localSeats.includes(slot)) ? this.autoSpawn[slot] : undefined } : null);
@@ -524,6 +535,8 @@ export class ArenaWorld implements World {
   }
 
   /** The view showing a slot, or undefined (a bot, or a seat with no view). */
+  private readonly weaponCue = (name: string): void => this.sound.play(name);
+
   private viewOf(slot: number | undefined): View | undefined {
     if (slot === undefined) return undefined;
     const v = this.slots.indexOf(slot);
@@ -576,7 +589,7 @@ export class ArenaWorld implements World {
       this.actors[e.p]?.fire(e.weapon); mine?.gun.fired(e.weapon, TUNING.weapons[e.weapon].trauma, e.aimed);
       const muzzle = e.weapon === "copter" ? this.actors[e.p]?.muzzleWorld(e.weapon, new THREE.Vector3()) : null;
       for (const t of e.tracers) this.fx.tracer(muzzle ?? new THREE.Vector3(t.from.x, t.from.y, t.from.z), new THREE.Vector3(t.to.x, t.to.y, t.to.z), t.hit);
-      this.sound.play(SHOT_SOUND[e.weapon]);
+      this.sound.play(e.weapon === "rocket" ? "rocket_backblast" : SHOT_SOUND[e.weapon]);
     }
     if (e.type === "axeCanisterCue") this.sound.play(e.sound);
     if (e.type === "grenadeSlash" && e.p !== undefined) {
