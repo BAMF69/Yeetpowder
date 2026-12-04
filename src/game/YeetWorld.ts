@@ -77,6 +77,7 @@ import { buildRoom } from "./yeet/room";
 import { SCOPE_AT, Viewmodel } from "./yeet/viewmodel";
 import { fovForAspect } from "../core/yeet/view";
 import { ART_WEAPONS, healthPackPreviewArt, isArtPreview, loadGripOperators, loadMeshyArt, operativeArt, shieldPreviewArt } from "./yeet/meshyArt";
+import { loadOperatorArt } from "./yeet/operatorArt";
 import { firearmId } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { hitBearing } from "./yeet/hudLayout";
@@ -84,7 +85,7 @@ import { SceneryViews } from "./yeet/scenery";
 import { captureReplayFrame, type ReplayFrame } from "../net/highlight";
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
-import { OPERATORS, type PlayerProfile } from "../net/profile";
+import { OPERATORS, type OperatorId, type PlayerProfile } from "../net/profile";
 import { readAuto, RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { ScoreOverlay } from "./yeet/scoreOverlay";
@@ -194,6 +195,8 @@ export class YeetWorld implements World {
   private sandboxWeaponSelect: HTMLSelectElement | null = null;
   private sandboxReloadPending = false;
   private gripEditor: ReturnType<typeof makeGripEditor> | null = null;
+  /** The operator picked in a grip editor's list (null: the player's own, from the profile). */
+  private editorOperator: OperatorId | null = null;
   private equipment: "shield" | "health" | null = null;
   private levelArt: Awaited<ReturnType<typeof loadLevelArt>> | null = null;
   private readonly previewKey = (event: KeyboardEvent): void => {
@@ -555,20 +558,26 @@ export class YeetWorld implements World {
     }
     if (this.animationSandbox && !this.previewControls) this.addAnimationSandboxControls();
     if (this.editingGrips && !this.gripEditor) {
-      const operators = this.editingFirstPerson
-        ? [{ id: "operative", name: "Current operative", scene: null },
-          { id: "soldier", name: "Tactical Soldier prototype", scene: null },
-          { id: "robot", name: "Robot prototype", scene: null }]
-        : [{ id: "operative", name: "Current operative", scene: skin }, ...await loadGripOperators()];
+      // The game's own operators (OPERATORS: the chosen models, and the colour variants of the default one), then in
+      // third person the raw rigged sources the grips were first made on (assets_src/additional-art, dev only).
+      const roster = (Object.keys(OPERATORS) as OperatorId[]).map((id) => ({ id, name: OPERATORS[id].name, scene: null, real: true }));
+      const sources = this.editingFirstPerson ? [] : (await loadGripOperators()).map((o) => ({ ...o, name: `${o.name} (source rig)`, real: false }));
+      const operators = [{ id: "operative", name: "Current operative", scene: skin, real: false }, ...roster, ...sources];
       this.gripEditor ??= makeGripEditor(document.getElementById("game")!, this.canvas, (id) => {
         if (!this.sim.player.owned.includes(id)) this.sim.player.owned.push(id);
         this.slotTap = TUNING.weaponOrder.indexOf(id);
       }, (side, pinned) => this.body.gripHandPosition(side, pinned),
       (side, pinned) => this.body.captureGripHand(side, pinned), this.sim.player.weapon, this.showcaseSide, {
-        options: operators.map(({ id, name, scene }) => ({ id, name, available: this.editingFirstPerson || id === "operative" || scene !== null })),
+        options: operators.map(({ id, name, scene, real }) => ({ id, name, available: real || id === "operative" || scene !== null })),
         select: (id) => {
-          if (this.editingFirstPerson) this.vm.setEditorOperator(id);
-          else this.body.useSkin(operators.find((operator) => operator.id === id)?.scene ?? skin);
+          const pick = operators.find((operator) => operator.id === id);
+          this.editorOperator = pick?.real ? id as OperatorId : null;
+          const operator = this.editorOperator ?? localProfile().operator;
+          if (this.editingFirstPerson) { this.vm.setOperator(operator); return; }
+          if (pick?.real || id === "operative") {
+            this.body.setOperator(operator);
+            void loadOperatorArt(operator).then((art) => { if (art && (this.editorOperator ?? localProfile().operator) === operator) this.body.useSkin(art); });
+          } else this.body.useSkin(pick?.scene ?? skin);
         },
       }, this.editingFirstPerson ? undefined : THIRD_PERSON_GRIPS, this.editingFirstPerson);
     }
@@ -881,9 +890,10 @@ export class YeetWorld implements World {
     this.drawDummies(dt);
     this.drawOthers(dt);
     this.updateCopterMarks(pl);
-    const myOperator = this.link?.profiles[this.link.slot]?.operator ?? localProfile().operator;
+    const myOperator = this.editorOperator ?? this.link?.profiles[this.link.slot]?.operator ?? localProfile().operator;
     this.body.setOperator(myOperator);
-    if (!this.editingFirstPerson) this.vm.setOperator(myOperator); // the grip editor fits the code hands
+    // the first-person grip editor fits the code hands: it wears an operator's arms only when one is picked in it
+    if (!this.editingFirstPerson || this.editorOperator) this.vm.setOperator(myOperator);
     this.others.forEach((op, i) => { const profile = this.link?.profiles[i]; if (profile) op.setOperator(profile.operator); });
     if (pl.swallowed) { this.vm.root.visible = false; this.body.root.visible = false; }
     this.drawBalls();

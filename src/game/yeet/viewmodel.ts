@@ -384,16 +384,6 @@ export class Viewmodel {
     this.editorGrip = grip;
   }
 
-  setEditorOperator(id: string): void {
-    const suit = id === "soldier" ? this.bank.plain("#555c45")
-      : id === "robot" ? this.bank.plain("#687681") : this.bank.paint("navy");
-    this.sleeveR.material = this.sleeveL.material = suit;
-    for (const leg of this.legs) (leg.children[0] as THREE.Mesh).material = suit;
-    for (const glove of [this.gloveR, this.pistolGlove, this.gloveL]) {
-      (glove.children[glove.children.length - 1] as THREE.Mesh).material = suit;
-    }
-  }
-
   /**
    * Wear this operator's arms and legs (its model, loaded once and shared with the third-person body). The colour
    * operators wear the default model tinted, as in third person. Without art (?noart) the code arms stay.
