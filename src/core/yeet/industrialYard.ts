@@ -1,6 +1,6 @@
 import { boxesNear, moveBody, movingBoxes, rayArena, rayBox, type Arena, type Box } from "./arena";
 import type { Level } from "./levels";
-import { sceneryBoxes } from "./scenery";
+import { craneSwivel, sceneryBoxes } from "./scenery";
 import { copy, normalize, vec, type Vec3 } from "./vec";
 
 interface PropState {
@@ -16,7 +16,7 @@ interface PropState {
 export interface YardState {
   props: Record<number, PropState>;
   holds: { target: number; time: number; fired: boolean }[];
-  crane: { cargo: number; next: number; phase: "idle" | "lift" | "hold" | "drop" };
+  crane: { cargo: number; next: number; phase: "idle" | "align" | "lift" | "hold" | "drop" };
 }
 
 type Kind = "crane" | "forklift" | "pressureTank" | "cargo";
@@ -51,7 +51,7 @@ export class IndustrialYard {
 
   constructor(private readonly level: Level) {
     const crane = level.scenery?.find((p) => p.art === "crane");
-    if (level.id === "industrial" || level.id === "industrial-party") {
+    if (crane && ["industrial", "industrial-party", "junkyard", "junkyard-party"].includes(level.id)) {
       level.scenery?.forEach((p, slot) => {
         const kind = p.art === "crane" || p.art === "forklift" || p.art === "pressureTank" ? p.art :
           p.craneCargo || (p.art === "boxTruck" && crane && Math.hypot(p.pos.x - crane.pos.x, p.pos.z - crane.pos.z) < 16) ? "cargo" : null;
@@ -73,7 +73,7 @@ export class IndustrialYard {
     this.state = state ?? { props: {}, holds: [], crane: { cargo: -1, next: 0, phase: "idle" } };
     for (const p of this.props) {
       this.state.props[p.slot] ??= emptyProp();
-      this.sync(p);
+      if (p.kind !== "crane") this.sync(p);
     }
   }
 
@@ -115,7 +115,10 @@ export class IndustrialYard {
       this.state.props[load.slot].owner = by;
       this.state.props[load.slot].speed.y = 0;
       c.cargo = load.slot;
-      c.phase = "lift";
+      c.phase = "align";
+    } else if (c.phase === "align") {
+      c.cargo = -1;
+      c.phase = "idle";
     } else if (c.phase === "hold" || c.phase === "lift") {
       this.state.props[c.cargo].owner = by;
       c.phase = "drop";
@@ -191,6 +194,17 @@ export class IndustrialYard {
   step(dt: number, bodies: Body[], halfWidth: number, height: number,
     impact: (body: Body, dir: Vec3, owner: number, crush: boolean) => void,
     cargoMoved: (box: number, landed: boolean, owner: number) => void): void {
+    const crane = this.props.find((p) => p.kind === "crane");
+    const craneState = this.state.crane;
+    if (crane && craneState.phase === "align") {
+      const rig = this.level.scenery![crane.slot], load = this.level.scenery![craneState.cargo];
+      const pivot = craneSwivel(rig), state = this.state.props[crane.slot];
+      const target = Math.atan2(load.pos.z - pivot.z, pivot.x - load.pos.x) - rig.quarter * Math.PI / 2;
+      const diff = Math.atan2(Math.sin(target - state.angle), Math.cos(target - state.angle));
+      const turn = 3.6 * dt;
+      state.angle += Math.max(-turn, Math.min(turn, diff));
+      if (Math.abs(diff) <= turn) craneState.phase = "lift";
+    }
     for (const p of this.props) {
       const s = this.state.props[p.slot], c = this.state.crane;
       const previous = this.arena.boxes[p.indices[0]];
@@ -198,7 +212,7 @@ export class IndustrialYard {
       const oldBase = previous.min.y;
       let landed = false;
       if (p.kind === "cargo" && c.cargo === p.slot) {
-        if (c.phase === "hold") continue;
+        if (c.phase === "hold" || c.phase === "align") continue;
         if (c.phase === "lift") {
           s.offset.y = Math.min(4, s.offset.y + 2.5 * dt);
           if (s.offset.y === 4) c.phase = "hold";
