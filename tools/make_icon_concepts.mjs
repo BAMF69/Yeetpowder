@@ -49,7 +49,7 @@ function titleY(cx, cy, h, outline = NAVY) {
  * The path is in a 100 x 100 box; it is scaled to height h around (cx, cy).
  */
 const Y_PATH = "M0 0 H32 L50 31 L68 0 H100 L67 54 V100 H33 V54 Z";
-function boneY(cx, cy, h, outline = "#0b0b0c") {
+function boneY(cx, cy, h, outline = "#0b0b0c", bigRust = false) {
   const k = h / 100, x = cx - 50 * k, y = cy - 50 * k;
   const at = `translate(${x} ${y}) scale(${k})`;
   return `<defs>
@@ -59,6 +59,9 @@ function boneY(cx, cy, h, outline = "#0b0b0c") {
       <filter id="rust" x="0" y="0" width="100%" height="100%">
         <feTurbulence type="fractalNoise" baseFrequency="${0.55 / k}" numOctaves="2" seed="7"/>
         <feColorMatrix values="0 0 0 0 .32  0 0 0 0 .2  0 0 0 0 .11  0 0 0 -16 6.6"/></filter>
+      <filter id="rust2" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="${0.1 / k}" numOctaves="4" seed="21"/>
+        <feColorMatrix values="0 0 0 0 .36  0 0 0 0 .19  0 0 0 0 .08  0 0 0 -22 8.9"/></filter>
       <filter id="yo2" x="-20%" y="-20%" width="140%" height="140%">
         <feMorphology in="SourceAlpha" operator="dilate" radius="${h * 0.03}" result="grow"/>
         <feFlood flood-color="${outline}"/><feComposite in2="grow" operator="in" result="edge"/>
@@ -73,9 +76,51 @@ function boneY(cx, cy, h, outline = "#0b0b0c") {
       <g clip-path="url(#yclip)">
         <rect x="${x}" y="${y}" width="${h}" height="${h}" fill="url(#bone)"/>
         <rect x="${x}" y="${y}" width="${h}" height="${h}" filter="url(#rust)"/>
+        ${bigRust ? `<rect x="${x}" y="${y}" width="${h}" height="${h}" filter="url(#rust2)" opacity=".85"/>` : ""}
         <rect x="${x}" y="${y}" width="${h}" height="${h}" fill="url(#yshade)"/>
       </g>
     </g>`;
+}
+
+/**
+ * The pink blast imprinted in metal (BAMF69, 2026-12-04, on c2), pseudocode:
+ *   metal plate behind (dark_metal.webp)
+ *   style "paint": the burst is pink paint on that plate (the metal's scratches show through, soft-light blend so the pink stays hot pink), sunk
+ *                  in: a dark inner shadow on the top-left edges, a thin light catch on the bottom-right
+ *   style "rim"  : as paint, plus a raised steel rim around the burst (a stroked outline with a steel gradient)
+ *   style "plate": as rim, on a round riveted steel badge stamped into the plate
+ */
+function stampedBurst(style) {
+  const outer = burst(50, 50, 50, 29, 14, 0.12), inner = burst(50, 50, 33, 23, 14, 0.12);
+  const metal = `<image href="${METAL}" x="-40" y="0" width="180" height="100" preserveAspectRatio="xMidYMid slice"/>`;
+  const rim = style !== "paint";
+  return `<defs>
+      <clipPath id="bclip"><polygon points="${outer}"/></clipPath>
+      <filter id="sunk" x="-10%" y="-10%" width="120%" height="120%">
+        <feFlood flood-color="#000" flood-opacity=".85"/><feComposite in2="SourceAlpha" operator="out" result="outside"/>
+        <feGaussianBlur in="outside" stdDeviation="1.2"/><feOffset dx="1" dy="1.3" result="shadow"/>
+        <feComposite in="shadow" in2="SourceAlpha" operator="in" result="innerShadow"/>
+        <feFlood flood-color="#ffd0e6" flood-opacity=".7"/><feComposite in2="SourceAlpha" operator="out" result="out2"/>
+        <feGaussianBlur in="out2" stdDeviation=".5"/><feOffset dx="-.7" dy="-.8" result="catch"/>
+        <feComposite in="catch" in2="SourceAlpha" operator="in" result="innerCatch"/>
+        <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="innerShadow"/><feMergeNode in="innerCatch"/></feMerge></filter>
+      <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#d9dde2"/><stop offset=".35" stop-color="#6d737b"/><stop offset=".6" stop-color="#b8bec6"/>
+        <stop offset="1" stop-color="#3b3f45"/></linearGradient>
+      <radialGradient id="vig2"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".55"/></radialGradient>
+    </defs>
+    ${metal}<rect width="100" height="100" fill="url(#vig2)"/>
+    ${style === "plate" ? `<circle cx="50" cy="50" r="47" fill="#2a2c30" stroke="url(#steel)" stroke-width="2.4"/>
+      <circle cx="50" cy="50" r="47" fill="none" stroke="#000" stroke-opacity=".6" stroke-width=".6"/>
+      ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4 + Math.PI / 8;
+        return `<circle cx="${50 + 44 * Math.cos(a)}" cy="${50 + 44 * Math.sin(a)}" r="1.3" fill="url(#steel)" stroke="#111" stroke-width=".3"/>`; }).join("")}` : ""}
+    <g filter="url(#sunk)">
+      <polygon points="${outer}" fill="${PINK}"/>
+      <polygon points="${inner}" fill="${PINK_HOT}"/>
+      <g clip-path="url(#bclip)" style="mix-blend-mode:soft-light" opacity=".75">${metal}</g>
+    </g>
+    ${rim ? `<polygon points="${outer}" fill="none" stroke="#0b0b0c" stroke-width="3.2" stroke-linejoin="miter"/>
+      <polygon points="${outer}" fill="none" stroke="url(#steel)" stroke-width="1.8" stroke-linejoin="miter"/>` : ""}`;
 }
 
 const CONCEPTS = {
@@ -107,6 +152,10 @@ const CONCEPTS = {
     <polygon points="${burst(50, 50, 52, 30, 14, 0.12)}" fill="${PINK}"/>
     <polygon points="${burst(50, 50, 34, 24, 14, 0.12)}" fill="${PINK_HOT}"/>
     ${boneY(50, 50, 56)}`,
+  // C3-C5: c2 refined (BAMF69, 2026-12-04): larger rust spots, and the blast imprinted in metal three ways
+  "c3-blast-paint": `${stampedBurst("paint")}${boneY(50, 50, 56, "#0b0b0c", true)}`,
+  "c4-blast-rim": `${stampedBurst("rim")}${boneY(50, 50, 56, "#0b0b0c", true)}`,
+  "c5-blast-plate": `${stampedBurst("plate")}${boneY(50, 50, 52, "#0b0b0c", true)}`,
   // D: hot pink tile, the Y in bone with a heavy black drop: loudest at 48 px
   "d-pink-tile": `<rect width="100" height="100" fill="${PINK}"/>
     <rect width="100" height="100" fill="url(#shade)"/>
