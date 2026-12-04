@@ -96,11 +96,15 @@
 
 ## Industrial Yard pressurized gas tank
 
-- Origin and archive hash recorded in scenery-sources.json (license: User-supplied for this project; source: Meshy FBX and textures supplied by BAMF69 on 2026-12-03; made with AI assistance (pre-generated); modified)
+- Recorded in scenery-sources.json (license: Project's own; source: Modelled in Blender by tools/blender/make_pressure_tank.py on 2026-12-04, replacing the Meshy export BAMF69 supplied on 2026-12-03; modified)
 
 ## Kaboomerax canister reload audio
 
 - — (license: Project's own; source: Original Wavesmith recipes in tools/audio/yeet_sounds.py; made with AI assistance (pre-generated); modified)
+
+## Layered Pea Pistol and Boomstick
+
+- SnakeF8 credited under A-0027 (license: Same source terms as A-0001 and A-0027; source: Original procedural effects (A-0001) mixed with SnakeF8 9mm and 20-gauge recordings (A-0027); modified)
 
 ## Logo / title art (RETIRED 2026-11-27: superseded by A-0023 bg_metal.webp, the same design)
 
