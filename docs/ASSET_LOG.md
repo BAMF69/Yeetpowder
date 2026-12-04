@@ -67,6 +67,8 @@
 
 | A-0044 | Rex Thunder Yeet Slam reaction | assets_src/voice/announcer/yeet_slam.wav, public/assets/audio/vo/announcer_yeet_slam.mp3 | ElevenLabs Eleven v4, Rex Thunder, prompt `[shouting] YEET SLAM!` | BAMF69 with Codex and ElevenLabs | Same voice and service terms as A-0030 | none required | pre-generated | yes: stadium PA processing and 64 kbps mono MP3 | 2026-12-04 | Local player's Yeet Slam, with the existing shared reaction cooldown. |
 
+| A-0045 | Layered Pea Pistol and Boomstick | public/assets/audio/sfx/layered/{pea-pistol,boomstick}.mp3 | Original procedural effects (A-0001) mixed with SnakeF8 9mm and 20-gauge recordings (A-0027) | BAMF69 with Codex; SnakeF8 | Same source terms as A-0001 and A-0027 | SnakeF8 credited under A-0027 | no | yes: layered, tail faded, mono MP3 | 2026-12-04 | Approved audition balance. The Pea Pistol cartoon layer is reduced by 30%, and the Boomstick tail fade is 30% shorter. |
+
 ## Rules
 - "AI-assisted?" uses one of: `no`, `dev-only` (AI helped, nothing AI-made ships), `pre-generated` (AI output ships in the build), `live` (generated at runtime). Steam's disclosure is built from the `pre-generated` and `live` rows (see SOP-04).
 - Unknown license means it does not go in. Prototype-only (NC) assets are tagged `PLACEHOLDER` in Notes and replaced before release.
