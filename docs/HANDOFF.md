@@ -18,6 +18,8 @@
   `python tools/cheat_report.py`. Flags: input-rate, look-over-cap (hard), snap-hits and hidden-aim (statistical). Bots
   are the baseline. Verified: 856 tests (tests/cheatWatch.test.ts new) and a live run in which a fake cheater (2x
   input rate plus snaps) was flagged while the honest client from the same address was not.
+- App icon: concept c7 ships (A-0011 no longer a placeholder). Art in tools/icon_art.mjs; `node tools/make_icons.mjs`
+  writes public/icons/, `node tools/make_icon_concepts.mjs` the review sheet. Release check still flags A-0008 and A-0009.
 - Next: BAMF69 fills `BLOCKED_WORDS` (src/net/profile.ts), checks that mouse flicks feel unchanged under the 0.5 rad
   cap, and sets the release env vars (audit doc, "Release deployment").
 
