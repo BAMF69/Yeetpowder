@@ -111,7 +111,25 @@ describe("Grenades", () => {
       landed = s.step([NO_INPUT, NO_INPUT]).find(e => e.type === "yeetSlam");
     }
     expect(landed?.speed).toBeCloseTo(50, 0);
-    expect(enemy.hp).toBeCloseTo(TUNING.player.hp - landed!.speed * 1.5, 5);
+    expect(enemy.hp).toBeCloseTo(Math.max(0, TUNING.player.hp - landed!.speed * 2), 5);
+  });
+
+  it.each([19, 22])("only triggers a shield slam at qualifying impact speed (%i y/s)", speed => {
+    const s = sim("shield", [], 2);
+    const p = s.player, enemy = s.players[1];
+    enemy.pos = vec(p.pos.x + 4.5, 0, p.pos.z);
+    p.pos.y = .05;
+    p.onGround = false;
+    p.vel.y = -speed;
+    p.slamAir = true;
+    const slam = s.step([NO_INPUT, NO_INPUT]).find(e => e.type === "yeetSlam");
+    if (speed < 20) {
+      expect(slam).toBeUndefined();
+      expect(enemy.hp).toBe(TUNING.player.hp);
+    } else {
+      expect(slam).toBeDefined();
+      expect(enemy.hp).toBeCloseTo(TUNING.player.hp - slam!.speed * 2, 5);
+    }
   });
 
   it("primes in the hand and throws on release with only the remaining fuse", () => {

@@ -38,6 +38,8 @@ const ICONS: Record<string, string | [string, string]> = {
   lock: `<path fill="currentColor" d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z"/>`,
   person: [`0 0 14 18`, `<circle cx="7" cy="4" r="3.5" fill="currentColor"/><path fill="currentColor" d="M0 18c0-5 3-8 7-8s7 3 7 8z"/>`],
   pad: `<path fill="currentColor" d="M7 6h10a5 5 0 0 1 5 5l.8 5.6a2.8 2.8 0 0 1-5 2L15.6 16H8.4l-2.2 2.6a2.8 2.8 0 0 1-5-2L2 11a5 5 0 0 1 5-5"/><path stroke="${INK}" stroke-width="1.8" stroke-linecap="round" d="M6 11h4M8 9v4"/><circle cx="16" cy="10" r="1.2" fill="${INK}"/><circle cx="18" cy="12.5" r="1.2" fill="${INK}"/>`,
+  tablet: `<rect x="4" y="2" width="16" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
+  mouse: `<rect x="6" y="2" width="12" height="20" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
   keyboard: `<path fill="currentColor" d="M1 6h22v12H1zm3 3v2h2V9zm4 0v2h2V9zm4 0v2h2V9zm4 0v2h4V9zM4 13v2h3v-2zm5 0v2h6v-2zm8 0v2h3v-2z"/>`,
   pencil: `<path fill="currentColor" d="m15.5 3.5 5 5L9 20H4v-5zm-2 3.4L6 14.4V18h3.6l7.5-7.5z"/>`,
   respawn: `<path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M19.5 12A7.5 7.5 0 1 1 17 6.4"/><path fill="currentColor" d="M21 3v7h-7z"/>`,

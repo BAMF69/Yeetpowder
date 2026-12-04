@@ -132,7 +132,7 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
     gunPos = POSE.copter.pos;
     pitch = p.onGround ? POSE.copter.pitch + p.pitch * .3 : p.pitch;
     if (!p.onGround) {
-      lean = .35 + Math.max(0, -p.pitch) * .45;
+      lean = .15 - p.pitch * (1 - POSE.look.lean);
       const swing = Math.sin(stridePhase);
       legs = [
         { hip: [-.4 + swing * .62, 0, .22], knee: .64 + swing * .46 },

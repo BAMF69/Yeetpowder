@@ -39,7 +39,8 @@ export type ClientMsg =
   /** spectate: watch a Quick Play room without a seat (the landing page's warm start); "claim" seats you later. */
   | { t: "quick"; profile?: PlayerProfile; spectate?: boolean }
   /** A spectator takes a seat in the room it watches: answered with "joined" (its new slot) or "error". */
-  | { t: "claim"; profile?: PlayerProfile }
+  | { t: "claim"; profile?: PlayerProfile; wait?: boolean }
+  | { t: "cancelClaim" }
   | { t: "next" }
   | { t: "start" }
   | { t: "ready" }
@@ -79,6 +80,8 @@ export interface Snapshot {
   round?: number;
   /** Sent once at the end; retained by the session while its world loads. */
   replay?: ReplayClip | null;
+  localWaiting?: string;
+  localView?: { index: number; count: number };
 }
 
 export type ServerMsg =

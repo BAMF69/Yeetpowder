@@ -10,12 +10,17 @@ import { shell } from "../../shell/app";
 import { trackLocalWeaponKos } from "../weaponKos";
 import { localProfile } from "../playerProfile";
 import { Log } from "../../core/log";
+import type { OnlineSplit } from "./onlineSplit";
 import type { PlayerProfile } from "../../net/profile";
 
 export class PartySession {
   round = 1;
+  inputSeq = 0;
+  split: OnlineSplit | null = null;
+  auxiliary = false;
   /** Opened by the landing page's warm start: the spectator world shows the join screen (respawnScreen.ts). */
   dropIn = false;
+  get waitingForSeat(): boolean { return this.claiming !== null; }
   private keepForReload = false;
   private reloadRound = 1;
   latest: Snapshot | null = null;
@@ -30,22 +35,40 @@ export class PartySession {
    * A watcher takes a seat in the room it watches. On "joined" the session reloads the world as a player (YeetWorld,
    * the same hand-over as a new round); `done(false, reason)` when the room refuses (full).
    */
-  claim(profile: PlayerProfile, done: (ok: boolean, reason: string) => void): void {
+  claim(profile: PlayerProfile, done: (ok: boolean, reason: string) => void, wait = false): void {
     if (!this.watching || this.claiming) return;
     this.claiming = done;
-    this.transport.send({ t: "claim", profile });
+    this.transport.send({ t: "claim", profile, wait });
     Log.info("net", `CLAIM_SENT ${this.code}`);
   }
+  updateClaimProfile(profile: PlayerProfile): void {
+    if (this.claiming) this.transport.send({ t: "claim", profile, wait: true });
+  }
+
+  cancelClaim(): void {
+    if (!this.claiming) return;
+    this.transport.send({ t: "cancelClaim" });
+    this.claiming = null;
+  }
+
+  reloadWorld(): void {
+    this.keepForReload = true;
+    this.listener = null;
+    prepareParty(this);
+    shell.worldOption = this.options.level;
+    shell.startGame("main");
+  }
+
   receive(message: ServerMsg): void {
-    if (this.claiming && (message.t === "joined" || message.t === "error")) {
+    if ((message.t === "joined" && this.watching && message.slot >= 0) || (this.claiming && message.t === "error")) {
       const done = this.claiming;
       this.claiming = null;
-      if (message.t === "error" || message.slot < 0) { done(false, message.t === "error" ? message.reason : "No seat"); return; }
+      if (message.t === "error" || message.slot < 0) { done?.(false, message.t === "error" ? message.reason : "No seat"); return; }
       this.slot = message.slot;
       if (message.options) this.options = { ...message.options };
       Log.info("net", `CLAIMED ${this.code} slot=${this.slot}`);
-      done(true, "");
-      if (this.listener) { this.keepForReload = true; prepareParty(this); shell.worldOption = this.options.level; shell.startGame("main"); }
+      done?.(true, "");
+      if (this.listener && !this.auxiliary) this.reloadWorld();
       return;
     }
     if (message.t === "round") {
@@ -53,7 +76,7 @@ export class PartySession {
       this.reloadRound = message.round;
       this.round = message.round;
       this.options = { ...message.options }; this.latest = null;
-      if (this.listener) { this.keepForReload = true; prepareParty(this); shell.worldOption = this.options.level; shell.startGame("main"); }
+      if (this.listener && !this.auxiliary) this.reloadWorld();
       return;
     }
     if (message.t === "snap") {
@@ -66,7 +89,7 @@ export class PartySession {
     this.listener = listener;
     if (this.latest) listener({ ...this.latest, events: [] });
   }
-  close(): void { this.listener = null; if (this.keepForReload) { this.keepForReload = false; return; } this.transport.close(); }
+  close(): void { this.listener = null; if (this.keepForReload) { this.keepForReload = false; return; } this.split?.close(); this.split = null; this.transport.close(); }
 }
 
 let prepared: PartySession | null = null;
@@ -105,7 +128,15 @@ class LocalParty implements Transport {
     if (msg.t === "rematch") this.room.restart(this.slot);
     if (msg.t === "next") this.room.nextRound(this.slot);
     if (msg.t === "profile") this.room.setProfile(this.slot, msg.profile);
+    if (msg.t === "cancelClaim") this.room.cancelJoin(this);
     if (msg.t === "claim" && this.slot < 0) {
+      if (msg.wait) {
+        this.room.queueJoin(this, msg.profile, slot => {
+          this.slot = slot;
+          this.onMessage({ t: "joined", code: "LOCAL", slot, level: this.room.options.level, options: { ...this.room.options } });
+        });
+        return;
+      }
       this.slot = this.room.join(msg.profile ?? localProfile());
       this.onMessage(this.slot < 0 ? { t: "error", reason: "That room is full." }
         : { t: "joined", code: "LOCAL", slot: this.slot, level: this.room.options.level, options: { ...this.room.options } });
@@ -194,7 +225,7 @@ export async function watchQuick(signal: AbortSignal, offline = false): Promise<
 }
 
 export async function connectParty(request: ClientMsg, signal: AbortSignal, offline = false): Promise<PartySession> {
-  if (request.t === "create" || request.t === "quick" || request.t === "join") request = { ...request, profile: localProfile() };
+  if (request.t === "create" || request.t === "quick" || request.t === "join") request = { ...request, profile: request.profile ?? localProfile() };
   if (offline && request.t === "quick") return localParty();
   try {
     return await connect((receive) => new NetClient(partySocketUrl(), 0, receive), request, signal,

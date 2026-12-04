@@ -416,7 +416,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       p.z += (want.z - p.z) * k;
       // pose pitch is + up; with the barrel along the holder's +Z, a positive x turn points it down: negate
       easeEuler(held.holder, [
-        THREE.MathUtils.lerp(-t.gun.rot[0], ROCKET_RELOAD.pitch, present) + THREE.MathUtils.degToRad(rotation[0]),
+        THREE.MathUtils.lerp(-t.gun.rot[0] - (input.weapon === "copter" && !input.onGround ? t.lean : 0), ROCKET_RELOAD.pitch, present) + THREE.MathUtils.degToRad(rotation[0]),
         t.gun.rot[1] + THREE.MathUtils.degToRad(rotation[1]) + ROCKET_RELOAD.turn * present,
         t.gun.rot[2] + THREE.MathUtils.degToRad(rotation[2]) + ROCKET_RELOAD.roll * present,
       ], k);

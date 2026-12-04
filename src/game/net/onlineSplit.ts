@@ -1,0 +1,141 @@
+import { OPERATORS, type PlayerProfile } from "../../net/profile";
+import type { Snapshot } from "../../net/protocol";
+import { Room } from "../../net/room";
+import { TV_SEATS } from "../../net/tvCouch";
+import { shell } from "../../shell/app";
+import { connectParty, type PartySession } from "./partySession";
+import { TvHost } from "./tvHost";
+
+export interface SplitGuest {
+  profile: PlayerProfile;
+  session?: PartySession;
+  abort: AbortController;
+  phone?: number;
+  note: string;
+  phoneView?: string;
+}
+
+export class OnlineSplit {
+  openQrOnEntry = true;
+  readonly keyboard = !shell.input.lastDevice.startsWith("pad_");
+  readonly devices = new Map<number, SplitGuest>();
+  readonly phones = new Map<number, SplitGuest>();
+  readonly host: TvHost;
+  private readonly phoneLobby: Room;
+  private lastPhoneSnapshot: Snapshot | null = null;
+
+  constructor(readonly primary: PartySession) {
+    this.phoneLobby = new Room("PAD", { ...primary.options, capacity: TV_SEATS, botFill: false, botCount: 0 });
+    this.phoneLobby.mixedCouch = true;
+    this.host = new TvHost(this.phoneLobby, shell.params.has("local-link"));
+    this.host.onJoin = (slot, profile) => {
+      const existing = this.phones.get(slot);
+      if (existing) {
+        this.setProfile(existing, profile);
+        existing.phoneView = undefined;
+        return;
+      }
+      this.phoneLobby.setProfile(slot, profile);
+      if (this.guests.length >= TV_SEATS - 1) {
+        this.host.rejectSeat(slot, "This split-screen already has four local players.");
+        return;
+      }
+      this.phones.set(slot, this.open(profile, slot));
+    };
+    this.host.onLeave = (slot) => this.remove(this.phones, slot);
+    this.host.onProfile = (slot, profile) => {
+      const guest = this.phones.get(slot);
+      if (guest && profile) this.setProfile(guest, profile);
+    };
+    this.host.onInput = (slot, inputs) => {
+      const guest = this.phones.get(slot);
+      if (!guest?.session || guest.session.watching) return;
+      for (const input of inputs) guest.session.transport.queue({ ...input, seq: ++guest.session.inputSeq, round: guest.session.round });
+      guest.session.transport.flush();
+    };
+  }
+
+  get guests(): SplitGuest[] { return [...this.devices.values(), ...this.phones.values()]; }
+
+  device(index: number, connected: boolean): SplitGuest | undefined {
+    if (!connected) { this.remove(this.devices, index); return; }
+    let guest = this.devices.get(index);
+    if (!guest && this.guests.length < TV_SEATS - 1) {
+      guest = this.open({ name: "Player", operator: "navy" });
+      this.devices.set(index, guest);
+    }
+    return guest;
+  }
+
+  cycle(guest: SplitGuest, direction: number): void {
+    const ids = Object.keys(OPERATORS) as PlayerProfile["operator"][];
+    this.setProfile(guest, { ...guest.profile, operator: ids[(ids.indexOf(guest.profile.operator) + direction + ids.length) % ids.length] });
+  }
+
+  private setProfile(guest: SplitGuest, profile: PlayerProfile): void {
+    guest.profile = profile;
+    if (guest.phone !== undefined) this.phoneLobby.setProfile(guest.phone, profile);
+    if (guest.session?.watching) guest.session.updateClaimProfile(profile);
+    else guest.session?.transport.send({ t: "profile", profile });
+  }
+
+  private open(profile: PlayerProfile, phone?: number): SplitGuest {
+    const guest: SplitGuest = { profile, phone, abort: new AbortController(), note: "Connecting to room" };
+    void connectParty({ t: "join", code: this.primary.code, spectate: true, profile }, guest.abort.signal).then(session => {
+      if (guest.abort.signal.aborted) { session.close(); return; }
+      session.auxiliary = true;
+      guest.session = session;
+      guest.note = "Waiting for an open slot";
+      session.claim(guest.profile, (ok, reason) => {
+        guest.note = ok ? "" : reason;
+        if (ok) session.transport.send({ t: "profile", profile: guest.profile });
+      }, true);
+    }).catch(error => {
+      if (!guest.abort.signal.aborted) guest.note = error instanceof Error ? error.message : "Could not join the room";
+    });
+    return guest;
+  }
+
+  private remove(seats: Map<number, SplitGuest>, index: number): void {
+    const guest = seats.get(index);
+    if (!guest) return;
+    guest.abort.abort();
+    guest.session?.close();
+    seats.delete(index);
+  }
+
+  update(): void {
+    this.host.tick();
+    const snap = this.primary.latest;
+    if (!snap) return;
+    for (const guest of this.guests) {
+      if (guest.session?.transport.status === "closed") {
+        guest.session = undefined;
+        guest.note = "Connection lost · reconnect to rejoin";
+      }
+    }
+    if (snap === this.lastPhoneSnapshot || !this.phones.size) return;
+    this.lastPhoneSnapshot = snap;
+    const lobby = this.phoneLobby.snapshot(false);
+    const guests = this.guests;
+    for (const [phone, guest] of this.phones) {
+      const actual = guest.session && !guest.session.watching ? guest.session.slot : -1;
+      const slot = actual < 0 ? phone : actual;
+      const data: Snapshot = actual < 0
+        ? { ...lobby, localWaiting: guest.note || "Waiting for an open slot", owner: -1, events: [] }
+        : { ...snap, owner: -1, localView: { index: guests.indexOf(guest) + 1, count: guests.length + 1 } };
+      const key = `${actual}/${snap.round}/${this.primary.options.level}`;
+      if (guest.phoneView === key) this.host.sendSnapshot(phone, data);
+      else {
+        guest.phoneView = key;
+        this.host.sendSeat(phone, slot, actual < 0 ? this.phoneLobby.options : this.primary.options, { ...data, events: [] });
+      }
+    }
+  }
+
+  close(): void {
+    for (const index of this.devices.keys()) this.remove(this.devices, index);
+    for (const index of this.phones.keys()) this.remove(this.phones, index);
+    this.host.close();
+  }
+}

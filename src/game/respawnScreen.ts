@@ -54,6 +54,7 @@ export interface RespawnOptions {
   /** Join mode: over a watched match, SPAWN takes a seat (the landing page's drop-in). */
   join?: boolean;
   onTutorial?: () => void;
+  onSpectate?: () => void;
   onRoomCode?: (code: string) => void;
   manualRespawn?: boolean;
   onOperatorStep?: () => void;
@@ -132,9 +133,16 @@ export class RespawnScreen {
     this.spawnLabel = div("rs-count", face);
     this.spawnBtn.append(svg, face);
     this.spawnBtn.addEventListener("click", () => { this.pressed = true; });
-    if (o.onTutorial || o.onRoomCode) {
+    if (o.onTutorial || o.onRoomCode || o.onSpectate) {
       const entry = div("rs-entry", main);
       entry.append(this.spawnBtn);
+      if (o.onSpectate) {
+        const spectate = this.iconButton("eye", t("mk.spectate"), "spectate", o.onSpectate, true);
+        spectate.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+        });
+        entry.append(spectate);
+      }
       if (o.onTutorial) {
         this.tutorialBtn = this.iconButton("star", t("mk.tutorial"), "tutorial", o.onTutorial, true);
         this.tutorialBtn.classList.add("rs-tutorial");
@@ -367,7 +375,7 @@ export class RespawnScreen {
     Log.debug("ui", "RESPAWN_OPEN");
   }
 
-  private close(): void {
+  close(): void {
     this.closePicker();
     this.open = false;
     this.root.hidden = true;

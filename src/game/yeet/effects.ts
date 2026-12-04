@@ -17,6 +17,7 @@ interface Fx {
   max: number;
   flipbook?: VinishFlipbook;
   frames?: number;
+  drift?: THREE.Vector3;
 }
 
 const MAX_FX = 120;
@@ -24,6 +25,25 @@ const TRACER = { miss: "#ffc2e2", hit: "#ff3fa4" };
 
 export class Effects {
   private readonly live: Fx[] = [];
+  private dustTexture?: THREE.DataTexture;
+
+  private dust(): THREE.DataTexture {
+    if (this.dustTexture) return this.dustTexture;
+    const size = 32;
+    const pixels = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const offset = (y * size + x) * 4;
+        const radius = Math.hypot(x - 15.5, y - 15.5) / 15.5;
+        pixels.fill(255, offset, offset + 3);
+        pixels[offset + 3] = Math.round(255 * Math.max(0, 1 - radius) ** 2);
+      }
+    }
+    const texture = new THREE.DataTexture(pixels, size, size);
+    texture.magFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return this.dustTexture = texture;
+  }
 
   constructor(private readonly scene: THREE.Scene) {}
 
@@ -46,6 +66,18 @@ export class Effects {
     this.burst("slash", at, 2.2, 0.32, reverse ? Math.PI : 0);
   }
 
+  slam(at: THREE.Vector3): void {
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      const pos = at.clone().add(new THREE.Vector3(Math.cos(angle) * 1.5, .25, Math.sin(angle) * 1.5));
+      const mat = new THREE.SpriteMaterial({ map: this.dust(), color: "#b6a395", transparent: true, depthWrite: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.copy(pos);
+      sprite.scale.setScalar(.28);
+      this.add({ obj: sprite, mat, life: .55, max: .55, drift: new THREE.Vector3(Math.cos(angle) * 4, .85, Math.sin(angle) * 4) });
+    }
+  }
+
   private burst(kind: VfxKind, at: THREE.Vector3, size: number, duration: number, rotation = 0): void {
     const flipbook = new VinishFlipbook(kind);
     flipbook.material.rotation = rotation;
@@ -61,12 +93,18 @@ export class Effects {
       f.life -= dt;
       if (f.flipbook) f.flipbook.frame(animationFrame(f.max - f.life, f.max, f.frames));
       else f.mat.opacity = Math.max(0, f.life / f.max);
+      if (f.drift) {
+        f.obj.position.addScaledVector(f.drift, dt);
+        f.obj.scale.addScalar(dt * 2);
+        f.mat.opacity *= .5;
+      }
       if (f.life <= 0) this.remove(i);
     }
   }
 
   dispose(): void {
     while (this.live.length) this.remove(this.live.length - 1);
+    this.dustTexture?.dispose();
   }
 
   private add(f: Fx): void {

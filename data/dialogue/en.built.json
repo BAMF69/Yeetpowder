@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "a582f43e96b93ca70d4e2ff697c89cecf9be1a4ae329f3f4a792bc353943f34f",
+ "source_sha256": "12354a42f349ec1d6653ae81fdff2c119781f0c40086cea17569714121ecdc34",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -6026,6 +6026,70 @@
     }
    ],
    "audio": "vo/announcer_grenade_slash.mp3"
+  },
+  "announcer.yeet_slam": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "YEET SLAM!",
+   "kind": "line",
+   "priority": 40,
+   "interrupt": "lower",
+   "cooldown_s": 6,
+   "duration_s": 1.877,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.014
+    },
+    {
+     "i": 1,
+     "t": 0.1241
+    },
+    {
+     "i": 2,
+     "t": 0.2342
+    },
+    {
+     "i": 3,
+     "t": 0.3443
+    },
+    {
+     "i": 4,
+     "t": 0.4544
+    },
+    {
+     "i": 5,
+     "t": 0.5645
+    },
+    {
+     "i": 6,
+     "t": 0.6746
+    },
+    {
+     "i": 7,
+     "t": 0.7847
+    },
+    {
+     "i": 8,
+     "t": 0.8948
+    },
+    {
+     "i": 9,
+     "t": 1.0049
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.014,
+     "end": 1.877,
+     "lines": [
+      "YEET SLAM!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_yeet_slam.mp3"
   }
  },
  "captions": {

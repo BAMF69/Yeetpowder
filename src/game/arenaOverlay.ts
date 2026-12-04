@@ -87,6 +87,7 @@ export interface JoinState {
   views: number;
   /** Can another phone join (fewer than four in, match not just ended)? */
   open: boolean;
+  local?: boolean;
   /** A line under the code: warm-up, waiting for the captain, why the room could not open. */
   status: string;
 }
@@ -142,7 +143,7 @@ export class ArenaOverlay {
     if (t && t.textContent !== text) t.textContent = text;
   }
 
-  showBar(on: boolean): void { this.barEl.style.display = on ? "block" : "none"; }
+  showBar(on: boolean): void { this.barEl.style.display = on ? "" : "none"; }
 
   /** The Tab scoreboard: rows of [name, score], or null to hide it. */
   board(rows: [string, string][] | null): void {
@@ -169,11 +170,12 @@ export class ArenaOverlay {
     this.joinKey = key;
     this.joinEl.classList.toggle("on", show);
     if (!s || !show) return;
-    const big = s.views === 0;
+    const big = s.views === 0 || s.local === true;
     this.joinEl.className = `ya ya-plate ya-join on ${big ? "big" : `small at-${s.views}`}`;
     const q = (sel: string) => this.joinEl.querySelector(sel) as HTMLElement;
     if (s.code && s.link !== this.shownLink) { this.shownLink = s.link; q(".qr").innerHTML = roomQrSvg(s.link); }
     q(".qr").style.visibility = s.code ? "visible" : "hidden";
+    q(".cta").textContent = s.local ? "Scan for local split-screen" : "Scan to join";
     q(".code").textContent = s.code || "· · · ·";
     q(".link").textContent = s.code ? s.link : "";
     q(".note").textContent = "Point a phone camera at the code. Each phone is a controller: up to 4 players, and the screen splits as you join.";

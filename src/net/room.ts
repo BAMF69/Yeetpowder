@@ -134,6 +134,23 @@ export class Room {
   get empty(): boolean { return this.present.every((p) => !p); }
   get full(): boolean { return this.present.every(Boolean); }
 
+  private readonly joinQueue = new Map<object, { profile?: PlayerProfile; admit: (slot: number) => void }>();
+
+  queueJoin(key: object, profile: PlayerProfile | undefined, admit: (slot: number) => void): void {
+    this.joinQueue.set(key, { profile, admit });
+  }
+
+  cancelJoin(key: object): void { this.joinQueue.delete(key); }
+
+  private admitQueuedPlayers(): void {
+    for (const [key, request] of this.joinQueue) {
+      const slot = this.join(request.profile);
+      if (slot < 0) break;
+      this.joinQueue.delete(key);
+      request.admit(slot);
+    }
+  }
+
   join(profile?: PlayerProfile): number {
     if (!this.legacy && this.match.phase === "finished") return -1;
     if (!this.legacy && this.options.mode === "lives" && !this.options.botFill && this.match.phase === "playing" && !this.soloLivesWaiting && !this.mixedCouch) return -1;
@@ -221,6 +238,7 @@ export class Room {
       }
       return;
     }
+    this.admitQueuedPlayers();
     if (this.waitingForHost) {
       if (!this.match.launching || this.readySeats.size === 0 ||
           this.present.some((human, slot) => human && !this.readySeats.has(slot))) return;

@@ -171,6 +171,7 @@
   "vo_shark_a": {"bus": "dialogue", "files": ["vo/announcer_shark_a.mp3"], "max_voices": 1, "cooldown_ms": 6000},
   "vo_shark_b": {"bus": "dialogue", "files": ["vo/announcer_shark_b.mp3"], "max_voices": 1, "cooldown_ms": 6000},
   "vo_ultraslash": {"bus": "dialogue", "files": ["vo/announcer_ultraslash.mp3"], "max_voices": 1, "cooldown_ms": 6000},
-  "vo_grenade_slash": {"bus": "dialogue", "files": ["vo/announcer_grenade_slash.mp3"], "max_voices": 1, "cooldown_ms": 6000}
+  "vo_grenade_slash": {"bus": "dialogue", "files": ["vo/announcer_grenade_slash.mp3"], "max_voices": 1, "cooldown_ms": 6000},
+  "vo_yeet_slam": {"bus": "dialogue", "files": ["vo/announcer_yeet_slam.mp3"], "max_voices": 1, "cooldown_ms": 6000}
  }
 }
