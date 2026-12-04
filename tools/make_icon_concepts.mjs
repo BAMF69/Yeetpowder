@@ -30,6 +30,33 @@ function burst(cx, cy, outer, inner, points, turn = 0) {
   return pts.join(" ");
 }
 
+/**
+ * An uneven blast (BAMF69, 2026-12-04: "less symmetrical"): each spike's length, the dip between spikes and the
+ * spacing vary from a seeded generator, so a seed always draws the same blast. Returns [outer, inner] point lists.
+ */
+function rough(cx, cy, outer, inner, points, seed, innerScale = 0.66) {
+  let x = seed >>> 0;
+  const rnd = () => ((x = (Math.imul(x ^ (x >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 2 ** 32);
+  const angles = [], radii = [], dips = [];
+  let a = rnd() * Math.PI;
+  for (let i = 0; i < points; i++) {
+    angles.push(a); a += ((2 * Math.PI) / points) * (0.6 + rnd() * 0.8);
+    radii.push(outer * (0.72 + rnd() * 0.42)); dips.push(inner * (0.8 + rnd() * 0.35));
+  }
+  const scale = (2 * Math.PI) / (a - angles[0]); // close the circle exactly
+  const ring = (k) => {
+    const pts = [];
+    for (let i = 0; i < points; i++) {
+      const a0 = angles[0] + (angles[i] - angles[0]) * scale, a1 = angles[0] + ((angles[(i + 1) % points] - angles[0] + (i + 1 === points ? a - angles[0] : 0)) * scale);
+      const mid = (a0 + a1) / 2;
+      pts.push(`${(cx + radii[i] * k * Math.cos(a0)).toFixed(1)},${(cy + radii[i] * k * Math.sin(a0)).toFixed(1)}`);
+      pts.push(`${(cx + dips[i] * k * Math.cos(mid)).toFixed(1)},${(cy + dips[i] * k * Math.sin(mid)).toFixed(1)}`);
+    }
+    return pts.join(" ");
+  };
+  return [ring(1), ring(innerScale)];
+}
+
 /** The title Y, centred at (cx, cy) with height h, with a dark outline and a drop shadow so it reads when tiny. */
 function titleY(cx, cy, h, outline = NAVY) {
   const w = h * (156 / 163);
@@ -90,8 +117,10 @@ function boneY(cx, cy, h, outline = "#0b0b0c", bigRust = false) {
  *   style "rim"  : as paint, plus a raised steel rim around the burst (a stroked outline with a steel gradient)
  *   style "plate": as rim, on a round riveted steel badge stamped into the plate
  */
-function stampedBurst(style) {
-  const outer = burst(50, 50, 50, 29, 14, 0.12), inner = burst(50, 50, 33, 23, 14, 0.12);
+function stampedBurst(style, opts = {}) {
+  const [outer, inner] = opts.seed !== undefined ? rough(50, 50, 52, 30, 13, opts.seed)
+    : [burst(50, 50, 50, 29, 14, 0.12), burst(50, 50, 33, 23, 14, 0.12)];
+  const fillOuter = opts.outerColor ?? PINK, fillInner = opts.innerColor ?? PINK_HOT, blend = opts.blend ?? 0.75;
   const metal = `<image href="${METAL}" x="-40" y="0" width="180" height="100" preserveAspectRatio="xMidYMid slice"/>`;
   const rim = style !== "paint";
   return `<defs>
@@ -115,9 +144,9 @@ function stampedBurst(style) {
       ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4 + Math.PI / 8;
         return `<circle cx="${50 + 44 * Math.cos(a)}" cy="${50 + 44 * Math.sin(a)}" r="1.3" fill="url(#steel)" stroke="#111" stroke-width=".3"/>`; }).join("")}` : ""}
     <g filter="url(#sunk)">
-      <polygon points="${outer}" fill="${PINK}"/>
-      <polygon points="${inner}" fill="${PINK_HOT}"/>
-      <g clip-path="url(#bclip)" style="mix-blend-mode:soft-light" opacity=".75">${metal}</g>
+      <polygon points="${outer}" fill="${fillOuter}"/>
+      <polygon points="${inner}" fill="${fillInner}"/>
+      <g clip-path="url(#bclip)" style="mix-blend-mode:soft-light" opacity="${blend}">${metal}</g>
     </g>
     ${rim ? `<polygon points="${outer}" fill="none" stroke="#0b0b0c" stroke-width="3.2" stroke-linejoin="miter"/>
       <polygon points="${outer}" fill="none" stroke="url(#steel)" stroke-width="1.8" stroke-linejoin="miter"/>` : ""}`;
@@ -154,6 +183,9 @@ const CONCEPTS = {
     ${boneY(50, 50, 56)}`,
   // C3-C5: c2 refined (BAMF69, 2026-12-04): larger rust spots, and the blast imprinted in metal three ways
   "c3-blast-paint": `${stampedBurst("paint")}${boneY(50, 50, 56, "#0b0b0c", true)}`,
+  // C6/C7: c3, pinker (lighter pinks, less metal darkening) and uneven (seeded spikes); two seeds to choose from
+  "c6-blast-paint-rough": `${stampedBurst("paint", { seed: 11, outerColor: PINK_HOT, innerColor: PINK_SOFT, blend: 0.45 })}${boneY(50, 50, 56, "#0b0b0c", true)}`,
+  "c7-blast-paint-rough": `${stampedBurst("paint", { seed: 4242, outerColor: PINK_HOT, innerColor: PINK_SOFT, blend: 0.45 })}${boneY(50, 50, 56, "#0b0b0c", true)}`,
   "c4-blast-rim": `${stampedBurst("rim")}${boneY(50, 50, 56, "#0b0b0c", true)}`,
   "c5-blast-plate": `${stampedBurst("plate")}${boneY(50, 50, 52, "#0b0b0c", true)}`,
   // D: hot pink tile, the Y in bone with a heavy black drop: loudest at 48 px
