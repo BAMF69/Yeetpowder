@@ -2,7 +2,7 @@
 
 > 2026-12-04, branch claude/laughing-lamport-i1li6d from main 8b4437e. Static review of `server/`, `src/net/`,
 > `src/game/net/`, `src/shell/` plus live probes against `npm run duel:server` (scripts were throwaway, not committed).
-> Severity is for a public release. Nothing here has been fixed yet.
+> Severity is for a public release. **Fix status (2026-12-04, same branch): see "What was fixed" at the end.**
 
 ## Summary
 | # | Finding | Severity | Status |
@@ -123,3 +123,26 @@ right. The plan, in order of value for effort:
 2. Findings 4 and 5 (join throttle, crypto codes, private-room spectating).
 3. Anti-cheat steps 3-4 (ranked only on the server, aim cap). Then step 5's logging so data builds up from launch.
 4. Findings 7 and 8, then anti-cheat step 6 after launch.
+
+## What was fixed (2026-12-04)
+| # | Fix | Where |
+|---|---|---|
+| 1 | Per-IP sockets (10) and rooms (2), global room cap (48), 200 msg/s per socket (burst 400; over it the socket is closed), ping timeout 30 s | `src/net/serverGuard.ts`, `server/main.ts` |
+| 3 | Origin check: same host, localhost or private LAN by default; only `YEET_ALLOWED_ORIGINS` when set | `originAllowed` |
+| 4 | 8 wrong codes per minute per IP, then joins are refused for the rest of that minute | `ServerGuard.joinBlocked` |
+| 5 | Room codes and TV seat tokens from Web Crypto | `secureRandom` in `protocol.ts`, `PadWorld.ts` |
+| 6 | Look capped at `TUNING.maxLookPerStep` (0.5 rad per step). The extra is carried to later steps, in the room and the predictor alike, so prediction never diverges | `src/net/lookLimit.ts` |
+| 7 | NFKC names, zero-width/BOM stripped, reserved staff names, Latin-plus-Cyrillic/Greek lookalikes refused, an empty `BLOCKED_WORDS` list to fill, one rename a second (latest kept) | `profile.ts`, `Room.setProfile` |
+| 8 | KO log rotates to `.1` past 20 MB | `server/main.ts` |
+
+Live re-probe against the hardened server: the cross-site socket was refused, 149 of 150 room floods were refused and
+snapshots kept flowing, the ping flood socket was closed, and the socket cap stopped the code guesser.
+
+**Still open:** finding 2 (P2P stays casual by design: keep ranked play off it), PeerJS squatting and the TURN relay
+(finding 5, needs your own server), spectating private rooms without the host's consent, TLS (deployment, below), and
+anti-cheat steps 2 and 5-8.
+
+**Release deployment:** run the server behind Caddy or nginx with TLS on `/duel-ws`, firewall port 7357 to localhost, and set
+`YEET_ALLOWED_ORIGINS=https://<your domain>` and `YEET_TRUST_PROXY=1` (otherwise every player shares the proxy's
+address and the per-IP limits apply to everyone together). `YEET_SOCKETS_PER_IP` / `YEET_ROOMS_PER_IP` /
+`YEET_MAX_ROOMS` override the limits (test rigs use 100/50).

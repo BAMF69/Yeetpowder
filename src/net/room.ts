@@ -15,6 +15,10 @@ import { roomOptions, roomLevel, type RoomOptions, type MatchStatus } from "./ro
 import { NO_INPUT, YeetSim, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
 import { TUNING } from "../core/yeet/tuning";
 import { MAX_QUEUE, type NetInput, type Snapshot } from "./protocol";
+import { LookLimiter } from "./lookLimit";
+
+/** Seconds between accepted renames per seat (anti-spam; docs/SECURITY_AUDIT.md finding 7). */
+const RENAME_GAP = 1;
 import { HighlightRecorder } from "./highlight";
 import { playerProfile, type PlayerProfile } from "./profile";
 
@@ -67,6 +71,11 @@ export class Room {
   private readonly queues: NetInput[][];
   private readonly last: NetInput[];
   private readonly queuedSeq: number[];
+  /** Per slot: look change still owed after a capped step (anti-snap, TUNING.maxLookPerStep). */
+  private readonly looks: LookLimiter[];
+  /** Per slot: the tick of the last accepted rename (rename spam churns every snapshot's roster). */
+  private readonly renamedAt: number[];
+  private readonly pendingProfiles: (Partial<PlayerProfile> | null)[];
   private events: TaggedEvent[] = [];
   onWeaponKo?: (event: Extract<TaggedEvent, { type: "pvpDown" }>) => void;
   private startedAt: number | null = null;
@@ -94,6 +103,9 @@ export class Room {
     this.brains = Array(n).fill(null);
     this.acks = Array(n).fill(0);
     this.queuedSeq = Array(n).fill(0);
+    this.looks = Array.from({ length: n }, () => new LookLimiter());
+    this.renamedAt = Array(n).fill(-Infinity);
+    this.pendingProfiles = Array(n).fill(null);
     this.queues = Array.from({ length: n }, () => []);
     this.last = Array.from({ length: n }, () => ({ ...NO_INPUT, seq: 0, dYaw: 0, dPitch: 0 }));
     this.match = { phase: "waiting", elapsed: 0, remaining: this.options.minutes * 60,
@@ -161,7 +173,7 @@ export class Room {
     if (this.mixedCouch && this.options.mode === "lives") this.match.lives[slot] = this.options.lives;
     this.profiles[slot] = playerProfile(profile?.name === "Player" ? { ...profile, name: `Player ${slot + 1}` } : profile, `Player ${slot + 1}`);
     this.bots[slot] = null; this.brains[slot] = null;
-    this.queues[slot].length = 0; this.queuedSeq[slot] = this.acks[slot] = 0;
+    this.queues[slot].length = 0; this.queuedSeq[slot] = this.acks[slot] = 0; this.looks[slot].reset();
     this.last[slot] = { ...NO_INPUT, seq: 0, dYaw: 0, dPitch: 0 };
     this.sim.resetSlot(slot); this.sim.kos[slot] = 0;
     this.rebalance();
@@ -188,7 +200,17 @@ export class Room {
   /** A seated human renames or swaps operator; the next snapshot's roster carries it to everyone. */
   setProfile(slot: number, profile: unknown): void {
     if (slot < 0 || slot >= this.present.length || !this.present[slot] || !profile || typeof profile !== "object") return;
-    this.profiles[slot] = playerProfile(profile as Partial<PlayerProfile>, `Player ${slot + 1}`);
+    // at most one rename per RENAME_GAP; a faster one waits and the latest wins (applyRenames, every step)
+    this.pendingProfiles[slot] = profile as Partial<PlayerProfile>;
+    this.applyRenames();
+  }
+
+  private applyRenames(): void {
+    this.pendingProfiles.forEach((p, slot) => {
+      if (!p || this.tick - this.renamedAt[slot] < RENAME_GAP / TUNING.step) return;
+      this.pendingProfiles[slot] = null; this.renamedAt[slot] = this.tick;
+      if (this.present[slot]) this.profiles[slot] = playerProfile(p, `Player ${slot + 1}`);
+    });
   }
 
   leave(slot: number): void {
@@ -221,7 +243,7 @@ export class Room {
           ![i.dYaw, i.dPitch, i.moveX, i.moveZ, i.select].every(Number.isFinite)) continue;
       this.queuedSeq[slot] = i.seq;
       const clean: NetInput = { ...NO_INPUT, round: this.round, seq: i.seq, moveX: Math.max(-1, Math.min(1, i.moveX)), moveZ: Math.max(-1, Math.min(1, i.moveZ)),
-        dYaw: Math.max(-Math.PI, Math.min(Math.PI, i.dYaw)), dPitch: Math.max(-Math.PI, Math.min(Math.PI, i.dPitch)),
+        ...this.looks[slot].take(i.dYaw, i.dPitch),
         select: Math.max(-1, Math.min(TUNING.weaponOrder.length - 1, Math.floor(i.select))), reset: false };
       for (const key of ["jump", "firePressed", "fireHeld", "aiming", "sprint", "reload", "slash", "slashHeld", "touch", "heal", "spawn"] as const) clean[key] = i[key] === true;
       q.push(clean);
@@ -231,6 +253,7 @@ export class Room {
 
   step(): void {
     this.tick++;
+    this.applyRenames();
     if (this.match.phase === "finished") {
       if (this.options.visibility === "public") {
         this.match.nextRoundIn = Math.max(0, 30 - (this.tick - this.finishedTick) * TUNING.step);
@@ -319,7 +342,7 @@ export class Room {
     this.options.mode = "kills";
     this.sim = new YeetSim(TUNING, roomLevel(this.options), this.options.capacity);
     this.restart(this.owner); this.round++;
-    this.acks.fill(0); this.queuedSeq.fill(0);
+    this.acks.fill(0); this.queuedSeq.fill(0); for (const l of this.looks) l.reset();
   }
 
   /**
@@ -336,7 +359,7 @@ export class Room {
     this.sim = new YeetSim(TUNING, roomLevel(this.options), this.options.capacity);
     this.match.phase = "finished"; // restart() resets from a finished match
     this.restart(slot);
-    this.round++; this.acks.fill(0); this.queuedSeq.fill(0);
+    this.round++; this.acks.fill(0); this.queuedSeq.fill(0); for (const l of this.looks) l.reset();
     return true;
   }
 
