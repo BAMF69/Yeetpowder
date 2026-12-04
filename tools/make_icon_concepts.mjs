@@ -15,6 +15,7 @@ import { chromium } from "playwright";
 const OUT = "captures/icon-concepts";
 const dataUri = (path, type) => `data:${type};base64,${readFileSync(path).toString("base64")}`;
 const Y = dataUri("assets_src/icons/title_y.png", "image/png");
+const BONE = dataUri("assets_src/icons/bone_texture.png", "image/png");
 const METAL = dataUri("public/assets/ui/dark_metal.webp", "image/webp");
 // title card colours: the Y's bone face is drawn from the image; pink is the wordmark's fuse spark
 const PINK = "#ff2e88", PINK_HOT = "#ff3fa4", PINK_SOFT = "#ff8cc9", NAVY = "#1b2233";
@@ -41,6 +42,42 @@ function titleY(cx, cy, h, outline = NAVY) {
     <image href="${Y}" x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" filter="url(#yo)"/>`;
 }
 
+/**
+ * An upright Y in the title's style (BAMF69, 2026-12-04: "non italicized, inspired by it"): chunky flat-cut arms, a
+ * wide stem, a dark extruded edge like the title's 3D lettering, filled with the title letters' own bone texture
+ * (assets_src/icons/bone_texture.png, a mirrored patch of title_metal.webp) plus procedural rust speckles.
+ * The path is in a 100 x 100 box; it is scaled to height h around (cx, cy).
+ */
+const Y_PATH = "M0 0 H32 L50 31 L68 0 H100 L67 54 V100 H33 V54 Z";
+function boneY(cx, cy, h, outline = "#0b0b0c") {
+  const k = h / 100, x = cx - 50 * k, y = cy - 50 * k;
+  const at = `translate(${x} ${y}) scale(${k})`;
+  return `<defs>
+      <clipPath id="yclip"><path d="${Y_PATH}" transform="${at}"/></clipPath>
+      <pattern id="bone" patternUnits="userSpaceOnUse" width="${34 * k}" height="${34 * k}">
+        <image href="${BONE}" width="${34 * k}" height="${34 * k}"/></pattern>
+      <filter id="rust" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="${0.55 / k}" numOctaves="2" seed="7"/>
+        <feColorMatrix values="0 0 0 0 .32  0 0 0 0 .2  0 0 0 0 .11  0 0 0 -16 6.6"/></filter>
+      <filter id="yo2" x="-20%" y="-20%" width="140%" height="140%">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="${h * 0.03}" result="grow"/>
+        <feFlood flood-color="${outline}"/><feComposite in2="grow" operator="in" result="edge"/>
+        <feOffset in="edge" dx="${h * 0.035}" dy="${h * 0.045}" result="drop"/>
+        <feMerge><feMergeNode in="drop"/><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <linearGradient id="yshade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/>
+        <stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient>
+    </defs>
+    <g filter="url(#yo2)">
+      <path d="${Y_PATH}" transform="translate(${x + h * 0.025} ${y + h * 0.03}) scale(${k})" fill="#4a3a2a"/>
+      <g clip-path="url(#yclip)">
+        <rect x="${x}" y="${y}" width="${h}" height="${h}" fill="url(#bone)"/>
+        <rect x="${x}" y="${y}" width="${h}" height="${h}" filter="url(#rust)"/>
+        <rect x="${x}" y="${y}" width="${h}" height="${h}" fill="url(#yshade)"/>
+      </g>
+    </g>`;
+}
+
 const CONCEPTS = {
   // A: the current icon, with the title's Y in place of the Arial Black one
   "a-classic": `<rect width="100" height="100" fill="${NAVY}"/>
@@ -59,6 +96,17 @@ const CONCEPTS = {
     <polygon points="${burst(50, 50, 52, 30, 14, 0.12)}" fill="${PINK}"/>
     <polygon points="${burst(50, 50, 34, 24, 14, 0.12)}" fill="${PINK_HOT}"/>
     ${titleY(50, 51, 62, "#0b0b0c")}`,
+  // B2 and C2: B and C with the upright, title-inspired Y (BAMF69's picks, 2026-12-04)
+  "b2-metal-fuse-upright": `<image href="${METAL}" x="-40" y="0" width="180" height="100" preserveAspectRatio="xMidYMid slice"/>
+    <rect width="100" height="100" fill="url(#vig)"/>
+    <defs><radialGradient id="vig"><stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".6"/></radialGradient></defs>
+    ${boneY(46, 48, 62)}
+    <polygon points="${burst(80, 80, 13, 4, 7, 0.3)}" fill="${PINK}"/>
+    <polygon points="${burst(80, 80, 6, 2.5, 7, 0.3)}" fill="${PINK_SOFT}"/>`,
+  "c2-blast-upright": `<rect width="100" height="100" fill="#0b0b0c"/>
+    <polygon points="${burst(50, 50, 52, 30, 14, 0.12)}" fill="${PINK}"/>
+    <polygon points="${burst(50, 50, 34, 24, 14, 0.12)}" fill="${PINK_HOT}"/>
+    ${boneY(50, 50, 56)}`,
   // D: hot pink tile, the Y in bone with a heavy black drop: loudest at 48 px
   "d-pink-tile": `<rect width="100" height="100" fill="${PINK}"/>
     <rect width="100" height="100" fill="url(#shade)"/>
@@ -85,7 +133,7 @@ try {
       <img class="m" src="${png(n)}" style="width:96px"><img class="m" src="${png(n)}" style="width:48px">
       <img class="m circle" src="${png(n)}" style="width:48px"></div><figcaption>${n}</figcaption></figure>`).join("");
   const page = await browser.newPage({ viewport: { width: 1180, height: 560 }, deviceScaleFactor: 2 });
-  await page.setContent(`<html><body style="margin:0;background:#2a2d33;font:600 16px system-ui;color:#ddd;display:flex;gap:20px;padding:20px">
+  await page.setContent(`<html><body style="margin:0;background:#2a2d33;font:600 16px system-ui;color:#ddd;display:flex;flex-wrap:wrap;width:1140px;gap:20px;padding:20px">
     <style>figure{margin:0;display:flex;flex-direction:column;gap:10px;align-items:center}.big{width:260px;border-radius:46px}
     .row{display:flex;gap:14px;align-items:center}.m{border-radius:22%}.circle{border-radius:50%}</style>${cells}</body></html>`);
   await page.waitForLoadState("networkidle");
