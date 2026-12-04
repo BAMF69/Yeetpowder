@@ -20,6 +20,10 @@ import { firearmId, TUNING, type WeaponId } from "../../core/yeet/tuning";
 import type { WeaponAnimationState } from "./gunModels";
 
 export interface PoseInput extends WeaponAnimationState {
+  /** A gameplay move with its own grip preset. */
+  gripState?: string;
+  /** The grip editor keeps the shield pistol visible while its transform is being edited. */
+  previewShieldPistol?: boolean;
   weapon: WeaponId | null;
   /** Horizontal speed, m/s. */
   speed: number;

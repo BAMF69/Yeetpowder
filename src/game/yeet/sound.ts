@@ -97,7 +97,7 @@ function preloadTitleAudio() {
 
 /** Start title audio first. Arena music is fetched when its world loads. */
 export async function preloadSounds(progress: (v: number) => void = () => {}): Promise<Record<string, AudioBuffer>> {
-  const [intro] = await preloadTitleAudio();
+  const intro = shell.params.has("nomusic") ? await loadIntro() : (await preloadTitleAudio())[0];
   const [menu, match] = await Promise.all([loadMenuCues(), loadSounds("match-sounds", matchFiles, (v) => progress(v * 0.95))]);
   progress(1);
   return { ...intro, ...menu, ...match };
@@ -158,17 +158,17 @@ export class YeetSound {
     })) : shared;
     this.track = trackForLevel(level);
     this.musicWanted = true;
-    const soundtrack = preloadTitleAudio().then(() => loadMusic(this.track));
+    const soundtrack = shell.params.has("nomusic") ? undefined : preloadTitleAudio().then(() => loadMusic(this.track));
     await this.loadPlayer(tutorial ? { ...EVENTS.events, ...tutorialEvents } : EVENTS.events, ready, soundtrack);
   }
 
   async loadMenu(title: boolean): Promise<void> {
     if (title) {
       const intro = loadIntro();
-      const theme = loadMusic(TITLE_TRACK);
+      const theme = shell.params.has("nomusic") ? undefined : loadMusic(TITLE_TRACK);
       await this.loadPlayer(introEvents, intro, theme, false);
     } else {
-      const cues = preloadTitleAudio().then(loadMenuCues);
+      const cues = (shell.params.has("nomusic") ? loadIntro() : preloadTitleAudio()).then(loadMenuCues);
       await this.loadPlayer(menuEvents, cues);
     }
   }

@@ -48,6 +48,8 @@ import { buildRoom } from "./yeet/room";
 import { buildProps } from "./yeet/props";
 import { makeOperative, type Operative } from "./yeet/operative";
 import { PIVOT } from "./yeet/figures";
+import { FIRST_PERSON_GRIPS } from "./yeet/firstPersonGrips";
+import { blendGrip } from "./yeet/thirdPersonGrips";
 import { inputFromPlayer, weaponAnimationState } from "./yeet/operativePose";
 import { Viewmodel } from "./yeet/viewmodel";
 import { alignReaperScope } from "./yeet/scopedAim";
@@ -605,6 +607,9 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (p.grenadeCook === undefined) view.hud.clearNotice(shell.i18n.t("hud.grenadePrimed"));
     view.gun.setReload(p.reloading > 0 ? 1 - p.reloading / TUNING.weapons[firearmId(p.weapon)].reload : 0);
     view.gun.setWeaponAnimationState(weaponAnimationState(p));
+    if (!shell.params.has("noart")) {
+      view.gun.setEditorGrip(blendGrip(FIRST_PERSON_GRIPS, inputFromPlayer(p, this.sim.time, view.aim, 0)), false);
+    }
     view.gun.update(dt, p.weapon === "copter" && held.fireHeld && p.mag.copter > 0 && !p.overheated && p.reloading === 0,
       this.weaponCue);
     const down = p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;

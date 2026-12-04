@@ -20,7 +20,7 @@ export interface Tab {
 
 export const TABS: readonly Tab[] = [
   { id: "lab", label: "Animation Lab", url: "animation-lab.html", hint: "Every clip and game move on every operator and weapon" },
-  { id: "third-person", label: "Third-person grips", url: "./?play&art-preview=approved&grip-editor", hint: "Hands, gun, feet, torso and head per weapon (exports v4 JSON)" },
+  { id: "third-person", label: "Third-person grips", url: "./?play&art-preview=approved&grip-editor", hint: "Hands, gun, feet, torso and head per weapon (exports v5 JSON)" },
   { id: "first-person", label: "First-person grips", url: "./?play&art-preview=approved&grip-editor=first-person", hint: "The viewmodel's hands and gun per weapon (saved in this browser)" },
   { id: "reloads", label: "Reloads", url: "reload-compare.html", hint: "Reload blocking: Blender cuts vs Arsenal stand-ins" },
   { id: "weapon-sandbox", label: "Weapon sandbox", url: "./?play&art-preview=weapon-animations", hint: "Fire and reload every weapon in first or third person" },
@@ -74,18 +74,20 @@ function init(): void {
   };
 
   const frameFor = (tab: Tab, url?: string): HTMLIFrameElement => {
+    const target = new URL(url ?? tab.url, location.href);
+    if (target.searchParams.has("play")) target.searchParams.set("nomusic", "");
     let f = live.get(tab.id);
     if (!f) {
       f = document.createElement("iframe");
       f.title = tab.label;
       f.allow = "fullscreen; pointer-lock; autoplay; gamepad";
       f.addEventListener("load", () => hookLinks(f!));
-      f.src = url ?? tab.url;
+      f.src = target.href;
       frames.appendChild(f);
       live.set(tab.id, f);
       bar.querySelector(`[data-tab="${tab.id}"]`)?.classList.add("live");
-    } else if (url && f.contentWindow?.location.href !== url) {
-      f.src = url;
+    } else if (url && f.contentWindow?.location.href !== target.href) {
+      f.src = target.href;
     }
     return f;
   };

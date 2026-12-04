@@ -4,7 +4,7 @@ import type { PoseInput, V3 } from "./operativePose";
 export interface HandAdjustment {
   position: V3;
   rotation: V3;
-  /** A pinned hand's position is relative to the torso instead of its weapon anchor. */
+  /** A pinned hand uses the torso in third person or the gun pivot in first person. */
   pinned?: boolean;
   /** Copied grips keep their wrist orientation relative to the weapon or pinned torso. */
   rotationSpace?: "weapon" | "torso";
@@ -15,6 +15,7 @@ const TARGETS = {
   right: "Right hand",
   left: "Left hand",
   gun: "Gun",
+  shield: "Shield",
   rightFoot: "Right foot",
   leftFoot: "Left foot",
   rightElbow: "Right elbow",
@@ -30,7 +31,12 @@ type PosePresets = Record<Stance, GripPresets>;
 export type EditorPresets = PosePresets & { special?: Record<string, PosePresets> };
 const STORAGE_KEY = "yeetpowder.grip-editor.poses.v1";
 const LEGACY_STORAGE_KEY = "yeetpowder.grip-editor.v1";
-const FIRST_PERSON_STORAGE_KEY = "yeetpowder.first-person-grips.v1";
+const FIRST_PERSON_STORAGE_KEY = "yeetpowder.first-person-grips.v2";
+const LEGACY_FIRST_PERSON_STORAGE_KEY = "yeetpowder.first-person-grips.v1";
+
+export function isGripStorageKey(key: string | null): boolean {
+  return key === null || [STORAGE_KEY, LEGACY_STORAGE_KEY, FIRST_PERSON_STORAGE_KEY, LEGACY_FIRST_PERSON_STORAGE_KEY].includes(key);
+}
 const axes = ["X", "Y", "Z"];
 const GUNBLADE_STATES: Partial<Record<WeaponId, readonly [string, string][]>> = {
   reaper: [["slash", "Slash"], ["hook", "Hook hold"], ["reap", "Yeetreap tuck"]],
@@ -55,6 +61,7 @@ function readGripPresets(value: unknown, state = ""): GripPresets {
     const preset = source[id];
     if (!preset || typeof preset !== "object") continue;
     for (const target of Object.keys(TARGETS) as AdjustmentTarget[]) {
+      if (target === "shield" && id !== "shield") continue;
       const part = (preset as GripAdjustment)[target];
       if (!validVector(part?.position) || !validVector(part?.rotation)) continue;
       const entry = result[id] ??= {};
@@ -79,6 +86,19 @@ export function readEditorPresets(value: unknown): EditorPresets {
   return result;
 }
 
+/** Older first-person files used the gun field to position the shield. */
+function migrateFirstPersonShield(poses: EditorPresets): EditorPresets {
+  for (const bucket of [poses, ...Object.values(poses.special ?? {})]) {
+    for (const stance of [bucket.ready, bucket.aimed]) {
+      const grip = stance.shield;
+      if (!grip?.gun) continue;
+      grip.shield ??= grip.gun;
+      delete grip.gun;
+    }
+  }
+  return poses;
+}
+
 /** What one editor saved in this browser (or its shipped defaults), as that editor loads it. */
 export function savedEditorPresets(firstPerson: boolean, defaults?: EditorPresets): EditorPresets {
   let poses: EditorPresets = defaults ? structuredClone(defaults) : { ready: {}, aimed: {} };
@@ -86,9 +106,12 @@ export function savedEditorPresets(firstPerson: boolean, defaults?: EditorPreset
     const saved = localStorage.getItem(firstPerson ? FIRST_PERSON_STORAGE_KEY : STORAGE_KEY);
     if (saved) {
       poses = readEditorPresets(JSON.parse(saved));
-    } else if (!firstPerson) {
+    } else if (firstPerson) {
+      const legacy = localStorage.getItem(LEGACY_FIRST_PERSON_STORAGE_KEY);
+      if (legacy) poses = migrateFirstPersonShield(readEditorPresets(JSON.parse(legacy)));
+    } else {
       const legacy: GripPresets = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) ?? "{}") ?? {};
-      if (Object.keys(legacy).length) poses = { ready: legacy, aimed: structuredClone(legacy) };
+      if (Object.keys(legacy).length) poses = readEditorPresets({ ready: legacy, aimed: legacy });
     }
   } catch { /* use defaults */ }
   return poses;
@@ -119,7 +142,7 @@ export function makeGripEditor(
 ) {
   const editorTitle = firstPerson ? "First-person grip editor" : "Third-person grip editor";
   const storageKey = firstPerson ? FIRST_PERSON_STORAGE_KEY : STORAGE_KEY;
-  const adjustable: AdjustmentTarget[] = firstPerson ? ["right", "left", "gun"] : Object.keys(TARGETS) as AdjustmentTarget[];
+  const adjustable: AdjustmentTarget[] = firstPerson ? ["right", "left", "gun", "shield"] : Object.keys(TARGETS) as AdjustmentTarget[];
   let poses = savedEditorPresets(firstPerson, defaults);
   let weapon = startWeapon;
   let target: AdjustmentTarget = "right";
@@ -235,7 +258,8 @@ export function makeGripEditor(
   field("Aimed pose", aim);
   const pin = document.createElement("input");
   pin.type = "checkbox";
-  const pinField = field("Pin hand to body", pin);
+  const pinField = field("Pin hand to gun", pin);
+  if (!firstPerson) pin.title = "Uncheck to attach the hand to the body.";
 
   const poseName = (): Stance => aim.checked ? "aimed" : "ready";
   const entries = (stance: Stance, state: string, create = false): GripPresets => {
@@ -309,6 +333,11 @@ export function makeGripEditor(
   const refresh = () => {
     activeEdit = null;
     weapons.value = weapon;
+    if (target === "shield" && weapon !== "shield") target = "gun";
+    for (const option of targets.options) {
+      if (option.value === "gun") option.text = weapon === "shield" ? "Pistol" : TARGETS.gun;
+      if (option.value === "shield") option.hidden = option.disabled = weapon !== "shield";
+    }
     targets.value = target;
     if (weapon !== specialWeapon) {
       const states = GUNBLADE_STATES[weapon];
@@ -319,17 +348,19 @@ export function makeGripEditor(
     }
     const otherPose = aim.checked ? "unaimed" : "aimed";
     copyHands.textContent = `Copy hands to ${otherPose}`;
-    copyHandsAndGun.textContent = `Copy hands + gun to ${otherPose}`;
+    copyHandsAndGun.textContent = `Copy hands + ${weapon === "shield" ? "pistol and shield" : "gun"} to ${otherPose}`;
     const preset = current();
     const hand = target === "left" || target === "right";
     const elbow = target === "leftElbow" || target === "rightElbow";
-    pinField.style.display = hand && !firstPerson ? "flex" : "none";
-    pin.checked = hand && !firstPerson && Boolean(preset?.pinned);
+    pinField.style.display = hand ? "flex" : "none";
+    // Third-person presets store the body attachment as the explicit override.
+    const pinned = Boolean(preset?.pinned);
+    pin.checked = hand && (firstPerson ? pinned : !pinned);
     for (const { input, slider, caption, row, axis, kind, index } of controls) {
-      row.hidden = elbow ? kind !== "rotation" || index > 1 : kind === "position" && !hand && target !== "gun";
+      row.hidden = elbow ? kind !== "rotation" || index > 1 : kind === "position" && !hand && target !== "gun" && target !== "shield";
       row.style.display = row.hidden ? "none" : "grid";
       const label = elbow ? (index === 0 ? "Elbow swivel (°)" : "Elbow bend (°)") : kind === "position"
-        ? `${pin.checked ? "Body" : "Offset"} ${axis} (m)`
+        ? `${pinned ? (firstPerson ? "Gun" : "Body") : "Offset"} ${axis} (m)`
         : `${hand ? "Wrist" : "Rotation"} ${axis} (°)`;
       if (kind === "position") {
         const limit = hand ? 1.25 : 0.5;
@@ -352,13 +383,24 @@ export function makeGripEditor(
   aim.onchange = refresh;
   pin.onchange = () => {
     if (target !== "left" && target !== "right") return;
-    const position = handPosition(target, pin.checked);
+    if (firstPerson) {
+      const connection = captureHand(target, pin.checked);
+      if (connection) {
+        remember();
+        (presets()[weapon] ??= {})[target] = connection;
+        save();
+      }
+      refresh();
+      return;
+    }
+    const pinToBody = !pin.checked;
+    const position = handPosition(target, pinToBody);
     if (position) {
       const prior = current();
       remember();
       const entry = presets()[weapon] ??= {};
-      const connection = prior?.rotationSpace && captureHand(target, pin.checked);
-      entry[target] = connection || { position, rotation: prior?.rotation ?? [0, 0, 0], ...(pin.checked ? { pinned: true } : {}) };
+      const connection = prior?.rotationSpace && captureHand(target, pinToBody);
+      entry[target] = connection || { position, rotation: prior?.rotation ?? [0, 0, 0], ...(pinToBody ? { pinned: true } : {}) };
       save();
     }
     refresh();
@@ -400,7 +442,7 @@ export function makeGripEditor(
     refresh();
   });
   button("Export grips", () => {
-    const file = new Blob([JSON.stringify({ version: 4, ...(firstPerson ? { view: "first-person" } : {}), poses }, null, 2) + "\n"], { type: "application/json" });
+    const file = new Blob([JSON.stringify({ version: 5, ...(firstPerson ? { view: "first-person" } : {}), poses }, null, 2) + "\n"], { type: "application/json" });
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = url;
@@ -436,8 +478,11 @@ export function makeGripEditor(
     if (connections.right) pose.right = connections.right;
     if (connections.left) pose.left = connections.left;
     if (includeGun) {
-      if (source?.gun) pose.gun = structuredClone(source.gun);
-      else delete pose.gun;
+      for (const part of ["gun", "shield"] as const) {
+        const edit = source?.[part];
+        if (edit) pose[part] = structuredClone(edit);
+        else delete pose[part];
+      }
     }
     save();
     status.textContent = `Copied grip connections to the ${aim.checked ? "unaimed" : "aimed"} pose.`;
@@ -471,9 +516,13 @@ export function makeGripEditor(
     const parts: AdjustmentTarget[] = copyScope.value === "feet" ? ["leftFoot", "rightFoot"]
       : copyScope.value === "stance" ? ["leftFoot", "rightFoot", "torso", "head"]
       : copyScope.value === "all" ? adjustable : [target];
+    if (parts.length === 1 && parts[0] === "shield") {
+      status.textContent = "Only Yeet Shield has a shield adjustment.";
+      return;
+    }
     const active = entries(poseName(), special.value);
     const source = active[weapon];
-    const edits = parts.flatMap((part) => source?.[part] ? [[part, source[part]] as const] : []);
+    const edits = parts.flatMap((part) => part !== "shield" && source?.[part] ? [[part, source[part]] as const] : []);
     if (!edits.length) {
       status.textContent = "No saved adjustments to copy.";
       return;
@@ -516,9 +565,10 @@ export function makeGripEditor(
         return;
       }
       const shared = readGripPresets(data?.weapons);
-      const incoming: EditorPresets = data?.version === 4
+      const incoming: EditorPresets = data?.version === 4 || data?.version === 5
         ? readEditorPresets(data.poses)
         : { ready: shared, aimed: structuredClone(shared) };
+      if (firstPerson && data?.version !== 5) migrateFirstPersonShield(incoming);
       const selected = (selectedState ? incoming.special?.[selectedState] : incoming)?.[selectedPose][selectedWeapon];
       const count = [incoming, ...Object.values(incoming.special ?? {})].reduce(
         (sum, bucket) => sum + Object.keys(bucket.ready).length + Object.keys(bucket.aimed).length, 0,
@@ -555,6 +605,7 @@ export function makeGripEditor(
     elevation: () => elevation * Math.PI / 180,
     distance: () => distance.valueAsNumber,
     aiming: () => aim.checked,
+    adjustingShieldPistol: () => weapon === "shield" && target === "gun",
     animating: () => animation.checked,
     /** The gunblade state being edited ("" = normal), for views that pose it themselves (the first-person viewmodel). */
     specialState: () => special.value,

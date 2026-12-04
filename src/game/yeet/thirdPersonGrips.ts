@@ -1,15 +1,20 @@
 import source from "../../../data/yeet/third-person-grips.json";
-import { readEditorPresets, type GripAdjustment, type HandAdjustment } from "./gripEditor";
+import { gripFor, readEditorPresets, type EditorPresets, type GripAdjustment, type HandAdjustment } from "./gripEditor";
 import type { PoseInput, V3 } from "./operativePose";
 
 export const THIRD_PERSON_GRIPS = readEditorPresets(source.poses);
-/** Version-4 editor coordinates: weapon/torso metres, rotations in degrees; no first-person consumers. */
+/** Shipped third-person grip adjustments for art-backed weapons. */
 export function calibratedGrip(input: PoseInput): GripAdjustment | null {
-  if (!input.weapon || input.weapon === "shield" || input.dead || input.healing) return null;
+  return blendGrip(THIRD_PERSON_GRIPS, input, input.gripState);
+}
+
+/** Apply the same stance and move selection to shipped and locally edited grips. */
+export function blendGrip(presets: EditorPresets, input: PoseInput, stateOverride?: string): GripAdjustment | null {
+  if (!input.weapon || input.dead || input.healing) return null;
   const id = input.weapon, aim = Math.max(0, Math.min(1, input.aim));
-  const state = input.flip ? "reap" : input.hook ? "hook" : input.slash ? "slash" : input.stance ? "stance" : "";
-  const special = THIRD_PERSON_GRIPS.special?.[state];
-  const ready = {...THIRD_PERSON_GRIPS.ready[id], ...special?.ready[id]}, aimed = {...THIRD_PERSON_GRIPS.aimed[id], ...special?.aimed[id]};
+  const state = stateOverride ?? (input.flip && id === "reaper" ? "reap" : input.hook ? "hook" : input.slash ? "slash" : input.stance ? "stance" : "");
+  const ready = gripFor(presets, id, "ready", state);
+  const aimed = gripFor(presets, id, "aimed", state);
   const out: GripAdjustment = {};
   const keys = new Set([...Object.keys(ready), ...Object.keys(aimed)] as (keyof GripAdjustment)[]);
   for (const key of keys) {
