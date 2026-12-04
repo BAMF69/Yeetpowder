@@ -22,7 +22,7 @@
 //   screenshots asked for -> canvas.toDataURL right after the draw (no preserveDrawingBuffer needed)
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
-import { renderBudget, type AdaptiveScale } from "../core/quality";
+import { QUALITY, renderBudget, type AdaptiveScale } from "../core/quality";
 import * as THREE from "three";
 import { Log } from "../core/log";
 import type { GameHost, GameKey } from "../shell/host";
@@ -163,7 +163,8 @@ export class ThreeHost implements GameHost {
   }
 
   frameCap(fps: number): void {
-    this.cap = fps > 0 ? fps : 0;
+    // "no cap" on the TV tier means a steady 30: smoother on a stick than a rate that swings between 20 and 40
+    this.cap = fps > 0 ? fps : renderBudget.tier === "tv" ? QUALITY.tvFps : 0;
   }
 
   audio(master: number, mono: boolean): void {

@@ -10,8 +10,8 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-28
 // ---------------------------------------------------------------------------
 
-export type QualityTier = "high" | "low";
-export interface DeviceInfo { dpr: number; cores: number; memoryGb?: number; touch: boolean }
+export type QualityTier = "high" | "low" | "tv";
+export interface DeviceInfo { dpr: number; cores: number; memoryGb?: number; touch: boolean; /** A streaming stick or TV box (Fire TV): starts on the TV tier. */ tv?: boolean; /** Viewport height in CSS pixels (TV tier sizes its render target from it). */ cssHeight?: number }
 export interface Quality { tier: QualityTier; pixelRatio: number; antialias: boolean; shadows: boolean }
 
 export const QUALITY = {
@@ -29,12 +29,26 @@ export const QUALITY = {
   window: 2,
   step: 0.15,
   floor: 0.6,
+  /** TV tier (Fire TV and similar sticks): render this many lines tall and let the browser upscale; 30 fps cap;
+   *  every lit material shades as Lambert (see cheapShading.ts). The adaptive floor is this fraction of the start. */
+  tvLines: 540,
+  tvFps: 30,
+  tvFloorFraction: 0.7,
 } as const;
+
+/** True for Amazon Fire TV devices (model codes start AFT) and other obvious TV user agents. */
+export function isTvAgent(ua: string): boolean {
+  return /\bAFT[A-Z0-9]+\b/.test(ua) || /FireTV|Fire TV|SMART-TV|SmartTV|GoogleTV|Android TV|AndroidTV|BRAVIA|Tizen|Web0S/i.test(ua);
+}
 
 /** The starting quality. `override` is the ?quality= address flag ("high" or "low"); anything else means auto. */
 export function pickQuality(d: DeviceInfo, override?: string | null): Quality {
   const weak = d.touch || d.cores <= QUALITY.weakCores || (d.memoryGb !== undefined && d.memoryGb <= QUALITY.weakMemoryGb);
-  const tier: QualityTier = override === "high" || override === "low" ? override : weak ? "low" : "high";
+  const tier: QualityTier = override === "high" || override === "low" || override === "tv" ? override : d.tv ? "tv" : weak ? "low" : "high";
+  if (tier === "tv") {
+    const lines = d.cssHeight && d.cssHeight > 0 ? d.cssHeight : 1080;
+    return { tier, pixelRatio: Math.round(Math.min(1, QUALITY.tvLines / lines) * 100) / 100, antialias: false, shadows: false };
+  }
   return tier === "high"
     ? { tier, pixelRatio: Math.min(d.dpr, QUALITY.highMaxRatio), antialias: true, shadows: true }
     : { tier, pixelRatio: Math.min(d.dpr, QUALITY.lowRatio), antialias: false, shadows: false };
@@ -46,7 +60,7 @@ export function pickQuality(d: DeviceInfo, override?: string | null): Quality {
  * screen, so it can render at a lower resolution than the screen without looking worse from the couch.
  * The factor the pixel ratio is multiplied by for this many views on this tier.
  */
-export const SPLIT_SCALE = { high: [1, 1, 0.9, 0.8, 0.8], low: [1, 1, 0.85, 0.7, 0.7] } as const;
+export const SPLIT_SCALE = { high: [1, 1, 0.9, 0.8, 0.8], low: [1, 1, 0.85, 0.7, 0.7], tv: [1, 1, 0.9, 0.8, 0.8] } as const;
 export function splitScale(views: number, tier: QualityTier): number {
   const t = SPLIT_SCALE[tier];
   return t[Math.max(0, Math.min(t.length - 1, Math.round(views)))];
@@ -67,7 +81,7 @@ export class AdaptiveScale {
   ratio: number;
   private sum = 0;
   private frames = 0;
-  constructor(readonly start: number) { this.ratio = start; }
+  constructor(readonly start: number, readonly floor: number = Math.min(QUALITY.floor, start)) { this.ratio = start; }
 
   /** Feed one frame's dt (s). Returns the new pixel ratio when it changes, else null. */
   frame(dt: number): number | null {
@@ -76,7 +90,7 @@ export class AdaptiveScale {
     const avg = this.sum / this.frames;
     this.sum = 0; this.frames = 0;
     const before = this.ratio;
-    if (avg > QUALITY.slow) this.ratio = Math.max(QUALITY.floor, this.ratio - QUALITY.step);
+    if (avg > QUALITY.slow) this.ratio = Math.max(this.floor, this.ratio - QUALITY.step);
     else if (avg < QUALITY.fast) this.ratio = Math.min(this.start, this.ratio + QUALITY.step);
     this.ratio = Math.round(this.ratio * 100) / 100;
     return this.ratio !== before ? this.ratio : null;
