@@ -37,7 +37,7 @@ export class CouchControls {
           dYaw: -f.dx * TUNING.mouseSensitivity, dPitch: -f.dy * TUNING.mouseSensitivity, cycle: f.cycle, pause: false };
         this.jump = false; return { frame, connected: true };
       }
-      const index = slot - Number(this.keyboard), pad = pads[index] ?? null;
+      const index = slot - Number(this.keyboard), pad = pads[index]?.connected ? pads[index] : null;
       const { stick_sensitivity, deadzone, invert_y } = shell.settings.input;
       const frame = padFrame(pad, this.old[index] ?? [], dt, this.sprint[index], stick_sensitivity, deadzone, invert_y);
       this.sprint[index] = frame.input.sprint = alive(slot) && frame.input.sprint;

@@ -90,6 +90,13 @@ export interface Tracer {
   hit: boolean;
 }
 
+// Match the turns and the seating beat of the canister animation.
+const AXE_CANISTER_CUES = [
+  [0.10, "axe_canister_loosen"],
+  [0.71, "axe_canister_seat"],
+  [0.92, "axe_canister_lock"],
+] as const;
+
 export type YeetEvent =
   | { type: "fire"; weapon: WeaponId; tracers: Tracer[]; aimed: boolean }
   | { type: "yeet"; speed: number }
@@ -137,10 +144,12 @@ export type YeetEvent =
   /** A player knocked out another. `how`: the weapon, or "yeetreap", "blast", "bonk", "shark" (the kill feed's verb). */
   | { type: "pvpDown"; by: number; target: number; how?: string; weapon?: WeaponId }
   | { type: "heroLanding" }
+  | { type: "yeetSlam"; speed: number }
   | { type: "explode"; index: number; kind: ExplosiveKind; at: Vec3 }
   | { type: "blast"; kind: "rocket" | "grenade"; at: Vec3; radius: number }
   | { type: "bounce"; at: Vec3 }
   | { type: "grenadeSlash" }
+  | { type: "axeCanisterCue"; sound: typeof AXE_CANISTER_CUES[number][1] }
   | { type: "grenadePrimed" }
   | { type: "yardImpact"; at: Vec3 }
   | { type: "explosiveBack"; index: number }
@@ -158,6 +167,9 @@ export interface PlayerState {
   sharkBy: number;
   swallowed: boolean;
   shielding: boolean;
+  slamAir?: boolean;
+  slamLand?: boolean;
+  copterGroundY?: number;
   healthUses: number;
   healing: number;
   healCooldown: number;
@@ -608,7 +620,7 @@ export class YeetSim {
    * them (a rocket jump: less damage, more push; null = full, as for a vehicle they shot). `skip`: an explosive
    * that is the blast itself.
    */
-  private blastAt(at: Vec3, spec: BlastSpec, by: number, self: { damage: number; force: number } | null, skip = -1, localHealthAfter?: number, weapon?: WeaponId): void {
+  private blastAt(at: Vec3, spec: BlastSpec, by: number, self: { damage: number; force: number } | null, skip = -1, localHealthAfter?: number, weapon?: WeaponId, grenade = false): void {
     const ev = this.blastEvents;
     const mid = this.t.player.height * 0.55;
     this.players.forEach((v, j) => {
@@ -617,6 +629,20 @@ export class YeetSim {
       if (r.damage <= 0) return;
       const mine = j === by;
       const guarded = this.guarded(v, normalize(copy(r.push)));
+      if (grenade && v.shielding) {
+        const delta = vec(at.x - v.pos.x, at.y - (v.pos.y + mid), at.z - v.pos.z);
+        const aim = aimDir(v.yaw, v.pitch);
+        if (aim.x * delta.x + aim.y * delta.y + aim.z * delta.z > 0) {
+          const proximity = Math.max(0, 1 - Math.hypot(delta.x, Math.max(0, Math.abs(delta.y) - mid), delta.z) / spec.radius);
+          const launch = this.t.shield.slam.maxLaunch * proximity;
+          v.vel.x = -delta.x * launch / spec.radius * .35;
+          v.vel.z = -delta.z * launch / spec.radius * .35;
+          v.vel.y = Math.max(v.vel.y, launch);
+          v.onGround = false;
+          v.slamAir = true;
+          return;
+        }
+      }
       const thrown = mine ? 1 : this.ringOutScale(v, r.damage * (guarded ? (v.shielding ? this.t.shield.aimedBlastScale : this.t.shield.hipBlastScale) : 1));
       addScaled(v.vel, r.push, (mine && self ? self.force : 1) * (guarded ? this.t.shield.forceScale : 1) * thrown);
       if (!mine && this.knocked[j]) {
@@ -707,7 +733,7 @@ export class YeetSim {
       if (!boom) continue;
       this.projectiles.splice(i, 1);
       ev.push({ type: "blast", kind: p.kind, at: boom, radius: spec.blast.radius, p: p.owner } as YeetEvent);
-      this.blastAt(boom, spec.blast, p.owner, spec.self, -1, undefined, p.weapon ?? p.kind);
+      this.blastAt(boom, spec.blast, p.owner, spec.self, -1, undefined, p.weapon ?? p.kind, p.kind === "grenade");
     }
   }
 
@@ -916,6 +942,7 @@ export class YeetSim {
     v.hp = 0;
     v.damage = 0;
     v.healing = 0; v.shielding = false;
+    v.slamAir = v.slamLand = false;
     v.dead = this.t.player.respawnAuto; // counts down; SPAWN works once respawnUnlock has passed
     v.crashing = false;
     v.tumbling = this.t.player.respawnDelay;
@@ -972,7 +999,7 @@ export class YeetSim {
     }
     const control = !this.helpless;
 
-    if (control && pl.grenadeCook === undefined && input.select >= 0 && input.select < t.weaponOrder.length && !pl.crashing) {
+    if (control && !pl.slamAir && !pl.slamLand && pl.grenadeCook === undefined && input.select >= 0 && input.select < t.weaponOrder.length && !pl.crashing) {
       const w = t.weaponOrder[input.select];
       if (w !== pl.weapon && pl.owned.includes(w)) {
         pl.weapon = w;
@@ -985,8 +1012,10 @@ export class YeetSim {
 
     this.updateHealing(pl.grenadeCook === undefined ? input : { ...input, heal: false }, dt, ev);
     pl.shielding = pl.weapon === "shield" && input.aiming && !this.helpless && pl.healing === 0;
+    if (pl.onGround) pl.copterGroundY = pl.pos.y;
     const speedBefore = lenXZ(pl.vel);
     if (pl.heroLand > 0) pl.heroLand = Math.max(0, pl.heroLand - dt);
+    if (pl.heroLand === 0) pl.slamLand = false;
     // a hero landing: no moving, sprinting or jumping until you are back up (shooting and slashing still work)
     const legs = control && pl.heroLand === 0 ? input : NO_INPUT;
     this.updateSprint(legs, dt);
@@ -1002,6 +1031,20 @@ export class YeetSim {
     pl.vel.y -= t.gravity * dt;
     const res = moveBody(this.arena, pl.pos, pl.vel, dt, t.player.halfWidth, t.player.height);
     if (res.onGround && !pl.onGround && res.landSpeed > 4) ev.push({ type: "land", speed: res.landSpeed });
+    if (res.onGround && pl.slamAir) {
+      pl.slamAir = false;
+      pl.slamLand = true;
+      pl.heroLand = t.reaper.heroLanding.time;
+      const speed = Math.hypot(pl.vel.x, res.landSpeed, pl.vel.z);
+      pl.vel.x *= .2; pl.vel.z *= .2;
+      ev.push({ type: "yeetSlam", speed });
+      this.eachTarget((code, pos) => {
+        const offset = vec(pos.x - pl.pos.x, pos.y - pl.pos.y, pos.z - pl.pos.z);
+        if (len(offset) <= t.shield.slam.radius) {
+          this.hitTarget(code, normalize(offset), speed * t.shield.slam.damagePerSpeed, 8, copy(pos), ev, 3);
+        }
+      });
+    }
     if (res.onGround && !pl.onGround && pl.backflipAir) {
       pl.backflipAir = false;
       pl.heroLand = t.reaper.heroLanding.time;
@@ -1183,7 +1226,7 @@ export class YeetSim {
         pl.mag[gun] = w.mag;
         ev.push({ type: "reloaded", weapon: gun });
       }
-    } else if (pl.grenadeCook === undefined && input.reload && pl.mag[gun] < w.mag && !pl.crashing) {
+    } else if (gun !== "axe" && pl.grenadeCook === undefined && input.reload && pl.mag[gun] < w.mag && !pl.crashing) {
       this.startReload(ev);
     }
     const loaded = pl.reloading === 0 && pl.mag[gun] > 0;
@@ -1320,7 +1363,9 @@ export class YeetSim {
     for (let i = 0; i < w.pellets; i++) {
       let dir = this.pelletDir(w, i, spread);
       // touch Gatling: the bullet bends onto an enemy near the crosshair; the aim (your flight) is left alone
-      if (input.touch && pl.weapon === "copter") dir = this.bendOnto(from, dir, t.touch.copterBend);
+      if (pl.weapon === "copter" && (input.touch || (!grounded && pl.pos.y - (pl.copterGroundY ?? pl.pos.y) > t.copter.flightRise))) {
+        dir = this.bendOnto(from, dir, t.touch.copterBend);
+      }
       tracers.push(this.castPellet(from, dir, w, ev));
     }
     if (w.projectile === "rocket") {
@@ -1424,16 +1469,25 @@ export class YeetSim {
     const pl = this.player;
     pl.slashCd = Math.max(0, pl.slashCd - dt);
     pl.grenadeCd = Math.max(0, (pl.grenadeCd ?? 0) - dt);
-    // the axe's grenade launcher reloads on its own once empty, whichever weapon is in hand
+    // The axe's grenade reload keeps counting down after a weapon switch. Its rocket auto-loads separately.
     if (pl.axeGrenadeReload > 0) {
+      const previous = 1 - pl.axeGrenadeReload / t.axe.grenadeReload;
       pl.axeGrenadeReload = Math.max(0, pl.axeGrenadeReload - dt);
+      if (pl.weapon === "axe") {
+        const progress = 1 - pl.axeGrenadeReload / t.axe.grenadeReload;
+        for (const [at, sound] of AXE_CANISTER_CUES) {
+          if (previous < at && at <= progress) ev.push({ type: "axeCanisterCue", sound });
+        }
+      }
       if (pl.axeGrenadeReload === 0) pl.axeGrenades = t.axe.grenadeMag;
+    } else if (pl.weapon === "axe" && input.reload && pl.axeGrenades < t.axe.grenadeMag && !pl.crashing) {
+      pl.axeGrenadeReload = t.axe.grenadeReload;
     }
     pl.slashRecover = Math.max(0, pl.slashRecover - dt);
     this.ultraFlurry(dt, ev);
     this.holdMoves(input, dt, ev);
     if (pl.stance || pl.hook >= 0) return; // a hold move owns F until it is released
-    if (pl.weapon === "axe" && input.slashHeld && input.firePressed && pl.grenadeCd <= 0 && pl.axeGrenades > 0) {
+    if (pl.weapon === "axe" && input.slashHeld && input.firePressed && pl.grenadeCd <= 0 && pl.axeGrenades > 0 && pl.axeGrenadeReload === 0) {
       this.grenadeSlash(ev);
       return;
     }
@@ -1875,7 +1929,7 @@ export class YeetSim {
       if (p.weapon === "health") {
         if (pl.healthUses >= this.t.supplies.healthUses) continue;
         pl.healthUses = this.t.supplies.healthUses;
-        p.taken = true; p.respawn = this.t.supplies.healthRespawn;
+        p.taken = true; p.respawn = this.level.healthRespawn ?? this.t.supplies.healthRespawn;
         ev.push({ type: "healthPack" }); continue;
       }
       p.taken = true;
@@ -1937,6 +1991,8 @@ export class YeetSim {
     pl.holdT = 0;
     pl.backflipAir = false;
     pl.heroLand = 0;
+    pl.slamAir = pl.slamLand = false;
+    pl.copterGroundY = pl.pos.y;
     if (fullReset && !lv.reviveInPlace) {
       pl.healthUses = 0;
       pl.owned = [...lv.startWeapons];

@@ -85,6 +85,10 @@ export const SCENERY_ART = {
 } as const satisfies Record<string, SceneryArt>;
 export type SceneryId = keyof typeof SCENERY_ART;
 
+/** Swivel and cable guide measured on the yellow crane's mesh. */
+export const CRANE_SWIVEL = [0.73, -0.18, 0] as const;
+export const CRANE_GUIDE = [-0.965, 0.66, 0] as const;
+
 export interface SceneryPlacement {
   art: SceneryId;
   /** Where the model's base centre stands (bounds centre in x/z, lowest point in y). */
@@ -116,6 +120,8 @@ function toWorld(p: SceneryPlacement, x: number, y: number, z: number, layer = 0
   const [rx, rz] = q === 0 ? [lx, lz] : q === 1 ? [lz, -lx] : q === 2 ? [-lx, -lz] : [-lz, lx];
   return { x: p.pos.x + rx, y: p.pos.y + ly, z: p.pos.z + rz };
 }
+
+export const craneSwivel = (p: SceneryPlacement): Vec3 => toWorld(p, ...CRANE_SWIVEL);
 
 /** The world size of a placement's whole model (after its quarter turn), for spacing checks and fallbacks. */
 export function sceneryExtent(p: SceneryPlacement): Box {

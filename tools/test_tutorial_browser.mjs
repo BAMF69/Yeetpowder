@@ -233,20 +233,6 @@ try {
   await shootSign(desktop);
   await prompt(desktop, /Stand still in the pink ring/);
   await placeAt(desktop, -14, 5, -15.5);
-  await prompt(desktop, /Equip .*Sakura.*scroll wheel/i);
-  await placeAt(desktop, 10.5, 0, 9.2);
-  await desktop.keyboard.press("Digit6");
-  await prompt(desktop, /Sakura.*Press F.*lunge/i);
-  await desktop.evaluate(() => window.tutorialTestPad(3, true));
-  await prompt(desktop, /Sakura.*Press Y.*lunge/i);
-  await desktop.evaluate(() => window.tutorialTestPad(3, false));
-  for (const label of [/Equip Reaper.*scroll wheel/i, /Equip Kaboomerax/i]) {
-    await menu(desktop);
-    await action(desktop, "skip_station");
-    await prompt(desktop, label);
-  }
-  await menu(desktop);
-  await action(desktop, "skip_station");
   await prompt(desktop, /COME CHECK THIS OUT/);
   await menu(desktop);
   await action(desktop, "reset");
@@ -257,6 +243,20 @@ try {
   await prompt(desktop, /Use V to heal/);
   assert.equal(await world(desktop, "return world.sim.player.hp"), 15);
   await desktop.keyboard.press("KeyV");
+  await prompt(desktop, /Equip .*Sakura.*scroll wheel/i);
+  await placeAt(desktop, 10.5, 0, 9.2);
+  await desktop.keyboard.press("Digit6");
+  await prompt(desktop, /Sakura.*Press F.*lunge/i);
+  await desktop.evaluate(() => window.tutorialTestPad(3, true));
+  await prompt(desktop, /Sakura.*Press X.*lunge/i);
+  await desktop.evaluate(() => window.tutorialTestPad(3, false));
+  for (const label of [/Equip Reaper.*scroll wheel/i, /Equip Kaboomerax/i]) {
+    await menu(desktop);
+    await action(desktop, "skip_station");
+    await prompt(desktop, label);
+  }
+  await menu(desktop);
+  await action(desktop, "skip_station");
   await visible(desktop, "tutorial.free_practice").waitFor();
   const loadout = await world(desktop, "return { pos: world.sim.player.pos, weapon: world.sim.player.weapon }");
   await action(desktop, "free_practice");
@@ -336,11 +336,6 @@ try {
     await menu(touch);
     await action(touch, "skip_station");
   }
-  await prompt(touch, /COME CHECK THIS OUT/);
-  await placeAt(touch, -9.65, 0, -8);
-  await prompt(touch, /Use \+ to heal/);
-  await tapTouch(touch, "heal", "pointerdown");
-  await tapTouch(touch, "heal", "pointerup");
   await visible(touch, "tutorial.quick").waitFor();
   await action(touch, "quick");
   await touch.locator('[data-screen="play"]:not(.hidden)').waitFor();

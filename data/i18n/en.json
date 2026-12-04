@@ -379,6 +379,7 @@
  "mk.n3": "3",
  "mk.n4": "4",
  "mk.split": "Split screen",
+ "mk.split_sub": "Keyboard, controllers, or phones",
  "mk.code_hint": "Room code",
  "mk.spawn": "Spawn",
  "mk.auto_in": "Auto {n}",

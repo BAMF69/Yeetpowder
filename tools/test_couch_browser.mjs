@@ -14,7 +14,7 @@ page.setDefaultTimeout(120000);
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.addInitScript(() => {
   localStorage.setItem('couch-qa/settings.json', JSON.stringify({ version: 1, display: { frame_cap: 30 }, telemetry: { consent: 'no' } }));
-  window.__qaPads = [];
+  window.__qaPads = [{ id: "Test controller", connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) }];
   Object.defineProperty(navigator, 'getGamepads', { value: () => window.__qaPads });
 });
 const base = server.resolvedUrls.local[0];
@@ -29,10 +29,10 @@ const ready = () => poll(() => page.evaluate(async () => { const { game } = awai
 let host;
 try {
   if (!process.argv.includes('--quick-only')) {
-  await page.goto(`${base}?data-dir=couch-qa&couch&noart`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  // the icon menus: Couch hub -> 2 players -> setup (bots 0) -> GO
+  await page.goto(`${base}?data-dir=couch-qa&couch&local-link&noart`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  // Couch hub → Split screen → Setup → Lobby → Start match
   const item = (id) => page.locator(`.screen:not(.hidden) [data-item="${id}"]`).last();
-  await item('couch-2').click();
+  await item('couch-split').click();
   // couch setup has a Bots count stepper (it was a bot-fill switch before the TV couch work, ADR 0010): step it to 0
   const botCount = () => item('bots').locator('.mk-num').innerText();
   for (let n = 0; n < 10 && (await botCount()) !== '0'; n++) await item('bots').locator('[data-dir="left"]').click();
@@ -40,6 +40,7 @@ try {
   await item('go').click();
   await page.locator('[data-screen="loading"]').waitFor({ state: 'detached' });
   await page.locator('[data-player="2"]').waitFor();
+  await page.getByRole('button', { name: 'Start match', exact: true }).click();
   await ready();
   assert.equal(await page.locator('[data-player]').count(), 2);
   assert.equal(await page.locator('[data-player="1"] .yh.split').count(), 1, 'each view carries its own Blast Zone HUD');
@@ -47,14 +48,14 @@ try {
   await world('world.room.sim.players.forEach(p => { p.hp = 10000; }); return true;');
   const before = await world('return world.room.sim.players.map(p => ({...p.pos}));');
   await page.evaluate(() => {
-    window.__qaPads = [{ axes: [1, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) }];
+    window.__qaPads[0].axes = [1, 0, 0, 0];
   });
   await poll(async () => { const p = await world('return world.room.sim.players[1].pos;'); return Math.hypot(p.x - before[1].x, p.z - before[1].z) > 0.8; }, 'controller movement');
   const after = await world('return world.room.sim.players.map(p => ({...p.pos}));');
   assert(Math.hypot(after[0].x - before[0].x, after[0].z - before[0].z) < 0.05, 'Player 2 pad must not move Player 1');
   await page.screenshot({ path: 'captures/progress/coliseum-couch-two.png' });
   console.log('Independent controller movement passed');
-  await page.evaluate(() => { window.__qaPads = []; });
+  await page.evaluate(() => { window.__qaPads[0].axes = [0, 0, 0, 0]; });
   await world('world.room.sim.players[1].vel = {x:80,y:40,z:0}; return true;');
   await page.waitForTimeout(350);
   await world('const r=world.room,ev=[]; r.sim.cur=1; r.sim.hitTarget(1000,{x:0,y:0,z:1},1e6,0,r.sim.players[0].pos,ev); r.recorder.record(r.sim.time,r.sim.players,r.active,ev); r.sim.kos[0]=r.options.scoreLimit; return true;');

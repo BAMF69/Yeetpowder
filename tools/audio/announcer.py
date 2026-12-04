@@ -20,7 +20,7 @@
 # Pseudocode
 #   for each line id with a recording: read -> mono -> remove DC -> trim (first/last sample above peak - 36 dB, padded)
 #     -> high-pass 90 Hz -> [--pa: band 160 Hz..6 kHz + soft saturation] -> [--echo: 85 ms slap-back] -> fade edges
-#     -> normalize to -3 dBFS peak -> write vo/announcer_<id>.wav
+#     -> normalize to -3 dBFS peak -> encode vo/announcer_<id>.mp3
 #   rewrite the vo_ events in audio_events.json and the audio fields in dialogue.json -> dialogue build
 import argparse
 import json
@@ -28,11 +28,12 @@ import math
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "audio" / "wavesmith"))
-from audioio import AudioIOError, read_audio  # noqa: E402
+from audioio import AudioIOError, find_ffmpeg, read_audio  # noqa: E402
 from wavfile import write_wav  # noqa: E402
 
 SRC = ROOT / "assets_src" / "voice" / "announcer"
@@ -124,7 +125,7 @@ def update_events(done):
         sys.exit("[FAIL] data/audio_events.json: could not find the end of the events object")
     body, _ = s.rsplit(tail, 1)
     body = body.rstrip().rstrip(",")
-    rows = [f'  "vo_{lid}": {{"bus": "dialogue", "files": ["vo/announcer_{lid}.wav"], "max_voices": 1, "cooldown_ms": 1200}}'
+    rows = [f'  "vo_{lid}": {{"bus": "dialogue", "files": ["vo/announcer_{lid}.mp3"], "max_voices": 1, "cooldown_ms": 1200}}'
             for lid in done]
     s = body + ("," + "\n" + ",\n".join(rows) if rows else "") + tail + "\n"
     EVENTS.write_text(s, encoding="utf-8")
@@ -135,7 +136,7 @@ def update_dialogue(done):
     for l in d["lines"]:
         lid = l["id"].split(".", 1)[1]
         if lid in done:
-            l["audio"] = f"vo/announcer_{lid}.wav"
+            l["audio"] = f"vo/announcer_{lid}.mp3"
         else:
             l.pop("audio", None)
     # same layout as written by hand: one line per entry
@@ -158,12 +159,15 @@ def main():
         for lid, text in todo:
             print(f"  {'[x]' if recording(lid) else '[ ]'} {lid}.wav  \"{text}\"")
         return 0
+    ffmpeg = find_ffmpeg()
+    if not ffmpeg:
+        sys.exit("[FAIL] FFmpeg is required to encode the announcer MP3s.")
     OUT.mkdir(parents=True, exist_ok=True)
     done, failed = [], []
     for lid, text in todo:
         src = recording(lid)
         if not src:
-            stale = OUT / f"announcer_{lid}.wav"
+            stale = OUT / f"announcer_{lid}.mp3"
             if stale.exists():
                 stale.unlink()  # its recording is gone: the recordings are the source of truth
                 print(f"[gone] {lid}: removed {stale.relative_to(ROOT)} (no recording)")
@@ -177,7 +181,15 @@ def main():
                 msg += " (save as WAV instead: Windows Sound Recorder > Settings > Recording format > WAV)"
             failed.append(f"{lid}: {msg}")
             continue
-        write_wav(OUT / f"announcer_{lid}.wav", samples, rate)
+        with tempfile.TemporaryDirectory(dir=OUT) as scratch:
+            wav = Path(scratch) / "voice.wav"
+            mp3 = Path(scratch) / "voice.mp3"
+            write_wav(wav, samples, rate)
+            res = subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-i", str(wav), "-ac", "1",
+                                  "-c:a", "libmp3lame", "-b:a", "64k", str(mp3)], capture_output=True, text=True)
+            if res.returncode:
+                sys.exit(f"[FAIL] {lid}: {res.stderr.strip()}")
+            mp3.replace(OUT / f"announcer_{lid}.mp3")
         done.append(lid)
         print(f"[ OK ] {lid}: {len(samples) / rate:.2f} s from {src.name}")
     update_events(done)

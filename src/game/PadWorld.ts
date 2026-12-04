@@ -343,7 +343,7 @@ export class PadWorld implements World {
     if (down && rv && !rv.locked && this.auto) this.carry.spawn = true;
     const state = this.error ? `e|${this.error}` : this.slot < 0 ? `joining|${this.stage}`
       : down ? `down|${rv!.locked}|${rv!.seconds}|${profile.operator}`
-      : phase === "waiting" && !this.options?.botFill ? `wait|${captain}|${humans >= 2}` : phase === "finished" ? `fin|${captain}` : "play";
+      : phase === "waiting" ? `wait|${captain}|${humans >= 2}|${profile.operator}` : phase === "finished" ? `fin|${captain}` : "play";
     const key = `${state}|${this.slot}|${views.indexOf(this.slot)}|${views.length}|${profile.name}|${captain}`;
     if (key === this.cardKey) return;
     this.cardKey = key;
@@ -366,7 +366,7 @@ export class PadWorld implements World {
     if (captain) button("MENU", () => void this.openMenu(), "menu");
     add("seat", `P${this.slot + 1}`);
     add("who", profile.name);
-    add("where", `Your view on the TV: ${seatName(views.indexOf(this.slot), views.length)}`);
+    add("where", `Your view on the shared screen: ${seatName(views.indexOf(this.slot), views.length)}`);
     if (down && rv) {
       button(rv.locked ? `SPAWN ${rv.seconds}` : "SPAWN", () => { this.carry.spawn = true; }, "go").disabled = rv.locked;
       button(`${shell.i18n.t("mk.autospawn")} · ${shell.i18n.t(this.auto ? "opt.on" : "opt.off")}`, () => { this.auto = !this.auto; writeAuto(this.auto); this.cardKey = ""; }, "auto");
@@ -375,12 +375,18 @@ export class PadWorld implements World {
       const name = document.createElement("div"); name.className = "who"; name.textContent = OPERATORS[profile.operator].name; row.append(name);
       button("▶", () => this.stepOperator(profile, 1), "arrow", row);
     } else if (state.startsWith("wait")) {
+      const row = document.createElement("div"); row.className = "row"; this.card.append(row);
+      button("◀", () => this.stepOperator(profile, -1), "arrow", row);
+      const operator = document.createElement("div");
+      operator.textContent = OPERATORS[profile.operator].name;
+      row.append(operator);
+      button("▶", () => this.stepOperator(profile, 1), "arrow", row);
       if (captain && humans >= 2) button("START MATCH", () => this.transport.send({ t: "start" }), "go");
-      else add("msg", captain ? "Warm-up · waiting for a second phone" : `Warm-up · ${snap?.profiles?.[snap.owner ?? 0]?.name ?? "the captain"} starts the match`);
+      else add("msg", captain ? "Waiting for the match to start" : `Warm-up · ${snap?.profiles?.[snap.owner ?? 0]?.name ?? "the captain"} starts the match`);
     } else if (state.startsWith("fin")) {
       if (captain) button("REMATCH", () => this.transport.send({ t: "rematch" }), "go");
       else add("msg", "Match over · the captain starts the rematch");
-    } else add("msg", "Look at the TV");
+    } else add("msg", "Look at the shared screen");
   }
 
   /**

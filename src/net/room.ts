@@ -77,6 +77,7 @@ export class Room {
   private replaySent = false;
   private waitingForHost: boolean;
   private soloLivesWaiting = false;
+  mixedCouch = false;
   private readonly readySeats = new Set<number>();
   /** TV couch: the owner pressed START, so the match may begin without every seat filled (begin()). */
   private startAsked = false;
@@ -135,11 +136,12 @@ export class Room {
 
   join(profile?: PlayerProfile): number {
     if (!this.legacy && this.match.phase === "finished") return -1;
-    if (!this.legacy && this.options.mode === "lives" && !this.options.botFill && this.match.phase === "playing" && !this.soloLivesWaiting) return -1;
+    if (!this.legacy && this.options.mode === "lives" && !this.options.botFill && this.match.phase === "playing" && !this.soloLivesWaiting && !this.mixedCouch) return -1;
     const liveSeat = this.present.findIndex((human, s) => !human && (this.options.mode !== "lives" || this.match.lives[s] > 0));
-    const slot = liveSeat >= 0 ? liveSeat : this.present.indexOf(false);
+    const slot = !this.mixedCouch && liveSeat >= 0 ? liveSeat : this.present.indexOf(false);
     if (slot < 0) return -1;
     this.present[slot] = true;
+    if (this.mixedCouch && this.options.mode === "lives") this.match.lives[slot] = this.options.lives;
     this.profiles[slot] = playerProfile(profile?.name === "Player" ? { ...profile, name: `Player ${slot + 1}` } : profile, `Player ${slot + 1}`);
     this.bots[slot] = null; this.brains[slot] = null;
     this.queues[slot].length = 0; this.queuedSeq[slot] = this.acks[slot] = 0;
@@ -156,8 +158,9 @@ export class Room {
    */
   begin(slot: number): void {
     if (slot !== this.owner || this.match.phase !== "waiting") return;
-    if (this.present.filter(Boolean).length < 2 && !this.options.botFill) return;
+    if (this.present.filter(Boolean).length < 2 && !this.options.botFill && !this.mixedCouch) return;
     this.startAsked = true;
+    if (this.mixedCouch) for (const queue of this.queues) queue.length = 0;
   }
 
   /** What a seat is holding down right now (the TV draws each player's aim zoom and grenade guide from it). */
@@ -230,14 +233,14 @@ export class Room {
     }
     const active = this.active;
     if (this.match.phase === "waiting" && !this.empty &&
-        (active.filter(Boolean).length >= 2 || (this.startAsked && this.options.waitForHost)) &&
+        (active.filter(Boolean).length >= 2 || (this.startAsked && (this.options.waitForHost || this.mixedCouch))) &&
         (this.options.botFill || this.full || this.startAsked)) {
       if (!this.legacy && !this.options.botFill) {
         // Waiting players can warm up; scores, pickups and health start fresh once all human seats fill.
         this.sim.importState(new YeetSim(TUNING, roomLevel(this.options), this.options.capacity).exportState());
         this.events = [];
       }
-      this.soloLivesWaiting = this.options.waitForHost === true && this.options.mode === "lives" && active.filter(Boolean).length === 1;
+      this.soloLivesWaiting = (this.options.waitForHost === true || this.mixedCouch) && this.options.mode === "lives" && active.filter(Boolean).length === 1;
       this.match.phase = "playing"; this.startedAt = this.sim.time;
     }
     const alive = this.sim.players.map((p, s) => active[s] && p.dead === 0);
@@ -325,7 +328,7 @@ export class Room {
     this.match.phase = "waiting"; this.match.elapsed = 0; this.match.remaining = this.options.minutes * 60;
     this.match.winners = []; this.match.lives.fill(this.options.lives); this.startedAt = null; this.events = [];
     delete this.match.nextRoundIn;
-    this.recorder = new HighlightRecorder(); this.replaySent = false; this.startAsked = this.options.waitForHost === true; this.soloLivesWaiting = false;
+    this.recorder = new HighlightRecorder(); this.replaySent = false; this.startAsked = this.options.waitForHost === true || this.mixedCouch; this.soloLivesWaiting = false;
     for (let s = 0; s < this.present.length; s++) {
       this.queues[s].length = 0;
       this.last[s] = { ...NO_INPUT, seq: this.acks[s], dYaw: 0, dPitch: 0 };

@@ -101,8 +101,8 @@ describe("Quick Tutorial", () => {
     expect(guide.takeRecoveryDemo()).toBe(true);
     sim.startTumble([], "hit");
     wait(550);
-    expect(guide.step).toBe("sakura-lunge");
-    expect(sim.player.owned).toEqual(["pistol", "shotgun", "sakura"]);
+    expect(guide.step).toBe("health-pickup");
+    expect(sim.player.owned).toEqual(["pistol", "shotgun"]);
   });
 
   it("teaches lunge, combo, last-round finisher, chained dash and Ultraslash in order", () => {
@@ -181,21 +181,8 @@ describe("Quick Tutorial", () => {
     wait(220);
     place({ x: 11, y: 0, z: -13 });
     tick({ slashHeld: true, firePressed: true });
-    expect(guide.step).toBe("health-pickup");
-    const grenadeAt = sim.time;
-    expect(sim.explosives[0].kind).toBe("truck");
-    place(TUTORIAL_HEALTH_PICKUP);
-    expect(tick()).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: "healthPack" }), expect.objectContaining({ type: "explode", kind: "truck" }),
-    ]));
-    expect(guide.step).toBe("heal");
-    expect(sim.player.hp).toBe(15);
-    expect(sim.player.healthUses).toBe(TUNING.supplies.healthUses);
-    wait(120);
-    tick({ heal: true });
-    wait(370);
-    expect(sim.player.hp).toBe(TUNING.player.hp);
     expect(guide.step).toBe("completion-delay");
+    const grenadeAt = sim.time;
     while (sim.time < grenadeAt + 9.9) tick();
     expect(guide.step).toBe("completion-delay");
     wait(25);
@@ -233,8 +220,7 @@ describe("Quick Tutorial", () => {
 
   it("retries the health pickup in place after a self-knockout by explosion", () => {
     const { sim, guide, tick, place } = run();
-    guide.startStep("axe-grenade");
-    guide.skipStation();
+    guide.startStep("health-pickup");
     place({ x: -9.7, y: 0, z: -10.5 });
     sim.player.hp = 1;
     expect(sim.detonateProp(0)).toContainEqual({ type: "selfDown", target: 0, cause: "explosion" });
@@ -273,20 +259,25 @@ describe("Quick Tutorial", () => {
     expect(sim.player.hp).toBe(TUNING.player.hp);
   });
 
-  it("waits three seconds after healing even if the grenade drill was skipped", () => {
+  it("teaches healing before Sakura and respawns the health pack after each pickup", () => {
     const { sim, guide, tick, wait, place } = run();
-    guide.startStep("axe-grenade");
-    guide.skipStation();
+    guide.startStep("health-pickup");
     place(TUTORIAL_HEALTH_PICKUP);
-    tick();
+    expect(tick()).toContainEqual(expect.objectContaining({ type: "healthPack" }));
+    expect(guide.step).toBe("heal");
+    expect(sim.player.hp).toBe(15);
     wait(120);
     tick({ heal: true });
     while (guide.step === "heal" && sim.player.healing > 0) tick();
-    expect(guide.step).toBe("completion-delay");
-    const healedAt = sim.time;
-    while (sim.time < healedAt + 3 - 2 * TUNING.step) tick();
-    expect(guide.step).toBe("completion-delay");
-    wait(4);
-    expect(guide.step).toBe("done");
+    expect(guide.step).toBe("sakura-lunge");
+    const health = sim.pickups.find(p => p.weapon === "health")!;
+    expect(health.taken).toBe(true);
+    place({ x: 0, y: 0, z: 0 });
+    wait(Math.ceil((health.respawn ?? 0) / TUNING.step) + 1);
+    expect(health.taken).toBe(false);
+    sim.player.healthUses = 0;
+    place(TUTORIAL_HEALTH_PICKUP);
+    expect(tick()).toContainEqual(expect.objectContaining({ type: "healthPack" }));
+    expect(health.respawn).toBe(10);
   });
 });

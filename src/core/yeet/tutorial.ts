@@ -22,16 +22,15 @@ export interface TutorialBoard {
   height: number;
 }
 const LEDGE = TUTORIAL_LEDGE;
-const NEXT: Record<Station, TutorialStep> = { sakura: "reaper-flip", reaper: "axe-rocket", axe: "health-pickup" };
+const NEXT: Record<Station, TutorialStep> = { sakura: "reaper-flip", reaper: "axe-rocket", axe: "completion-delay" };
 const HEALING_LESSON_HP = 15;
 const GRENADE_COMPLETION_DELAY = 10;
-const HEAL_COMPLETION_DELAY = 3;
 
 export function tutorialLevel() {
   const level = sandboxLevel();
   return {
     ...level, name: "Quick Tutorial", spawn: { ...TUTORIAL_SPAWN }, spawnYaw: 0,
-    reviveInPlace: true, manualRespawn: true,
+    reviveInPlace: true, manualRespawn: true, healthRespawn: 10,
     startWeapons: ["pistol"] as WeaponId[], arena: { ...level.arena, dummySpawns: [TUTORIAL_DUMMY] },
   };
 }
@@ -122,8 +121,7 @@ export class QuickTutorial {
   }
 
   resetDrill(): void {
-    if (this.step === "completion-delay") this.startStep("heal");
-    else this.startStep(this.step);
+    this.startStep(this.step);
     const p = this.sim.player;
     const weapon = this.station ?? (this.step === "launch" || this.step === "dummy" ? "shotgun" : p.weapon);
     p.mag[weapon] = this.step === "sakura-finisher" ? 1 : TUNING.weapons[weapon].mag;
@@ -201,7 +199,7 @@ export class QuickTutorial {
         this.ledgeCleared = true;
         this.startStep("walls");
       }
-    } else if (this.step === "recovery-demo" && this.demoStarted && has("recover")) this.startStep("sakura-lunge");
+    } else if (this.step === "recovery-demo" && this.demoStarted && has("recover")) this.startStep("health-pickup");
     else if (this.step === "sakura-lunge" && has("lunge")) this.startStep("sakura-combo");
     else if (this.step === "sakura-combo" && has("lunge")) {
       if (this.sim.time - this.lastLunge <= TUNING.sakura.comboWindow) this.startStep("sakura-finisher");
@@ -234,17 +232,14 @@ export class QuickTutorial {
       && events.some((e) => e.type === "blast" && e.kind === "rocket")) this.startStep("axe-grenade");
     else if ((this.step === "axe-grenade" || this.step === "axe-shake") && has("grenadeSlash")) {
       this.completeAfter = this.sim.time + GRENADE_COMPLETION_DELAY;
-      this.startStep(this.step === "axe-grenade" && this.includeShakeDrills ? "axe-shake" : "health-pickup");
+      this.startStep(this.step === "axe-grenade" && this.includeShakeDrills ? "axe-shake" : "completion-delay");
     } else if (this.step === "health-pickup" && has("healthPack") && player.dead === 0) {
       this.startStep("heal");
       player.healCooldown = 0;
       return this.sim.detonateProp(this.truckIndex, HEALING_LESSON_HP);
     } else if (this.step === "heal") {
       if (has("playerRespawn")) this.prepareHealingAttempt();
-      if (has("heal")) {
-        this.completeAfter = Math.max(this.completeAfter, this.sim.time + HEAL_COMPLETION_DELAY);
-        this.startStep("completion-delay");
-      }
+      if (has("heal")) this.startStep("sakura-lunge");
     } else if (this.step === "completion-delay" && player.dead === 0 && this.sim.time >= this.completeAfter) {
       this.startStep("done");
     }

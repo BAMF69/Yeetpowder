@@ -165,15 +165,9 @@ export function soloHub(shell: Shell): Screen {
 export function couchHub(shell: Shell): Screen {
   return mkScreen("couch", (root, m) => {
     const head = bar(m, shell.i18n, "mk.couch", () => shell.back());
-    const grid = el("div", "mk-grid mk-cols-3 mk-rows-2");
-    for (const n of [2, 3, 4]) {
-      const t = tile(m, shell.i18n, { id: `couch-${n}`, label: `mk.n${n}`, sub: "mk.split", accept: () => shell.push(roomSetup(shell, "couch", n)) });
-      const pads = el("span", "mk-pads");
-      for (let k = 0; k < n; k++) pads.append(icon("pad", "mk-icon mk-pad"));
-      t.el.prepend(pads);
-      t.el.querySelector(".mk-word")!.classList.add("mk-bignum");
-      grid.append(t.el);
-    }
+    const grid = el("div", "mk-grid mk-cols-3");
+    grid.append(tile(m, shell.i18n, { id: "couch-split", icon: "pad", label: "mk.split", sub: "mk.split_sub",
+      accept: () => shell.push(roomSetup(shell, "couch", 4)) }).el);
     // TV (ADR 0010): this screen, a cast TV or a TV browser hosts; phones scan in and the screen splits as they join
     grid.append(tile(m, shell.i18n, { id: "couch-tv", icon: "screen", label: "mk.tv", sub: "mk.tv_sub", accept: () => shell.push(roomSetup(shell, "tv")) }).el);
     // join a TV from inside the app: type its code or scan its QR code with the camera
@@ -271,7 +265,7 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
       return;
     }
     const result = await launchRoom(shell, kind as RoomKind, { t: "create", options }, controller.signal,
-      kind === "couch" ? { players: couchPlayers, keyboard } : undefined);
+      kind === "couch" ? { players: couchPlayers, keyboard, mixed: true } : undefined);
     if (result.ok) { handedOff = true; return; }
     busy = false; status = result.reason; s.render?.();
   };

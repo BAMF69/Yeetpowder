@@ -19,12 +19,16 @@ import type { AudioSliders } from "../../core/audioAccess";
 import { Log } from "../../core/log";
 import layersJson from "../../../data/audio_layers.json";
 import musicJson from "../../../data/music.json";
+import tutorialVoice from "../../../data/tutorial_voice.json";
 import type { MusicFile } from "../../core/musicDirector";
 import { AudioPlayer, type EventsFile } from "../../shell/audioPlayer";
 import { MusicPlayer } from "../../shell/musicPlayer";
 import { shell } from "../../shell/app";
 
 const EVENTS = eventsJson as unknown as EventsFile;
+const tutorialEvents: EventsFile["events"] = Object.fromEntries(tutorialVoice.map((id) => [
+  `vo_tutorial_${id}`, { bus: "dialogue", files: [`vo/tutorial/${id}.mp3`], max_voices: 1 },
+]));
 const MUSIC = musicJson as unknown as MusicFile;
 /** Events that play together (data/audio_layers.json): the real gunshots under the cartoon shots (A-0027). */
 const LAYERS: Record<string, readonly string[]> = layersJson.layers;
@@ -146,12 +150,16 @@ export class YeetSound {
   private readonly captionAt = new Map<string, number>();
 
   /** Load shared effects and the selected arena cue. */
-  async load(progress: (v: number) => void = () => {}, level = ""): Promise<void> {
-    const ready = preloadSounds(progress);
+  async load(progress: (v: number) => void = () => {}, level = "", tutorial = false): Promise<void> {
+    const shared = preloadSounds(tutorial ? (v) => progress(v * 0.85) : progress);
+    const ready = tutorial ? shared.then(async (buffers) => ({
+      ...buffers,
+      ...await loadSounds("tutorial-voices", eventFiles(tutorialEvents), (v) => progress(0.85 + v * 0.15)),
+    })) : shared;
     this.track = trackForLevel(level);
     this.musicWanted = true;
     const soundtrack = preloadTitleAudio().then(() => loadMusic(this.track));
-    await this.loadPlayer(EVENTS.events, ready, soundtrack);
+    await this.loadPlayer(tutorial ? { ...EVENTS.events, ...tutorialEvents } : EVENTS.events, ready, soundtrack);
   }
 
   async loadMenu(title: boolean): Promise<void> {
@@ -262,7 +270,7 @@ export class YeetSound {
 
   /** Seconds the event's first file lasts (0 if unknown): voice lines said in a row wait for each other. */
   duration(name: string): number {
-    const f = EVENTS.events[name]?.files[0];
+    const f = (EVENTS.events[name] ?? tutorialEvents[name])?.files[0];
     return f ? this.buffers[f]?.duration ?? 0 : 0;
   }
 
@@ -273,7 +281,7 @@ export class YeetSound {
 
   /** True if the events file has this sound (voice lines exist only once they are recorded or generated). */
   has(name: string): boolean {
-    return name in EVENTS.events;
+    return name in EVENTS.events || name in tutorialEvents && Boolean(this.buffers[tutorialEvents[name].files[0]]);
   }
 
   private fuseStarted = false;

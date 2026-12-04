@@ -41,6 +41,7 @@ export interface Level {
   recommendedPlayers?: number;
   /** Ring Out: hits and blasts still push players, but only leaving the arena knocks them out. */
   infiniteHp?: boolean;
+  healthRespawn?: number;
   arena: Arena;
   spawn: Vec3;
   spawnYaw: number;

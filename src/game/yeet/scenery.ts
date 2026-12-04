@@ -20,7 +20,8 @@ import type { Box } from "../../core/yeet/arena";
 import type { ExplosiveState } from "../../core/yeet/hazards";
 import type { IndustrialYard } from "../../core/yeet/industrialYard";
 import type { Level } from "../../core/yeet/levels";
-import { SCENERY_ART, sceneryBoxes, type SceneryId, type SceneryPlacement } from "../../core/yeet/scenery";
+import { CRANE_GUIDE, CRANE_SWIVEL, SCENERY_ART, craneSwivel, sceneryBoxes, type SceneryId, type SceneryPlacement } from "../../core/yeet/scenery";
+import { TankGas } from "./tankGas";
 import { Log } from "../../core/log";
 import { TUNING } from "../../core/yeet/tuning";
 
@@ -63,8 +64,14 @@ export class SceneryViews {
   private explosiveViews: ExplosiveView[] = [];
   private tinted: THREE.Material[] = [];
   private scrapGeometry: THREE.BufferGeometry[] = [];
-  private readonly movers: { slot: number; p: SceneryPlacement; group: THREE.Group; cue: number }[] = [];
-  private readonly cable = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3)),
+  private readonly movers: { slot: number; p: SceneryPlacement; group: THREE.Group; cue: number; nozzle?: THREE.Vector3 }[] = [];
+  private craneRig?: { slot: number; placement: SceneryPlacement; swivel: THREE.Group };
+  private readonly gas = new TankGas();
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly backwards = new THREE.Vector3();
+  private readonly nozzle = new THREE.Vector3();
+  private readonly point = new THREE.Vector3();
+  private readonly cable = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)),
     new THREE.LineBasicMaterial({ color: 0xb9ac95 }));
   private readonly placements: readonly SceneryPlacement[];
 
@@ -74,7 +81,7 @@ export class SceneryViews {
     this.group.name = "scenery";
     this.cable.visible = false;
     this.cable.frustumCulled = false;
-    this.group.add(this.cable);
+    this.group.add(this.cable, this.gas.points);
   }
 
   async load(noart: boolean): Promise<void> {
@@ -84,7 +91,13 @@ export class SceneryViews {
     const statics = new Map<SceneryId, THREE.Matrix4[]>();
     for (const [slot, p] of this.placements.entries()) {
       const source = sources.get(p.art);
-      if (this.yard?.props.some((prop) => prop.slot === slot && prop.kind !== "crane")) {
+      const interactive = this.yard?.props.find((prop) => prop.slot === slot);
+      if (interactive?.kind === "crane" && source) {
+        this.drawCrane(slot, p, source);
+        clones++;
+        continue;
+      }
+      if (interactive && interactive.kind !== "crane") {
         const first = this.group.children.length;
         if (p.prop && source) clones += this.drawExplosive(p, source, sources);
         else if (source) { this.place(p, source); clones++; }
@@ -110,24 +123,52 @@ export class SceneryViews {
 
   update(dt: number, cue?: (name: string, x: number, y: number, z: number) => void): void {
     const crane = this.yard?.state.crane;
-    this.cable.visible = !!crane && crane.cargo >= 0;
+    this.cable.visible = !!crane && crane.cargo >= 0 && crane.phase !== "align";
+    if (this.craneRig) this.craneRig.swivel.rotation.y = this.yard!.state.props[this.craneRig.slot].angle;
+    this.gas.update(dt);
     for (const v of this.movers) {
-      const { offset, angle, active } = this.yard!.state.props[v.slot];
+      const { offset, angle, active, speed } = this.yard!.state.props[v.slot];
       const { x, y, z } = v.p.pos;
       const c = Math.cos(angle), s = Math.sin(angle);
-      v.group.rotation.y = angle;
+      v.group.rotation.set(0, angle, 0);
       v.group.position.set(x + offset.x - x * c - z * s, offset.y, z + offset.z + x * s - z * c);
+      if (v.p.art === "pressureTank" && active) {
+        const halfHeight = v.p.scale / 2;
+        this.backwards.set(-speed.x, -speed.y, -speed.z).normalize();
+        if (this.backwards.lengthSq() > 0) {
+          // The original model is upright with its valve at +Y. The valve trails the velocity.
+          v.group.quaternion.setFromUnitVectors(this.up, this.backwards);
+          const center = this.point.set(x, y + halfHeight, z);
+          v.group.position.copy(center).add(offset).sub(this.nozzle.copy(center).applyQuaternion(v.group.quaternion));
+          this.nozzle.copy(center).add(offset).addScaledVector(this.backwards, halfHeight);
+          if (dt > 0) {
+            const from = v.nozzle ?? this.nozzle;
+            const count = Math.min(5, Math.max(1, Math.ceil(from.distanceTo(this.nozzle) / 0.18)));
+            for (let i = 1; i <= count; i++) this.gas.emit(this.point.lerpVectors(from, this.nozzle, i / count), this.backwards);
+          }
+          (v.nozzle ??= new THREE.Vector3()).copy(this.nozzle);
+        }
+      } else {
+        v.nozzle = undefined;
+      }
       const cargo = crane?.cargo === v.slot;
       if (cargo) {
-        const rig = this.placements.find((p) => p.art === "crane")!;
+        const rig = this.craneRig;
         const top = SCENERY_ART[v.p.art].size[1] * v.p.scale + y + offset.y;
         const vertices = this.cable.geometry.getAttribute("position");
-        vertices.setXYZ(0, rig.pos.x - 7.5, rig.pos.y + 11, rig.pos.z);
-        vertices.setXYZ(1, x, rig.pos.y + 10, z);
-        vertices.setXYZ(2, x, top, z);
+        if (rig) {
+          const pivot = craneSwivel(rig.placement);
+          const reach = (CRANE_SWIVEL[0] - CRANE_GUIDE[0]) * rig.placement.scale;
+          rig.swivel.scale.x = Math.hypot(x - pivot.x, z - pivot.z) / reach;
+          rig.swivel.localToWorld(this.point.set(CRANE_GUIDE[0] - CRANE_SWIVEL[0], CRANE_GUIDE[1] - CRANE_SWIVEL[1], 0));
+          vertices.setXYZ(0, this.point.x, this.point.y, this.point.z);
+        } else {
+          vertices.setXYZ(0, x, y + 12, z);
+        }
+        vertices.setXYZ(1, x, top, z);
         vertices.needsUpdate = true;
       }
-      const sound = cargo && (crane.phase === "lift" || crane.phase === "drop") ? "crane_beep" :
+      const sound = cargo && crane.phase !== "hold" ? "crane_beep" :
         active && v.p.art === "forklift" ? "forklift_skid" : active && v.p.art === "pressureTank" ? "tank_whoosh" : undefined;
       v.cue = sound ? v.cue - dt : 0;
       if (sound && v.cue <= 0) {
@@ -154,6 +195,7 @@ export class SceneryViews {
     this.group.removeFromParent();
     this.cable.geometry.dispose();
     this.cable.material.dispose();
+    this.gas.dispose();
     this.mixers.forEach((m) => m.stopAllAction());
     this.mixers = [];
     this.instanced.forEach((m) => m.dispose());
@@ -163,6 +205,36 @@ export class SceneryViews {
     this.scrapGeometry.forEach((g) => g.dispose());
     this.scrapGeometry = [];
     this.release();
+  }
+
+  /** The crane is a single mesh. Split the lattice above the chassis so its tracks and cab stay planted. */
+  private drawCrane(slot: number, p: SceneryPlacement, source: THREE.Object3D): void {
+    const model = this.place(p, source);
+    model.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.geometry.index || this.craneRig) return;
+      const geometry = o.geometry as THREE.BufferGeometry;
+      const index = geometry.index!;
+      const points = geometry.getAttribute("position");
+      const chassis: number[] = [], arm: number[] = [];
+      for (let i = 0; i < index.count; i += 3) {
+        const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+        const height = (points.getY(a) + points.getY(b) + points.getY(c)) / 3;
+        (height >= CRANE_SWIVEL[1] ? arm : chassis).push(a, b, c);
+      }
+      if (!arm.length || !chassis.length) return;
+      const baseGeometry = geometry.clone().setIndex(chassis);
+      const [x, y, z] = CRANE_SWIVEL;
+      const armGeometry = geometry.clone().setIndex(arm).translate(-x, -y, -z);
+      o.geometry = baseGeometry;
+      const swivel = new THREE.Group();
+      swivel.position.set(...CRANE_SWIVEL);
+      const boom = new THREE.Mesh(armGeometry, o.material);
+      boom.castShadow = boom.receiveShadow = true;
+      swivel.add(boom);
+      o.add(swivel);
+      this.scrapGeometry.push(baseGeometry, armGeometry);
+      this.craneRig = { slot, placement: p, swivel };
+    });
   }
 
   // ---- loading ----------------------------------------------------------------------

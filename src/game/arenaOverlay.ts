@@ -113,8 +113,8 @@ export class ArenaOverlay {
    * The top bar: a title line, optional rows, then buttons (the first text button is the pink call to action).
    * Buttons with an `icon` (16x16 path) become small icon chips named by their text, and the bar goes to one row.
    */
-  bar(title: string, rows: string[] = [], buttons: BarButton[] = [], label = "", results = false): void {
-    if (results) this.barEl.dataset.padMenu = "results";
+  bar(title: string, rows: string[] = [], buttons: BarButton[] = [], label = "", results: boolean | "lobby" = false): void {
+    if (results) this.barEl.dataset.padMenu = results === "lobby" ? "lobby" : "results";
     else delete this.barEl.dataset.padMenu;
     this.barEl.replaceChildren();
     const inline = buttons.some((b) => b.icon);

@@ -18,6 +18,9 @@ import { applyScopeMount, readMount, SCOPE_MOUNTS, SCOPE_NODE, ZERO_MOUNT, type 
 const MODELS: Record<string, { name: string; url: string }> = {
   reaper: { name: "Reaper's Kick", url: "assets/models/meshy/reaper_scythe.glb" },
 };
+if (import.meta.env.DEV && new URLSearchParams(location.search).get("weapon") === "reaperpreview") {
+  MODELS.reaperpreview = { name: "Reaper's Kick (low-poly preview)", url: "/assets_src/reload-trial/reaper-scope-preview.glb" };
+}
 const CAM_KEY = "yeetpowder.scope-editor.camera";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -60,6 +63,8 @@ resize();
 // --- state
 const asked = new URLSearchParams(location.search).get("weapon") ?? "";
 const weapon = MODELS[asked] ? asked : "reaper";
+const preview = weapon === "reaperpreview";
+if (preview) $("save").textContent = "Save preview mount";
 let model: THREE.Object3D | null = null;
 let node: THREE.Object3D | null = null;
 let ghost: THREE.Object3D | null = null;
@@ -165,7 +170,7 @@ $("save").addEventListener("click", async () => {
     const r = await fetch("/__scope-mounts", { method: "POST", headers: { "Content-Type": "application/json" }, body });
     if (!r.ok) throw new Error(await r.text());
     saved = copyMount(mount);
-    say("Saved to data/yeet/scope-mounts.json. Reload the game to see it.");
+    say(preview ? "Preview mount saved to data/yeet/scope-mounts.json." : "Saved to data/yeet/scope-mounts.json. Reload the game to see it.");
   } catch (err) {
     say(`Save failed: ${String(err)} (this needs the dev server)`, "err");
   }

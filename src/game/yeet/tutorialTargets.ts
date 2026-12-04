@@ -32,9 +32,9 @@ export function tutorialTargets(scene: THREE.Scene) {
   takeoff.rotation.x = -Math.PI / 2;
   takeoff.position.set(pad.x + 0.6, 0.025, pad.z);
   launch.add(takeoff);
-  const standRing = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.33, 32), yellow);
+  const standRing = new THREE.Mesh(new THREE.RingGeometry(1.65, 1.76, 48), yellow);
   standRing.rotation.x = -Math.PI / 2;
-  standRing.position.set(pad.x, 0.035, pad.z);
+  standRing.position.set(pad.x + 0.6, 0.035, pad.z);
   const aimDot = new THREE.Mesh(new THREE.CircleGeometry(0.075, 24), new THREE.MeshBasicMaterial({ color: "#fff1db" }));
   aimDot.rotation.x = -Math.PI / 2;
   aimDot.position.set(pad.x + 0.41, 0.035, pad.z);

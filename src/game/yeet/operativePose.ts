@@ -130,7 +130,15 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
   if (p.weapon === "axe") pitch = lerp(-1.45, p.pitch, p.aim);
   if (p.weapon === "copter") {
     gunPos = POSE.copter.pos;
-    pitch = POSE.copter.pitch + p.pitch * 0.3;
+    pitch = p.onGround ? POSE.copter.pitch + p.pitch * .3 : p.pitch;
+    if (!p.onGround) {
+      lean = .35 + Math.max(0, -p.pitch) * .45;
+      const swing = Math.sin(stridePhase);
+      legs = [
+        { hip: [-.4 + swing * .62, 0, .22], knee: .64 + swing * .46 },
+        { hip: [-.4 - swing * .62, 0, -.22], knee: .64 - swing * .46 },
+      ];
+    }
   } else if (p.weapon === "sakura") {
     gunPos = POSE.blade.pos;
     pitch = POSE.blade.pitch;
@@ -248,10 +256,10 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     slash: slashDuration && sinceSlash >= 0 && sinceSlash < slashDuration ? sinceSlash / slashDuration : 0,
     speed: Math.hypot(pl.vel.x, pl.vel.z),
     onGround: pl.onGround,
-    aim: pl.weapon === "shield" ? Number(pl.shielding) : aim,
+    aim: pl.weapon === "shield" ? Number(pl.shielding || pl.slamAir || pl.slamLand) : aim,
     healing: pl.healing > 0,
     reload: pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
-    pitch: pl.pitch,
+    pitch: pl.slamAir || pl.slamLand ? -Math.PI / 2 : pl.pitch,
     fling,
     tumbling: pl.tumbling > 0,
     dead: pl.dead > 0,

@@ -4,6 +4,8 @@ import { replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from
 import { makeOperative, type Operative } from "./operative";
 import { TUNING } from "../../core/yeet/tuning";
 import { PIVOT } from "./figures";
+import { fovForAspect } from "../../core/yeet/view";
+import { Viewmodel } from "./viewmodel";
 import { operativeArt } from "./meshyArt";
 import { rayArena, type Arena } from "../../core/yeet/arena";
 import { shell } from "../../shell/app";
@@ -45,6 +47,8 @@ export class MatchReplay {
   private time = 0;
   private introTime = 0;
   private killcamElapsed: number | null = null;
+  private killGun: Viewmodel | null = null;
+  private recordedShot = -Infinity;
   private readonly prevPosition = new THREE.Vector3();
   private readonly prevRotation = new THREE.Quaternion();
   private cameraPrimed = false;
@@ -69,6 +73,13 @@ export class MatchReplay {
     if (clip.shooter === undefined || !clip.frames.length) return;
     this.prepare(clip, clip.frames[0], done);
     this.killcamElapsed = 0;
+    this.recordedShot = clip.frames[0].actors[clip.shooter]?.shotAt ?? -Infinity;
+    if (!this.killGun) {
+      this.killGun = new Viewmodel();
+      this.camera.add(this.killGun.root);
+    }
+    this.killGun.setOperator(clip.operators?.[clip.shooter] ?? "navy");
+    this.killGun.root.visible = true;
     const title = document.createElement("div");
     title.className = "bz-plate bz-title";
     title.style.cssText = "margin:18px auto;padding:8px;width:fit-content";
@@ -124,16 +135,27 @@ export class MatchReplay {
     if (this.killcamElapsed !== null) {
       this.killcamElapsed += dt;
       const end = clip.frames.at(-1)!.time, start = clip.frames[0].time;
-      const frame = replayFrame(clip, start + (end - start) * Math.min(1, this.killcamElapsed / 5));
+      const begin = Math.max(start, end - 4);
+      const frame = replayFrame(clip, Math.min(end, begin + this.killcamElapsed));
       this.drawActors(frame, clip, false, dt, clip.shooter);
       const killer = frame.actors[clip.shooter!];
       if (killer) {
         this.camera.position.set(killer.x, killer.y + TUNING.player.eyeHeight, killer.z);
         this.camera.rotation.set(killer.pitch, killer.yaw, 0, "YXZ");
-        this.camera.fov = 65;
+        this.camera.fov = fovForAspect(killer.aiming ? TUNING.aim.fov[killer.weapon] : TUNING.aim.hipFov, this.camera.aspect);
+        if (this.killGun) {
+          if (this.killGun.weapon !== killer.weapon) this.killGun.show(killer.weapon);
+          this.killGun.setAim(Number(!!killer.aiming));
+          if (killer.shotAt !== undefined && killer.shotAt > this.recordedShot) {
+            this.recordedShot = killer.shotAt;
+            this.killGun.fired(killer.weapon, TUNING.weapons[killer.weapon].trauma, !!killer.aiming);
+            this.onSound?.({ time: frame.time, type: "fire", weapon: killer.weapon }, null);
+          }
+          this.killGun.update(dt, false);
+        }
         this.camera.updateProjectionMatrix();
       }
-      if (this.killcamElapsed >= 5) this.stop();
+      if (this.killcamElapsed >= end - begin) this.stop();
       return;
     }
     // Slow motion around the actual highest-speed instant, ordinary speed for the lead-in.
@@ -204,8 +226,9 @@ export class MatchReplay {
 
   stop(): void {
     if (this.voice) { window.speechSynthesis.cancel(); this.voice = null; }
+    if (this.killGun) this.killGun.root.visible = false;
     this.clip = null; this.killcamElapsed = null; this.root.visible = false; this.overlay.style.display = "none";
     const done = this.done; this.done = null; done?.();
   }
-  dispose(): void { this.done = null; this.stop(); this.overlay.remove(); for (const op of this.actors) op.dispose(); }
+  dispose(): void { this.done = null; this.stop(); this.overlay.remove(); this.killGun?.root.removeFromParent(); this.killGun?.dispose(); for (const op of this.actors) op.dispose(); }
 }

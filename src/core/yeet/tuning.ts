@@ -190,6 +190,7 @@ export const TUNING = {
     /** While firing, the aim wanders (rad/s of drift on yaw and pitch): hard to aim on purpose. */
     wobble: 1.4,
     airWobble: 0.45,
+    flightRise: 3,
     /** Heat gained per second of fire; at heatMax the copter overheats and crashes. */
     heatPerSecond: 1,
     heatMax: 5,
@@ -344,7 +345,7 @@ export const TUNING = {
   pickupRadius: 1.4,
   supplies: { weaponRespawn: 6, grenadeRespawn: 45, healthRespawn: 60, healthUses: 3, applyTime: 3, healCooldown: 10 },
   sniperRecoil: { minDegrees: 145, maxDegrees: 255, backFallChance: 0.30 },
-  shield: { bash: { range: 2.2, arc: 1.8, cooldown: .65, minDamage: 8, damagePerSpeed: 1.8, maxDamage: 55, knockback: 7 }, hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0 },
+  shield: { slam: { maxLaunch: 56, damagePerSpeed: 1.5, radius: 3.2 }, bash: { range: 2.2, arc: 1.8, cooldown: .65, minDamage: 8, damagePerSpeed: 1.8, maxDamage: 55, knockback: 7 }, hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0 },
   shark: { approach: 2 },
   /**
    * Ring Out (infinite hp, BAMF69 2026-11-27): damage you take adds up as a percentage instead, and every hit and

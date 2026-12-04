@@ -52,6 +52,8 @@ function duel(): SceneryPlacement[] {
     place("skip", -19, 0, 8, SKIP, 1), drum(17, 20.3), drum(18, 20.3), drum(17.5, 21.3),
     // the crane in the north-west corner, its jib over the north row
     place("crane", -15.5, 0, -20.5, CRANE, 2),
+    { ...place("wreckedCar", -7, 0, -20, CAR.wreckedCar), craneCargo: true },
+    { ...place("container", 1, 0, -22.5, 3.1), craneCargo: true },
   ];
 }
 
@@ -63,6 +65,8 @@ function court(cx: number, cz: number, sx: number, sz: number, theme: "crane" | 
     out.push(pile(cx - 7, back), ...carStack(cx - 1, back, 2), ...carStack(cx + 6, back, 4),
       ...carStack(cx - 7, front, 2), ...carStack(cx + 7, front, 3), ...carStack(cx + sx * 11, cz, 2, false),
       place("crane", cx - sx * 2, 0, cz + sz * 1, CRANE, sx > 0 ? 0 : 2), drum(cx + 2, cz - sz * 4), drum(cx + 2.8, cz - sz * 4.6));
+    out.push({ ...place("wreckedCar", cx - 3, 0, cz + 3.2, CAR.wreckedCar), craneCargo: true },
+      { ...place("container", cx + 10, 0, cz - 2, 3.1), craneCargo: true });
   } else if (theme === "vans") {
     out.push(...carStack(cx - 7, back, 3, true, "van"), pile(cx, back), ...carStack(cx + 7, back, 2, true, "van"),
       ...carStack(cx - 7, front, 2, true, "van"), ...carStack(cx + 7, front, 3, true, "van"), ...carStack(cx + sx * 11, cz, 2, false, "van"),

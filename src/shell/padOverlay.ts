@@ -14,7 +14,8 @@ export function handlePadOverlay(binding: string, actions: string[], allowRespaw
   const replay = document.querySelector<HTMLElement>('[data-pad-menu="replay"]');
   const results = document.querySelector<HTMLElement>('[data-pad-menu="results"]');
   const respawn = allowRespawn ? document.querySelector<HTMLElement>('[data-pad-menu="respawn"]:not([hidden])') : null;
-  const root = [replay, results, respawn].find((overlay) => overlay && visible(overlay));
+  const lobby = allowRespawn ? document.querySelector<HTMLElement>('[data-pad-menu="lobby"]') : null;
+  const root = [replay, results, respawn, lobby].find((overlay) => overlay && visible(overlay));
   if (!root || !visible(root)) return false;
 
   const navigation = actions.find((action) => action.startsWith("ui_")) ?? directionalActions[binding];

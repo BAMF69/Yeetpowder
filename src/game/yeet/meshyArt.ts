@@ -71,6 +71,8 @@ interface WeaponArt {
   orient?: "x-" | "x-blade-down" | "upright";
   /** Model units per Meshy unit (sized against the code-built model it replaces). */
   fit: number;
+  /** Optional extra length along the original weapon's X axis. */
+  length?: number;
   /** Hand points and the muzzle in Meshy's own space (x along the weapon, its business end toward -x). */
   grip: P3;
   fore: P3 | null;
@@ -145,8 +147,8 @@ const ORIENT = {
 };
 
 /** A Meshy-space point -> gun space (turned as the model lies, then fitted). */
-function toGun([x, y, z]: P3, fit: number, orient: keyof typeof ORIENT = "x-"): THREE.Vector3 {
-  return new THREE.Vector3(x, y, z).applyMatrix4(ORIENT[orient]).multiplyScalar(fit);
+function toGun([x, y, z]: P3, scale: THREE.Vector3, orient: keyof typeof ORIENT): THREE.Vector3 {
+  return new THREE.Vector3(x, y, z).multiply(scale).applyMatrix4(ORIENT[orient]);
 }
 
 /** A builder for gunModels: a fresh clone (sharing the loaded geometry and materials) in gun space. */
@@ -156,13 +158,13 @@ function weaponBuilder(scene: THREE.Object3D, art: WeaponArt): () => WeaponModel
     const model = scene.clone();
     const orient = art.orient ?? "x-";
     model.quaternion.setFromRotationMatrix(ORIENT[orient]);
-    model.scale.setScalar(art.fit);
+    model.scale.set(art.fit * (art.length ?? 1), art.fit, art.fit);
     group.add(model);
     return {
       group,
-      grip: toGun(art.grip, art.fit, orient),
-      fore: art.fore ? toGun(art.fore, art.fit, orient) : null,
-      muzzle: toGun(art.muzzle, art.fit, orient),
+      grip: toGun(art.grip, model.scale, orient),
+      fore: art.fore ? toGun(art.fore, model.scale, orient) : null,
+      muzzle: toGun(art.muzzle, model.scale, orient),
       scale: art.scale ?? HELD_SCALE,
       animation: art.rocketRig ? new RocketAnimation(model) : art.magazineRig ? new MagazineAnimation(model, art.magazineRig)
         : art.sandboxRig && new SandboxWeaponAnimation(model, art.sandboxRig),
@@ -186,8 +188,8 @@ const STANDARD_WEAPONS = {
 const SANDBOX_GUNS = {
   shotgun: { fit: 0.59, grip: [0.42, -0.065, 0], fore: [-0.44, 0.01, 0], muzzle: [-1, 0.155, 0] },
   sniper: { fit: 0.69, grip: [0.57, -0.17, 0], fore: [-0.27, -0.035, 0], muzzle: [-1, 0.02, 0] },
-  reaper: { fit: 0.75, grip: [0.59, -0.19, 0], fore: [-0.22, -0.025, 0], muzzle: [-0.91, 0.03, 0] },
-  sakura: { fit: 0.74, grip: [0.75, -0.025, 0], fore: null, muzzle: [-0.13, 0.105, 0] },
+  reaper: { fit: 0.75 * 1.3, grip: [0.59, -0.19, 0], fore: [-0.22, -0.025, 0], muzzle: [-0.91, 0.03, 0] },
+  sakura: { fit: 0.74, length: 1.25, grip: [0.75, -0.025, 0], fore: null, muzzle: [-0.13, 0.105, 0] },
   axe: { orient: "x-blade-down", fit: 0.68 * LARGE_PREVIEW, grip: [0.06, -0.13, 0.04], fore: [-0.50, -0.105, 0.04], muzzle: [-1, -0.095, 0.047] },
   grenade: { orient: "upright", fit: 0.10, grip: [0, -0.22, 0], fore: null, muzzle: [0, 0.06, -1.2] },
 } satisfies Record<SandboxWeapon, Omit<WeaponArt, "url">>;

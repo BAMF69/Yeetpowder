@@ -2,7 +2,7 @@
 import type { PlayerState, TaggedEvent } from "../core/yeet/sim";
 import type { OperatorId } from "./profile";
 import type { WeaponId } from "../core/yeet/tuning";
-export interface ReplayActor { x: number; y: number; z: number; yaw: number; pitch: number; speed: number; weapon: WeaponId; dead: boolean; ground: boolean; hidden?: boolean }
+export interface ReplayActor { x: number; y: number; z: number; yaw: number; pitch: number; speed: number; weapon: WeaponId; dead: boolean; ground: boolean; hidden?: boolean; shotAt?: number; aiming?: boolean }
 export interface ReplayFrame { time: number; actors: (ReplayActor | null)[] }
 /** A sound-making moment in the clip (playtest 2026-11-30: the replay was silent): what happened, who, when. */
 export interface ReplaySound { time: number; type: string; weapon?: WeaponId; p?: number; at?: { x: number; y: number; z: number } }
@@ -15,7 +15,7 @@ export function captureReplayFrame(time: number, players: PlayerState[], active:
   return { time, actors: players.map((p, slot) => active[slot] ? {
     x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch,
     speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon,
-    dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed,
+    dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed, shotAt: p.lastShotAt,
   } : null) };
 }
 

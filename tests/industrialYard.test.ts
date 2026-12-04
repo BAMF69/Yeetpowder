@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rayArena } from "../src/core/yeet/arena";
 import { levelById } from "../src/core/yeet/levels";
+import { craneSwivel } from "../src/core/yeet/scenery";
 import { NO_INPUT, YeetSim } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
 import { vec } from "../src/core/yeet/vec";
@@ -29,7 +30,7 @@ describe.each(["industrial", "industrial-party"])("%s machinery", (id) => {
     const b = sim.arena.boxes[crane.indices[0]];
     sim.player.pos = vec(b.min.x - 0.65, 0, (b.min.z + b.max.z) / 2);
     const hold = { ...NO_INPUT, slash: true, slashHeld: true };
-    step(sim, 2.5, hold);
+    step(sim, 3.2, hold);
     const craneState = sim.yard.state.crane;
     expect(craneState.phase).toBe("hold");
     const cargoIndex = sim.yard.boxIndex(craneState.cargo)!;
@@ -56,7 +57,7 @@ describe.each(["industrial", "industrial-party"])("%s machinery", (id) => {
     const cargo = sim.yard.props.filter((p) => p.kind === "cargo");
     for (const _ of cargo) {
       activate();
-      step(sim, 1.8);
+      step(sim, 2.6);
       const load = sim.yard.boxIndex(sim.yard.state.crane.cargo)!;
       activate();
       const events = step(sim, 0.7);
@@ -73,7 +74,7 @@ describe.each(["industrial", "industrial-party"])("%s machinery", (id) => {
     const sim = setup();
     const crane = sim.yard.props.find((p) => p.kind === "crane")!;
     shoot(sim, crane.indices[0], 100);
-    step(sim, 1.8);
+    step(sim, 2.6);
     const boxIndex = sim.yard.boxIndex(sim.yard.state.crane.cargo)!;
     const truck = sim.explosives.findIndex((ex) => ex.box === boxIndex);
     expect(truck).toBeGreaterThanOrEqual(0);
@@ -88,7 +89,7 @@ describe.each(["industrial", "industrial-party"])("%s machinery", (id) => {
     const sim = setup();
     const crane = sim.yard.props.find((p) => p.kind === "crane")!;
     shoot(sim, crane.indices[0], 100);
-    step(sim, 1.8);
+    step(sim, 2.6);
     const load = sim.arena.boxes[sim.yard.boxIndex(sim.yard.state.crane.cargo)!];
     const centerZ = (load.min.z + load.max.z) / 2;
     sim.player.pos = vec((load.min.x + load.max.x) / 2, 0, load.min.z - 1.4);
@@ -136,5 +137,41 @@ describe.each(["industrial", "industrial-party"])("%s machinery", (id) => {
     expect(sim.players[1].hp).toBeLessThan(TUNING.player.hp);
     expect(sim.yard.state.props[tank.slot].speed.x).toBeLessThan(0);
     expect(events.some((e) => e.type === "explode")).toBe(false);
+  });
+});
+
+describe.each(["junkyard", "junkyard-party"])("%s crane", (id) => {
+  it("aims at each standalone load, lifts it, then drops it onto a player", () => {
+    const sim = new YeetSim(TUNING, levelById(id), 2);
+    sim.dummies.length = 0;
+    const rig = sim.yard.props.find((p) => p.kind === "crane")!;
+    const [track] = rig.original;
+    const source = vec((track.min.x + track.max.x) / 2, track.max.y + 3, (track.min.z + track.max.z) / 2);
+    const down = vec(0, -1, 0);
+    const trigger = () => sim.yard.hitRay(source, down, rayArena(sim.arena, source, down, 20), 100, 0);
+    const loads = new Set<string>();
+    for (let i = 0; i < 2; i++) {
+      trigger();
+      expect(sim.yard.state.crane.phase).toBe("align");
+      for (let t = 0; t < 2.6; t += TUNING.step) sim.step(NO_INPUT);
+      const { cargo, phase } = sim.yard.state.crane;
+      expect(phase).toBe("hold");
+      const load = sim.level.scenery![cargo], crane = sim.level.scenery![rig.slot];
+      loads.add(load.art);
+      const pivot = craneSwivel(crane), angle = sim.yard.state.props[rig.slot].angle + crane.quarter * Math.PI / 2;
+      const reach = Math.hypot(load.pos.x - pivot.x, load.pos.z - pivot.z);
+      expect(pivot.x - reach * Math.cos(angle)).toBeCloseTo(load.pos.x);
+      expect(pivot.z + reach * Math.sin(angle)).toBeCloseTo(load.pos.z);
+      const collider = sim.arena.boxes[sim.yard.boxIndex(cargo)!];
+      expect(collider.min.y).toBeCloseTo(4);
+      sim.players[1].dead = 0;
+      sim.players[1].hp = TUNING.player.hp;
+      sim.players[1].pos = { ...load.pos };
+      trigger();
+      for (let t = 0; t < 0.7; t += TUNING.step) sim.step(NO_INPUT);
+      expect(collider.min.y).toBeCloseTo(0);
+      expect(sim.players[1].dead).toBeGreaterThan(0);
+    }
+    expect(loads).toEqual(new Set(["wreckedCar", "container"]));
   });
 });

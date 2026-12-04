@@ -135,7 +135,7 @@ const CAMERA_CLEARANCE_RECOVERY = 0.18; // seconds to recover most of the pullba
 const TUTORIAL_MOUSE_PITCH_STEP = Math.PI / 12; // 15 degrees per rendered frame for batched mouse input
 /** Gatling Copter flight (playtest 2026-11-29): `rise` m above where you last stood, the camera pulls out `back` m
  *  behind your aim and `up` m above, over `blend` s; you keep steering and aiming with it. */
-const FLIGHT = { rise: 3, back: 6, up: 1.6, blend: 0.45, hideBody: 2 }; // third-person camera: metres behind and above, seconds to swing out
+const FLIGHT = { rise: TUNING.copter.flightRise, back: 6, up: 1.6, blend: 0.45, hideBody: 2 }; // third-person camera: metres behind and above, seconds to swing out
 /**
  * Launch camera kick-out (GDD art direction): a "YEET!" launch swings the camera out to your right side, low and a
  * little behind, for `out + hold + back` s, then snaps back. Only launches of `minSpeed` m/s or more, at most once per `cooldown` s, never while zoomed.
@@ -348,6 +348,10 @@ export class YeetWorld implements World {
   /** Announcer lines waiting their turn, and when the voice is next free (performance.now ms). */
   private voiceQueue: string[] = [];
   private voiceFreeAt = 0;
+  private lastVoiceUntil = 0;
+  private nextStampVoiceAt = 0;
+  private narratedTutorialStep = "";
+  private readonly narratedTutorialCues = new Set<string>();
   private matchPointAt = 0;
   private lastMatch: CueMatch | null = null;
   private lastKos = 0;
@@ -388,7 +392,7 @@ export class YeetWorld implements World {
     this.pendingTutorialPitch = 0;
     // Esc frees the mouse: open the pause menu so the game never runs on without you
     if (!this.editingGrips && !this.fps.locked && !this.autoplay && !this.cinema.playing && !this.respawn?.visible
-      && !this.showSelfKnockout && shell.top?.gameplay) shell.pauseGame();
+      && !this.showSelfKnockout && !this.resultReplay && this.link?.match?.phase !== "finished" && shell.top?.gameplay) shell.pauseGame();
   };
 
   constructor(aspect: number) {
@@ -425,6 +429,7 @@ export class YeetWorld implements World {
       if (!link?.match) return;
       this.voiceQueue = this.voiceQueue.filter((cue) => cue !== "match_point");
       link.setReplayPlaying(true);
+      this.respawn?.update(null);
       const done = () => { link.setReplayPlaying(false); this.hud.setVisible(true); this.applyFov(); if (link.replay) this.announce("yotm_outro"); };
       this.lastMatch = link.match;
       const winners = link.match.winners;
@@ -539,7 +544,7 @@ export class YeetWorld implements World {
     progress(0.02);
     await this.scenery.load(shell.params.has("noart"));
     progress(0.15);
-    await Promise.all([this.sound.load((v) => progress(0.15 + v * 0.55), this.sim.level.id), loadVinishVfx(), loadTerrainTextures()]);
+    await Promise.all([this.sound.load((v) => progress(0.15 + v * 0.55), this.sim.level.id, this.training), loadVinishVfx(), loadTerrainTextures()]);
     progress(0.75);
     if (!stream) await loadArt();
     if (stream) void loadArt().then(() => { if (!this.disposed) this.applyArt(); }).catch((err) => Log.warn("art", `weapon art failed, code-built guns stay (${String(err)})`));
@@ -639,7 +644,7 @@ export class YeetWorld implements World {
   private applyFov(): void {
     this.camera.fov = fovForAspect(this.aimFov, this.camera.aspect);
     this.camera.updateProjectionMatrix();
-    if (this.scopeSights) alignReaperScope(this.camera, this.scopeSights);
+    if (this.scopeSights && this.vm.root.visible && !this.showcase) alignReaperScope(this.camera, this.scopeSights);
   }
 
   get liveWhilePaused(): boolean { return !!(this.link || this.brain); }
@@ -730,7 +735,7 @@ export class YeetWorld implements World {
     }
     if (!menuOpen && f.cameraToggle && !this.animationSandbox) this.toggleKick();
     if (!menuOpen && f.hintToggle) this.hud.toggleHint();
-    const spawnPress = !this.cinema.killcam && !this.killView && this.respawnFrame(!menuOpen);
+    const spawnPress = this.link?.match?.phase !== "finished" && !this.cinema.killcam && !this.killView && this.respawnFrame(!menuOpen);
     let first = menuOpen ? NO_INPUT : this.frameInput(f, aiming);
     if (spawnPress) first = { ...first, spawn: true };
     if (this.carry) {
@@ -919,7 +924,8 @@ export class YeetWorld implements World {
     this.vm.setWeaponAnimationState(weaponAnimationState(pl));
     if (this.gripEditor && this.editingFirstPerson) this.updateFirstPersonGrip(pl.weapon, dt);
     this.vm.update(dt, copterFiring, this.weaponCue);
-    const scopeSights = !this.editingGrips && this.vm.scoped && pl.weapon === "reaper" ? this.hud.weaponSights("reaper") : undefined;
+    const scoped = !this.editingGrips && this.vm.root.visible && !this.showcase && this.vm.scoped;
+    const scopeSights = scoped && pl.weapon === "reaper" ? this.hud.weaponSights("reaper") : undefined;
     if (scopeSights !== this.scopeSights) {
       this.scopeSights = scopeSights;
       this.applyFov();
@@ -944,9 +950,9 @@ export class YeetWorld implements World {
       autoplay: this.autoplay,
       rush: this.third > 0.5 ? 0 : Math.max(0, (speed - 10) / 14),
       reduceMotion: shell.settings.access.reduce_motion,
-      scoped: !this.editingGrips && this.vm.scoped,
+      scoped,
       scopeKind: pl.weapon === "rocket" ? "digital" : pl.weapon === "reaper" ? "reaper" : "round",
-      scopeRange: this.vm.scoped && pl.weapon === "rocket" ? this.sightRange() : undefined,
+      scopeRange: scoped && pl.weapon === "rocket" ? this.sightRange() : undefined,
       tipsEnabled,
       tips: tipsEnabled ? this.gameplayTip(pl) : "",
       owned: TUNING.weaponOrder.map((w) => pl.owned.includes(w)),
@@ -956,6 +962,7 @@ export class YeetWorld implements World {
           : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
       knockoutStamp: this.showSelfKnockout,
       kos: fight ? this.kos : null,
+      duelScore: vsBot ? `You ${this.sim.kos[0]} · ${this.sim.kos[1]} Bot` : undefined,
       level: this.training ? "" : duel?.party ? `${this.sim.level.name} · ${duel.party.options.mode === "ringout" ? `DAMAGE ${Math.round(pl.damage)}% · ` : ""}You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
         ? `Duel · room ${duel.code} · You ${this.sim.kos[duel.slot]} – ${this.sim.kos[other]} Player ${other + 1}`
         : vsBot ? `Duel vs ${this.playerName(1)} · You ${this.sim.kos[0]} – ${this.sim.kos[1]}` : this.sim.level.name,
@@ -967,7 +974,8 @@ export class YeetWorld implements World {
       heal: { uses: pl.healthUses, max: TUNING.supplies.healthUses, applying: pl.healing, cooldown: pl.healCooldown },
       mags: TUNING.weaponOrder.map((w) => pl.mag[firearmId(w)]),
       magSize: TUNING.weapons[firearmId(pl.weapon)].mag,
-      reload: pl.reloading > 0 ? pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
+      reload: pl.weapon === "axe" && pl.axeGrenadeReload > 0 ? pl.axeGrenadeReload / TUNING.axe.grenadeReload
+        : pl.reloading > 0 ? pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
     });
     if (this.cinema.playing) {
       this.grenadeGuide.root.visible = this.copterMarks.visible = false;
@@ -984,13 +992,18 @@ export class YeetWorld implements World {
     if (this.autoplay || this.training || (!this.killView && now < this.nextKillFrame)) return;
     this.nextKillFrame = now + .05;
     const frame = captureReplayFrame(now, this.sim.players, this.link?.active ?? this.sim.players.map(() => true));
+    frame.actors.forEach((actor, slot) => {
+      if (actor) actor.aiming = slot === this.sim.localIndex ? this.aim > .5
+        : this.link?.predictor.heldBy(slot)?.aiming ?? this.botAiming;
+    });
     for (const dummy of this.sim.dummies) {
       frame.actors.push({ ...dummy.pos, yaw: dummy.face, pitch: 0, speed: len(dummy.vel), weapon: "pistol",
         dead: dummy.down > 0, ground: dummy.onGround });
     }
     if (this.killFrames.at(-1)?.time === now) this.killFrames.pop();
     this.killFrames.push(frame);
-    this.killFrames = this.killFrames.filter((sample) => now - sample.time <= 5).slice(-102);
+    // Keep a frame before the four-second cut even when render frames arrive unevenly.
+    this.killFrames = this.killFrames.filter((sample) => now - sample.time <= 4.5).slice(-92);
   }
 
   private startKillcam(): void {
@@ -1093,6 +1106,10 @@ export class YeetWorld implements World {
   }
 
   private tutorialText(step = this.tutorial!.step): string {
+    return this.tutorialBoardPrompt(step).text;
+  }
+
+  private tutorialBoardPrompt(step = this.tutorial!.step) {
     const p = this.sim.player;
     const shakeStatus = step.includes("-shake") ? this.touch?.shakeStatus : undefined;
     return tutorialPrompt(shell, this.tutorial!, {
@@ -1132,6 +1149,27 @@ export class YeetWorld implements World {
     this.tutorialSign?.update(dt);
     const show = step !== "pistol" && step !== "launch" && step !== "done" && step !== "free-practice" && step !== "completion-delay";
     this.tutorialSign?.show(show ? guide.board : null, show ? this.tutorialText() : "");
+    if (show || step === "pistol" || step === "launch") this.narrateTutorialBoard();
+  }
+
+  private narrateTutorialBoard(): void {
+    const { step, board } = this.tutorial!;
+    if (step !== this.narratedTutorialStep) {
+      this.narratedTutorialStep = step;
+      this.narratedTutorialCues.clear();
+    }
+    const now = performance.now();
+    const { x, y, z } = this.sim.player.pos;
+    if (!this.sound.isRunning() || shell.volume("voice") <= 0 || now < this.voiceFreeAt
+      || Math.hypot(x - board.center.x, z - board.center.z) > 8 || Math.abs(y - board.center.y) > 3) return;
+    for (const cue of this.tutorialBoardPrompt().voice) {
+      const event = `vo_tutorial_${cue}`;
+      if (this.narratedTutorialCues.has(cue) || !this.sound.has(event)) continue;
+      this.narratedTutorialCues.add(cue);
+      this.sound.play(event);
+      this.voiceFreeAt = now + (this.sound.duration(event) + ANNOUNCE_GAP) * 1000;
+      break;
+    }
   }
 
   private addAnimationSandboxControls(): void {
@@ -1163,7 +1201,7 @@ export class YeetWorld implements World {
     reload.textContent = "Preview reload";
     reload.onclick = () => { this.sandboxReloadPending = true; };
     const hint = document.createElement("span");
-    hint.textContent = "Fire · R reload · F + fire for Kaboomerax grenades · Hold fire to prime a grenade";
+    hint.textContent = "Fire · R reload (Kaboomerax grenades) · F + fire for grenade slash · Hold fire to prime a grenade";
     Object.assign(hint.style, { color: "white", background: "#171526", padding: "5px 8px", borderRadius: "4px", fontSize: "12px" });
     panel.append(select, camera, reload, hint);
     this.previewControls = panel;
@@ -1257,13 +1295,18 @@ export class YeetWorld implements World {
   private updateAim(held: boolean, dt: number): void {
     const step = dt / TUNING.aim.time;
     this.aim = held ? Math.min(1, this.aim + step) : Math.max(0, this.aim - step);
-    const target = this.editingGrips && !this.editingFirstPerson ? TUNING.aim.hipFov : TUNING.aim.fov[this.sim.player.weapon];
+    this.updateAimFov();
+    this.vm.setAim(this.aim);
+  }
+
+  private updateAimFov(): void {
+    const firstPerson = this.vm.root.visible && !this.showcase && (!this.editingGrips || this.editingFirstPerson);
+    const target = firstPerson ? TUNING.aim.fov[this.sim.player.weapon] : TUNING.aim.hipFov;
     const fov = TUNING.aim.hipFov + (target - TUNING.aim.hipFov) * this.aim;
     if (Math.abs(fov - this.aimFov) > 0.01) {
       this.aimFov = fov;
       this.applyFov();
     }
-    this.vm.setAim(this.aim);
   }
 
   /** Screen-space zoom relative to hip fire (1 at hip, smaller when zoomed in). */
@@ -1286,7 +1329,8 @@ export class YeetWorld implements World {
       this.sandboxReloadPending = false;
       const player = this.sim.player, weapon = firearmId(player.weapon);
       if (player.reloading === 0 && player.grenadeCook === undefined && player.dead === 0 && player.healing === 0) {
-        player.mag[weapon] = Math.min(player.mag[weapon], TUNING.weapons[weapon].mag - 1);
+        if (weapon === "axe") player.axeGrenades = Math.min(player.axeGrenades, TUNING.axe.grenadeMag - 1);
+        else player.mag[weapon] = Math.min(player.mag[weapon], TUNING.weapons[weapon].mag - 1);
         f.reload = true;
       }
     }
@@ -1515,6 +1559,10 @@ export class YeetWorld implements World {
   // ---- events -> effects -------------------------------------------------------
   /** The level's own events (whoever caused them): explosions and the shark. True if it was one. */
   private onWorldEvent(e: TaggedEvent | YeetEvent): boolean {
+    if (e.type === "yardImpact") {
+      this.sound.play("bonk", falloffDb(this.tmpA.set(e.at.x, e.at.y, e.at.z).distanceTo(this.camera.position)));
+      return true;
+    }
     if (e.type === "sharkApproach") {
       const who = (e as TaggedEvent).p ?? 0;
       this.props.shark(e.at, () => { const v = this.sim.players[who]; return v && (v.swimT > 0 || v.swallowed) ? v.pos : null; });
@@ -1533,7 +1581,10 @@ export class YeetWorld implements World {
       const pl = this.sim.player;
       const near = Math.hypot(pl.pos.x - e.at.x, pl.pos.z - e.at.z);
       this.shake.addTrauma(near < spec.radius * 2 ? (e.kind === "truck" ? 1 : 0.8) : e.kind === "truck" ? 0.55 : 0.35);
-      if (e.kind !== "drum") this.hud.pop("KABOOM!", true);
+      if (e.kind !== "drum") {
+        this.hud.pop("KABOOM!", true);
+        if (near < spec.radius * 2) this.announceStamp("kaboom");
+      }
       return true;
     }
     if (e.type === "explosiveBack") return true;
@@ -1550,14 +1601,11 @@ export class YeetWorld implements World {
       this.sound.play("bonk");
       return true;
     }
-    if (e.type === "yardImpact") {
-      this.sound.play("bonk", falloffDb(this.tmpA.set(e.at.x, e.at.y, e.at.z).distanceTo(this.camera.position)));
-      return true;
-    }
     if (e.type === "eaten") {
       if (e.who !== "player") this.props.shark(e.at);
       this.sound.play("splat");
       const me = this.link?.slot ?? 0;
+      if (e.who === "player" && ((e as TaggedEvent).p === me || e.by === me)) this.announceStamp("shark");
       if (e.who === "player" && (e as TaggedEvent).p === me) {
         if (e.by < 0 && !this.training) this.killView = { slot: me, name: "Shark" };
         this.hud.pop("EATEN BY A SHARK!", true);
@@ -1661,6 +1709,7 @@ export class YeetWorld implements World {
       case "yeet":
         if (this.third < 0.5) this.hud.pop("YEET!");
         this.sound.play("whistle");
+        if (e.speed >= TUNING.yeetSpeed * 1.5) this.announceStamp("yeet");
         // Boomstick launches stay in first person: the legs swinging into view sell those (playtest)
         if (this.sim.player.weapon !== "shotgun") this.startKick(e.speed);
         break;
@@ -1703,6 +1752,7 @@ export class YeetWorld implements World {
       case "tumble":
         this.hud.pop("WHOA!", true);
         this.sound.play("tumble");
+        if (pl.dead <= 0) this.announceStamp("whoa");
         break;
       case "getUp":
         this.sound.play("thud"); // the body hits the ground in its get-up's lying pose
@@ -1784,11 +1834,15 @@ export class YeetWorld implements World {
       case "lunge":
         this.sound.play("swish");
         break;
+      case "axeCanisterCue":
+        this.sound.play(e.sound);
+        break;
       case "grenadeSlash":
         // Kaboomerax, F + Fire: the leap and flip are watched from outside (playtest 2026-11-24)
         this.vm.firedAlternate();
         this.body.fireAlternate("axe");
         this.hud.pop("GRENADE SLASH!", true);
+        this.announceStamp("grenade_slash");
         this.sound.play("swish");
         this.startKick(0, TUNING.axe.camera, 0);
         break;
@@ -1829,10 +1883,20 @@ export class YeetWorld implements World {
       case "ultraslash":
         this.vm.ultra();
         this.slashTrail(e.round % 2 === 0);
-        if (e.round === 1) this.hud.pop("ULTRASLASH!", true);
+        if (e.round === 1) {
+          this.hud.pop("ULTRASLASH!", true);
+          this.announceStamp("ultraslash");
+        }
         this.sound.play("revolver");
         this.sound.play(e.hits > 0 ? "shing" : "swish");
         if (e.hits > 0) this.shake.addTrauma(e.last ? 0.45 : 0.2);
+        break;
+      case "yeetSlam":
+        this.sound.play("thud");
+        this.sound.play("crowd_cheer");
+        this.shake.addTrauma(.55);
+        this.hud.pop("YEET SLAM!", true);
+        this.startKick(0, TUNING.reaper.heroLanding.time);
         break;
       case "heroLanding":
         this.sound.play("thud");
@@ -1891,7 +1955,7 @@ export class YeetWorld implements World {
     const eye = this.sim.eye();
     const s = this.shake.update(dt, effectiveShake(shell.settings));
     // The scope shows the sim's true yaw and pitch while braced. The post-shot flip still turns the view.
-    const steadyScope = !this.editingGrips && pl.weapon === "reaper" && this.aim > SCOPE_AT;
+    const steadyScope = !this.editingGrips && !this.showcase && this.vm.root.visible && pl.weapon === "reaper" && this.aim > SCOPE_AT;
     let roll = steadyScope ? 0 : s.angle;
     if (!steadyScope && pl.stun > 0 && !shell.settings.access.reduce_motion) roll += Math.sin(this.time * 22) * 0.07 * (pl.stun / TUNING.bonk.stun);
     this.camera.position.set(eye.x, eye.y, eye.z);
@@ -1934,6 +1998,7 @@ export class YeetWorld implements World {
     const out = steadyScope && !this.sim.helpless && !this.showcase ? 0 : Math.max(this.third, kick, flightCam ? this.flight : 0);
     this.vm.root.visible = out < 0.5;
     this.body.root.visible = out > 0.05;
+    this.updateAimFov();
     if (out === 0) {
       this.cameraClearance = null;
       return;
@@ -2043,8 +2108,19 @@ export class YeetWorld implements World {
       this.matchPointAt = Math.max(this.matchPointAt, performance.now() + (duration + .35) * 1000);
     }
     this.sound.play(`vo_${pick}`);
+    this.lastVoiceUntil = performance.now() + duration * 1000;
     shell.subtitles.say(`announcer.${pick}`, { typewriter: false });
     return duration;
+  }
+
+  /** Personal stamp reactions drop when Rex is busy or a match line is queued. */
+  private announceStamp(id: string): boolean {
+    const now = performance.now();
+    if (this.training || this.autoplay || !this.sound.isRunning() || shell.volume("voice") <= 0
+      || this.voiceQueue.length || now < Math.max(this.nextStampVoiceAt, this.lastVoiceUntil, this.voiceFreeAt)) return false;
+    if (this.announce(id) <= 0) return false;
+    this.nextStampVoiceAt = now + 6000;
+    return true;
   }
 
   /** Lines in order, each after the last has finished ("TIME!" then "YOU WIN!"); stepped by announceQueue(). */
@@ -2054,7 +2130,7 @@ export class YeetWorld implements World {
 
   private announceQueue(): void {
     const now = performance.now();
-    if (!this.voiceQueue.length || now < this.voiceFreeAt) return;
+    if (!this.voiceQueue.length || now < Math.max(this.voiceFreeAt, this.lastVoiceUntil)) return;
     if (this.voiceQueue[0] === "match_point" && now < this.matchPointAt) return;
     this.voiceFreeAt = now + (this.announce(this.voiceQueue.shift()!) + ANNOUNCE_GAP) * 1000;
   }
@@ -2402,7 +2478,9 @@ export class YeetWorld implements World {
         // the authoritative YEETREAP (the predicted hook can miss online): its own stamp
         this.hud.pop(e.how === "yeetreap" ? "YEETREAP!" : "KNOCKOUT!", true);
         // bots and players: the announcer only knew dummy knockouts (playtest 2026-11-30); YEETREAP has its own line
-        if (e.how !== "yeetreap") this.announce("knockout");
+        if (e.how !== "yeetreap" && e.how !== "shark" && !(e.how === "blast" && this.announceStamp("kaboom"))) {
+          this.announce("knockout");
+        }
         this.sound.play("ko");
         this.sound.play("crowd_cheer");
       } else {
@@ -2441,6 +2519,11 @@ export class YeetWorld implements World {
         if (this.others[e.p]) this.slashTrail(false, this.others[e.p].root);
         this.sound.play(e.hits > 0 ? "shing" : "swish");
         break;
+      case "axeCanisterCue": {
+        const actor = this.others[e.p];
+        if (actor) this.sound.play(e.sound, falloffDb(actor.root.position.distanceTo(this.camera.position)));
+        break;
+      }
       case "grenadeSlash":
         this.others[e.p]?.fireAlternate("axe");
         this.sound.play("swish");

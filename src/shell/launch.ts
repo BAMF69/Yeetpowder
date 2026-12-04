@@ -23,7 +23,7 @@ export type RoomKind = "quick" | "create" | "join" | "couch" | "spectate" | "sol
 export type LaunchResult = { ok: true } | { ok: false; reason: string };
 
 export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMsg, signal: AbortSignal,
-  couch?: { players: number; keyboard: boolean }): Promise<LaunchResult> {
+  couch?: { players: number; keyboard: boolean; mixed?: boolean }): Promise<LaunchResult> {
   if (kind === "solo" && request.t === "create") {
     const session = localParty(roomOptions({ ...request.options, visibility: "private", botFill: true }) as RoomOptions);
     prepareParty(session);
@@ -33,7 +33,7 @@ export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMs
   if (kind === "couch" && request.t === "create" && couch) {
     const o = request.options ?? {};
     const options = roomOptions({ ...o, visibility: "private", capacity: o.botFill ? Math.max(couch.players, o.capacity ?? 8) : couch.players });
-    prepareCouch({ options, players: couch.players, keyboard: couch.keyboard });
+    prepareCouch({ ...couch, options });
     shell.worldOption = "couch"; shell.startGame("main");
     return { ok: true };
   }

@@ -95,6 +95,25 @@ describe("Close-range knockdowns", () => {
 });
 
 describe("Grenades", () => {
+  it("blocks a close grenade with an aimed shield, then slams at about 50 yeters per second", () => {
+    const s = sim("shield", [], 2);
+    const p = s.player, enemy = s.players[1];
+    s.arena.boxes = s.arena.boxes.filter(box => box.kind !== "ceiling");
+    p.pitch = -Math.PI / 2;
+    s.projectiles.push({ kind: "grenade", owner: 1, age: 2, pos: { ...p.pos, y: .15 }, vel: vec() });
+    s.step([{ ...NO_INPUT, aiming: true }, NO_INPUT]);
+    expect(p.hp).toBe(TUNING.player.hp);
+    expect(p.vel.y).toBeGreaterThan(55);
+    expect(Math.hypot(p.vel.x, p.vel.z)).toBeLessThan(.1);
+    let landed: Extract<YeetEvent, { type: "yeetSlam" }> | undefined;
+    for (let i = 0; i < 900 && !landed; i++) {
+      if (p.vel.y < 0 && p.pos.y < 5) enemy.pos = vec(p.pos.x + 1.5, 0, p.pos.z);
+      landed = s.step([NO_INPUT, NO_INPUT]).find(e => e.type === "yeetSlam");
+    }
+    expect(landed?.speed).toBeCloseTo(50, 0);
+    expect(enemy.hp).toBeCloseTo(TUNING.player.hp - landed!.speed * 1.5, 5);
+  });
+
   it("primes in the hand and throws on release with only the remaining fuse", () => {
     const s = sim("grenade");
     const held = { ...NO_INPUT, fireHeld: true };
@@ -239,5 +258,23 @@ describe("magazines and the throw (playtest 2026-11-24)", () => {
     expect(s.player.mag.axe).toBe(TUNING.weapons.axe.mag); // the rocket untouched
     run(s, TUNING.axe.grenadeReload + 0.1);
     expect(s.player.axeGrenades).toBe(TUNING.axe.grenadeMag);
+  });
+
+  it("manually reloads Kaboomerax grenades without refilling a rocket or firing a grenade mid-reload", () => {
+    const s = sim("axe");
+    s.player.axeGrenades = TUNING.axe.grenadeMag - 1;
+    s.player.mag.axe = 0;
+    s.step({ ...NO_INPUT, reload: true });
+    expect(s.player.axeGrenadeReload).toBe(TUNING.axe.grenadeReload);
+    expect(s.player.reloading).toBe(0);
+    const during = s.step({ ...NO_INPUT, slashHeld: true, firePressed: true, reload: true });
+    expect(during.some(e => e.type === "grenadeSlash")).toBe(false);
+    expect(s.player.axeGrenadeReload).toBeLessThan(TUNING.axe.grenadeReload);
+    const reload = run(s, TUNING.axe.grenadeReload + 0.05);
+    expect(reload.filter(e => e.type === "axeCanisterCue").map(e => e.sound)).toEqual([
+      "axe_canister_loosen", "axe_canister_seat", "axe_canister_lock",
+    ]);
+    expect(s.player.axeGrenades).toBe(TUNING.axe.grenadeMag);
+    expect(s.player.mag.axe).toBe(0);
   });
 });

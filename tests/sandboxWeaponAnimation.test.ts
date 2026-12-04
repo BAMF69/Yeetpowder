@@ -45,4 +45,19 @@ describe("sandbox weapon animation", () => {
     animation.reset();
     expect([pin.visible, handle.visible]).toEqual([true, true]);
   });
+
+  it("fires the grenade slash jet from the top port and lets it die out", () => {
+    const model = rig("canister_pivot", "axe_rocket_pivot", "moving_grip", "canister_grip", "axe_grenade_muzzle");
+    const port = model.getObjectByName("axe_grenade_muzzle")!;
+    const animation = new SandboxWeaponAnimation(model, "axe");
+    animation.fireAlternate();
+    animation.update(0.04, 0);
+    animation.update(0, 0);
+    const jet = port.getObjectByName("axe_upper_flame_jet")!;
+    expect(jet.visible).toBe(true);
+    expect(jet.scale.y).toBeGreaterThan(0.9);
+    animation.update(0.3, 0);
+    animation.update(0, 0);
+    expect(jet.visible).toBe(false);
+  });
 });

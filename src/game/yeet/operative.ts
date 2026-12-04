@@ -554,6 +554,11 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     fire(weapon) {
       const g = gunFor(weapon);
       g.animation?.fire();
+      if (weapon === "grenade") {
+        muzzleT = 0;
+        muzzle.group.visible = false;
+        return;
+      }
       g.mount.add(muzzle.group);
       muzzle.group.position.copy(g.muzzle).sub(g.grip).multiplyScalar(g.scale);
       muzzle.group.scale.setScalar(FLASH_SIZE[weapon] ?? 1.6);
@@ -591,7 +596,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       }
       if (!frozen) {
         time += dt;
-        stride += input.speed * POSE.runRate * dt;
+        stride += (input.weapon === "copter" && !input.onGround ? 13 : input.speed * POSE.runRate) * dt;
       }
       apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt);
       first = false;

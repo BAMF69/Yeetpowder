@@ -60,6 +60,7 @@ export interface HudState {
   knockoutStamp?: boolean;
   /** Dummies knocked out this run (Tab shows it; kept for callers), or null. */
   kos: number | null;
+  duelScore?: string;
   /** The level or match line: shown as a notice whenever it changes (Tab and pause hold the score). */
   level: string;
   /** 0..1 sprint stamina, and whether you are winded (emptied it). */
@@ -92,6 +93,8 @@ export const HUD_CSS = `
   --stamp: "Black Ops One", "Saira Stencil One", Impact, sans-serif;
   position: fixed; inset: var(--play-top, 0px) auto auto var(--play-left, 0px); width: var(--play-width, 100%); height: var(--play-height, 100%); pointer-events: none; color: var(--cream); font-family: var(--num); }
 .yh { z-index: 5; }
+.yh-duel-score { position:absolute; top:calc(10px + var(--st)); left:50%; transform:translateX(-50%);
+  padding:.3em .8em; background:#18151dd9; font:700 1em var(--num); white-space:nowrap; }
 /* the shell's subtitle bar (announcer, sound captions) sits above the bottom plates while playing */
 #subtitles { bottom: calc(6vh + 64px); }
 .yhT { z-index: 7; }
@@ -358,6 +361,7 @@ interface Stamp { el: HTMLDivElement; side: -1 | 1; t: number; jitter: { x: numb
 
 export class YeetHud {
   private readonly root: HTMLDivElement;
+  private readonly duelScore: HTMLDivElement;
   /** The tap layer above the touch buttons (touch only). */
   private top: HTMLDivElement | null = null;
   private tag: HTMLDivElement | null = null;
@@ -454,6 +458,8 @@ export class YeetHud {
       s.textContent = "★";
       this.stars.append(s);
     }
+    this.duelScore = el("yh-duel-score", this.root);
+    this.duelScore.hidden = true;
     this.stampBox = el("yh-stamps", this.root);
     this.notices = el("yh-notice", this.root);
     this.speed = el("yh-speed", this.root);
@@ -725,6 +731,8 @@ export class YeetHud {
     }
     this.stampBox.style.display = s.scoped ? "none" : "block";
 
+    this.duelScore.hidden = !s.duelScore;
+    if (s.duelScore) setText(this.duelScore, s.duelScore);
     // notice: the level line shows whenever it changes (Tab and pause hold the score)
     if (s.level && s.level !== this.lastLevel) { this.lastLevel = s.level; this.notice(s.level); }
     this.noticeT = Math.max(0, this.noticeT - dt);

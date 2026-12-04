@@ -1,6 +1,6 @@
 import type { RoomOptions } from "../net/roomOptions";
 import type { TvSetup } from "./ArenaWorld";
-export interface CouchSetup { options: RoomOptions; players: number; keyboard: boolean }
+export interface CouchSetup { options: RoomOptions; players: number; keyboard: boolean; mixed?: boolean }
 let prepared: CouchSetup | null = null;
 export function prepareCouch(setup: CouchSetup): void { prepared = setup; }
 export function takeCouch(): CouchSetup | null { const setup = prepared; prepared = null; return setup; }
