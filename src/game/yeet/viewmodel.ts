@@ -198,6 +198,8 @@ export class Viewmodel {
   private readonly qRest = new THREE.Quaternion();
   private readonly qAim = new THREE.Quaternion();
   private editorGrip: GripAdjustment | null = null;
+  private previewGrip = false;
+  private previewShieldPistol = false;
   private readonly editorRotation = new THREE.Quaternion();
   private readonly editorEuler = new THREE.Euler();
   private readonly editorWrist = new THREE.Vector3();
@@ -389,9 +391,40 @@ export class Viewmodel {
     return { model: g.group, right: this.pistolGlove.visible ? this.pistolGlove : this.gloveR, left: this.gloveL.visible ? this.gloveL : null };
   }
 
+  private readonly editorLeftBase = new THREE.Vector3();
+
+  /** Convert the displayed hand pose when changing its attachment frame. */
+  captureGripHand(side: "right" | "left", pinned: boolean): HandAdjustment | undefined {
+    const glove = side === "left" ? this.gloveL : this.pistolGlove.visible ? this.pistolGlove : this.gloveR;
+    if (!glove.visible) return undefined;
+    const pivot = this.gripGunPivot(side);
+    const position = pinned ? pivot.worldToLocal(glove.getWorldPosition(new THREE.Vector3())) : glove.position.clone();
+    if (!pinned && side === "left") position.sub(this.editorLeftBase);
+    const reference = pinned ? pivot.getWorldQuaternion(new THREE.Quaternion())
+      : side === "left" ? this.armL.quaternion.clone() : new THREE.Quaternion().setFromEuler(GLOVE_R_TILT);
+    const turn = reference.invert().multiply(pinned ? glove.getWorldQuaternion(new THREE.Quaternion()) : glove.quaternion);
+    const { x, y, z } = new THREE.Euler().setFromQuaternion(turn);
+    const degrees = THREE.MathUtils.radToDeg;
+    return { position: position.toArray(), rotation: [degrees(x), degrees(y), degrees(z)], ...(pinned ? { pinned: true } : {}) };
+  }
+
+  private gripGunPivot(side: "right" | "left"): THREE.Object3D {
+    const shield = this.current === "shield" && (side === "left" || (this.aim > 0.55 && !this.previewShieldPistol));
+    return this.guns.get(shield ? "shield" : firearmId(this.current))!.pivot;
+  }
+
+  private placePinnedGlove(glove: THREE.Object3D, side: "right" | "left", adjustment: HandAdjustment): void {
+    const pivot = this.gripGunPivot(side);
+    glove.position.copy(glove.parent!.worldToLocal(pivot.localToWorld(this.editorWrist.fromArray(adjustment.position))));
+    glove.parent!.getWorldQuaternion(glove.quaternion).invert().multiply(pivot.getWorldQuaternion(this.editorRotation));
+    this.applyEditorRotation(glove, adjustment);
+  }
+
   /** A grip editor's fit for the current gun; null goes back to the game's own hold (the Animation Lab toggles it). */
-  setEditorGrip(grip: GripAdjustment | null): void {
+  setEditorGrip(grip: GripAdjustment | null, preview = true, showShieldPistol = false): void {
     this.editorGrip = grip;
+    this.previewGrip = grip !== null && preview;
+    this.previewShieldPistol = this.previewGrip && showShieldPistol;
   }
 
   /**
@@ -462,7 +495,7 @@ export class Viewmodel {
 
   private fuseFlick = 1;
   primeGrenade(): void { this.fuseFlick = 0; }
-  update(dt: number, copterFiring: boolean, playCue?: (name: string) => void): void {
+  update(dt: number, copterFiring: boolean, playCue?: (name: string) => void, holdSlash = false): void {
     this.fuseFlick += dt;
     this.time += dt;
     this.blowT += dt;
@@ -505,20 +538,8 @@ export class Viewmodel {
     if (this.current === "grenade" && !animation && this.fuseFlick < .23) hand.y += .09 * Math.sin(this.fuseFlick / .23 * Math.PI * 2);
     hand.z -= up * 0.05 + this.stancePose * STANCE.reach;
     this.placeHand(hand);
-    this.tiltGun(aimNow);
-    if (this.editorGrip) {
-      const id = this.current;
-      const pivot = this.guns.get(id)!.pivot;
-      const adjust = this.editorGrip.gun;
-      pivot.position.set(0, 0, 0);
-      if (adjust) pivot.position.fromArray(adjust.position);
-      if (!HOLD[id]?.aim) {
-        const tilt = id === "shield" ? undefined : HOLD[id]?.tilt;
-        if (tilt) pivot.rotation.copy(tilt);
-        else pivot.rotation.set(0, 0, 0);
-      }
-      this.applyEditorRotation(pivot, adjust);
-    }
+    this.placeGunPivot(firearmId(this.current), aimNow, this.editorGrip?.gun);
+    if (this.current === "shield") this.placeGunPivot("shield", aimNow, this.editorGrip?.shield);
     if (this.equipment || this.treating) animation?.reset();
     else animation?.update(dt, reload, playCue, copterFiring);
     // Roll the launcher across the body so the support hand can reach the right-side port.
@@ -539,14 +560,14 @@ export class Viewmodel {
     this.mount.rotation.z += this.hookPose * HOOK_ROLL; // + about the view axis (toward you) turns it counter-clockwise
     this.mount.rotation.z += this.raisePose * RAISE.roll; // the Kaboomerax with F held: clockwise
     // a slash: sweep from right to left (or back), the blade laid flat for the cut, then settle
-    this.swingT += dt;
+    this.swingT = holdSlash ? SWING.time * 0.4 : this.swingT + dt;
     if (this.swingT < SWING.time + SWING.back) {
       const k = Math.min(1, this.swingT / SWING.time);
       const sweep = this.swingT < SWING.time ? 1 - 2 * (k * k * (3 - 2 * k)) : -1 + (this.swingT - SWING.time) / SWING.back;
       this.armR.rotation.y += this.swingDir * sweep * this.swingAmp * 0.6;
       this.mount.rotation.z += this.swingDir * SWING.tilt * Math.sin(Math.PI * Math.min(1, this.swingT / (SWING.time + SWING.back)));
     }
-    this.scoped = this.editorGrip === null && !(rocket && reload > 0)
+    this.scoped = !this.previewGrip && !(rocket && reload > 0)
       && (this.current === "sniper" || this.current === "rocket" || this.current === "reaper") && this.aim > SCOPE_AT;
     this.armR.visible = !this.scoped;
 
@@ -590,19 +611,20 @@ export class Viewmodel {
     this.spin += (copterFiring ? 30 : 0) * dt;
     if (g.spinner) g.spinner.rotation.z = this.spin;
     if (this.current === "shield") {
-      this.pistolGlove.visible = this.aim < 0.55 && hasWeaponArt("pistol");
+      const pistolVisible = this.aim < 0.55 || this.previewShieldPistol;
+      this.pistolGlove.visible = pistolVisible && hasWeaponArt("pistol");
       this.gloveR.visible = !this.pistolGlove.visible;
       const shield = this.guns.get("shield")!;
       const bash = this.swingT < .28 ? Math.sin(Math.PI * this.swingT / .28) * .24 : 0;
       this.shieldRoot.position.set(-0.38 * (1 - this.aim) - 0.18 * shield.scale, -((shield.viewportY ?? 0.4) + 0.1) * shield.scale, -0.55 - bash);
       this.shieldRoot.rotation.set(0, -0.18 * (1 - this.aim), 0);
       shield.group.visible = !this.treating;
-      g.group.visible = this.aim < 0.55 && !this.treating;
+      g.group.visible = pistolVisible && !this.treating;
       this.root.updateMatrixWorld(true);
       const target = shield.group.localToWorld(shield.grip.clone()); this.root.worldToLocal(target);
       this.armL.visible = this.gloveL.visible = !this.treating;
       this.placeLeftHand(target);
-      if (this.aim > 0.55 && shield.fore) {
+      if (!pistolVisible && shield.fore) {
         const right = shield.group.localToWorld(shield.fore.clone()); this.root.worldToLocal(right);
         this.armR.rotation.set(0, 0, 0); this.placeHand(right.sub(SHOULDER_R));
       }
@@ -612,22 +634,29 @@ export class Viewmodel {
       const right = this.editorGrip.right;
       for (const glove of [this.gloveR, this.pistolGlove]) {
         glove.position.set(0, 0, 0);
-        if (right) glove.position.fromArray(right.position);
         glove.rotation.copy(GLOVE_R_TILT);
-        this.applyEditorRotation(glove, right);
+        if (right?.pinned) this.placePinnedGlove(glove, "right", right);
+        else {
+          if (right) glove.position.fromArray(right.position);
+          this.applyEditorRotation(glove, right);
+        }
       }
       if (right) {
-        this.editorWrist.fromArray(right.position).applyQuaternion(this.mount.quaternion).add(this.hand);
+        this.editorWrist.copy(this.gloveR.position).applyQuaternion(this.mount.quaternion).add(this.hand);
         this.sleeveR.scale.z = this.editorWrist.length();
         this.sleeveR.quaternion.setFromUnitVectors(Z_AXIS, this.editorWrist.normalize());
       }
       const left = this.editorGrip.left;
+      this.editorLeftBase.copy(this.gloveL.position);
       if (left && this.gloveL.visible) {
-        this.gloveL.position.add(this.editorWrist.fromArray(left.position));
+        if (left.pinned) this.placePinnedGlove(this.gloveL, "left", left);
+        else this.gloveL.position.add(this.editorWrist.fromArray(left.position));
         this.sleeveL.scale.z = this.editorWrist.copy(this.gloveL.position).sub(SHOULDER_L).length();
         this.armL.lookAt(this.root.localToWorld(this.editorWrist.copy(this.gloveL.position)));
-        this.gloveL.quaternion.copy(this.armL.quaternion);
-        this.applyEditorRotation(this.gloveL, left);
+        if (!left.pinned) {
+          this.gloveL.quaternion.copy(this.armL.quaternion);
+          this.applyEditorRotation(this.gloveL, left);
+        }
       }
     }
     g.pivot.visible = !this.treating;
@@ -748,13 +777,17 @@ export class Viewmodel {
       animation: model.animation });
   }
 
-  /** Eases the current gun's tilt from its rest hold to its aimed hold (only guns with HOLD.aim change). */
-  private tiltGun(aim: number): void {
-    const h = HOLD[this.current];
-    if (!h?.aim) return;
-    const g = this.guns.get(this.current)!;
-    this.qRest.setFromEuler(h.tilt);
-    this.qAim.setFromEuler(h.aim.tilt);
-    g.pivot.quaternion.slerpQuaternions(this.qRest, this.qAim, aim);
+  private placeGunPivot(id: WeaponId, aim: number, adjustment?: HandAdjustment): void {
+    const { pivot } = this.guns.get(id)!;
+    pivot.position.set(0, 0, 0);
+    if (adjustment) pivot.position.fromArray(adjustment.position);
+    const hold = HOLD[id];
+    if (hold?.aim) {
+      this.qRest.setFromEuler(hold.tilt);
+      this.qAim.setFromEuler(hold.aim.tilt);
+      pivot.quaternion.slerpQuaternions(this.qRest, this.qAim, aim);
+    } else if (hold) pivot.rotation.copy(hold.tilt);
+    else pivot.rotation.set(0, 0, 0);
+    this.applyEditorRotation(pivot, adjustment);
   }
 }

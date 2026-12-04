@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import type { OperatorId } from "../net/profile";
 import { PIVOT } from "../game/yeet/figures";
-import { readEditorPresets, type EditorPresets } from "../game/yeet/gripEditor";
+import { savedEditorPresets, type EditorPresets } from "../game/yeet/gripEditor";
 import { makeOperative, type Operative } from "../game/yeet/operative";
 import { Viewmodel } from "../game/yeet/viewmodel";
 import type { ProceduralEntry, Shots } from "./procedural";
@@ -124,10 +124,9 @@ export class ProceduralView extends Replayer {
 
   /** Re-reads the first-person grip editor's saved fits (same browser storage as the in-game editor). */
   reloadGrips(): void {
-    try {
-      const raw = localStorage.getItem("yeetpowder.first-person-grips.v1");
-      this.grips = raw ? readEditorPresets(JSON.parse(raw)) : null;
-    } catch { this.grips = null; }
+    const presets = savedEditorPresets(true);
+    const buckets = [presets, ...Object.values(presets.special ?? {})];
+    this.grips = buckets.some(({ ready, aimed }) => Object.keys(ready).length || Object.keys(aimed).length) ? presets : null;
     this.invalidate();
   }
 

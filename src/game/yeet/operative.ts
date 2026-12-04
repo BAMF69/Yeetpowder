@@ -352,9 +352,9 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     arm.elbow.getWorldQuaternion(parentWorld).invert();
     arm.wrist.quaternion.copy(parentWorld.multiply(wristWorld));
   };
-  const alignCopiedWrist = (arm: Arm, hand: HandAdjustment | undefined, held: HeldGun) => {
+  const alignCopiedWrist = (arm: Arm, hand: HandAdjustment | undefined, mount: THREE.Object3D) => {
     if (!hand?.rotationSpace) return;
-    const reference = hand.rotationSpace === "torso" ? torso : held.mount;
+    const reference = hand.rotationSpace === "torso" ? torso : mount;
     reference.getWorldQuaternion(referenceWorld);
     arm.elbow.getWorldQuaternion(parentWorld).invert();
     wristEuler.set(...hand.rotation.map(THREE.MathUtils.degToRad) as V3);
@@ -428,6 +428,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     const rightElbow = !equipment ? adjustedGrip?.rightElbow : undefined;
     const leftElbow = !equipment ? adjustedGrip?.leftElbow : undefined;
     rightAdjusted = Boolean(held && !equipment && t.rightArm === "grip" && adjustedGrip);
+    const holdingShield = input.weapon === "shield" && !input.dead && !input.healing;
     const reloadingWithBothHands = held?.animation && input.weapon !== "shield" && !interrupted
       && (held.animation.wantsSupportHand?.(reload) ?? reload > 0);
     leftAdjusted = Boolean(held && !equipment && (left || reloadingWithBothHands
@@ -442,12 +443,34 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const anchor = right?.pinned ? torso : held.mount;
       const target = right ? anchor.localToWorld(right.pinned ? fitPoint(tmpA.set(...right.position)) : tmpA.set(...right.position)) : held.holder.localToWorld(tmpA.set(0, 0, 0));
       solveEditedArm(armR, target, rightElbow, !right?.rotationSpace);
-      alignCopiedWrist(armR, right, held);
+      alignCopiedWrist(armR, right, held.mount);
     } else if (t.rightArm !== "grip") {
       const bend = rightElbow?.rotation[1];
       freeArm(armR, bend ? { ...t.rightArm, elbow: hingeAngle(t.rightArm.elbow, bend) } : t.rightArm, k);
     }
-    if (held && !equipment && ((t.leftArm === "fore" && held.fore) || left || reloadingWithBothHands)) {
+    if (holdingShield) {
+      const shield = gunFor("shield"); shield.holder.visible = true;
+      const offset = adjustedGrip?.shield?.position ?? [0, 0, 0];
+      const rotation = adjustedGrip?.shield?.rotation ?? [0, 0, 0];
+      shield.holder.position.set(0.25 - input.aim * 0.14 + offset[0], 0.18 + input.aim * 0.26 + offset[1], 0.38 + offset[2]);
+      shield.holder.rotation.set(
+        THREE.MathUtils.degToRad(rotation[0]), THREE.MathUtils.degToRad(rotation[1]), THREE.MathUtils.degToRad(rotation[2]),
+      );
+      body.updateMatrixWorld(true);
+      const hand = equipment ? undefined : adjustedGrip?.left;
+      const target = tmpA.set(...(hand?.position ?? [0, 0, 0]));
+      if (hand?.pinned) torso.localToWorld(fitPoint(target));
+      else shield.holder.localToWorld(target);
+      setWrist(armL, hand);
+      solveEditedArm(armL, target, leftElbow, !hand?.rotationSpace);
+      alignCopiedWrist(armL, hand, shield.holder);
+      leftAdjusted = Boolean(hand || leftElbow);
+      if (!input.previewShieldPistol && input.aim > 0.5 && shield.fore) {
+        if (held) held.holder.visible = false;
+        solveArm(armR, shield.mount.localToWorld(tmpB.copy(shield.fore).sub(shield.grip).multiplyScalar(shield.scale)), torso);
+      }
+    }
+    else if (held && !equipment && ((t.leftArm === "fore" && held.fore) || left || reloadingWithBothHands)) {
       if (left?.pinned && !reloadingWithBothHands) {
         solveEditedArm(armL, torso.localToWorld(fitPoint(tmpA.set(...left.position))), leftElbow, !left.rotationSpace);
       } else {
@@ -457,23 +480,12 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
         if (reloadingWithBothHands) held.animation?.guideSupportHand(reload, target);
         solveEditedArm(armL, target, leftElbow, !left?.rotationSpace);
       }
-      alignCopiedWrist(armL, left, held);
+      alignCopiedWrist(armL, left, held.mount);
     } else if (t.leftArm !== "fore") {
       const bend = leftElbow?.rotation[1];
       freeArm(armL, bend ? { ...t.leftArm, elbow: hingeAngle(t.leftArm.elbow, bend) } : t.leftArm, k);
     }
     else freeArm(armL, { shoulder: [-0.15, 0, -0.12], elbow: -0.35 }, k);
-    if (input.weapon === "shield" && !input.dead && !input.healing) {
-      const shield = gunFor("shield"); shield.holder.visible = true;
-      shield.holder.position.set(0.25 - input.aim * 0.14, 0.18 + input.aim * 0.26, 0.38);
-      shield.holder.rotation.set(0, 0, 0);
-      body.updateMatrixWorld(true);
-      solveArm(armL, shield.holder.localToWorld(tmpA.set(0, 0, 0)), torso);
-      if (input.aim > 0.5 && shield.fore) {
-        if (held) held.holder.visible = false;
-        solveArm(armR, shield.mount.localToWorld(tmpB.copy(shield.fore).sub(shield.grip).multiplyScalar(shield.scale)), torso);
-      }
-    }
     if (treatment?.visible) {
       solveArm(armL, healthPackGrip(treatment, 1, tmpA), torso);
       solveArm(armR, healthPackGrip(treatment, -1, tmpA), torso);
@@ -535,8 +547,10 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const adjusted = side === "right" ? rightAdjusted : leftAdjusted;
       const bend = !adjustedGrip?.[side]?.rotationSpace && adjustedGrip?.[side === "right" ? "rightElbow" : "leftElbow"]?.rotation[1];
       const wrist = adjusted && bend ? tmpA.copy(bendAnchors[side]) : arm.wrist.getWorldPosition(tmpA);
-      (pinned ? torso : held.mount).worldToLocal(wrist);
-      if (!pinned && side === "left") wrist.sub(leftGrip(held, tmpB));
+      const shieldHand = side === "left" && input.weapon === "shield";
+      (pinned ? torso : shieldHand ? held.holder : held.mount).worldToLocal(wrist);
+      if (pinned && gripFit) wrist.sub(gripFit.to).divideScalar(gripFit.scale).add(gripFit.from);
+      if (!pinned && side === "left" && !shieldHand) wrist.sub(leftGrip(held, tmpB));
       return [wrist.x, wrist.y, wrist.z].map((axis) => Number(axis.toFixed(4))) as V3;
     },
     gripFrames() {
@@ -548,9 +562,11 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const held = input.weapon ? guns.get(input.weapon) : undefined;
       if (!held?.holder.visible || !(side === "right" ? rightAdjusted : leftAdjusted)) return undefined;
       const arm = side === "right" ? armR : armL;
-      const reference = pinned ? torso : held.mount;
+      const shieldHand = side === "left" && input.weapon === "shield";
+      const reference = pinned ? torso : shieldHand ? held.holder : held.mount;
       const wrist = reference.worldToLocal(arm.wrist.getWorldPosition(tmpA));
-      if (!pinned && side === "left") wrist.sub(leftGrip(held, tmpB));
+      if (pinned && gripFit) wrist.sub(gripFit.to).divideScalar(gripFit.scale).add(gripFit.from);
+      if (!pinned && side === "left" && !shieldHand) wrist.sub(leftGrip(held, tmpB));
       reference.getWorldQuaternion(referenceWorld).invert();
       wristEuler.setFromQuaternion(referenceWorld.multiply(arm.wrist.getWorldQuaternion(wristWorld)));
       return {
