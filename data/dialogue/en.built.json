@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "ef2cfce3a766333811a713667f5b473294fa8ad7b20b24f88b792228f48617c4",
+ "source_sha256": "a582f43e96b93ca70d4e2ff697c89cecf9be1a4ae329f3f4a792bc353943f34f",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -5695,50 +5695,6 @@
    ],
    "audio": "vo/announcer_got_ko_h.mp3"
   },
-  "announcer.yeet": {
-   "speaker": "announcer",
-   "name": "Announcer",
-   "color": "#FF3FA4",
-   "text": "YEET!",
-   "kind": "line",
-   "priority": 40,
-   "interrupt": "lower",
-   "cooldown_s": 6,
-   "duration_s": 1.086,
-   "reveal_source": "estimated",
-   "reveal": [
-    {
-     "i": 0,
-     "t": 0.0376
-    },
-    {
-     "i": 1,
-     "t": 0.1213
-    },
-    {
-     "i": 2,
-     "t": 0.205
-    },
-    {
-     "i": 3,
-     "t": 0.2887
-    },
-    {
-     "i": 4,
-     "t": 0.3725
-    }
-   ],
-   "cues": [
-    {
-     "start": 0.038,
-     "end": 1.086,
-     "lines": [
-      "YEET!"
-     ]
-    }
-   ],
-   "audio": "vo/announcer_yeet.mp3"
-  },
   "announcer.kaboom": {
    "speaker": "announcer",
    "name": "Announcer",
@@ -5790,50 +5746,6 @@
     }
    ],
    "audio": "vo/announcer_kaboom.mp3"
-  },
-  "announcer.whoa_a": {
-   "speaker": "announcer",
-   "name": "Announcer",
-   "color": "#FF3FA4",
-   "text": "Whoa!",
-   "kind": "line",
-   "priority": 40,
-   "interrupt": "lower",
-   "cooldown_s": 6,
-   "duration_s": 2.066,
-   "reveal_source": "estimated",
-   "reveal": [
-    {
-     "i": 0,
-     "t": 0.0395
-    },
-    {
-     "i": 1,
-     "t": 0.2195
-    },
-    {
-     "i": 2,
-     "t": 0.3996
-    },
-    {
-     "i": 3,
-     "t": 0.5796
-    },
-    {
-     "i": 4,
-     "t": 0.7597
-    }
-   ],
-   "cues": [
-    {
-     "start": 0.04,
-     "end": 2.066,
-     "lines": [
-      "Whoa!"
-     ]
-    }
-   ],
-   "audio": "vo/announcer_whoa_a.mp3"
   },
   "announcer.shark_a": {
    "speaker": "announcer",

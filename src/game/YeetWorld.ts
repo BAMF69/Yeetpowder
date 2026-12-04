@@ -1680,7 +1680,7 @@ export class YeetWorld implements World {
       case "fire": {
         const w = TUNING.weapons[e.weapon];
         this.vm.fired(e.weapon, w.trauma, e.aimed);
-        this.sound.play("fizz"); // yeetpowder burning: every shot crackles (design doc Lore)
+        this.sound.play("fizz", e.weapon === "pistol" || e.weapon === "shotgun" ? -8 : 0);
         this.body.fire(e.weapon); // seen when the camera is out (pops, tumbles)
         this.sound.play(e.weapon === "rocket" && this.vm.hasAnimatedRocket ? "rocket_backblast" : FIRE_SOUND[e.weapon]);
         this.shake.addTrauma(w.trauma * (e.aimed ? 0.6 : 1));
@@ -1740,7 +1740,6 @@ export class YeetWorld implements World {
       case "yeet":
         if (this.third < 0.5) this.hud.pop("YEET!");
         this.sound.play("whistle");
-        if (e.speed >= TUNING.yeetSpeed * 1.5) this.announceStamp("yeet");
         // Boomstick launches stay in first person: the legs swinging into view sell those (playtest)
         if (this.sim.player.weapon !== "shotgun") this.startKick(e.speed);
         break;
@@ -1783,7 +1782,6 @@ export class YeetWorld implements World {
       case "tumble":
         this.hud.pop("WHOA!", true);
         this.sound.play("tumble");
-        if (pl.dead <= 0) this.announceStamp("whoa");
         break;
       case "getUp":
         this.sound.play("thud"); // the body hits the ground in its get-up's lying pose
@@ -2581,7 +2579,7 @@ export class YeetWorld implements World {
         const db = shooter ? falloffDb(shooter.distanceTo(this.camera.position)) : 0;
         this.sound.play(e.weapon === "rocket" ? "rocket_backblast" : FIRE_SOUND[e.weapon], db);
         this.others[e.p]?.fire(e.weapon);
-        this.sound.play("fizz", db);
+        this.sound.play("fizz", db - (e.weapon === "pistol" || e.weapon === "shotgun" ? 8 : 0));
         for (const t of e.tracers) {
           const muzzle = e.weapon === "copter" ? this.others[e.p]?.muzzleWorld(e.weapon, this.tmpA) : null;
           this.fx.tracer(muzzle ?? this.tmpA.set(t.from.x, t.from.y - 0.2, t.from.z), this.tmpB.set(t.to.x, t.to.y, t.to.z), t.hit);
