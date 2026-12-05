@@ -48,6 +48,80 @@ export function matchCues(prev: CueMatch | null, next: CueMatch, c: CueContext):
   return out;
 }
 
+/** The whole room as one shared screen sees it (couch and TV split views): every seat at once. */
+export interface SharedMatch extends CueMatch {
+  /** Knockouts per seat. */
+  kos: number[];
+  /** Seats taking part (a joined phone, a couch pad, a bot). */
+  active: boolean[];
+}
+
+export interface SharedContext {
+  mode: CueContext["mode"];
+  scoreLimit: number;
+  startLives: number;
+  minutes: number;
+  /** Per seat, the furthest it has been behind the top score this match (worstGaps keeps it). */
+  worstGap?: number[];
+  /** Seats a bot plays: a bot taking the lead gets a diss ("bot_lead"), never a seat call. */
+  bots?: boolean[];
+}
+
+/** How far behind the leader a seat must have been for its lead to be a comeback. */
+const COMEBACK_GAP = 3;
+
+/** The single seat ahead of everyone on knockouts, or -1 (a tie, or nobody has one yet). */
+export function leader(kos: number[], active: boolean[]): number {
+  let best = -1, top = 0, tied = false;
+  kos.forEach((k, i) => {
+    if (!active[i]) return;
+    if (k > top) { best = i; top = k; tied = false; } else if (k === top && k > 0) tied = true;
+  });
+  return tied ? -1 : best;
+}
+
+/** Each seat's furthest deficit behind the top active score so far (start with []; reset it for a new match). */
+export function worstGaps(gaps: number[], kos: number[], active: boolean[]): number[] {
+  const top = Math.max(0, ...kos.filter((_, i) => active[i]));
+  return kos.map((k, i) => Math.max(gaps[i] ?? 0, active[i] ? top - k : 0));
+}
+
+/**
+ * Announcer ids for a shared screen (docs/audio/ANNOUNCER_SCRIPT.md, "Split views"): match flow, and seat lines
+ * that say whose moment it is ("Player two takes the lead!"), never a personal stamp nobody can place. Pseudocode:
+ *   first status -> nothing;  waiting -> playing -> fight;  phones joining / leaving mid-match
+ *   timed: one minute (longer matches), ten seconds;  lives: a seat down to its last life
+ *   kills / ring-out: a new sole leader (a comeback when it was COMEBACK_GAP behind; a diss at the room when it is
+ *   a bot), the first seat at match point
+ *   results are left to the replay (it names the winner by seat)
+ */
+export function sharedCues(prev: SharedMatch | null, next: SharedMatch, c: SharedContext): string[] {
+  if (!prev) return [];
+  const out: string[] = [];
+  if (prev.phase !== "playing" && next.phase === "playing") return ["fight"];
+  if (next.phase !== "playing") return out;
+  const joined = next.active.some((on, i) => on && !prev.active[i]);
+  const left = prev.active.some((on, i) => on && !next.active[i]);
+  if (joined) out.push("player_joined");
+  else if (left) out.push("player_left");
+  if (c.mode === "timed") {
+    if (c.minutes > 1 && prev.remaining > 60 && next.remaining <= 60) out.push("one_minute");
+    if (prev.remaining > 10 && next.remaining <= 10) out.push("ten_seconds");
+  }
+  if (c.mode === "lives" && c.startLives > 1) {
+    next.lives.forEach((l, i) => { if (next.active[i] && prev.lives[i] > 1 && l === 1) out.push(`last_life_${i + 1}`); });
+  }
+  if (c.mode === "kills" || c.mode === "ringout") {
+    const was = leader(prev.kos, prev.active), now = leader(next.kos, next.active);
+    if (now >= 0 && now !== was) {
+      out.push(c.bots?.[now] ? "bot_lead" : (c.worstGap?.[now] ?? 0) >= COMEBACK_GAP ? "comeback" : `lead_${now + 1}`);
+    }
+    const point = c.scoreLimit - 1;
+    if (c.scoreLimit > 1 && Math.max(0, ...prev.kos) < point && Math.max(0, ...next.kos) >= point) out.push("match_point");
+  }
+  return out;
+}
+
 /** The result lines: a draw, or a win (flawless in lives mode with no life lost), or a loss. */
 export function resultCues(m: CueMatch, c: CueContext): string[] {
   if (m.winners.length > 1) return ["draw"];

@@ -74,6 +74,13 @@ DELIVERY = {
     "got_ko_b": "PUNCH", "got_ko_c": "PUNCH", "got_ko_d": "HYPE", "got_ko_e": "SMUG",
     "got_ko_g": "HYPE", "got_ko_h": "SMUG",
     "rematch_a": "HYPE", "rematch_b": "HYPE", "new_map": "PUNCH",
+    # section 4b: couch party, the shared screen (BAMF69 2026-12-04)
+    "lead_1": "HYPE", "lead_2": "HYPE", "lead_3": "HYPE", "lead_4": "HYPE", "lead_5": "HYPE",
+    "lead_6": "HYPE", "lead_7": "HYPE", "lead_8": "HYPE", "comeback_a": "HYPE", "comeback_b": "HYPE",
+    "bot_lead_a": "SMUG", "bot_lead_b": "SMUG", "bot_lead_c": "SMUG", "bot_lead_d": "SMUG", "bot_lead_e": "HYPE",
+    "last_life_1": "SMUG", "last_life_2": "SMUG", "last_life_3": "SMUG", "last_life_4": "SMUG", "last_life_5": "SMUG",
+    "last_life_6": "SMUG", "last_life_7": "SMUG", "last_life_8": "SMUG", "player_joined_a": "HYPE", "player_joined_b": "HYPE",
+    "player_left_a": "SMUG", "player_left_b": "SMUG",
 }
 # What the voice is given instead of the subtitle text: spelling for pronunciation, or tags mid-line
 SPOKEN = {
