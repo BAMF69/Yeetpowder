@@ -904,8 +904,8 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     // the first status counts as coming from "waiting", as the old voice("fight") did: couch starts already playing
     const prev = this.cueMatch ?? { ...next, phase: "waiting" as const };
     for (const id of sharedCues(prev, next, { mode: o.mode, scoreLimit: o.scoreLimit, startLives: o.lives,
-      minutes: o.minutes, worstGap: this.cueGaps })) {
-      const lead = id.startsWith("lead_") || id === "comeback";
+      minutes: o.minutes, worstGap: this.cueGaps, bots: (this.room?.bots ?? this.session?.latest?.bots ?? []).map((b) => !!b) })) {
+      const lead = id.startsWith("lead_") || id === "comeback" || id === "bot_lead";
       if (lead && now < this.leadVoiceAt) continue;
       if (lead) this.leadVoiceAt = now + LEAD_VOICE_GAP * 1000;
       this.voiceQueue.push({ id, at: now });

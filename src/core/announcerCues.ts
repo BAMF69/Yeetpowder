@@ -63,6 +63,8 @@ export interface SharedContext {
   minutes: number;
   /** Per seat, the furthest it has been behind the top score this match (worstGaps keeps it). */
   worstGap?: number[];
+  /** Seats a bot plays: a bot taking the lead gets a diss ("bot_lead"), never a seat call. */
+  bots?: boolean[];
 }
 
 /** How far behind the leader a seat must have been for its lead to be a comeback. */
@@ -89,7 +91,8 @@ export function worstGaps(gaps: number[], kos: number[], active: boolean[]): num
  * that say whose moment it is ("Player two takes the lead!"), never a personal stamp nobody can place. Pseudocode:
  *   first status -> nothing;  waiting -> playing -> fight;  phones joining / leaving mid-match
  *   timed: one minute (longer matches), ten seconds;  lives: a seat down to its last life
- *   kills / ring-out: a new sole leader (a comeback when it was COMEBACK_GAP behind), the first seat at match point
+ *   kills / ring-out: a new sole leader (a comeback when it was COMEBACK_GAP behind; a diss at the room when it is
+ *   a bot), the first seat at match point
  *   results are left to the replay (it names the winner by seat)
  */
 export function sharedCues(prev: SharedMatch | null, next: SharedMatch, c: SharedContext): string[] {
@@ -110,7 +113,9 @@ export function sharedCues(prev: SharedMatch | null, next: SharedMatch, c: Share
   }
   if (c.mode === "kills" || c.mode === "ringout") {
     const was = leader(prev.kos, prev.active), now = leader(next.kos, next.active);
-    if (now >= 0 && now !== was) out.push((c.worstGap?.[now] ?? 0) >= COMEBACK_GAP ? "comeback" : `lead_${now + 1}`);
+    if (now >= 0 && now !== was) {
+      out.push(c.bots?.[now] ? "bot_lead" : (c.worstGap?.[now] ?? 0) >= COMEBACK_GAP ? "comeback" : `lead_${now + 1}`);
+    }
     const point = c.scoreLimit - 1;
     if (c.scoreLimit > 1 && Math.max(0, ...prev.kos) < point && Math.max(0, ...next.kos) >= point) out.push("match_point");
   }

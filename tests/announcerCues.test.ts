@@ -64,6 +64,12 @@ describe("sharedCues (couch and TV: the whole room on one screen)", () => {
     expect(sharedCues(s({ kos: [4, 0, 0, 3] }), s({ kos: [4, 0, 0, 5] }), sc({ worstGap: gaps }))).toEqual(["comeback"]);
     expect(sharedCues(s({ kos: [4, 0, 0, 3] }), s({ kos: [4, 0, 0, 5] }), sc({ worstGap: [0, 0, 0, 1] }))).toEqual(["lead_4"]);
   });
+  it("disses the room when a bot takes the lead, and calls the human who takes it back", () => {
+    const bots = [false, false, true, true];
+    expect(sharedCues(s({ kos: [1, 1, 1, 0] }), s({ kos: [1, 1, 2, 0] }), sc({ bots }))).toEqual(["bot_lead"]);
+    expect(sharedCues(s({ kos: [2, 0, 2, 0] }), s({ kos: [3, 0, 2, 0] }), sc({ bots }))).toEqual(["lead_1"]);
+    expect(sharedCues(s({ kos: [4, 0, 0, 1] }), s({ kos: [4, 0, 0, 5] }), sc({ bots, worstGap: [0, 0, 0, 4] }))).toEqual(["bot_lead"]);
+  });
   it("calls match point once, for the first seat to reach it", () => {
     expect(sharedCues(s({ kos: [8, 8, 0, 0] }), s({ kos: [9, 8, 0, 0] }), sc())).toEqual(["lead_1", "match_point"]);
     expect(sharedCues(s({ kos: [9, 8, 0, 0] }), s({ kos: [9, 9, 0, 0] }), sc())).toEqual([]);

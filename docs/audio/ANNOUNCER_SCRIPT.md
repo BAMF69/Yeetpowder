@@ -74,11 +74,12 @@ Already voiced and now also spoken on the shared screen: `fight`, `one_minute`, 
 |---|---|---|---|---|
 | lead_1 .. lead_8 | "Player one takes the lead!" ... "Player eight takes the lead!" | HYPE | a new sole leader on knockouts (kills, ring-out) | DRAFT |
 | comeback | "COMEBACK!" / "Never count them out!" | HYPE | the new leader was once 3+ knockouts behind | DRAFT |
+| bot_lead | "A BOT is winning. Let that sink in." / "Beaten by a toaster!" / "The robots are taking over!" / "Humans? Anyone?" / "Unplug it! UNPLUG IT!" | SMUG (the last one HYPE) | a bot becomes the sole leader (replaces the seat call and the comeback) | DRAFT |
 | last_life_1 .. last_life_8 | "Player one, last life!" ... | SMUG | a seat down to its last life (limited lives) | DRAFT |
 | player_joined | "New challenger!" / "Fresh meat on the couch!" | HYPE | a phone or pad joins mid-match | DRAFT |
 | player_left | "Rage quit!" / "And they're gone." | SMUG | a seat leaves mid-match | DRAFT |
 
-16 seat files + 6 variants = 22 lines. Variants are `_a` / `_b` files (comeback_a, comeback_b ...).
+16 seat files + 11 variants = 27 lines. Variants are `_a` / `_b` files (comeback_a, comeback_b ...).
 Questions for BAMF69: the wording; "fresh meat" tone; whether bots leaving should ever trigger `player_left`
 (today it follows any seat leaving, bots included).
 
