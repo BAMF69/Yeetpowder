@@ -188,6 +188,18 @@ function onMessage(ws: WebSocket, raw: string): void {
   if (msg.t === "rematch") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.restart(s.slot); return; }
   if (msg.t === "profile") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.setProfile(s.slot, msg.profile); return; }
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
+  if (msg.t === "releaseSeat") {
+    const s = seats.get(ws);
+    if (!s || s.slot < 0) return;
+    const list = sockets.get(s.room);
+    if (list) list[s.slot] = null;
+    s.room.leave(s.slot);
+    const watchers = spectators.get(s.room) ?? new Set<WebSocket>();
+    watchers.add(ws); spectators.set(s.room, watchers);
+    seats.set(ws, { room: s.room, slot: -1 });
+    send(ws, { t: "joined", code: s.room.code, slot: -1, level: s.room.options.level, options: s.room.options });
+    return;
+  }
   if (msg.t === "cancelClaim") { seats.get(ws)?.room.cancelJoin(ws); return; }
   if (msg.t === "claim") {
     // a spectator takes a seat in the room it watches (the warm start's drop-in); full: it stays a spectator

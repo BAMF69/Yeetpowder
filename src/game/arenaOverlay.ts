@@ -54,6 +54,8 @@ const CSS = `
 .ya-join .link { font: 500 calc(17px * var(--tk))/1.1 var(--num); color: var(--dim); letter-spacing: .03em; word-break: break-all; }
 .ya-join .note { font: 500 calc(18px * var(--tk))/1.15 var(--num); letter-spacing: .04em; text-transform: uppercase; max-width: 34ch; }
 .ya-join.big { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.ya-join.local { right: max(8px, env(safe-area-inset-right)); top: 14%; left: auto; transform: none; max-width: min(36vw, 360px); max-height: 70vh; overflow: auto; flex-wrap: wrap; }
+.ya-join.local .qr { width: min(25vmin, 165px); height: min(25vmin, 165px); }
 .ya-join.big .qr { width: min(38vh, 34vw); height: min(38vh, 34vw); }
 .ya-join.small { gap: 10px; padding: 8px 10px; }
 .ya-join.small .qr { width: min(15vh, 13vw); height: min(15vh, 13vw); padding: 4px; }
@@ -171,7 +173,7 @@ export class ArenaOverlay {
     this.joinEl.classList.toggle("on", show);
     if (!s || !show) return;
     const big = s.views === 0 || s.local === true;
-    this.joinEl.className = `ya ya-plate ya-join on ${big ? "big" : `small at-${s.views}`}`;
+    this.joinEl.className = `ya ya-plate ya-join on ${s.local ? "local" : big ? "big" : `small at-${s.views}`}`;
     const q = (sel: string) => this.joinEl.querySelector(sel) as HTMLElement;
     if (s.code && s.link !== this.shownLink) { this.shownLink = s.link; q(".qr").innerHTML = roomQrSvg(s.link); }
     q(".qr").style.visibility = s.code ? "visible" : "hidden";

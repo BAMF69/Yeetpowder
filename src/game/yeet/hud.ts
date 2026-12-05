@@ -520,7 +520,7 @@ export class YeetHud {
     this.hint = el("yh-hint", this.root);
     el("chip", this.hint, "H · controls");
     el("full", this.hint,
-      "WASD move · Space jump · Left click fire (aim at the floor to launch!) · Right click aim / brace shield · Shift sprint · R reload · V use health pack · 0 shield + pistol · 1–9 or wheel switch weapons · F slash / hold move · C launch camera · Backspace respawn · Esc pause · H hide");
+      "WASD move · Space jump · Left click fire (aim at the floor to launch!) · Right click aim / brace shield · Shift sprint · R reload · V use health pack · 0 shield + pistol · 1–9 or wheel switch weapons · F slash / hold move · C launch camera · Backspace respawn · Esc menu · H hide");
     this.feed = el("yh-feed", this.root);
     this.click = el("yh-click", this.root, "Click to play");
   }

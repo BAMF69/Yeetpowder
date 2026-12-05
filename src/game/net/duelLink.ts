@@ -74,9 +74,9 @@ body.yt-touch .yd.corner {
 .yd .yd-row button { margin: 0; }
 .yd .yd-chip { font-family: var(--bz-stencil, inherit); letter-spacing: .12em; }
 .yd .yd-row button.on { outline: 2px solid #ff5fae; }
-.yd-invite { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(11, 9, 8, 0.78); pointer-events: auto; }
-.yd .yd-invitebox { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 92vw; max-height: 94vh; overflow: auto; text-align: center; padding: 14px 22px; }
-body .yd-qr.yd-qrbig, body.yt-touch .yd-qr.yd-qrbig { width: min(48vmin, 240px); height: auto; aspect-ratio: 1; flex: none; }
+.yd.yd-invite { inset: 14% max(8px, env(safe-area-inset-right)) auto auto; width: auto; height: auto; z-index: 14; pointer-events: none; }
+.yd .yd-invitebox { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(36vw, 290px); max-height: 73vh; overflow: auto; text-align: center; padding: 14px 22px; }
+body .yd-qr.yd-qrbig, body.yt-touch .yd-qr.yd-qrbig { width: min(27vmin, 176px); height: auto; aspect-ratio: 1; flex: none; }
 body .yd-qr.yd-qrbig svg { width: 100%; height: 100%; display: block; }
 body.yt-touch .yd.corner .yd-panel.yd-bare {
   display: flex !important; flex-direction: column; align-items: flex-start;
@@ -112,6 +112,14 @@ function shareOrigin(): string {
   const lan = import.meta.env.VITE_LAN_HOST as string | undefined;
   const local = ["localhost", "127.0.0.1", "[::1]", ""].includes(location.hostname);
   return local && lan ? `${location.protocol}//${lan}${location.port ? ":" + location.port : ""}` : location.origin;
+}
+
+export function onlineInvite(code: string): string {
+  const url = new URL(location.pathname, shareOrigin());
+  url.searchParams.set("online", "1");
+  url.searchParams.set("room", code);
+  url.searchParams.set("choose", "1");
+  return url.href;
 }
 
 export class DuelLink {
@@ -480,8 +488,7 @@ export class DuelLink {
       });
     }
     if (!party.offline && !finished) {
-      const url = new URL(location.pathname, shareOrigin());
-      url.search = new URLSearchParams({ online: "1", room: this.code, level: party.options.level }).toString();
+      const url = new URL(onlineInvite(this.code));
       button("Invite", () => {
         this.inviteOpen = !this.inviteOpen; this.showParty(true);
         void navigator.clipboard?.writeText(url.href).catch(() => {});
@@ -497,7 +504,6 @@ export class DuelLink {
         const link = document.createElement("div"); link.className = "yd-link"; link.textContent = url.href;
         const done = document.createElement("button"); done.textContent = "Done";
         done.onclick = () => { this.inviteOpen = false; this.showParty(true); };
-        veil.onclick = (e) => { if (e.target === veil) done.click(); };
         box.append(head, qr, code, link, done); veil.append(box); veil.classList.add("yd"); document.body.append(veil); this.inviteEl = veil;
       }
     }

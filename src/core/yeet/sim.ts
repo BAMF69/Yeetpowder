@@ -68,6 +68,8 @@ export interface YeetInput {
   slashHeld: boolean;
   /** Playing on a touch screen: the Gatling's random wobble and turn are gentler (TUNING.touch.recoil). */
   touch?: boolean;
+  /** A touch shake with a shield or grenade equipped. */
+  guardShake?: boolean;
 }
 
 export const NO_INPUT: YeetInput = {
@@ -167,6 +169,7 @@ export interface PlayerState {
   sharkBy: number;
   swallowed: boolean;
   shielding: boolean;
+  touchGuard?: boolean;
   slamAir?: boolean;
   slamLand?: boolean;
   copterGroundY?: number;
@@ -484,7 +487,8 @@ export class YeetSim {
     const ev: TaggedEvent[] = [];
     const dt = this.t.step;
     // Establish each defender's aim before any attacker is stepped (no slot-order advantage).
-    this.players.forEach((p, i) => { p.shielding = p.weapon === "shield" && !!inputs[i]?.aiming && p.dead === 0 && p.healing === 0; });
+    this.touchInputs = inputs;
+    this.players.forEach((p, i) => { p.shielding = p.weapon === "shield" && (!!inputs[i]?.aiming || !!inputs[i]?.touch && !!p.touchGuard) && p.dead === 0 && p.healing === 0; });
     this.time += dt;
     this.knocked = this.players.map(() => ({ speed: 0, by: -1 }));
     for (const p of this.pickups) if (p.taken && p.respawn !== undefined) {
@@ -620,6 +624,8 @@ export class YeetSim {
    * them (a rocket jump: less damage, more push; null = full, as for a vehicle they shot). `skip`: an explosive
    * that is the blast itself.
    */
+  private touchInputs: readonly YeetInput[] = [];
+
   private blastAt(at: Vec3, spec: BlastSpec, by: number, self: { damage: number; force: number } | null, skip = -1, localHealthAfter?: number, weapon?: WeaponId, grenade = false): void {
     const ev = this.blastEvents;
     const mid = this.t.player.height * 0.55;
@@ -629,10 +635,17 @@ export class YeetSim {
       if (r.damage <= 0) return;
       const mine = j === by;
       const guarded = this.guarded(v, normalize(copy(r.push)));
-      if (grenade && v.shielding) {
+      const autoShield = this.touchInputs[j]?.touch && v.owned.includes("shield") && v.healing === 0 &&
+        v.getUp === 0 && v.stun === 0 && v.tumbling === 0 && v.grenadeCook === undefined && !v.crashing;
+      if (grenade && (v.shielding || autoShield)) {
         const delta = vec(at.x - v.pos.x, at.y - (v.pos.y + mid), at.z - v.pos.z);
         const aim = aimDir(v.yaw, v.pitch);
-        if (aim.x * delta.x + aim.y * delta.y + aim.z * delta.z > 0) {
+        if (autoShield || aim.x * delta.x + aim.y * delta.y + aim.z * delta.z > 0) {
+          if (autoShield) {
+            v.weapon = "shield";
+            v.reloading = 0;
+            v.shielding = true;
+          }
           const proximity = Math.max(0, 1 - Math.hypot(delta.x, Math.max(0, Math.abs(delta.y) - mid), delta.z) / spec.radius);
           const launch = this.t.shield.slam.maxLaunch * proximity;
           v.vel.x = -delta.x * launch / spec.radius * .35;
@@ -941,7 +954,7 @@ export class YeetSim {
   private knockOut(v: PlayerState): void {
     v.hp = 0;
     v.damage = 0;
-    v.healing = 0; v.shielding = false;
+    v.healing = 0; v.shielding = false; v.touchGuard = false;
     v.slamAir = v.slamLand = false;
     v.dead = this.t.player.respawnAuto; // counts down; SPAWN works once respawnUnlock has passed
     v.crashing = false;
@@ -961,6 +974,7 @@ export class YeetSim {
   private stepPlayer(input: YeetInput, dt: number, ev: YeetEvent[]): void {
     const t = this.t;
     const pl = this.player;
+    if (input.touch && pl.weapon === "shield" && pl.touchGuard) input = { ...input, aiming: true };
     pl.shielding = pl.weapon === "shield" && input.aiming && !this.helpless && pl.healing === 0;
     if (pl.grenadeCook !== undefined && (this.helpless || pl.healing > 0)) this.dropCookedGrenade(ev);
     if (pl.sharkT > 0) {
@@ -1003,6 +1017,7 @@ export class YeetSim {
       const w = t.weaponOrder[input.select];
       if (w !== pl.weapon && pl.owned.includes(w)) {
         pl.weapon = w;
+        pl.touchGuard = false;
         pl.reloading = 0; // switching guns drops a reload in progress
         this.endHolds(ev);
         pl.cooldown = Math.max(pl.cooldown, 0.1);
@@ -1210,8 +1225,9 @@ export class YeetSim {
     const gun = pl.weapon === "shield" ? "pistol" : pl.weapon;
     pl.cooldown = Math.max(0, pl.cooldown - dt);
     if (pl.healing > 0) return;
-    if (pl.weapon === "shield" && input.aiming) {
-      if (input.firePressed && pl.cooldown === 0) {
+    const touchBash = input.touch && input.guardShake;
+    if (pl.weapon === "shield" && (input.aiming || touchBash)) {
+      if ((input.firePressed || touchBash) && pl.cooldown === 0) {
         const b = t.shield.bash;
         const damage = Math.min(b.maxDamage, b.minDamage + speedBefore * b.damagePerSpeed);
         const hits = this.meleeHits(b.range, b.arc, damage, b.knockback, 0, ev, 1);
@@ -1261,19 +1277,20 @@ export class YeetSim {
     }
     if (pl.crashing) pl.spin = -t.copter.crashSpin;
 
-    if (pl.grenadeCook !== undefined && input.fireHeld) {
+    const grenadeShield = gun === "grenade" && input.touch && input.guardShake && pl.owned.includes("shield");
+    if (!grenadeShield && pl.grenadeCook !== undefined && input.fireHeld) {
       pl.grenadeCook += dt;
       if (pl.grenadeCook + 1e-9 >= t.projectile.grenade.fuse) {
         this.burstCookedGrenade(ev);
       }
       return;
-    } else if (pl.grenadeCook === undefined && gun === "grenade" && loaded && pl.cooldown === 0 && input.firePressed && input.fireHeld) {
+    } else if (!grenadeShield && pl.grenadeCook === undefined && gun === "grenade" && loaded && pl.cooldown === 0 && input.firePressed && input.fireHeld) {
       pl.grenadeCook = 0;
       ev.push({ type: "grenadePrimed" });
       return;
     }
 
-    const wants = pl.grenadeCook !== undefined || (w.auto ? input.fireHeld : input.firePressed);
+    const wants = grenadeShield || pl.grenadeCook !== undefined || (w.auto ? input.fireHeld : input.firePressed);
     if (!wants || pl.cooldown > 0) return;
     if (!loaded) {
       // pulling the trigger on an empty gun: click, and start reloading
@@ -1287,7 +1304,13 @@ export class YeetSim {
     pl.cooldown = w.cooldown;
     pl.mag[gun]--;
     this.shoot(w, input, speedBefore, ev);
-    if (pl.mag[gun] === 0) this.startReload(ev); // the last round: reload on its own
+    if (grenadeShield) {
+      pl.weapon = "shield";
+      pl.reloading = 0;
+      pl.shielding = true;
+      pl.touchGuard = true;
+      ev.push({ type: "switch", weapon: "shield" });
+    } else if (pl.mag[gun] === 0) this.startReload(ev); // the last round: reload on its own
   }
 
   private dropCookedGrenade(ev: YeetEvent[]): void {

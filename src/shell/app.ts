@@ -302,6 +302,8 @@ export class Shell {
         this.push(screens.iconMenus.quickScreen(this));
       } else if (this.params.has("online") && this.params.has("room")) {
         this.push(screens.iconMenus.joinScreen(this, this.params.has("spectate")));
+      } else if (this.params.has("pad") && this.params.has("choose")) {
+        this.push(screens.iconMenus.joinScreen(this, false, false, this.params.get("pad") ?? "", true));
       } else if (this.params.has("pad") || (this.params.has("tv") && this.params.has("o"))) {
         this.startGame("main"); // a phone joining a TV (?pad=CODE), or a cast TV page (?tv&o=...): ADR 0010
       } else if (this.params.has("tv")) {

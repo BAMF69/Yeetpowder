@@ -55,7 +55,7 @@ export interface RespawnOptions {
   join?: boolean;
   onTutorial?: () => void;
   onSpectate?: () => void;
-  onRoomCode?: (code: string) => void;
+  onRoomCode?: (code: string, local: boolean) => void;
   manualRespawn?: boolean;
   onOperatorStep?: () => void;
 }
@@ -181,9 +181,14 @@ export class RespawnScreen {
         go.append(icon("next"));
         form.addEventListener("submit", (event) => {
           event.preventDefault();
-          if (input.value.length === 4 && !go.disabled) o.onRoomCode?.(input.value);
+          if (input.value.length === 4 && !go.disabled) o.onRoomCode?.(input.value, toggle.checked);
         });
-        form.append(label, input, go);
+        const split = document.createElement("label");
+        split.className = "rs-local-split";
+        const toggle = document.createElement("input");
+        toggle.type = "checkbox";
+        split.append(toggle, t("room.localSplit"));
+        form.append(label, input, go, split);
         entry.append(form);
       }
     } else main.append(this.spawnBtn);

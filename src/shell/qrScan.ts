@@ -52,7 +52,7 @@ const CSS = `
  *   no camera / refused / not a secure page -> close, failed(why in words)
  * Returns a function that closes it (Cancel does the same).
  */
-export function scanQr(found: (code: string) => void, failed: (why: string) => void): () => void {
+export function scanQr(found: (code: string, kind?: "local" | "online") => void, failed: (why: string) => void, online = false): () => void {
   const style = document.createElement("style"); style.textContent = CSS;
   const root = document.createElement("div"); root.className = "qs"; root.dataset.screen = "qr-scan";
   const frame = document.createElement("div"); frame.className = "qv";
@@ -127,9 +127,21 @@ export function scanQr(found: (code: string) => void, failed: (why: string) => v
       ctx.drawImage(video, (video.videoWidth - sw) / 2, (video.videoHeight - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
       const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const qr = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
-      const code = qr ? tvCodeFrom(qr.data) : "";
+      let code = qr ? tvCodeFrom(qr.data) : "";
+      let kind: "local" | "online" | undefined;
+      if (qr && online) {
+        try {
+          const params = new URL(qr.data).searchParams;
+          if (code && params.has("pad")) kind = "local";
+          else if (params.has("online")) {
+            code = cleanCode(params.get("room") ?? "");
+            if (code.length === 4) kind = "online";
+            else code = "";
+          }
+        } catch { /* plain room code */ }
+      }
       if (qr && !code) hint.textContent = "That is not a Yeetpowder TV code";
-      if (code) { Log.info("net", `QR_SCANNED ${code}`); close(); found(code); }
+      if (code) { Log.info("net", `QR_SCANNED ${code}`); close(); found(code, kind); }
     }, 1000 / SCAN_HZ);
   }, (err: unknown) => {
     Log.warn("net", `camera: ${String(err)}`);

@@ -406,15 +406,17 @@ export function openRoomCodeEntry(shell: Shell, initial: string, submit: (code: 
  * `tv`: join a TV couch game as a controller (ADR 0010) by its code, or by scanning its QR code with the camera
  * (the iPhone home-screen app cannot be opened by the camera app's link, so it scans here).
  */
-export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode = shell.params.get("room") ?? ""): Screen {
+export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode = shell.params.get("room") ?? "", initialLocal = tv): Screen {
   const i = shell.i18n;
   const controller = new AbortController();
   let busy = false, handedOff = false, status = "";
   let code = cleanCode(roomCode);
+  let localSplit = initialLocal;
+  let stopScan: (() => void) | undefined;
   const go = async () => {
     if (busy) return;
     if (code.length !== 4) { status = i.t("room.codeRequired"); s.render?.(); return; }
-    if (tv) {
+    if (localSplit) {
       // a fresh page, not an in-page switch: iOS offers "Undo Typing" on every shake while the typed code is in its
       // undo history (2026-11-29), which covered the controls during shake moves. Same-origin: stays in the home-screen app.
       handedOff = true;
@@ -441,7 +443,7 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
         code = all;
         inputs.forEach((b, n) => { b.value = all[n] ?? ""; });
         inputs[Math.min(all.length, 3)].focus();
-        if (all.length === 4) void go();
+
       });
       box.addEventListener("keydown", (e) => { if (e.key === "Backspace" && !box.value && k > 0) inputs[k - 1].focus(); if (e.key === "Enter") void go(); });
       boxes.append(box);
@@ -449,23 +451,29 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
     });
     const codeItem = m.add({ id: "code", el: boxes, accept: () => {
       if (shell.input.lastDevice.startsWith("pad_")) {
-        openRoomCodeEntry(shell, code, (entered) => { code = entered; void go(); });
+        openRoomCodeEntry(shell, code, (entered) => { code = entered; s.render?.(); });
       } else inputs[Math.min(code.length, 3)].focus();
     } });
     codeItem.el.classList.add("mk-codeitem");
     const goItem = goButton(m, i, spectate ? "mk.watch" : "mk.join", spectate ? "eye" : "door", () => void go());
     body.append(boxes, goItem.el);
-    if (tv) {
-      const scan = goButton(m, i, "mk.scan", "camera", () => scanQr((c) => { code = c; void go(); }, (why) => { status = why; s.render?.(); }), "scan");
-      body.append(scan.el);
+    if (!spectate) {
+      const local = chip(m, i, "local-splitscreen", "pad", "room.localSplit", () => { localSplit = !localSplit; s.render?.(); });
+      local.el.setAttribute("aria-pressed", String(localSplit));
+      const scan = goButton(m, i, "mk.scan", "camera", () => {
+        stopScan?.();
+        stopScan = scanQr((c, kind) => { code = c; if (kind) localSplit = kind === "local"; s.render?.(); },
+          (why) => { status = why; s.render?.(); }, true);
+      }, "scan");
+      body.append(local.el, scan.el);
     }
     if (status) body.append(val(status, "mk-status", "room.status"));
     root.append(head.el, body);
     queueMicrotask(() => { if (!busy && root.isConnected && !shell.input.lastDevice.startsWith("pad_")) inputs[Math.min(code.length, 3)].focus(); });
   }, {
     cancel: () => shell.back(),
-    enter: () => { if (code.length === 4) void go(); },
-    leave: () => { if (!handedOff) controller.abort(); },
+    enter: () => { if (code.length === 4 && !shell.params.has("choose") && !initialLocal) void go(); },
+    leave: () => { stopScan?.(); if (!handedOff) controller.abort(); },
   });
   typingGuard(s.root);
   return s;

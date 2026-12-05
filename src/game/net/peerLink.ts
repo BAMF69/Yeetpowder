@@ -94,7 +94,7 @@ export class PeerHost implements Transport {
 
   /** Takes a free room code on the broker (a taken one: try another). */
   private register(tries: number): void {
-    this.code = makeCode(secureRandom);
+    this.code = makeCode(secureRandom, tries);
     const peer = new Peer(PREFIX + this.code);
     this.peer = peer;
     peer.on("open", () => {
@@ -124,6 +124,12 @@ export class PeerHost implements Transport {
     if (msg.t === "next") { this.room?.nextRound(this.hostSlot); return; }
     if (msg.t === "rematch") { this.room?.restart(this.hostSlot); return; }
     if (msg.t === "profile") { this.room?.setProfile(this.hostSlot, msg.profile); return; }
+    if (msg.t === "releaseSeat" && this.room && this.hostSlot >= 0) {
+      this.room.leave(this.hostSlot);
+      this.hostSlot = -1;
+      this.onMsg({ t: "joined", code: this.code, slot: -1, level: this.room.options.level, options: this.room.options });
+      return;
+    }
     if (msg.t === "cancelClaim") { this.room?.cancelJoin(this); return; }
     if (msg.t === "claim") {
       // the host stops watching its own room and takes a seat (the warm start's drop-in)
@@ -179,6 +185,12 @@ export class PeerHost implements Transport {
       else if (msg.t === "rematch" && slot >= 0) this.room.restart(slot);
       else if (msg.t === "start" && slot >= 0) this.room.start(slot);
       else if (msg.t === "ready" && slot >= 0) this.room.ready(slot);
+      else if (msg.t === "releaseSeat" && slot >= 0) {
+        this.room.leave(slot);
+        this.conns[slot] = null;
+        slot = -1; watching = true; this.watchers.add(conn);
+        conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
+      }
       else if (msg.t === "cancelClaim") this.room.cancelJoin(conn);
       else if (msg.t === "claim" && watching) {
         const room = this.room;

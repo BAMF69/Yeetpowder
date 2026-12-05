@@ -49,7 +49,7 @@ class PeerListener implements LinkListener {
   private peer: Peer | null = null;
   constructor(private readonly onConnection: (c: LinkConn) => void) { this.register(0); }
   private register(tries: number): void {
-    this.code = makeCode(secureRandom);
+    this.code = makeCode(secureRandom, tries);
     const peer = new Peer(PREFIX + this.code);
     this.peer = peer;
     peer.on("open", () => { this.status = "open"; Log.debug("net", `TV hosting as ${this.code}`); });
