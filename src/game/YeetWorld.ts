@@ -66,6 +66,7 @@ import { loadLevelArt } from "./yeet/levelArt";
 import { FIRST_PERSON_GRIPS } from "./yeet/firstPersonGrips";
 import { blendGrip, THIRD_PERSON_GRIPS } from "./yeet/thirdPersonGrips";
 import { isGripStorageKey, makeGripEditor, savedEditorPresets, type EditorPresets, type GripAdjustment } from "./yeet/gripEditor";
+import { addReloadEditor } from "./yeet/reloadEditor";
 import { GripCopier } from "./yeet/gripCopier";
 import { heroLandingBodyDrop, inputFromPlayer, weaponAnimationState, type PoseInput } from "./yeet/operativePose";
 import { Effects } from "./yeet/effects";
@@ -197,6 +198,8 @@ export class YeetWorld implements World {
   private previewControls: HTMLDivElement | null = null;
   private sandboxWeaponSelect: HTMLSelectElement | null = null;
   private sandboxReloadPending = false;
+  private reloadEditor: ReturnType<typeof addReloadEditor> | null = null;
+  private editorReload: ReturnType<ReturnType<typeof addReloadEditor>["update"]> | null = null;
   private gripState: string | undefined;
   private gripUltraUntil = 0;
   private gripGrenadeUntil = 0;
@@ -350,7 +353,8 @@ export class YeetWorld implements World {
   private readonly debugVfx = shell.params.get("vfx");
   private vfxShown = false;
   /** ?side=<rad>: the showcase camera's angle round you (0 behind, pi in front). */
-  private readonly showcaseSide = Number(shell.params.get("side") ?? (this.animationSandbox ? 1.65 : SHOWCASE.side));
+  private showcaseSide = Number(shell.params.get("side") ?? (this.animationSandbox
+    ? (shell.params.has("reload-editor") ? -1.65 : 1.65) : SHOWCASE.side));
   private tumbled = false;
   /** 0 = first person .. 1 = the chase camera (tumbling or knocked out). */
   private third = 0;
@@ -857,8 +861,8 @@ export class YeetWorld implements World {
       if (this.debugReap && this.brain) input = this.reapScript(input);
       const shaken = this.shakeRun.step(TUNING.step, pl);
       if (shaken) input = { ...input, ...shaken }; // a shake move's controls over yours
-      if (this.equipment || this.gripEditor) input = { ...input, firePressed: false, fireHeld: false, reload: false, slash: false, guardShake: false, slashHeld: false };
-      if (this.gripEditor && !this.gripEditor.animating()) input = { ...input, moveX: 0, moveZ: 0, jump: false, sprint: false };
+      if (this.equipment || this.gripEditor || this.reloadEditor) input = { ...input, firePressed: false, fireHeld: false, reload: false, slash: false, guardShake: false, slashHeld: false };
+      if (this.reloadEditor || this.gripEditor && !this.gripEditor.animating()) input = { ...input, moveX: 0, moveZ: 0, jump: false, sprint: false };
       if (this.link) {
         for (const e of this.link.stepLocal(input, this.lookYaw, this.lookPitch)) this.onEvent(e);
         this.lookYaw = this.lookPitch = 0;
@@ -938,6 +942,7 @@ export class YeetWorld implements World {
       this.resultReplay = null;
       show();
     }
+    this.editorReload = this.reloadEditor?.update(realDt, pl.weapon) ?? null;
     this.placeCamera(dt);
     this.grenadeGuide.update(this.sim, pl, aiming, dt);
     this.drawDummies(dt);
@@ -976,19 +981,20 @@ export class YeetWorld implements World {
     this.sound.warnLowHealth(realDt, !matchFinished && !this.sim.level.infiniteHp && pl.dead === 0 ? pl.hp / TUNING.player.hp : 1);
     this.sound.grenadeFuse(realDt, !matchFinished && pl.grenadeCook !== undefined ? pl.grenadeCook / TUNING.projectile.grenade.fuse : undefined);
     if (pl.grenadeCook === undefined) this.hud.clearNotice(shell.i18n.t("hud.grenadePrimed"));
-    this.vm.setReload(pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0);
+    this.vm.setReload(this.editorReload?.primary ?? (pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0));
     this.vm.setTreatment(pl.healing > 0);
     const hpShown = !this.sim.level.infiniteHp;
     this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, pl.hp >= TUNING.player.hp, hpShown);
     if (this.vm.weapon !== pl.weapon) this.vm.show(pl.weapon);
-    this.vm.setWeaponAnimationState(weaponAnimationState(pl));
+    const weaponState = weaponAnimationState(pl);
+    this.vm.setWeaponAnimationState(this.editorReload ? { ...weaponState, alternateReload: this.editorReload.alternate } : weaponState);
     this.gripState = this.moveGrip(pl, axeHeld);
     if (!this.editingGrips && !shell.params.has("noart")) {
       const pose = inputFromPlayer(pl, this.sim.time, this.aim, 0);
       this.vm.setEditorGrip(blendGrip(this.sandboxGrips?.first ?? FIRST_PERSON_GRIPS, pose, this.gripState), false);
     }
     const holdSlash = this.gripEditor && this.editingFirstPerson ? this.updateFirstPersonGrip(pl.weapon, dt) : false;
-    this.vm.update(dt, copterFiring, this.weaponCue, holdSlash);
+    this.vm.update(dt, copterFiring, this.reloadEditor ? undefined : this.weaponCue, holdSlash);
     const scoped = !this.editingGrips && this.vm.root.visible && !this.showcase && this.vm.scoped;
     const scopeSights = scoped && pl.weapon === "reaper" ? this.hud.weaponSights("reaper") : undefined;
     if (scopeSights !== this.scopeSights) {
@@ -1001,7 +1007,7 @@ export class YeetWorld implements World {
     const duel = this.link;
     const other = duel ? (duel.slot === 0 ? 1 : 0) : 0;
     const vsBot = this.botSkill;
-    const tipsEnabled = shell.settings.access.gameplay_tips && !this.autoplay && !this.artPreview;
+    const tipsEnabled = shell.settings.access.gameplay_tips && !this.autoplay && !this.artPreview && this.reloadEditor === null;
     if (tipsEnabled && (this.fps.locked || this.touch || usingPad)) this.tipTime += realDt;
     if (this.hudDemo) { this.hudDemoT -= dt; if (this.hudDemoT <= 0) { this.hudDemoT = 2; this.hud.demo(); } }
     this.hud.update(dt, {
@@ -1011,7 +1017,7 @@ export class YeetWorld implements World {
       showHeat: pl.weapon === "copter" || pl.heat > 0,
       speed,
       stunned: pl.stun > 0 && this.third < 0.5,
-      locked: this.editingGrips || this.fps.locked || this.touch !== null || usingPad,
+      locked: this.editingGrips || this.reloadEditor !== null || this.fps.locked || this.touch !== null || usingPad,
       autoplay: this.autoplay,
       rush: this.third > 0.5 ? 0 : Math.max(0, (speed - 10) / 14),
       reduceMotion: shell.settings.access.reduce_motion,
@@ -1256,7 +1262,35 @@ export class YeetWorld implements World {
     camera.className = "yh-slot";
     camera.style.color = "white";
     camera.dataset.code = "KeyC";
-    const cameraLabel = () => { camera.textContent = `${this.showcase ? "Third person" : "First person"} · C`; };
+    const side = document.createElement("button");
+    side.type = "button";
+    side.className = "yh-slot";
+    side.style.color = "white";
+    side.textContent = "Switch camera side";
+    const orbit = document.createElement("label");
+    orbit.style.color = "white";
+    const orbitInput = document.createElement("input");
+    orbitInput.type = "range";
+    orbitInput.min = "-180";
+    orbitInput.max = "180";
+    orbitInput.step = "1";
+    orbitInput.setAttribute("aria-label", "Third-person orbit");
+    const orbitAngle = document.createElement("output");
+    const setOrbit = (angle: number) => {
+      const degrees = THREE.MathUtils.euclideanModulo(Math.round(THREE.MathUtils.radToDeg(angle)) + 180, 360) - 180;
+      this.showcaseSide = angle;
+      orbitInput.value = String(degrees);
+      orbitAngle.value = `${degrees}°`;
+    };
+    orbit.append("Orbit ", orbitInput, orbitAngle);
+    orbitInput.oninput = () => setOrbit(THREE.MathUtils.degToRad(orbitInput.valueAsNumber));
+    side.onclick = () => setOrbit(this.showcaseSide === 0 ? 1.65 : -this.showcaseSide);
+    setOrbit(this.showcaseSide);
+    const cameraLabel = () => {
+      camera.textContent = `${this.showcase ? "Third person" : "First person"} · C`;
+      side.hidden = !this.showcase;
+      orbit.hidden = !this.showcase;
+    };
     camera.onclick = () => { this.showcase = !this.showcase; cameraLabel(); };
     cameraLabel();
     const reload = document.createElement("button");
@@ -1268,7 +1302,20 @@ export class YeetWorld implements World {
     const hint = document.createElement("span");
     hint.textContent = "Fire · R reload (Kaboomerax grenades) · F + fire for grenade slash · Hold fire to prime a grenade";
     Object.assign(hint.style, { color: "white", background: "#171526", padding: "5px 8px", borderRadius: "4px", fontSize: "12px" });
-    panel.append(select, camera, reload, hint);
+    if (shell.params.has("reload-editor")) {
+      panel.append(camera, side, orbit);
+      this.reloadEditor = addReloadEditor(panel, {
+        selectWeapon: (weapon) => { this.slotTap = TUNING.weaponOrder.indexOf(weapon); },
+        showThirdPerson: () => { this.showcase = true; cameraLabel(); },
+        captureWrist: (weapon) => this.sim.player.weapon === weapon ? this.body.captureReloadWrist() : null,
+      });
+    } else {
+      const editor = document.createElement("a");
+      editor.href = "./?play&art-preview=weapon-animations&reload-editor";
+      editor.textContent = "Edit reloads";
+      Object.assign(editor.style, { color: "white", background: "#171526", padding: "5px 8px", borderRadius: "4px" });
+      panel.append(select, camera, side, orbit, reload, editor, hint);
+    }
     this.previewControls = panel;
     document.getElementById("game")!.append(panel);
     window.addEventListener("keydown", this.previewKey);
@@ -2158,6 +2205,11 @@ export class YeetWorld implements World {
       else this.body.root.quaternion.multiply(this.qA.setFromAxisAngle(X_AXIS, sign * turn));
     }
     const livePose = inputFromPlayer(pl, this.sim.time, this.aim, this.sim.kneelDepth(pl) / TUNING.reaper.heroLanding.kneel);
+    if (this.editorReload) {
+      livePose.reload = this.editorReload.primary;
+      livePose.alternateReload = this.editorReload.alternate;
+      livePose.reloadWristPreview = this.editorReload.wrist;
+    }
     const frozen = this.gripEditor !== null && !this.gripEditor.animating();
     const bodyIn: PoseInput = frozen && this.gripEditor
       ? { weapon: pl.weapon, speed: 0, onGround: true, aim: Number(this.gripEditor.aiming()), pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 }

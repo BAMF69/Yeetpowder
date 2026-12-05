@@ -19,7 +19,8 @@ export function shapeRocketRound(model: THREE.Object3D): THREE.Object3D | undefi
 
 const RELOAD = {
   panel: [0.07, 0.28, 0.70, 0.92], approach: [0.28, 0.45], seat: [0.45, 0.70],
-  reach: [0.02, 0.18, 0.79, 0.98], grab: [0.27, 0.39, 0.65, 0.74],
+  under: [0.01, 0.075, 0.935, 0.99], outside: [0.075, 0.145, 0.86, 0.935],
+  lift: [0.145, 0.23, 0.79, 0.86], grab: [0.27, 0.39, 0.65, 0.74],
   present: [0, 0.22, 0.75, 1],
   panelAngle: THREE.MathUtils.degToRad(128),
 } as const;
@@ -73,20 +74,25 @@ export class RocketAnimation implements WeaponAnimation {
   private readonly roundGrip: THREE.Object3D;
   private readonly rear: THREE.Object3D;
   private readonly seated: THREE.Vector3;
+  private readonly bayDepth: number;
   private readonly hand = new THREE.Vector3();
   private readonly ammoHand = new THREE.Vector3();
   private readonly exhaust: THREE.Sprite[][] = [];
   private shotAge = Infinity;
   private heardReload = 0;
 
-  constructor(model: THREE.Object3D) {
+  constructor(private readonly model: THREE.Object3D) {
     [this.right, this.left, this.round, this.bay, this.portGrip, this.roundGrip, this.rear] =
       NODES.map(name => model.getObjectByName(name)!) as [THREE.Object3D, THREE.Object3D, THREE.Object3D,
         THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D];
     this.seated = this.round.position.clone();
+    this.seated.z *= -1;
+    this.bayDepth = this.bay.scale.z;
+    this.left.add(this.portGrip);
+    this.portGrip.position.z *= -1;
     shapeRocketRound(model);
     this.roundGrip.position.y *= AMMO_GIRTH;
-    this.roundGrip.position.z *= AMMO_GIRTH;
+    this.roundGrip.position.z *= -AMMO_GIRTH;
     this.update(0, 0);
   }
 
@@ -112,19 +118,20 @@ export class RocketAnimation implements WeaponAnimation {
     }
     const flap = pulse(this.shotAge, FIRE.flap);
     const open = pulse(reload, RELOAD.panel);
-    // In the source mesh, the player's right port is on -Z. The pivot opens toward -Z.
-    this.right.rotation.x = RELOAD.panelAngle * Math.max(open, flap);
-    this.left.rotation.x = -FIRE.leftAngle * flap;
+    // Source +Z is the player's left. Loading only opens that port, while firing flaps both.
+    this.right.rotation.x = RELOAD.panelAngle * flap;
+    this.left.rotation.x = -Math.max(RELOAD.panelAngle * open, FIRE.leftAngle * flap);
     this.bay.visible = Math.max(open, flap) > 0.17;
+    this.bay.scale.z = open > 0 ? -this.bayDepth : this.bayDepth;
     const approach = smooth(reload, ...RELOAD.approach);
     const seat = smooth(reload, ...RELOAD.seat);
     this.round.visible = reload >= RELOAD.approach[0] && reload < RELOAD.seat[1];
     this.round.position.set(
       this.seated.x + 0.27 * (1 - approach),
       this.seated.y + 0.13 * (1 - approach) + 0.018 * (1 - seat),
-      this.seated.z - 0.72 + 0.41 * approach + 0.31 * seat,
+      this.seated.z + 0.72 - 0.41 * approach - 0.31 * seat,
     );
-    this.round.rotation.set(0, 0.62 * (1 - approach) - 0.11 * (1 - seat), 0.48 * (1 - approach));
+    this.round.rotation.set(0, -0.62 * (1 - approach) + 0.11 * (1 - seat), 0.48 * (1 - approach));
 
     for (const [layerIndex, puffs] of this.exhaust.entries()) {
       const layer = EXHAUST[layerIndex];
@@ -145,14 +152,22 @@ export class RocketAnimation implements WeaponAnimation {
     this.shotAge += dt;
   }
 
-  /** Blend the existing world-space foregrip toward the panel, then the round, then back. */
+  /** Load from outside the left port while the firing hand stays on the rear grip. */
   guideSupportHand(reload: number, target: THREE.Vector3): void {
-    const reach = pulse(reload, RELOAD.reach);
-    if (reach === 0) return;
+    const under = pulse(reload, RELOAD.under);
+    if (under === 0) return;
     this.portGrip.getWorldPosition(this.hand);
     this.roundGrip.getWorldPosition(this.ammoHand);
     this.hand.lerp(this.ammoHand, pulse(reload, RELOAD.grab));
-    target.lerp(this.hand, reach);
+    this.model.worldToLocal(this.hand);
+    this.model.worldToLocal(target);
+    const outside = pulse(reload, RELOAD.outside);
+    const lift = pulse(reload, RELOAD.lift);
+    target.x = THREE.MathUtils.lerp(target.x, this.hand.x, outside);
+    target.z = THREE.MathUtils.lerp(target.z, Math.max(this.hand.z + 0.055, 0.35), outside);
+    const lowered = THREE.MathUtils.lerp(target.y, Math.min(target.y, -0.49), under);
+    target.y = THREE.MathUtils.lerp(lowered, this.hand.y, lift);
+    this.model.localToWorld(target);
   }
 
   reset(): void {

@@ -37,6 +37,8 @@ export interface WeaponAnimation {
   update(dt: number, reload: number, play?: (name: string) => void, firing?: boolean): void;
   wantsSupportHand?(reload: number): boolean;
   guideSupportHand(reload: number, target: THREE.Vector3): void;
+  /** World-space glove rotation and blend weight for an animated grasp. */
+  supportHandRotation?(reload: number, out: THREE.Quaternion): number;
   reset(): void;
   dispose?(): void;
 }

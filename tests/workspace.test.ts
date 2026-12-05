@@ -14,7 +14,8 @@ describe("dev workspace tabs", () => {
   it("links inside a tool resolve to its tab", () => {
     expect(tabForUrl("./?play&art-preview=approved&grip-editor", BASE)?.id).toBe("third-person");
     expect(tabForUrl("./?play&art-preview=approved&grip-editor=first-person", BASE)?.id).toBe("first-person");
-    expect(tabForUrl("reload-compare.html?gun=shotgun", BASE)?.id).toBe("reloads");
+    expect(tabForUrl("./?play&art-preview=weapon-animations&reload-editor", BASE)?.id).toBe("reloads");
+    expect(tabForUrl("./?play&art-preview=weapon-animations", BASE)?.id).toBe("weapon-sandbox");
     expect(tabForUrl("/scope-editor.html", BASE)?.id).toBe("scope");
     expect(tabForUrl("/reticle-editor.html", BASE)?.id).toBe("reticle");
     expect(tabForUrl("animation-lab.html", BASE)?.id).toBe("lab");

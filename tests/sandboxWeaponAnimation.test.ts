@@ -13,7 +13,7 @@ function rig(...names: string[]): THREE.Group {
 }
 
 describe("sandbox weapon animation", () => {
-  it("plays the Boomstick cue as the barrel starts opening, then seats two shells and latches once", () => {
+  it("ejects the Boomstick shells high and right, then seats the replacement pair together", () => {
     const model = rig("barrel_hinge", "moving_grip");
     const animation = new SandboxWeaponAnimation(model, "shotgun");
     const sounds: string[] = [];
@@ -23,8 +23,24 @@ describe("sandbox weapon animation", () => {
     animation.update(0, 0.08, play);
     expect(model.getObjectByName("barrel_hinge")!.rotation.z).toBeGreaterThan(0);
     expect(sounds).toEqual(["shotgun_break_open"]);
-    for (const t of [0.65, 0.73, 0.65, 0.92]) animation.update(0, t, play);
-    expect(sounds).toEqual(["shotgun_break_open", "shotgun_shell_seat", "shotgun_shell_seat", "shotgun_break_close"]);
+    animation.update(0, 0.38, play);
+    const spent = model.getObjectByName("spent_shell_1")!;
+    expect(spent.visible).toBe(true);
+    expect(spent.position.y).toBeGreaterThan(0.6);
+    expect(spent.position.z).toBeLessThan(-0.5);
+    const shells = [model.getObjectByName("fresh_shell_1")!, model.getObjectByName("fresh_shell_2")!];
+    animation.update(0, 0.49, play);
+    expect(shells.every((shell) => shell.visible && shell.position.y < 0)).toBe(true);
+    animation.update(0, 0.70, play);
+    expect(shells.every((shell) => shell.visible && shell.position.y > 0.4)).toBe(true);
+    animation.update(0, 0.85, play);
+    const hand = new THREE.Vector3(-0.44, 0, 0);
+    animation.guideSupportHand(0.85, hand);
+    expect(hand.y).toBeGreaterThan(0.45);
+    animation.update(0, 0.93, play);
+    animation.guideSupportHand(0.93, hand);
+    expect(hand.z).toBeGreaterThan(0.5);
+    expect(sounds).toEqual(["shotgun_break_open", "shotgun_shell_seat", "shotgun_break_close"]);
   });
 
   it("removes the pin and lever while held, keeps them off through release, and restores the new grenade", () => {

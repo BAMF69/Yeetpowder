@@ -18,12 +18,13 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 /// <reference types="node" />
-import { createReadStream, existsSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import basicSsl from "@vitejs/plugin-basic-ssl";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, normalizePath, type Plugin } from "vite";
+import { isReloadEditTrack, validReloadFrames } from "./src/game/yeet/reloadKeyframes";
 
 /** `npm run duel` on the home network: https for the gyro, the duel socket through the page's own port. */
 const HTTPS = process.env.YEET_HTTPS === "1";
@@ -138,7 +139,51 @@ function scopeMounts(): Plugin {
   };
 }
 
-/** This computer's private IPv4 addresses (home network), for the TV page's join QR; none in a production build. */
+/** Persists the editor's validated keyframes for one track at a time. */
+function reloadKeyframes(): Plugin {
+  const file = fileURLToPath(new URL("./data/yeet/reload-keyframes.json", import.meta.url));
+  return {
+    name: "reload-keyframes",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/__reload-keyframes", (req, res, next) => {
+        if (req.method !== "POST") return next();
+        if (!req.headers["content-type"]?.startsWith("application/json")) {
+          res.statusCode = 415;
+          res.end("Expected JSON");
+          return;
+        }
+        let body = "";
+        req.on("data", (chunk) => { body += chunk; if (body.length > 32_000) req.destroy(); });
+        req.on("end", () => {
+          try {
+            const { id, frames } = JSON.parse(body);
+            if (!isReloadEditTrack(id) || !validReloadFrames(frames, id.endsWith("-left"))) {
+              res.statusCode = 400;
+              res.end("Invalid reload track or keyframes");
+              return;
+            }
+            const tracks = JSON.parse(readFileSync(file, "utf8"));
+            tracks[id] = frames;
+            writeFileSync(file + ".tmp", JSON.stringify(tracks, null, 2) + "\n");
+            renameSync(file + ".tmp", file);
+            server.ws.send({ type: "custom", event: "yeet:reload-keyframes", data: { id, frames } });
+            res.end("saved");
+          } catch (err) {
+            res.statusCode = 500;
+            res.end(String(err));
+          }
+        });
+      });
+    },
+    handleHotUpdate(ctx) {
+      // The save route refreshes the live preview without discarding open editor work.
+      if (ctx.file === normalizePath(file)) return [];
+    },
+  };
+}
+
+/** This computer's private IPv4 addresses, for the TV page's join QR. */
 function lanHosts(): Plugin {
   const ID = "virtual:lan-hosts", resolved = "\0" + ID;
   let serving = false;
@@ -155,7 +200,7 @@ function lanHosts(): Plugin {
 
 export default defineConfig({
   base: "./",
-  plugins: [uiAssets(), dotworkManifests(), labAnimations(), scopeMounts(), lanHosts(), ...(HTTPS ? [basicSsl({ name: "yeetpowder-duel" })] : [])],
+  plugins: [uiAssets(), dotworkManifests(), labAnimations(), scopeMounts(), reloadKeyframes(), lanHosts(), ...(HTTPS ? [basicSsl({ name: "yeetpowder-duel" })] : [])],
   build: {
     outDir: "dist",
     assetsInlineLimit: 0, // keep game assets as files (easier to cache and to audit)

@@ -26,7 +26,10 @@ import { PIVOT } from "./figures";
 import { buildGlove } from "./glove";
 import type { GripAdjustment, HandAdjustment } from "./gripEditor";
 import { buildWeapon, hasWeaponArt, type WeaponAnimation } from "./gunModels";
+import { reloadPose, reloadWrist } from "./reloadPose";
+import type { ReloadFrame } from "./reloadKeyframes";
 import { rocketReloadPresentation } from "./rocketAnimation";
+import { shotgunReloadPalmDown } from "./sandboxWeaponAnimation";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { POSE, heroLandingBodyDrop, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
@@ -52,7 +55,7 @@ const BOOT_DARK = "#1c1c1f";
 /** Muzzle flash: seconds shown, and size per gun (bigger than first person: it is seen from metres away). */
 const FLASH_TIME = 0.06;
 const FLASH_SIZE: Partial<Record<WeaponId, number>> = { shotgun: 3, sniper: 2.6, copter: 2, reaper: 2.6 };
-const ROCKET_RELOAD = { pitch: 0.06, turn: 0.65, roll: -0.20, forward: 0.12 };
+const ROCKET_RELOAD_PITCH = 0.06;
 
 export interface Operative extends DummyFigure {
   setOperator(operator: OperatorId): void;
@@ -76,6 +79,7 @@ export interface Operative extends DummyFigure {
   captureGripHand(side: "right" | "left", pinned: boolean): HandAdjustment | undefined;
   /** The held gun's model, its mount, both wrists and the left hand's foregrip offset: for copying grips between views. */
   gripFrames(): { model: THREE.Object3D; mount: THREE.Object3D; right: THREE.Object3D; left: THREE.Object3D; leftGrip: THREE.Vector3 } | null;
+  captureReloadWrist(): Omit<ReloadFrame, "at" | "action"> | null;
 }
 
 export interface Arm {
@@ -336,6 +340,17 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   const parentWorld = new THREE.Quaternion();
   const referenceWorld = new THREE.Quaternion();
   const wristEuler = new THREE.Euler();
+  const wristBasis = new THREE.Matrix4();
+  const forearmAxis = new THREE.Vector3();
+  const handBack = new THREE.Vector3();
+  const handSide = new THREE.Vector3();
+  const rightWrist = new THREE.Vector3();
+  let pistolReturnAge = Infinity;
+  const gloveToWrist = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+  const launcherPivot = new THREE.Vector3();
+  const launcherRest = new THREE.Vector3();
+  const launcherTurn = new THREE.Quaternion();
+  const keyedWristRotation = new THREE.Quaternion();
   const bendAnchors = { right: new THREE.Vector3(), left: new THREE.Vector3() };
   const hingeAngle = (rest: number, bend: number) => THREE.MathUtils.clamp(rest - THREE.MathUtils.degToRad(bend), -Math.PI + 0.05, 0);
   const solveEditedArm = (arm: Arm, target: THREE.Vector3, elbowEdit: HandAdjustment | undefined, bendHinge: boolean) => {
@@ -359,6 +374,20 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     arm.elbow.getWorldQuaternion(parentWorld).invert();
     wristEuler.set(...hand.rotation.map(THREE.MathUtils.degToRad) as V3);
     arm.wrist.quaternion.copy(parentWorld.multiply(referenceWorld).multiply(wristWorld.setFromEuler(wristEuler)));
+  };
+  const turnPistolSupportPalm = (progress: number) => {
+    const smooth = THREE.MathUtils.smoothstep;
+    const turn = Math.PI / 2 * smooth(progress, 0.05, 0.22);
+    const weight = smooth(progress, 0.015, 0.085) * (1 - smooth(progress, 0.87, 0.99));
+    torso.getWorldQuaternion(referenceWorld);
+    forearmAxis.set(0.24, 0, -1).normalize().applyQuaternion(referenceWorld);
+    // Face the palm inward first, then turn it up while the thumb leads.
+    handBack.set(Math.cos(turn), -Math.sin(turn), 0).applyQuaternion(referenceWorld);
+    handBack.addScaledVector(forearmAxis, -handBack.dot(forearmAxis)).normalize();
+    handSide.crossVectors(forearmAxis, handBack);
+    wristWorld.setFromRotationMatrix(wristBasis.makeBasis(handSide, forearmAxis, handBack));
+    armL.elbow.getWorldQuaternion(parentWorld).invert();
+    armL.wrist.quaternion.slerp(wristWorld.premultiply(parentWorld), weight);
   };
   const leftGrip = (held: HeldGun, out: THREE.Vector3) => held.fore
     ? out.copy(held.fore).sub(held.grip).multiplyScalar(held.scale)
@@ -393,12 +422,26 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     // the gun: show the current one where the pose holds it
     let held: HeldGun | null = null;
     const interrupted = input.dead || input.tumbling || input.healing || equipment;
-    const reload = interrupted ? 0 : (input.reload ?? 0);
+    const progress = interrupted ? 0 : (input.reload ?? 0);
+    const alternate = interrupted ? 0 : (input.alternateReload ?? 0);
+    const pose = input.weapon && !interrupted ? reloadPose(input.weapon, progress, alternate) : undefined;
+    const preview = input.reloadWristPreview;
+    const wristFrame = !interrupted && input.weapon && !preview?.source && (preview || progress > 0 || alternate > 0)
+      ? reloadWrist(preview?.track ?? (input.weapon === "axe" && alternate > 0 ? "axe-grenade" : input.weapon),
+        preview?.at ?? (alternate > 0 ? alternate : progress), keyedWristRotation)
+      : undefined;
+    const matchFirstPerson = input.weapon === "axe" || input.weapon === "shotgun";
+    const launcherPivots = input.weapon === "rocket" && progress > 0;
     const primary = input.weapon === "shield" ? "pistol" : input.weapon;
     for (const [id, g] of guns) g.holder.visible = id === primary && t.gun !== null;
+    let reload = progress;
+    let drumGrip: THREE.Object3D | undefined;
     if (input.weapon && t.gun) {
       held = gunFor(input.weapon === "shield" ? "pistol" : input.weapon);
-      held.animation?.setState?.(interrupted ? {} : input);
+      const presentation = held.animation ? pose : undefined;
+      if (presentation && alternate === 0) reload = presentation.action;
+      const motionState = alternate > 0 && presentation ? { ...input, alternateReload: presentation.action } : input;
+      held.animation?.setState?.(interrupted ? {} : motionState);
       held.animation?.update(dt, reload, playCue);
       held.holder.visible = true;
       held.mount.visible = !equipment;
@@ -407,19 +450,41 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const gun = equipment ? undefined : adjustedGrip?.gun;
       const offset = gun?.position ?? [0, 0, 0];
       const rotation = gun?.rotation ?? [0, 0, 0];
-      const present = input.weapon === "rocket" && held.animation ? rocketReloadPresentation(reload) : 0;
+      const rocket = input.weapon === "rocket";
+      const present = rocket && presentation ? rocketReloadPresentation(progress) : 0;
+      const leftward = -(presentation?.x ?? 0) * (matchFirstPerson ? 0.65 : 0.5);
+      const canisterReach = alternate > 0 && input.weapon === "axe"
+        ? 0.25 * THREE.MathUtils.smoothstep(alternate, 0, 0.18) * (1 - THREE.MathUtils.smoothstep(alternate, 0.82, 1)) : 0;
+      const forward = -(presentation?.z ?? 0) * (matchFirstPerson ? 0.52 : rocket ? 0.48 : 0.30) + canisterReach;
       const p = held.holder.position;
-      const want = fitPoint(tmpC.set(t.gun.pos[0] + offset[0], t.gun.pos[1] + offset[1], t.gun.pos[2] + offset[2] + ROCKET_RELOAD.forward * present));
+      const height = (presentation?.y ?? 0) * (matchFirstPerson ? 0.60 : 0.35);
+      const want = fitPoint(tmpC.set(t.gun.pos[0] + offset[0] + leftward, t.gun.pos[1] + offset[1] + height, t.gun.pos[2] + offset[2] + forward));
       if (!gripFit) want.y += worn?.shoulderOffset.y ?? 0;
-      p.x += (want.x - p.x) * k;
-      p.y += (want.y - p.y) * k;
-      p.z += (want.z - p.z) * k;
+      const basePitch = -t.gun.rot[0] - (input.weapon === "copter" && !input.onGround ? t.lean : 0);
       // pose pitch is + up; with the barrel along the holder's +Z, a positive x turn points it down: negate
       easeEuler(held.holder, [
-        THREE.MathUtils.lerp(-t.gun.rot[0] - (input.weapon === "copter" && !input.onGround ? t.lean : 0), ROCKET_RELOAD.pitch, present) + THREE.MathUtils.degToRad(rotation[0]),
-        t.gun.rot[1] + THREE.MathUtils.degToRad(rotation[1]) + ROCKET_RELOAD.turn * present,
-        t.gun.rot[2] + THREE.MathUtils.degToRad(rotation[2]) + ROCKET_RELOAD.roll * present,
+        THREE.MathUtils.lerp(basePitch, ROCKET_RELOAD_PITCH, present) + THREE.MathUtils.degToRad(rotation[0] - (presentation?.pitch ?? 0)),
+        t.gun.rot[1] + THREE.MathUtils.degToRad(rotation[1] + (presentation?.yaw ?? 0) * (matchFirstPerson || rocket ? 1 : 0.68)),
+        t.gun.rot[2] + THREE.MathUtils.degToRad(rotation[2] - (presentation?.roll ?? 0) * (matchFirstPerson || rocket ? 1 : 0.85)),
       ], k);
+      if (launcherPivots && held.animation) {
+        const right = adjustedGrip?.right;
+        launcherTurn.setFromEuler(wristEuler.set(basePitch + THREE.MathUtils.degToRad(rotation[0]),
+          t.gun.rot[1] + THREE.MathUtils.degToRad(rotation[1]), t.gun.rot[2] + THREE.MathUtils.degToRad(rotation[2])));
+        if (right?.pinned) {
+          fitPoint(launcherRest.set(t.gun.pos[0] + offset[0], t.gun.pos[1] + offset[1], t.gun.pos[2] + offset[2]));
+          if (!gripFit) launcherRest.y += worn?.shoulderOffset.y ?? 0;
+          launcherPivot.copy(fitPoint(tmpA.set(...right.position))).sub(launcherRest).applyQuaternion(parentWorld.copy(launcherTurn).invert());
+        } else {
+          held.mount.updateMatrix();
+          launcherPivot.set(...(right?.position ?? [0, 0, 0])).applyMatrix4(held.mount.matrix);
+        }
+        // Compensate exactly for the pivot's rotation so the trigger hand remains on the same point.
+        want.add(tmpA.copy(launcherPivot).applyQuaternion(launcherTurn))
+          .sub(tmpB.copy(launcherPivot).applyQuaternion(held.holder.quaternion));
+      }
+      p.lerp(want, k);
+      if (input.weapon === "copter" && !interrupted) drumGrip = held.mount.getObjectByName("magazine_grip");
     }
     body.updateMatrixWorld(true);
     // arms: onto the gun (two-bone solve) or posed freely
@@ -429,9 +494,11 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     const leftElbow = !equipment ? adjustedGrip?.leftElbow : undefined;
     rightAdjusted = Boolean(held && !equipment && t.rightArm === "grip" && adjustedGrip);
     const holdingShield = input.weapon === "shield" && !input.dead && !input.healing;
+    pistolReturnAge = input.weapon !== "pistol" || interrupted ? Infinity : reload > 0 ? 0 : pistolReturnAge + dt;
+    const pistolRelease = input.weapon === "pistol" && (reload > 0 || pistolReturnAge < 0.18);
     const reloadingWithBothHands = held?.animation && input.weapon !== "shield" && !interrupted
-      && (held.animation.wantsSupportHand?.(reload) ?? reload > 0);
-    leftAdjusted = Boolean(held && !equipment && (left || reloadingWithBothHands
+      && (pistolRelease || (held.animation.wantsSupportHand?.(reload) ?? reload > 0));
+    leftAdjusted = Boolean(held && !equipment && (left || reloadingWithBothHands || drumGrip || wristFrame
       || (adjustedGrip && t.leftArm === "fore" && held.fore)));
     const setWrist = (arm: Arm, adjustment: HandAdjustment | undefined) => {
       const degrees = adjustment?.rotation ?? [0, 0, 0];
@@ -442,6 +509,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     if (held && t.rightArm === "grip") {
       const anchor = right?.pinned ? torso : held.mount;
       const target = right ? anchor.localToWorld(right.pinned ? fitPoint(tmpA.set(...right.position)) : tmpA.set(...right.position)) : held.holder.localToWorld(tmpA.set(0, 0, 0));
+      if (launcherPivots && held.animation) held.holder.localToWorld(target.copy(launcherPivot));
       solveEditedArm(armR, target, rightElbow, !right?.rotationSpace);
       alignCopiedWrist(armR, right, held.mount);
     } else if (t.rightArm !== "grip") {
@@ -470,22 +538,62 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
         solveArm(armR, shield.mount.localToWorld(tmpB.copy(shield.fore).sub(shield.grip).multiplyScalar(shield.scale)), torso);
       }
     }
-    else if (held && !equipment && ((t.leftArm === "fore" && held.fore) || left || reloadingWithBothHands)) {
-      if (left?.pinned && !reloadingWithBothHands) {
+    else if (held && !equipment && ((t.leftArm === "fore" && held.fore) || left || reloadingWithBothHands || drumGrip || wristFrame)) {
+      if (wristFrame) {
+        solveArm(armL, torso.localToWorld(tmpA.set(wristFrame.x, wristFrame.y, wristFrame.z)), torso);
+      } else if (drumGrip) {
+        const underDrum = torso.worldToLocal(drumGrip.localToWorld(tmpA.set(0, -0.03, 0.04)));
+        // Stay in front of the chest even if the original hold puts the far edge of the drum beyond reach.
+        underDrum.z = Math.max(underDrum.z, 0.24);
+        solveArm(armL, torso.localToWorld(underDrum), torso);
+      } else if (left?.pinned && !reloadingWithBothHands) {
         solveEditedArm(armL, torso.localToWorld(fitPoint(tmpA.set(...left.position))), leftElbow, !left.rotationSpace);
       } else {
         const fore = leftGrip(held, tmpB);
         if (left) fore.add(tmpA.set(...left.position));
         const target = held.mount.localToWorld(fore);
         if (reloadingWithBothHands) held.animation?.guideSupportHand(reload, target);
-        solveEditedArm(armL, target, leftElbow, !left?.rotationSpace);
+        if (reloadingWithBothHands && input.weapon === "pistol") {
+          // Approach the magazine from the left and below the trigger hand.
+          torso.worldToLocal(armR.wrist.getWorldPosition(rightWrist));
+          torso.worldToLocal(target);
+          target.x = Math.max(target.x, rightWrist.x + 0.10);
+          target.y = Math.min(target.y, rightWrist.y - 0.10);
+          torso.localToWorld(target);
+        }
+        solveEditedArm(armL, target, matchFirstPerson && reloadingWithBothHands ? undefined : leftElbow, !left?.rotationSpace);
       }
       alignCopiedWrist(armL, left, held.mount);
+      if (!wristFrame && reloadingWithBothHands && pistolRelease && !left && t.leftArm !== "fore") {
+        const settle = reload > 0 ? 0 : THREE.MathUtils.smoothstep(pistolReturnAge, 0.04, 0.18);
+        wristWorld.setFromEuler(wristEuler.set(...t.leftArm.shoulder));
+        armL.shoulder.quaternion.slerp(wristWorld, settle);
+        armL.elbow.rotation.x = THREE.MathUtils.lerp(armL.elbow.rotation.x, t.leftArm.elbow, settle);
+      }
+      if (reloadingWithBothHands && input.weapon === "shotgun") {
+        armL.wrist.getWorldQuaternion(wristWorld).invert();
+        const up = tmpA.set(0, 1, 0).applyQuaternion(wristWorld);
+        armL.wrist.rotateY(Math.atan2(up.x, up.z) * shotgunReloadPalmDown(reload));
+      }
+      if (reloadingWithBothHands) {
+        const weight = held.animation?.supportHandRotation?.(reload, wristWorld) ?? 0;
+        if (weight > 0) {
+          armL.elbow.getWorldQuaternion(parentWorld).invert();
+          armL.wrist.quaternion.slerp(wristWorld.multiply(gloveToWrist).premultiply(parentWorld), weight);
+        }
+      }
     } else if (t.leftArm !== "fore") {
       const bend = leftElbow?.rotation[1];
       freeArm(armL, bend ? { ...t.leftArm, elbow: hingeAngle(t.leftArm.elbow, bend) } : t.leftArm, k);
     }
     else freeArm(armL, { shoulder: [-0.15, 0, -0.12], elbow: -0.35 }, k);
+    if (wristFrame) {
+      torso.getWorldQuaternion(referenceWorld);
+      armL.elbow.getWorldQuaternion(parentWorld).invert();
+      armL.wrist.quaternion.copy(parentWorld.multiply(referenceWorld).multiply(keyedWristRotation));
+    } else if (input.weapon === "pistol" && !interrupted && reload > 0) {
+      turnPistolSupportPalm(reload);
+    }
     if (treatment?.visible) {
       solveArm(armL, healthPackGrip(treatment, 1, tmpA), torso);
       solveArm(armR, healthPackGrip(treatment, -1, tmpA), torso);
@@ -552,6 +660,15 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       if (pinned && gripFit) wrist.sub(gripFit.to).divideScalar(gripFit.scale).add(gripFit.from);
       if (!pinned && side === "left" && !shieldHand) wrist.sub(leftGrip(held, tmpB));
       return [wrist.x, wrist.y, wrist.z].map((axis) => Number(axis.toFixed(4))) as V3;
+    },
+    captureReloadWrist() {
+      if (!input.weapon || !root.visible) return null;
+      torso.worldToLocal(armL.wrist.getWorldPosition(tmpA));
+      torso.getWorldQuaternion(referenceWorld).invert();
+      armL.wrist.getWorldQuaternion(wristWorld).premultiply(referenceWorld);
+      wristEuler.setFromQuaternion(wristWorld);
+      const deg = THREE.MathUtils.radToDeg;
+      return { x: tmpA.x, y: tmpA.y, z: tmpA.z, pitch: deg(wristEuler.x), yaw: deg(wristEuler.y), roll: deg(wristEuler.z) };
     },
     gripFrames() {
       const held = input.weapon ? guns.get(input.weapon) : undefined;

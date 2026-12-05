@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // workspace.ts (workspace.html, dev server only)
-// Purpose : One dev workspace for the art tools: the Animation Lab, the grip editors, the reload comparison,
+// Purpose : One dev workspace for the art tools: the Animation Lab, the grip editors, the reload editor,
 //           the scope editor and the reticle editor. Each tool runs as its own page in an iframe,
 //           loaded the first time its tab opens and kept alive after, so switching tabs keeps your place.
 // Usage   : python tools/dev.py run, open /workspace.html (or /workspace.html#third-person to start on a tab).
@@ -22,7 +22,7 @@ export const TABS: readonly Tab[] = [
   { id: "lab", label: "Animation Lab", url: "animation-lab.html", hint: "Every clip and game move on every operator and weapon" },
   { id: "third-person", label: "Third-person grips", url: "./?play&art-preview=approved&grip-editor", hint: "Hands, gun, feet, torso and head per weapon (exports v5 JSON)" },
   { id: "first-person", label: "First-person grips", url: "./?play&art-preview=approved&grip-editor=first-person", hint: "The viewmodel's hands and gun per weapon (saved in this browser)" },
-  { id: "reloads", label: "Reloads", url: "reload-compare.html", hint: "Reload blocking: Blender cuts vs Arsenal stand-ins" },
+  { id: "reloads", label: "Reload Editor", url: "./?play&art-preview=weapon-animations&reload-editor", hint: "Scrub and edit the game’s reload keyframes in either camera" },
   { id: "weapon-sandbox", label: "Weapon sandbox", url: "./?play&art-preview=weapon-animations", hint: "Fire and reload every weapon in first or third person" },
   { id: "scope", label: "Scope editor", url: "scope-editor.html", hint: "Scope mounts per weapon" },
   { id: "reticle", label: "Reticle Editor", url: "reticle-editor.html", hint: "Hip-fire reticles, scoped marks and optical overlays" },
@@ -37,6 +37,9 @@ export function tabForUrl(href: string, base: string): Tab | null {
   if (u.origin !== new URL(base).origin) return null;
   const page = u.pathname.split("/").pop() ?? "";
   if (page === "" || page === "index.html") {
+    if (u.searchParams.get("art-preview") === "weapon-animations") {
+      return TABS.find((t) => t.id === (u.searchParams.has("reload-editor") ? "reloads" : "weapon-sandbox"))!;
+    }
     if (!u.searchParams.has("grip-editor")) return null;
     return TABS.find((t) => t.id === (u.searchParams.get("grip-editor") === "first-person" ? "first-person" : "third-person"))!;
   }

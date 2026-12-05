@@ -24,26 +24,33 @@ function rig() {
 }
 
 describe("Rocket Animation", () => {
-  it("opens just the right side, guides the support hand through the loading motion, and resets", () => {
+  it("opens just the left side, guides the support hand around that port, and resets", () => {
     const { animation, model, right, left, ammo, bay, panelGrip, ammoGrip } = rig();
     expect(RocketAnimation.canBind(model)).toBe(true);
     animation.update(0, 0.23);
-    expect(right.rotation.x).toBeGreaterThan(1);
-    expect(left.rotation.x).toBeCloseTo(0);
+    expect(right.rotation.x).toBeCloseTo(0);
+    expect(left.rotation.x).toBeLessThan(-1);
     expect(ammo.visible).toBe(false);
     const target = new THREE.Vector3(1, 0, 0);
     animation.guideSupportHand(0.23, target);
-    expect(target.distanceTo(panelGrip.getWorldPosition(new THREE.Vector3()))).toBeLessThan(0.001);
+    const panelContact = panelGrip.getWorldPosition(new THREE.Vector3());
+    expect(target.x).toBeCloseTo(panelContact.x);
+    expect(target.y).toBeCloseTo(panelContact.y);
+    expect(target.z).toBeGreaterThanOrEqual(0.35);
 
     animation.update(0, 0.52);
     expect(bay.visible).toBe(true);
     expect(ammo.visible).toBe(true);
-    expect(ammo.position.z).toBeLessThan(0);
+    expect(ammo.position.z).toBeGreaterThan(0);
     animation.guideSupportHand(0.52, target);
-    expect(target.distanceTo(ammoGrip.getWorldPosition(new THREE.Vector3()))).toBeLessThan(0.001);
+    const ammoContact = ammoGrip.getWorldPosition(new THREE.Vector3());
+    expect(target.x).toBeCloseTo(ammoContact.x);
+    expect(target.y).toBeCloseTo(ammoContact.y);
+    expect(target.z).toBeGreaterThan(ammoContact.z);
 
     animation.reset();
     expect(right.rotation.x).toBe(0);
+    expect(left.rotation.x).toBeCloseTo(0);
     expect(ammo.visible).toBe(false);
     expect(bay.visible).toBe(false);
   });

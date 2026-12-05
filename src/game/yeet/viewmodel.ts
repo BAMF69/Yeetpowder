@@ -28,8 +28,9 @@ const TUNING_ORDER = TUNING.weaponOrder;
 import { buildGlove } from "./glove";
 import type { GripAdjustment, HandAdjustment } from "./gripEditor";
 import { buildWeapon, hasWeaponArt, type WeaponAnimation, type WeaponAnimationState } from "./gunModels";
-import { rocketReloadPresentation } from "./rocketAnimation";
-import { magazineReloadPresentation } from "./magazineAnimation";
+import { reloadPose } from "./reloadPose";
+import { magazineReloadPresentation, pistolReloadPalmUp } from "./magazineAnimation";
+import { shotgunHipReach, shotgunReloadPalmDown } from "./sandboxWeaponAnimation";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { buildHealthPack, healthPackGrip } from "./healthPack";
@@ -72,24 +73,18 @@ const GLOVE_SCALE = 0.85;
 const SOLE = "#2b2d32";
 /** The right glove's turn in the hand (rad): fingers forward, the cuff angled back toward the sleeve. */
 const GLOVE_R_TILT = new THREE.Euler(0.45, Math.PI - 0.25, 0);
+const COPTER_REAR_GRIP = new THREE.Vector3(0.016, 0.012, 0.048);
+const COPTER_THUMB_UP = new THREE.Euler(0, Math.PI, -Math.PI / 2, "ZYX");
 const SHOULDER_R = new THREE.Vector3(0.32, -0.42, 0.12);
 const SHOULDER_L = new THREE.Vector3(-0.26, -0.48, 0.02);
 const HAND_R = new THREE.Vector3(0.2, -0.21, -0.38); // rest position of the gun hand
 const HIPS_REST = new THREE.Vector3(0, -1.05, 0.15);
 const HIPS_FLUNG = new THREE.Vector3(0, -0.55, -0.1); // the body folds as you fly: legs come up into view
 const LEFT_FLUNG = new THREE.Vector3(-0.3, -0.05, -0.5);
+const LEFT_PISTOL_RELOAD_REST = new THREE.Vector3(-0.31, -0.62, -0.30);
+const LEFT_SHOTGUN_HIP = new THREE.Vector3(-0.41, -0.79, -0.38);
 const ARM_FLUNG_SHIFT = new THREE.Vector3(-0.08, 0.16, -0.2); // the gun arm reaches forward into view
-const ROCKET_RELOAD = { hand: new THREE.Vector3(-0.17, -0.105, -0.25), turn: -0.95, roll: 0.23 };
 const GRENADE_PRIME = { hand: new THREE.Vector3(-0.08, 0.13, -0.09), turn: -0.24 };
-const MAGAZINE_RELOAD: Partial<Record<WeaponId, typeof ROCKET_RELOAD>> = {
-  pistol: { hand: new THREE.Vector3(-0.08, 0.135, -0.14), turn: -0.69, roll: 0.26 },
-  copter: { hand: new THREE.Vector3(-0.145, 0.27, -0.25), turn: -1.1, roll: 0.22 },
-  shotgun: { hand: new THREE.Vector3(-0.115, 0.12, -0.23), turn: -0.85, roll: 0.18 },
-  sniper: { hand: new THREE.Vector3(-0.12, 0.18, -0.22), turn: -0.87, roll: 0.20 },
-  reaper: { hand: new THREE.Vector3(-0.115, 0.18, -0.22), turn: -0.76, roll: 0.17 },
-  sakura: { hand: new THREE.Vector3(-0.11, 0.09, -0.19), turn: -0.66, roll: 0.22 },
-  axe: { hand: new THREE.Vector3(-0.11, 0.08, -0.22), turn: -0.76, roll: 0.14 },
-};
 
 /** Pea Pistol blowback (playtest 2: slow enough to see): the wrist snaps first, then the arm whips over the head. */
 const BLOW = { angle: 1.95, twist: -0.5, rise: 0.36, hold: 0.12, back: 4, aimedAngle: 0.35 };
@@ -270,6 +265,12 @@ export class Viewmodel {
 
   show(id: WeaponId): void {
     if (this.current !== id) this.guns.get(firearmId(this.current))?.animation?.reset();
+    if (this.current === "copter" && id !== "copter") {
+      this.gloveR.position.set(0, 0, 0);
+      this.gloveR.rotation.copy(GLOVE_R_TILT);
+      this.pistolGlove.position.set(0, 0, 0);
+      this.pistolGlove.rotation.copy(GLOVE_R_TILT);
+    }
     this.guns.get(this.current)!.group.visible = false;
     this.guns.get("pistol")!.group.visible = false;
     this.current = id;
@@ -288,7 +289,6 @@ export class Viewmodel {
   private weaponAnimationState: WeaponAnimationState = {};
   setWeaponAnimationState(state: WeaponAnimationState): void {
     this.weaponAnimationState = state;
-    this.guns.get(firearmId(this.current))?.animation?.setState?.(state);
   }
   firedAlternate(): void { this.guns.get(this.current)?.animation?.fireAlternate?.(); }
   setTreatment(on: boolean): void { this.treating = on; }
@@ -501,14 +501,15 @@ export class Viewmodel {
     const g = this.guns.get(firearmId(this.current))!;
     const animation = g.animation;
     const rocket = this.current === "rocket" && animation;
-    const reload = animation && (this.equipment || this.treating) ? 0 : this.reloadP;
-    const magazine = animation && MAGAZINE_RELOAD[this.current];
+    const progress = animation && (this.equipment || this.treating) ? 0 : this.reloadP;
     const alternate = this.current === "axe" && !this.equipment && !this.treating ? (this.weaponAnimationState.alternateReload ?? 0) : 0;
     const prime = animation && this.current === "grenade" && !this.equipment && !this.treating
       ? THREE.MathUtils.smoothstep(this.weaponAnimationState.grenadeCook ?? 0, 0, 0.13) : 0;
-    const present = rocket ? rocketReloadPresentation(reload) : magazine ? magazineReloadPresentation(Math.max(reload, alternate)) : 0;
-    const pose = rocket ? ROCKET_RELOAD : magazine;
-    const recoil = magazine ? 1 - present : 1;
+    const pose = animation && reloadPose(this.current, progress, alternate);
+    const reload = alternate > 0 ? progress : pose?.action ?? progress;
+    const motionState = alternate > 0 && pose ? { ...this.weaponAnimationState, alternateReload: pose.action } : this.weaponAnimationState;
+    animation?.setState?.(motionState);
+    const recoil = pose && !rocket ? 1 - magazineReloadPresentation(Math.max(progress, alternate)) : 1;
     const blow = envelope(this.blowT, BLOW.rise, BLOW.hold, BLOW.back, true) * (this.blowAmp / BLOW.angle) * recoil;
     const flip = (this.current === "pistol" || this.current === "shield" ? envelope(this.blowT, FLIP.rise, FLIP.hold, FLIP.back) : 0) * recoil;
     const flung = envelope(this.flingT, FLING.rise, FLING.hold, FLING.back) * recoil;
@@ -528,7 +529,11 @@ export class Viewmodel {
     // the hand: rest -> aimed (centre) as the right mouse is held, plus the blowback's upward jerk
     const aimNow = this.aim * (1 - fling); // a Boomstick fling knocks you off your sights
     const hand = this.aimHand(this.tmp).lerp(this.restHand(this.tmp2), 1 - aimNow).sub(SHOULDER_R);
-    if (pose) hand.addScaledVector(pose.hand, present);
+    if (pose) {
+      hand.x += pose.x;
+      hand.y += pose.y;
+      hand.z += pose.z;
+    }
     hand.addScaledVector(GRENADE_PRIME.hand, prime);
     hand.y += up * BLOW_UP + this.raisePose * RAISE.up + this.stancePose * STANCE.rise;
     if (this.current === "grenade" && !animation && this.fuseFlick < .23) hand.y += .09 * Math.sin(this.fuseFlick / .23 * Math.PI * 2);
@@ -538,18 +543,18 @@ export class Viewmodel {
     if (this.current === "shield") this.placeGunPivot("shield", aimNow, this.editorGrip?.shield);
     if (this.equipment || this.treating) animation?.reset();
     else animation?.update(dt, reload, playCue, copterFiring);
-    // Roll the launcher across the body so the support hand can reach the right-side port.
+    // Tip the weapon at the wrist as the support hand reaches the animated part.
     const dip = Math.sin(Math.PI * reload);
     this.armR.rotation.x -= dip * (animation ? 0.16 : 0.55);
     // the wrist snaps the barrel up before the arm follows (pistol)
-    this.mount.rotation.x = flip * FLIP.angle * this.flipAmp;
-    this.mount.rotation.z = pose ? present * pose.roll : dip * 0.9;
+    this.mount.rotation.x = flip * FLIP.angle * this.flipAmp + THREE.MathUtils.degToRad(pose?.pitch ?? 0);
+    this.mount.rotation.z = pose ? THREE.MathUtils.degToRad(pose.roll) : dip * 0.9;
     // hold moves: the Sakura's blade turns to point behind you; the scythe is pulled in tight around its catch
     const ease = 1 - Math.exp(-14 * dt);
     this.stancePose += ((this.holdKind === "stance" ? 1 : 0) - this.stancePose) * ease;
     this.hookPose += ((this.holdKind === "hook" ? 1 : 0) - this.hookPose) * ease;
     this.raisePose += ((this.holdKind === "raise" ? 1 : 0) - this.raisePose) * ease;
-    this.mount.rotation.y = this.stancePose * Math.PI * 0.85 + present * (pose?.turn ?? 0) + prime * GRENADE_PRIME.turn;
+    this.mount.rotation.y = this.stancePose * Math.PI * 0.85 + THREE.MathUtils.degToRad(pose?.yaw ?? 0) + prime * GRENADE_PRIME.turn;
     this.armR.rotation.x -= this.stancePose * STANCE.armPitch;
     this.armR.rotation.x += this.hookPose * 0.35;
     this.armR.rotation.y += this.hookPose * 0.45;
@@ -563,7 +568,11 @@ export class Viewmodel {
       this.armR.rotation.y += this.swingDir * sweep * this.swingAmp * 0.6;
       this.mount.rotation.z += this.swingDir * SWING.tilt * Math.sin(Math.PI * Math.min(1, this.swingT / (SWING.time + SWING.back)));
     }
-    this.scoped = !this.previewGrip && !(rocket && reload > 0)
+    if (rocket && progress > 0) {
+      const pivot = this.editorGrip?.right ? this.editorWrist.fromArray(this.editorGrip.right.position) : g.pivot.position;
+      this.mount.position.add(pivot).sub(this.tmp.copy(pivot).applyQuaternion(this.mount.quaternion));
+    }
+    this.scoped = !this.previewGrip && !(rocket && progress > 0)
       && (this.current === "sniper" || this.current === "rocket" || this.current === "reaper") && this.aim > SCOPE_AT;
     this.armR.visible = !this.scoped;
 
@@ -576,9 +585,15 @@ export class Viewmodel {
       this.root.updateMatrixWorld(true);
       const target = this.tmp;
       if (g.fore) g.group.localToWorld(target.copy(g.fore));
-      else this.root.localToWorld(target.copy(LEFT_FLUNG));
+      else this.root.localToWorld(target.copy(this.current === "pistol" && reloadingWithBothHands ? LEFT_PISTOL_RELOAD_REST : LEFT_FLUNG));
+      const left = this.editorGrip?.left;
+      if (left && this.current !== "shield") {
+        this.root.worldToLocal(target).add(this.editorWrist.fromArray(left.position));
+        this.root.localToWorld(target);
+      }
       if (reloadingWithBothHands) animation.guideSupportHand(reload, target);
       this.root.worldToLocal(target);
+      if (reloadingWithBothHands && this.current === "shotgun") target.lerp(LEFT_SHOTGUN_HIP, shotgunHipReach(reload));
       target.lerp(LEFT_FLUNG, fling);
       target.y += Math.cos(this.time * 21) * FLING.wiggle * 0.3 * fling;
       const reach = target.clone().sub(SHOULDER_L);
@@ -622,6 +637,7 @@ export class Viewmodel {
       g.group.visible = pistolVisible && !this.treating;
       this.root.updateMatrixWorld(true);
       const target = shield.group.localToWorld(shield.grip.clone()); this.root.worldToLocal(target);
+      if (this.editorGrip?.left) target.add(this.editorWrist.fromArray(this.editorGrip.left.position));
       this.armL.visible = this.gloveL.visible = !this.treating;
       this.placeLeftHand(target);
       if (!pistolVisible && shield.fore) {
@@ -630,23 +646,25 @@ export class Viewmodel {
       }
     } else this.shieldRoot.visible = false;
     if (this.current === "shield") this.shieldRoot.visible = !this.treating;
-    if (this.editorGrip) {
-      const right = this.editorGrip.right;
+    const copterGrip = this.current === "copter";
+    if (this.editorGrip || copterGrip) {
+      const right = this.editorGrip?.right;
       for (const glove of [this.gloveR, this.pistolGlove]) {
         glove.position.set(0, 0, 0);
-        glove.rotation.copy(GLOVE_R_TILT);
+        if (copterGrip) glove.position.copy(g.pivot.position).add(COPTER_REAR_GRIP);
+        glove.rotation.copy(copterGrip ? COPTER_THUMB_UP : GLOVE_R_TILT);
         if (right?.pinned) this.placePinnedGlove(glove, "right", right);
         else {
-          if (right) glove.position.fromArray(right.position);
+          if (right) glove.position.add(this.editorWrist.fromArray(right.position));
           this.applyEditorRotation(glove, right);
         }
       }
-      if (right) {
-        this.editorWrist.copy(this.gloveR.position).applyQuaternion(this.mount.quaternion).add(this.hand);
+      if (right || copterGrip) {
+        this.editorWrist.copy(this.gloveR.position).applyQuaternion(this.mount.quaternion).add(this.mount.position);
         this.sleeveR.scale.z = this.editorWrist.length();
         this.sleeveR.quaternion.setFromUnitVectors(Z_AXIS, this.editorWrist.normalize());
       }
-      const left = this.editorGrip.left;
+      const left = this.editorGrip?.left;
       this.editorLeftBase.copy(this.gloveL.position);
       if (left && this.gloveL.visible) {
         if (left.pinned) this.placePinnedGlove(this.gloveL, "left", left);
@@ -657,6 +675,20 @@ export class Viewmodel {
           this.gloveL.quaternion.copy(this.armL.quaternion);
           this.applyEditorRotation(this.gloveL, left);
         }
+      }
+    }
+    if (reloadingWithBothHands && this.current === "pistol" && this.gloveL.visible) {
+      const palmUp = this.editorRotation.setFromAxisAngle(Z_AXIS, Math.PI).premultiply(this.armL.quaternion);
+      this.gloveL.quaternion.slerp(palmUp, pistolReloadPalmUp(reload));
+    }
+    if (reloadingWithBothHands && this.current === "shotgun" && this.gloveL.visible) {
+      this.gloveL.quaternion.slerp(this.armL.quaternion, shotgunReloadPalmDown(reload));
+    }
+    if (reloadingWithBothHands && this.gloveL.visible) {
+      const weight = animation.supportHandRotation?.(reload, this.editorRotation) ?? 0;
+      if (weight > 0) {
+        this.root.getWorldQuaternion(this.qRest).invert();
+        this.gloveL.quaternion.slerp(this.editorRotation.premultiply(this.qRest), weight);
       }
     }
     g.pivot.visible = !this.treating;
@@ -734,7 +766,10 @@ export class Viewmodel {
   /** The gun hand's rest position for the current gun (HAND_R plus its HOLD offset). */
   private restHand(out: THREE.Vector3): THREE.Vector3 {
     out.copy(HAND_R);
-    if (this.current === "rocket" && this.hasAnimatedRocket) out.z -= 0.21;
+    if (this.current === "rocket" && this.hasAnimatedRocket) {
+      out.y += 0.15;
+      out.z -= 0.21;
+    }
     if (this.current === "axe" && this.guns.get("axe")?.animation) {
       out.x += 0.08;
       out.y -= 0.035;

@@ -21,6 +21,10 @@ export function magazineReloadPresentation(progress: number): number {
   return smooth(progress, 0.035, 0.20) * (1 - smooth(progress, 0.72, 0.99));
 }
 
+export function pistolReloadPalmUp(progress: number): number {
+  return smooth(progress, 0.03, 0.15);
+}
+
 export class MagazineAnimation implements WeaponAnimation {
   static canBind(model: THREE.Object3D, id: MagazineWeapon): boolean {
     return ["magazine_pivot", "magazine_grip", id === "pistol" ? "slide_pivot" : "barrel_pivot"]
@@ -70,8 +74,13 @@ export class MagazineAnimation implements WeaponAnimation {
     this.shotAge += dt;
   }
 
+  wantsSupportHand(reload: number): boolean {
+    return reload > 0 && (this.id !== "pistol" || reload < 0.89);
+  }
+
   guideSupportHand(reload: number, target: THREE.Vector3): void {
-    const reach = smooth(reload, 0.01, 0.15) * (1 - smooth(reload, 0.76, 0.98));
+    const release = this.id === "pistol" ? 0.89 : 0.98;
+    const reach = smooth(reload, 0.01, 0.15) * (1 - smooth(reload, 0.75, release));
     if (reach > 0) target.lerp(this.socket.getWorldPosition(this.hand), reach);
   }
 

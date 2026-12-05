@@ -406,9 +406,12 @@ export class ArenaWorld implements World {
       op.root.visible = this.active[i] && !p.swallowed;
       op.root.position.set(pos.x, pos.y + (faceDown ? .24 : PIVOT), pos.z);
       op.root.rotation.set(faceDown ? Math.PI / 2 : p.dead > 0 ? -Math.PI / 2 : 0, (view?.yaw ?? p.yaw) + Math.PI, 0, "YXZ");
-      op.setPose(inputFromPlayer(view?.state ?? p, this.sim.time, 0, 0));
+      const localView = this.viewOf(i);
+      const held = this.heldOf(i);
+      const aim = localView?.aim ?? Number(held.aiming || !!(view?.state ?? p).shielding);
+      op.setPose(inputFromPlayer(view?.state ?? p, this.sim.time, aim, 0));
       op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp);
-      op.update(dt, this.camera, false, op.root.visible && !this.viewOf(i) ? this.weaponCue : undefined);
+      op.update(dt, this.camera, false, op.root.visible && !localView ? this.weaponCue : undefined);
     });
     this.pickups.update(dt, this.sim.pickups); this.props.update(dt, this.projectileLaunchPoint); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
     const cooks = this.mode === "couch" && !this.finished
