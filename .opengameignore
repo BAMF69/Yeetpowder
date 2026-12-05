@@ -1,0 +1,13 @@
+# Only build.output (dist/) is uploaded; these are a safety net.
+.env
+.env.*
+art_src/
+assets_src/
+scratch/
+server/
+tests/
+tools/
+docs/
+*.glb.bak
+/Meshy_AI_*.glb
+/yeetpowder-operative-front-v1.png

@@ -155,6 +155,12 @@ export function localParty(options = quickOptions(), spectate = false): PartySes
   return session;
 }
 
+/**
+ * The LAN match server (`npm run duel`) only exists beside the dev server. A static production build (OpenGame,
+ * itch.io) has none, and its ws:// fallback is blocked there, so it skips straight to the browser-hosted room.
+ */
+const MATCH_SERVER = import.meta.env.DEV;
+
 export function partySocketUrl(): string {
   return location.protocol === "https:" ? `wss://${location.host}/duel-ws` : `ws://${location.hostname || "localhost"}:${DUEL_PORT}`;
 }
@@ -211,6 +217,7 @@ export function quickHostRequest(profile?: PlayerProfile, spectate = false): Cli
 export async function watchQuick(signal: AbortSignal, offline = false): Promise<PartySession> {
   if (offline) return localParty(quickOptions(), true);
   try {
+    if (!MATCH_SERVER) throw new Error("no match server in this build");
     return await connect((receive) => new NetClient(partySocketUrl(), 0, receive), { t: "quick", spectate: true }, signal, 5000);
   } catch (error) {
     if (signal.aborted) throw error;
@@ -228,6 +235,7 @@ export async function connectParty(request: ClientMsg, signal: AbortSignal, offl
   if (request.t === "create" || request.t === "quick" || request.t === "join") request = { ...request, profile: request.profile ?? localProfile() };
   if (offline && request.t === "quick") return localParty();
   try {
+    if (!MATCH_SERVER) throw new Error("no match server in this build");
     return await connect((receive) => new NetClient(partySocketUrl(), 0, receive), request, signal,
       request.t === "quick" ? 5000 : 15000);
   } catch (error) {
