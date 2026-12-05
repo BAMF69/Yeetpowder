@@ -4,6 +4,7 @@ import { Room } from "../../net/room";
 import { TV_SEATS } from "../../net/tvCouch";
 import { shell } from "../../shell/app";
 import { connectParty, type PartySession } from "./partySession";
+import { localProfile } from "../playerProfile";
 import { TvHost } from "./tvHost";
 
 export interface SplitGuest {
@@ -17,6 +18,35 @@ export interface SplitGuest {
 
 export class OnlineSplit {
   openQrOnEntry = true;
+  primaryEnabled = true;
+  private restoreRequested = false;
+  private readonly disabledDevices = new Set<number>();
+
+  removePrimary(): void {
+    this.primaryEnabled = false;
+    this.restoreRequested = false;
+    if (this.primary.watching) this.primary.cancelClaim();
+    else this.primary.transport.send({ t: "releaseSeat" });
+  }
+
+  restorePrimary(): void {
+    this.primaryEnabled = true;
+    this.restoreRequested = true;
+  }
+
+  enableDevices(): void { this.disabledDevices.clear(); }
+
+  removeGuest(guest: SplitGuest): void {
+    if (guest.phone !== undefined) {
+      this.host.rejectSeat(guest.phone, "The local screen removed your controller.");
+      return;
+    }
+    for (const [index, device] of this.devices) if (device === guest) {
+      this.disabledDevices.add(index);
+      this.remove(this.devices, index);
+      break;
+    }
+  }
   readonly keyboard = !shell.input.lastDevice.startsWith("pad_");
   readonly devices = new Map<number, SplitGuest>();
   readonly phones = new Map<number, SplitGuest>();
@@ -59,6 +89,7 @@ export class OnlineSplit {
 
   device(index: number, connected: boolean): SplitGuest | undefined {
     if (!connected) { this.remove(this.devices, index); return; }
+    if (this.disabledDevices.has(index)) return;
     let guest = this.devices.get(index);
     if (!guest && this.guests.length < TV_SEATS - 1) {
       guest = this.open({ name: "Player", operator: "navy" });
@@ -106,6 +137,10 @@ export class OnlineSplit {
 
   update(): void {
     this.host.tick();
+    if (this.restoreRequested && this.primary.watching) {
+      this.restoreRequested = false;
+      this.primary.claim(localProfile(), () => {}, true);
+    }
     const snap = this.primary.latest;
     if (!snap) return;
     for (const guest of this.guests) {
@@ -118,12 +153,13 @@ export class OnlineSplit {
     this.lastPhoneSnapshot = snap;
     const lobby = this.phoneLobby.snapshot(false);
     const guests = this.guests;
+    const primaryViews = Number(this.primaryEnabled && !this.primary.watching);
     for (const [phone, guest] of this.phones) {
       const actual = guest.session && !guest.session.watching ? guest.session.slot : -1;
       const slot = actual < 0 ? phone : actual;
       const data: Snapshot = actual < 0
         ? { ...lobby, localWaiting: guest.note || "Waiting for an open slot", owner: -1, events: [] }
-        : { ...snap, owner: -1, localView: { index: guests.indexOf(guest) + 1, count: guests.length + 1 } };
+        : { ...snap, owner: -1, localView: { index: guests.indexOf(guest) + primaryViews, count: guests.length + primaryViews } };
       const key = `${actual}/${snap.round}/${this.primary.options.level}`;
       if (guest.phoneView === key) this.host.sendSnapshot(phone, data);
       else {

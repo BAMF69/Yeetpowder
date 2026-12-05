@@ -12,7 +12,15 @@
 
 export type GameKey = "main" | "juice" | "tutorial";
 
+export interface OnlineMenu {
+  room: string;
+  invite: string;
+  addLocal?: () => void;
+  localPlayers?: { name: string; remove: () => void }[];
+}
+
 export interface GameHost {
+  onlineMenu?(): OnlineMenu | null;
   /** Starts world key: progress(0..1) while it loads, ready() once it is up and running. */
   start(key: GameKey, progress: (v: number) => void, ready: () => void): void;
   /** Freezes world key on its last frame (pause menu, a screenshot). */

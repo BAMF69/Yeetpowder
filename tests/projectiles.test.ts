@@ -95,6 +95,31 @@ describe("Close-range knockdowns", () => {
 });
 
 describe("Grenades", () => {
+  it("touch players auto-equip their shield for an incoming grenade", () => {
+    const s = sim("pistol", [], 2);
+    const p = s.player;
+    p.owned.push("shield");
+    s.projectiles.push({ kind: "grenade", owner: 1, age: 2, pos: { ...p.pos, y: .15 }, vel: vec() });
+    s.step([{ ...NO_INPUT, touch: true }, NO_INPUT]);
+    expect(p.weapon).toBe("shield");
+    expect(p.hp).toBe(TUNING.player.hp);
+    expect(p.slamAir).toBe(true);
+    expect(p.vel.y).toBeGreaterThan(TUNING.shield.slam.minSpeed);
+  });
+
+  it("uses a touch gesture to throw a grenade, raise the shield, and bash", () => {
+    const s = sim("grenade", [], 2);
+    const p = s.player, enemy = s.players[1];
+    p.owned.push("shield");
+    s.step([{ ...NO_INPUT, touch: true, guardShake: true }, NO_INPUT]);
+    expect(s.projectiles[0]?.kind).toBe("grenade");
+    expect(p.weapon).toBe("shield");
+    expect(p.touchGuard).toBe(true);
+    p.cooldown = 0;
+    enemy.pos = vec(0, 0, 8.5);
+    const events = s.step([{ ...NO_INPUT, touch: true, guardShake: true }, NO_INPUT]);
+    expect(events).toContainEqual(expect.objectContaining({ type: "slash", weapon: "shield", hits: 1 }));
+  });
   it("blocks a close grenade with an aimed shield, then slams at about 50 yeters per second", () => {
     const s = sim("shield", [], 2);
     const p = s.player, enemy = s.players[1];

@@ -54,7 +54,8 @@ import { TutorialBillboard } from "./yeet/tutorialBillboard";
 import { shell } from "../shell/app";
 import { FpsInput, type FpsFrame } from "./fpsInput";
 import { TouchControls, type TouchFrame } from "./touchControls";
-import { DuelLink } from "./net/duelLink";
+import { DuelLink, onlineInvite } from "./net/duelLink";
+import { OnlineSplit } from "./net/onlineSplit";
 import { takeParty } from "./net/partySession";
 import { BotBrain } from "../core/yeet/bot";
 import { INTERP_MS } from "./net/remote";
@@ -528,7 +529,7 @@ export class YeetWorld implements World {
     this.hud.setVisible(!shell.params.has("mapview"));
     this.fps = new FpsInput(this.canvas, host);
     this.touch = TouchControls.wanted(shell.params) && !this.autoplay && !this.editingGrips
-      ? new TouchControls(host, () => this.sound.resume(), shell.params.has("debug"), this.training)
+      ? new TouchControls(host, () => this.sound.resume(), shell.params.has("debug"), this.training, !!this.link && !this.partySession?.offline)
       : null;
     if (this.tutorial) this.tutorial.includeShakeDrills = !!this.touch;
     if (this.touch) {
@@ -690,6 +691,20 @@ export class YeetWorld implements World {
     if (this.scopeSights && this.vm.root.visible && !this.showcase) alignReaperScope(this.camera, this.scopeSights);
   }
 
+  onlineMenu(): import("../shell/host").OnlineMenu | null {
+    const party = this.partySession;
+    if (!party || party.offline) return this.link && !party ? { room: this.link.code, invite: onlineInvite(this.link.code) } : null;
+    return {
+      room: party.code, invite: onlineInvite(party.code),
+      addLocal: () => { party.split ??= new OnlineSplit(party); party.reloadWorld(); },
+      localPlayers: [{ name: localProfile().name, remove: () => {
+        party.split ??= new OnlineSplit(party);
+        party.split.removePrimary();
+        party.reloadWorld();
+      } }],
+    };
+  }
+
   get liveWhilePaused(): boolean { return !!(this.link || this.brain); }
 
   onPause(): void {
@@ -742,7 +757,8 @@ export class YeetWorld implements World {
     if (this.equipment || this.gripEditor) {
       f.firePressed = f.fireHeld = f.aimHeld = f.slash = f.slashHeld = f.reload = false;
     }
-    if (this.tf?.shake) this.startShake(this.tf.shake);
+    const guardShake = !!this.tf?.shake && (pl.weapon === "shield" || pl.weapon === "grenade" && pl.owned.includes("shield"));
+    if (this.tf?.shake && !guardShake) this.startShake(this.tf.shake);
     if (!this.training && this.debugBoom >= 0 && !this.shakeFired && this.sim.time >= 1) {
       this.shakeFired = true;
       for (const e of this.sim.detonateProp(this.debugBoom)) this.onEvent(e);
@@ -768,7 +784,7 @@ export class YeetWorld implements World {
       if (this.aimWeapon && !this.forceAim) { this.aimDropped = f.aimHeld; this.touch?.clearAim(); }
       this.aimWeapon = pl.weapon;
     }
-    const aiming = !menuOpen && (this.gripEditor?.aiming() ?? (f.aimHeld && !this.aimDropped && (this.forceAim || this.aimKnock === 0) && !this.sim.helpless && !axeHeld));
+    const aiming = !menuOpen && (this.gripEditor?.aiming() ?? ((f.aimHeld || !!this.touch && !!pl.touchGuard && pl.weapon === "shield") && !this.aimDropped && (this.forceAim || this.aimKnock === 0) && !this.sim.helpless && !axeHeld));
     if (pl.weapon === "axe") this.vm.setHold(axeHeld ? "raise" : "none");
     this.vm.setEmpty(pl.weapon === "grenade" && (pl.mag.grenade === 0 || pl.reloading > 0));
     this.updateAim(aiming, dt);
@@ -779,12 +795,12 @@ export class YeetWorld implements World {
     if (!menuOpen && f.cameraToggle && !this.animationSandbox) this.toggleKick();
     if (!menuOpen && f.hintToggle) this.hud.toggleHint();
     const spawnPress = this.link?.match?.phase !== "finished" && !this.cinema.killcam && !this.killView && this.respawnFrame(!menuOpen);
-    let first = menuOpen ? NO_INPUT : this.frameInput(f, aiming);
+    let first = menuOpen ? NO_INPUT : { ...this.frameInput(f, aiming), guardShake };
     if (spawnPress) first = { ...first, spawn: true };
     if (this.carry) {
       const c = this.carry;
       first = { ...first, firePressed: first.firePressed || c.firePressed, jump: first.jump || c.jump,
-        spawn: first.spawn || c.spawn, reset: first.reset || c.reset, reload: first.reload || c.reload, heal: first.heal || c.heal, slash: first.slash || c.slash, slashHeld: first.slashHeld,
+        spawn: first.spawn || c.spawn, reset: first.reset || c.reset, reload: first.reload || c.reload, heal: first.heal || c.heal, slash: first.slash || c.slash, guardShake: first.guardShake || c.guardShake, slashHeld: first.slashHeld,
         select: first.select >= 0 ? first.select : c.select };
       this.carry = null;
     }
@@ -841,7 +857,7 @@ export class YeetWorld implements World {
       if (this.debugReap && this.brain) input = this.reapScript(input);
       const shaken = this.shakeRun.step(TUNING.step, pl);
       if (shaken) input = { ...input, ...shaken }; // a shake move's controls over yours
-      if (this.equipment || this.gripEditor) input = { ...input, firePressed: false, fireHeld: false, reload: false, slash: false, slashHeld: false };
+      if (this.equipment || this.gripEditor) input = { ...input, firePressed: false, fireHeld: false, reload: false, slash: false, guardShake: false, slashHeld: false };
       if (this.gripEditor && !this.gripEditor.animating()) input = { ...input, moveX: 0, moveZ: 0, jump: false, sprint: false };
       if (this.link) {
         for (const e of this.link.stepLocal(input, this.lookYaw, this.lookPitch)) this.onEvent(e);
@@ -874,7 +890,7 @@ export class YeetWorld implements World {
         for (const e of this.sim.step(input)) this.onEvent(e);
       }
       stepped = true;
-      first = { ...input, jump: false, firePressed: false, select: -1, reset: false, reload: false, slash: false, heal: false, spawn: false };
+      first = { ...input, jump: false, firePressed: false, select: -1, reset: false, reload: false, slash: false, guardShake: false, heal: false, spawn: false };
       this.stats.top = Math.max(this.stats.top, pl.pos.y);
     }
     if (!stepped) this.carry = first; // nothing simulated this frame: keep its clicks for the next one

@@ -41,6 +41,7 @@ export type ClientMsg =
   /** A spectator takes a seat in the room it watches: answered with "joined" (its new slot) or "error". */
   | { t: "claim"; profile?: PlayerProfile; wait?: boolean }
   | { t: "cancelClaim" }
+  | { t: "releaseSeat" }
   | { t: "next" }
   | { t: "start" }
   | { t: "ready" }
@@ -101,8 +102,12 @@ export function secureRandom(): number {
   return word[0] / 2 ** 32;
 }
 
-/** A 4-letter room code from a random source in [0, 1) (pass secureRandom outside tests). */
-export function makeCode(rand: () => number): string {
+/** A 4-letter room code from a random source in [0, 1). Use secureRandom outside tests. */
+const GAME_ROOM_CODES = ["YEET", "REAP", "BOOM", "BONK", "GRND", "XPLD", "SLAM", "AMMO", "BASH", "BLST",
+  "DUEL", "AXES", "BOLT", "BANG", "FUSE", "FRAG", "ARMS", "AIMS", "JUMP", "SPIN", "WUPP", "BRRT", "SHOT", "SLCE"];
+
+export function makeCode(rand: () => number, attempt = 0): string {
+  if (attempt < 3) return GAME_ROOM_CODES[Math.floor(rand() * GAME_ROOM_CODES.length)] ?? GAME_ROOM_CODES[0];
   let s = "";
   for (let i = 0; i < 4; i++) s += CODE_LETTERS[Math.floor(rand() * CODE_LETTERS.length) % CODE_LETTERS.length];
   return s;

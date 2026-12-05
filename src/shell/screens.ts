@@ -18,6 +18,7 @@
 import * as iconMenus from "./iconMenus";
 import { menuType } from "./menuType";
 import { glyphName, glyphSet, promptBinding } from "../core/bindings";
+import { roomQrSvg } from "../game/net/roomQr";
 import type { Screen, Shell } from "./app";
 import { creditsText } from "./credits";
 import type { GameKey } from "./host";
@@ -246,7 +247,7 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
     lastSet = set;
     for (const action of key === "juice" ? HUD_ACTIONS : ["pause"]) {
       const pr = el("span", "prompt");
-      pr.append(glyph(shell.i18n, glyphName(set, promptBinding(shell.settings.input.bindings, action, set))), tl(shell.i18n, `action.${action}`, ""));
+      pr.append(glyph(shell.i18n, glyphName(set, promptBinding(shell.settings.input.bindings, action, set))), tl(shell.i18n, action === "pause" && shell.host?.onlineMenu?.() ? "tutorial.menu" : `action.${action}`, ""));
       hud.append(pr);
     }
     // a PC has no touch bar: this chip is its way into fullscreen during play (hidden on touch with the bar itself)
@@ -320,7 +321,9 @@ export function pause(shell: Shell): Screen {
   }
   return built("pause", "dim", (root, m) => {
     const p = panel("narrow");
-    p.append(tl(shell.i18n, "pause.title", "heading", {}, "div"));
+    const online = shell.host?.onlineMenu?.();
+    if (online) p.classList.add("online-match-menu");
+    p.append(tl(shell.i18n, online ? "tutorial.menu" : "pause.title", "heading", {}, "div"));
     const list = el("div", "list");
     list.append(
       m.add(buttonItem(shell.i18n, "pause.resume", () => shell.resumeGame())).el,
@@ -328,7 +331,28 @@ export function pause(shell: Shell): Screen {
       ...(document.fullscreenEnabled ? [m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el] : []),
       m.add(buttonItem(shell.i18n, "pause.quit", () => shell.quitToMenu())).el,
     );
+    if (online?.addLocal) {
+      list.append(m.add(buttonItem(shell.i18n, "room.addLocal", online.addLocal)).el);
+    }
+    for (const [index, player] of (online?.localPlayers ?? []).entries()) {
+      const remove = m.add(buttonItem(shell.i18n, "room.removeLocal", () => { player.remove(); if (shell.topId === "pause") shell.rerender(); }, `remove-local-${index}`));
+      remove.el.textContent = `${shell.i18n.t("room.removeLocal")} · ${player.name}`;
+      list.append(remove.el);
+    }
     p.append(list);
+    if (online?.room) {
+      const invite = el("a", "online-match-invite");
+      invite.href = online.invite;
+      invite.target = "_blank";
+      invite.rel = "noopener";
+      invite.setAttribute("aria-label", `Join game · ${online.room}`);
+      const qr = el("div");
+      qr.innerHTML = roomQrSvg(online.invite);
+      const code = el("strong");
+      code.textContent = online.room;
+      invite.append(qr, code);
+      p.append(invite);
+    }
     root.append(p);
   }, { cancel: () => shell.resumeGame() });
 }

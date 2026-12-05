@@ -189,7 +189,7 @@ export class TouchControls {
   private reset = false;
   private pause = false;
 
-  constructor(host: HTMLElement, private readonly onTouch: () => void, debug = false, private deferShake = false) {
+  constructor(host: HTMLElement, private readonly onTouch: () => void, debug = false, private deferShake = false, online = false) {
     this.debug = debug;
     this.style = document.createElement("style");
     this.style.textContent = CSS;
@@ -263,7 +263,7 @@ export class TouchControls {
     });
     this.button("yt-reload", "RELOAD", () => (this.reload = true));
     const bar = div("yt-bar", this.root);
-    this.icon(this.button("yt-top yt-pause", "Pause", () => (this.pause = true), undefined, bar), ICON.pause);
+    this.icon(this.button("yt-top yt-pause", online ? "Menu" : "Pause", () => (this.pause = true), undefined, bar), online ? "M2 3h12v2H2zm0 4h12v2H2zm0 4h12v2H2z" : ICON.pause);
     this.icon(this.button("yt-top yt-respawn", "Respawn", () => (this.reset = true), undefined, bar), ICON.respawn);
     this.healButton = this.button("yt-top yt-heal", "", () => (this.heal = true), undefined, bar);
     const panel = buildTouchPanel(document.body, this.settings, (s) => this.applySettings(s), () => this.gyro.blockedReason);

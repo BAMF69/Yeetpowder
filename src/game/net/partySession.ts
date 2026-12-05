@@ -60,6 +60,7 @@ export class PartySession {
   }
 
   receive(message: ServerMsg): void {
+    if (this.split && message.t === "joined" && message.slot < 0) { this.slot = -1; return; }
     if ((message.t === "joined" && this.watching && message.slot >= 0) || (this.claiming && message.t === "error")) {
       const done = this.claiming;
       this.claiming = null;
@@ -68,7 +69,7 @@ export class PartySession {
       if (message.options) this.options = { ...message.options };
       Log.info("net", `CLAIMED ${this.code} slot=${this.slot}`);
       done?.(true, "");
-      if (this.listener && !this.auxiliary) this.reloadWorld();
+      if (this.listener && !this.auxiliary && !this.split) this.reloadWorld();
       return;
     }
     if (message.t === "round") {

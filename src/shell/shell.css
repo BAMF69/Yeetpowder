@@ -530,6 +530,8 @@ body.yt-touch .tutorial-menu {
   box-sizing:border-box; padding:.35em .5em; font:800 1rem/1.25 system-ui,sans-serif; letter-spacing:.16em; text-transform:uppercase; }
 .rs-room-code button { flex:none; padding:.25em .5em; }
 .rs-room-code button svg { display:block; width:1.1em; height:1.1em; }
+.rs .rs-local-split { grid-column: 1 / -1; display: flex; align-items: center; gap: .35em; }
+.rs .rs-local-split input { width: auto; min-width: 0; }
 .rs-entry { display:grid; justify-items:center; gap:clamp(6px, 1.4vh, 16px); }
 .rs .rs-tutorial { width:100%; min-width:7.5em; min-height:48px; padding:.45em 1em;
   border-color:var(--mk-pink); background:var(--mk-grain), #621234; color:#fff0f8; }
@@ -680,6 +682,10 @@ body.yt-touch .tutorial-menu {
 [data-screen="pause"] .list .item::before { content:none; }
 [data-screen="pause"] .list { display:grid; gap:.5em; }
 [data-screen="pause"].screen.dim { background:radial-gradient(ellipse at center, rgba(20,6,12,.55), rgba(11,9,8,.88) 80%); }
+.online-match-menu { width: min(91vw, 680px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, 32%); gap: 12px; }
+.online-match-menu .heading { grid-column: 1 / -1; }
+.online-match-invite { align-self: center; text-align: center; color: inherit; font-size: 1.4em; }
+.online-match-invite svg { display: block; width: 100%; height: auto; }
 body.live-match-menu #shell { z-index: 80; }
 body.live-match-menu [data-screen="pause"].screen.dim { background: rgba(11, 9, 8, .28); }
 body.live-match-menu :is(.yt, .rs, .yd, [data-pad-menu="results"], [data-pad-menu="replay"] button) { visibility: hidden !important; }

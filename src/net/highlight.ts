@@ -19,7 +19,7 @@ export function captureReplayFrame(time: number, players: PlayerState[], active:
   } : null) };
 }
 
-export const HIGHLIGHT = { interval: 0.1, before: 3, after: 2, minSpeed: 0.1 };
+export const HIGHLIGHT = { interval: 0.05, before: 3, killerBefore: 5, after: 2, minSpeed: 0.1 };
 export class HighlightRecorder {
   private history: ReplayFrame[] = [];
   private best: ReplayClip | null = null;
@@ -33,13 +33,13 @@ export class HighlightRecorder {
     this.recent.push(frame); this.recent = this.recent.filter((f) => time - f.time <= HIGHLIGHT.after);
     const sampled = time >= this.next;
     if (sampled) { this.next = time + HIGHLIGHT.interval; this.history.push(frame); }
-    this.history = this.history.filter((f) => time - f.time <= HIGHLIGHT.before + HIGHLIGHT.after);
+    this.history = this.history.filter((f) => time - f.time <= HIGHLIGHT.killerBefore + HIGHLIGHT.interval);
     const heard: ReplaySound[] = events.filter((e) => SOUND_EVENTS.has(e.type)).map((e) => {
       const at = "at" in e && e.at ? { x: e.at.x, y: e.at.y, z: e.at.z } : undefined;
       return { time, type: e.type, weapon: "weapon" in e ? e.weapon : undefined, p: e.p ?? (e.type === "pvpDown" ? e.target : undefined), at };
     });
     this.sounds.push(...heard);
-    this.sounds = this.sounds.filter((s) => time - s.time <= HIGHLIGHT.before + HIGHLIGHT.after);
+    this.sounds = this.sounds.filter((s) => time - s.time <= HIGHLIGHT.killerBefore + HIGHLIGHT.interval);
     for (const c of this.pending) c.sounds!.push(...heard);
     // the knockouts already being watched: a faster moment of the victim's flight moves the peak
     for (const c of this.pending) {
@@ -53,7 +53,7 @@ export class HighlightRecorder {
       const slot = event.target, shooter = event.by;
       const peak = this.recent.filter((f) => f.actors[slot]).sort((a, b) => b.actors[slot]!.speed - a.actors[slot]!.speed)[0];
       if (!peak) continue;
-      const frames = [...this.history.filter((f) => f.time >= peak.time - HIGHLIGHT.before), peak, frame]
+      const frames = [...this.history.filter((f) => f.time >= Math.min(peak.time - HIGHLIGHT.before, time - HIGHLIGHT.killerBefore - HIGHLIGHT.interval)), peak, frame]
         .sort((a, b) => a.time - b.time).filter((f, i, all) => i === 0 || f.time !== all[i - 1].time);
       const sounds = this.sounds.filter((s) => s.time >= frames[0].time);
       this.pending.push({ slot, shooter, speed: peak.actors[slot]!.speed, peak: peak.time, killAt: time, frames, sounds });
@@ -61,6 +61,18 @@ export class HighlightRecorder {
     for (const c of this.pending.filter((c) => time > c.killAt! + HIGHLIGHT.after)) this.keep(c);
     this.pending = this.pending.filter((c) => time <= c.killAt! + HIGHLIGHT.after);
   }
+  finishTail(sim: import("../core/yeet/sim").YeetSim, active: boolean[]): void {
+    if (!this.pending.length) return;
+    const until = sim.time + HIGHLIGHT.after;
+    while (sim.time < until && this.pending.length) {
+      sim.step([]);
+      this.record(sim.time, sim.players, active);
+      if (!this.pending.length) break;
+    }
+  }
+
+  get awaitingTail(): boolean { return this.pending.length > 0; }
+
   private keep(c: ReplayClip): void {
     if (c.speed > Math.max(HIGHLIGHT.minSpeed, this.best?.speed ?? 0)) this.best = c;
   }

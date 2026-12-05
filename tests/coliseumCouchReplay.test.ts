@@ -110,7 +110,7 @@ describe("authoritative Yeet of the match", () => {
     expect(recorder.clip()).toBeNull();
     recorder.record(20, sim.players, [true, true], [{ type: "pvpDown", by: 0, target: 1 }]);
     for (let i = 1; i < 400; i++) { sim.players[1].vel.x = 2400 + i; recorder.record(20 + i / 120, sim.players, [true, true]); }
-    expect(recorder.clip()!.frames.length).toBeLessThan(60); // 3 s before + 2 s of flight at 10 Hz
+    expect(recorder.clip()!.frames.length).toBeLessThan(148); // 5 s before + 2 s of flight at 20 Hz
   });
   it("interpolates the short way around yaw and resets the clip on rematch", () => {
     const room = new Room("TEST", { level: "duel", capacity: 2, botFill: false, scoreLimit: 1 });

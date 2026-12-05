@@ -26,7 +26,7 @@ import { playerProfile, type PlayerProfile } from "./profile";
 export const SLOTS = 2;
 
 const quiet = (i: NetInput): NetInput => ({
-  ...i, jump: false, firePressed: false, select: -1, reset: false, reload: false, slash: false, heal: false, spawn: false, dYaw: 0, dPitch: 0,
+  ...i, jump: false, firePressed: false, select: -1, reset: false, reload: false, slash: false, guardShake: false, heal: false, spawn: false, dYaw: 0, dPitch: 0,
 });
 
 /** The held part of an input as a plain YeetInput (no seq or look), for the snapshot's `held`. */
@@ -48,7 +48,7 @@ export function collapseQueue(q: readonly NetInput[], keep: number): NetInput[] 
   const merged: NetInput = { ...last, dYaw: 0, dPitch: 0 };
   for (const i of old) {
     merged.dYaw += i.dYaw; merged.dPitch += i.dPitch;
-    for (const key of ["jump", "firePressed", "reload", "slash", "heal", "spawn"] as const) merged[key] = !!(merged[key] || i[key]);
+    for (const key of ["jump", "firePressed", "reload", "slash", "guardShake", "heal", "spawn"] as const) merged[key] = !!(merged[key] || i[key]);
     if (i.select >= 0) merged.select = i.select;
   }
   return [merged, ...q.slice(n)];
@@ -250,7 +250,7 @@ export class Room {
       const clean: NetInput = { ...NO_INPUT, round: this.round, seq: i.seq, moveX: Math.max(-1, Math.min(1, i.moveX)), moveZ: Math.max(-1, Math.min(1, i.moveZ)),
         ...this.looks[slot].take(i.dYaw, i.dPitch),
         select: Math.max(-1, Math.min(TUNING.weaponOrder.length - 1, Math.floor(i.select))), reset: false };
-      for (const key of ["jump", "firePressed", "fireHeld", "aiming", "sprint", "reload", "slash", "slashHeld", "touch", "heal", "spawn"] as const) clean[key] = i[key] === true;
+      for (const key of ["jump", "firePressed", "fireHeld", "aiming", "sprint", "reload", "slash", "slashHeld", "touch", "guardShake", "heal", "spawn"] as const) clean[key] = i[key] === true;
       q.push(clean);
     }
     if (q.length > MAX_QUEUE) q.splice(0, q.length - MAX_QUEUE);
@@ -343,6 +343,11 @@ export class Room {
   private finish(winners: number[]): void {
     this.match.phase = "finished"; this.match.winners = winners; this.finishedTick = this.tick;
     this.watch?.summary(); // one evidence row per combatant (bots are the honest baseline)
+    if (this.recorder.awaitingTail) {
+      const tail = new YeetSim(TUNING, this.sim.level, this.options.capacity);
+      tail.importState(this.sim.exportState());
+      this.recorder.finishTail(tail, this.present.map((human, slot) => human || !!this.bots[slot]));
+    }
     if (this.options.visibility === "public") this.match.nextRoundIn = 30;
   }
 
