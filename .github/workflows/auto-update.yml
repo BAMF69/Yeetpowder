@@ -1,0 +1,54 @@
+# ---------------------------------------------------------------------------
+# auto-update.yml
+# Purpose : Keeps open pull requests that have auto-merge on up to date with main. main requires branches to be up to
+#           date and check-and-test to pass, so each time main moves this merges main into those PR branches, then
+#           starts ci.yml on each one; auto-merge finishes the job when the check passes.
+# Notes   : A push made with GITHUB_TOKEN never triggers another workflow, so CI is started by workflow_dispatch
+#           (the one trigger GITHUB_TOKEN may fire); its check lands on the PR's new head commit. Only PRs from
+#           branches in this repo, not forks. A PR that conflicts with main is skipped and logged; fix it by hand.
+# Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
+# ---------------------------------------------------------------------------
+name: auto-update
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: auto-update
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update auto-merge PRs and rerun CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr list --repo "$REPO" --state open --base main \
+            --json number,headRefName,autoMergeRequest,isCrossRepository \
+            -q '.[] | select(.autoMergeRequest != null and .isCrossRepository == false) | "\(.number) \(.headRefName)"' |
+          while read -r num branch; do
+            echo "PR #$num ($branch)"
+            old=$(gh api "repos/$REPO/pulls/$num" -q .head.sha)
+            if gh api -X PUT "repos/$REPO/pulls/$num/update-branch" >/dev/null 2>err.txt; then
+              # the update is asynchronous: wait for the new head so CI checks the merged commit
+              for _ in $(seq 30); do
+                [ "$(gh api "repos/$REPO/pulls/$num" -q .head.sha)" != "$old" ] && break
+                sleep 2
+              done
+              gh workflow run ci.yml --repo "$REPO" --ref "$branch"
+              echo "  updated, CI started"
+            elif grep -q "no new commits" err.txt; then
+              echo "  already up to date"
+            else
+              echo "::warning::PR #$num not updated: $(cat err.txt)"
+            fi
+          done
