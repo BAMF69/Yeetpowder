@@ -17,9 +17,24 @@ export type SandboxWeapon = keyof typeof PARTS;
 const smooth = THREE.MathUtils.smoothstep;
 const pulse = (u: number, a: number, b: number, c: number, d: number) => smooth(u, a, b) * (1 - smooth(u, c, d));
 const axisY = new THREE.Vector3(0, 1, 0);
+// The hand follows the rocket axis with the palm facing the round from underneath.
+const rocketGloveRotation = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+  new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0),
+));
 const canisterAxis = new THREE.Vector3(-0.662, 0.749, 0).normalize();
-const SHOTGUN_CUES = [[0.075, "shotgun_break_open"], [0.64, "shotgun_shell_seat"],
-  [0.72, "shotgun_shell_seat"], [0.90, "shotgun_break_close"]] as const;
+const SHELL_PICKUP = 0.43;
+const SHELLS_ABOVE = 0.70;
+const SHELLS_SEATED = 0.80;
+const SHOTGUN_CUES = [[0.075, "shotgun_break_open"], [SHELLS_SEATED, "shotgun_shell_seat"],
+  [0.92, "shotgun_break_close"]] as const;
+
+export function shotgunReloadPalmDown(progress: number): number {
+  return pulse(progress, 0.39, 0.48, 0.81, 0.93);
+}
+
+export function shotgunHipReach(progress: number): number {
+  return pulse(progress, 0.21, 0.36, 0.405, 0.49);
+}
 const shellHull = new THREE.CylinderGeometry(0.023, 0.023, 0.112, 10).rotateZ(Math.PI / 2);
 const shellCap = new THREE.CylinderGeometry(0.024, 0.024, 0.036, 10).rotateZ(Math.PI / 2);
 const shellRed = new THREE.MeshStandardMaterial({ color: 0xb23b45, roughness: 0.62 });
@@ -43,6 +58,8 @@ export class SandboxWeaponAnimation implements WeaponAnimation {
   private readonly parts = new Map<string, THREE.Object3D>();
   private readonly rest = new Map<string, THREE.Vector3>();
   private readonly hand = new THREE.Vector3();
+  private readonly nextHand = new THREE.Vector3();
+  private readonly shellHand = new THREE.Vector3();
   private readonly shells: THREE.Group[] = [];
   private readonly vents: THREE.Mesh<THREE.ConeGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly smoke: THREE.Sprite[] = [];
@@ -61,6 +78,7 @@ export class SandboxWeaponAnimation implements WeaponAnimation {
     }
     if (id === "shotgun") for (let i = 0; i < 4; i++) {
       const shell = new THREE.Group();
+      shell.name = i < 2 ? `spent_shell_${i + 1}` : `fresh_shell_${i - 1}`;
       const cap = new THREE.Mesh(shellCap, shellBrass);
       cap.position.x = 0.064;
       shell.add(new THREE.Mesh(shellHull, shellRed), cap);
@@ -136,12 +154,58 @@ export class SandboxWeaponAnimation implements WeaponAnimation {
 
   guideSupportHand(reload: number, target: THREE.Vector3): void {
     const alternate = this.id === "axe" ? this.state.alternateReload ?? 0 : 0;
+    if (this.id === "shotgun" && reload >= SHELLS_SEATED) {
+      this.releaseShotgunHand(reload, target);
+      return;
+    }
     const reach = this.id === "grenade" ? pulse(this.cookTime(), 0, 0.05, 0.16, 0.24)
-      : pulse(Math.max(reload, alternate), 0.025, 0.17, 0.78, 0.97);
+      : pulse(Math.max(reload, alternate), 0.025, 0.17, this.id === "shotgun" ? SHELLS_SEATED : 0.78, 0.97);
     if (reach > 0) {
       const grip = this.part(alternate > 0 ? "canister_grip" : "moving_grip");
-      target.lerp(grip.getWorldPosition(this.hand), reach);
+      grip.getWorldPosition(this.hand);
+      if (this.id === "shotgun") {
+        const drop = pulse(reload, 0.21, 0.35, 0.82, 0.95);
+        this.model.localToWorld(this.nextHand.set(0.01, -0.92, 0.46));
+        this.hand.lerp(this.nextHand, drop);
+        // The palm spans the bases of both fresh shells as they rise and seat together.
+        const load = pulse(reload, 0.40, 0.49, SHELLS_SEATED, 0.92);
+        this.hand.lerp(this.shotgunShellHold(), load);
+      } else if (this.id === "axe" && alternate === 0) {
+        const grab = pulse(reload, 0.13, 0.24, 0.77, 0.89);
+        this.part("axe_rocket_pivot").localToWorld(this.nextHand.set(0.015, 0.025, 0.115));
+        this.hand.lerp(this.nextHand, grab);
+      }
+      target.lerp(this.hand, reach);
     }
+  }
+
+  private shotgunShellHold(): THREE.Vector3 {
+    this.shells[2].localToWorld(this.shellHand.set(0.11, 0.118, 0.068));
+    this.shells[3].localToWorld(this.nextHand.set(0.11, 0.118, 0.068));
+    return this.shellHand.lerp(this.nextHand, 0.5);
+  }
+
+  private releaseShotgunHand(reload: number, target: THREE.Vector3): void {
+    const hand = this.model.worldToLocal(this.shotgunShellHold());
+    // Clear the top of the breech, cross to its left, then drop below the barrel before returning to the grip.
+    const out = smooth(reload, 0.845, 0.897);
+    const down = smooth(reload, 0.897, 0.958);
+    hand.y = THREE.MathUtils.lerp(THREE.MathUtils.lerp(hand.y, 0.52, smooth(reload, SHELLS_SEATED, 0.845)), -0.30, down);
+    hand.z = THREE.MathUtils.lerp(hand.z, 0.55, out);
+    hand.x = THREE.MathUtils.lerp(hand.x, -0.36, out);
+    this.model.worldToLocal(target);
+    const inward = smooth(reload, 0.958, 0.985);
+    target.x = THREE.MathUtils.lerp(hand.x, target.x, inward);
+    target.z = THREE.MathUtils.lerp(hand.z, target.z, inward);
+    target.y = THREE.MathUtils.lerp(hand.y, target.y, smooth(reload, 0.985, 1));
+    this.model.localToWorld(target);
+  }
+
+  supportHandRotation(reload: number, out: THREE.Quaternion): number {
+    if (this.id !== "axe" || (this.state.alternateReload ?? 0) > 0) return 0;
+    const grab = pulse(reload, 0.13, 0.24, 0.77, 0.89);
+    if (grab > 0) this.part("axe_rocket_pivot").getWorldQuaternion(out).multiply(rocketGloveRotation);
+    return grab;
   }
 
   reset(): void {
@@ -172,7 +236,7 @@ export class SandboxWeaponAnimation implements WeaponAnimation {
 
   private shotgun(u: number, play?: (name: string) => void): void {
     const hinge = this.part("barrel_hinge");
-    hinge.rotation.z = 0.63 * pulse(u, 0.06, 0.23, 0.74, 0.92);
+    hinge.rotation.z = 0.63 * pulse(u, 0.06, 0.23, 0.80, 0.96);
     if (u === 0) this.heardReload = 0;
     else if (u > this.heardReload) {
       for (const [phase, sound] of SHOTGUN_CUES) if (this.heardReload < phase && u >= phase) play?.(sound);
@@ -180,13 +244,26 @@ export class SandboxWeaponAnimation implements WeaponAnimation {
     }
     for (const [i, shell] of this.shells.entries()) {
       const slot = i % 2, fresh = i >= 2;
-      const start = fresh ? 0.44 + slot * 0.083 : 0.23 + slot * 0.043;
-      const end = start + (fresh ? 0.22 : 0.21);
-      const p = smooth(u, start, end);
-      const step = fresh ? 1 - p : p;
+      const start = fresh ? SHELL_PICKUP : 0.22 + slot * 0.035;
+      const end = fresh ? SHELLS_SEATED : start + 0.30;
       shell.visible = u >= start && u < end;
-      shell.position.set(0.022 + step * 0.33, 0.078 + step * (fresh ? 0.19 : 0.92 * (1 - p)), (slot ? 0.045 : -0.045) + step * 0.17);
-      shell.rotation.z = hinge.rotation.z + (fresh ? 0.2 * step : -2.8 * p);
+      const chamberZ = slot ? 0.045 : -0.045;
+      if (fresh) {
+        const lift = smooth(u, SHELL_PICKUP, 0.64);
+        const over = smooth(u, 0.64, SHELLS_ABOVE);
+        const seat = Math.pow(THREE.MathUtils.clamp((u - SHELLS_ABOVE) / (SHELLS_SEATED - SHELLS_ABOVE), 0, 1), 1.7);
+        const spread = slot ? 0.039 : -0.039;
+        shell.position.set(
+          THREE.MathUtils.lerp(0.075 + 0.14 * lift, 0.022, seat),
+          THREE.MathUtils.lerp(-0.67 + 1.09 * lift, 0.078, seat),
+          chamberZ + (0.60 - 0.51 * over + spread) * (1 - seat),
+        );
+        shell.rotation.set(0, 0, hinge.rotation.z + (0.12 + 0.37 * lift) * (1 - seat));
+      } else {
+        const travel = THREE.MathUtils.clamp((u - start) / (end - start), 0, 1);
+        shell.position.set(0.022 + 0.27 * travel, 0.078 + travel * (1.95 - 1.25 * travel), chamberZ - (1.10 + slot * 0.16) * travel);
+        shell.rotation.set(1.4 * travel, -2.5 * travel, hinge.rotation.z - 1.5 * travel);
+      }
     }
   }
 

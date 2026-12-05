@@ -24,6 +24,7 @@ export interface PoseInput extends WeaponAnimationState {
   gripState?: string;
   /** The grip editor keeps the shield pistol visible while its transform is being edited. */
   previewShieldPistol?: boolean;
+  reloadWristPreview?: { track: string; at: number; source: boolean };
   weapon: WeaponId | null;
   /** Horizontal speed, m/s. */
   speed: number;
