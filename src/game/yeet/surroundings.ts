@@ -1,8 +1,7 @@
 // ---------------------------------------------------------------------------
 // surroundings.ts
-// Purpose : The ground beyond an outdoor level's edge (BAMF69, 2026-11-27: flying the Gatling Copter high showed an
-//           empty void past the map). A wide textured plane just under the floor, fading into the haze, so a
-//           high view always looks down on land. Shark Island needs none: its sea already runs to the horizon.
+// Purpose : Draws the world beyond an outdoor arena, including distant terrain, silhouettes and high clouds.
+//           Shark Island keeps its existing sea as the ground layer.
 // Usage   : const s = buildSurroundings(level); scene.add(s.group); ... s.dispose()
 // Notes   : Visual only, never collides (the level's own hidden bounds still stop you). Sits SINK m below the
 //           floor top, so the level's floor always draws over it (no z-fighting). Uses the CC0 Poly Haven maps
@@ -10,6 +9,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Level } from "../../core/yeet/levels";
 import { TERRAIN, terrainMaterial, type TerrainKind } from "./terrainMaterials";
 
@@ -38,24 +38,123 @@ export function surroundingsLook(level: Pick<Level, "id" | "outdoor" | "water">)
   return LOOK.find((l) => level.id.startsWith(l.prefix)) ?? { kind: "sand", tint: "#a89474" };
 }
 
+function buildHorizon(level: Pick<Level, "id" | "water">): THREE.BufferGeometry {
+  const shapes: THREE.BufferGeometry[] = [];
+  const add = (geometry: THREE.BufferGeometry, tint: string, x: number, y: number, z: number) => {
+    if (geometry.index) {
+      const indexed = geometry;
+      geometry = indexed.toNonIndexed();
+      indexed.dispose();
+    }
+    geometry.translate(x, y, z);
+    geometry.deleteAttribute("normal");
+    geometry.deleteAttribute("uv");
+    const color = new THREE.Color(tint);
+    const values = new Float32Array(geometry.getAttribute("position").count * 3);
+    for (let i = 0; i < values.length; i += 3) color.toArray(values, i);
+    geometry.setAttribute("color", new THREE.BufferAttribute(values, 3));
+    shapes.push(geometry);
+  };
+  const industrial = level.id.startsWith("industrial");
+  const junkyard = level.id.startsWith("junkyard");
+  const water = level.water?.y ?? 0;
+  const hill = (width: number, height: number, depth: number, turn: number) =>
+    new THREE.IcosahedronGeometry(1, 1).scale(width, height, depth).rotateY(turn);
+  for (let i = 0; i < 10; i++) {
+    const angle = i * Math.PI / 5 + 0.18;
+    const x = Math.cos(angle), z = Math.sin(angle);
+    if (level.water) {
+      // Keep open water between islands and between the silhouettes and the playable sea stacks.
+      if (i % 3 === 1) continue;
+      const distance = 148 + (i % 3) * 27;
+      add(hill(27 + (i % 3) * 7, 12 + (i % 4) * 3, 17, -angle),
+        i % 2 ? "#688484" : "#718c82", x * distance, water - 1, z * distance);
+      continue;
+    }
+    const distance = 177 + (i % 3) * 14;
+    add(hill(41, 14 + (i % 4) * 5, 28, -angle),
+      industrial ? "#898d86" : junkyard ? "#8a7663" : "#a99577", x * distance, -2, z * distance);
+    if (industrial && i % 2 === 0) {
+      const bx = x * 127, bz = z * 127;
+      add(new THREE.BoxGeometry(27, 12, 15).rotateY(-angle), "#777e80", bx, 6, bz);
+      add(new THREE.BoxGeometry(14, 7, 14).rotateY(-angle), "#92978f", bx - z * 15, 3.5, bz + x * 15);
+      add(new THREE.CylinderGeometry(1.5, 2.1, 25, 8), "#82716a", bx + z * 8, 12.5, bz - x * 8);
+    } else if (junkyard && i % 2 === 0) {
+      add(hill(17, 4, 9, -angle), "#75695e", x * 105, 0, z * 105);
+      add(hill(11, 5, 7, -angle), "#817569", x * 112 - z * 14, 0, z * 112 + x * 14);
+    } else if (level.id === "coliseum" && i % 2 === 0) {
+      for (let pillar = -1; pillar <= 1; pillar++) {
+        const offset = pillar * 5;
+        add(new THREE.BoxGeometry(2.2, 7, 2.2), "#a6977e", x * 104 - z * offset, 3.5, z * 104 + x * offset);
+      }
+      add(new THREE.BoxGeometry(2.2, 1.4, 11).rotateY(-angle), "#b0a086", x * 104, 7, z * 104);
+    }
+  }
+  const combined = mergeGeometries(shapes);
+  for (const shape of shapes) shape.dispose();
+  return combined;
+}
+
+/** Soft-edged, sparse cloud wisps with vertex alpha and no texture or per-frame work. */
+function buildClouds(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3 + 0.4;
+    const x = Math.cos(angle) * 131, z = Math.sin(angle) * 131;
+    const y = 80 + (i % 3) * 9;
+    for (let edge = 0; edge < 12; edge++) {
+      positions.push(x, y, z);
+      colors.push(1, 1, 1, 0.19);
+      for (const step of [edge, edge + 1]) {
+        const phase = step * Math.PI / 6;
+        positions.push(x + Math.cos(phase) * (30 + (i % 2) * 11), y, z + Math.sin(phase) * 6);
+        colors.push(1, 1, 1, 0);
+      }
+    }
+  }
+  return new THREE.BufferGeometry()
+    .setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
+    .setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+}
+
 export function buildSurroundings(level: Pick<Level, "id" | "outdoor" | "water">): { group: THREE.Group; dispose(): void } {
   const group = new THREE.Group();
   group.name = "surroundings";
+  if (!level.outdoor) return { group, dispose: () => {} };
+  if (/^(?:(?:industrial|junkyard|island)(?:-party)?|coliseum)$/.test(level.id)) {
+    const horizon = new THREE.Mesh(buildHorizon(level), new THREE.MeshBasicMaterial({ vertexColors: true }));
+    horizon.name = "surroundings:horizon";
+    const clouds = new THREE.Mesh(buildClouds(), new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    }));
+    clouds.name = "surroundings:clouds";
+    group.add(horizon, clouds);
+  }
   const look = surroundingsLook(level);
-  if (!look) return { group, dispose: () => {} };
-  const geometry = new THREE.PlaneGeometry(SURROUNDINGS.size, SURROUNDINGS.size);
-  const uv = geometry.getAttribute("uv");
-  const repeats = SURROUNDINGS.size / TERRAIN[look.kind].tile;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * repeats, uv.getY(i) * repeats);
-  const material = terrainMaterial(look.kind, look.tint);
-  material.polygonOffset = true; // drawn as if a little further away: the arena floor always wins the depth test
-  material.polygonOffsetFactor = SURROUNDINGS.depthOffset;
-  material.polygonOffsetUnits = SURROUNDINGS.depthOffset;
-  const ground = new THREE.Mesh(geometry, material);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -SURROUNDINGS.sink;
-  ground.receiveShadow = false;
-  ground.name = "surroundings:ground";
-  group.add(ground);
-  return { group, dispose: () => { group.removeFromParent(); geometry.dispose(); material.dispose(); } };
+  if (look) {
+    const geometry = new THREE.PlaneGeometry(SURROUNDINGS.size, SURROUNDINGS.size);
+    const uv = geometry.getAttribute("uv");
+    const repeats = SURROUNDINGS.size / TERRAIN[look.kind].tile;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * repeats, uv.getY(i) * repeats);
+    const material = terrainMaterial(look.kind, look.tint);
+    material.polygonOffset = true; // drawn as if a little further away: the arena floor always wins the depth test
+    material.polygonOffsetFactor = SURROUNDINGS.depthOffset;
+    material.polygonOffsetUnits = SURROUNDINGS.depthOffset;
+    const ground = new THREE.Mesh(geometry, material);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -SURROUNDINGS.sink;
+    ground.receiveShadow = false;
+    ground.name = "surroundings:ground";
+    group.add(ground);
+  }
+  return { group, dispose: () => {
+    group.removeFromParent();
+    for (const child of group.children) {
+      const mesh = child as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    group.clear();
+  } };
 }
