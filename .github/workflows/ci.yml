@@ -19,6 +19,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:   # auto-update.yml reruns CI here after it updates a PR branch (its own push cannot trigger one)
 
 permissions:
   contents: read
