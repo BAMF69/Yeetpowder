@@ -62,22 +62,22 @@ random so repeats do not grate.
 | match_point | "Match point!" | HYPE | one kill from the target | LATER |
 | time | "TIME!" | PUNCH | timer runs out | LATER |
 
-## 4b. Couch party: the shared screen (DRAFT, for BAMF69's review 2026-12-04)
+## 4b. Couch party: the shared screen (voiced 2026-12-04, Rex Thunder via announcer_tts.py)
 Couch and TV split views share one speaker, so Rex names the **seat** ("Player two ..."), never a personal stamp
 nobody can place. Wired in `ArenaWorld.sharedVoice()` from `sharedCues()` (src/core/announcerCues.ts): every id below
-already has a trigger and stays silent until its audio exists. One line at a time; lead calls at most every 8 s; a
+has a trigger and is voiced. One line at a time; lead calls at most every 8 s; a
 queued line older than 3 s is dropped. Results stay with the replay (`player_wins_N`).
 
 Already voiced and now also spoken on the shared screen: `fight`, `one_minute`, `ten_seconds`, `match_point`.
 
 | ID | Line | Delivery | Trigger | Status |
 |---|---|---|---|---|
-| lead_1 .. lead_8 | "Player one takes the lead!" ... "Player eight takes the lead!" | HYPE | a new sole leader on knockouts (kills, ring-out) | DRAFT |
-| comeback | "COMEBACK!" / "Never count them out!" | HYPE | the new leader was once 3+ knockouts behind | DRAFT |
-| bot_lead | "A BOT is winning. Let that sink in." / "Beaten by a toaster!" / "The robots are taking over!" / "Humans? Anyone?" / "Unplug it! UNPLUG IT!" | SMUG (the last one HYPE) | a bot becomes the sole leader (replaces the seat call and the comeback) | DRAFT |
-| last_life_1 .. last_life_8 | "Player one, last life!" ... | SMUG | a seat down to its last life (limited lives) | DRAFT |
-| player_joined | "New challenger!" / "Fresh meat on the couch!" | HYPE | a phone or pad joins mid-match | DRAFT |
-| player_left | "Rage quit!" / "And they're gone." | SMUG | a seat leaves mid-match | DRAFT |
+| lead_1 .. lead_8 | "Player one takes the lead!" ... "Player eight takes the lead!" | HYPE | a new sole leader on knockouts (kills, ring-out) | NOW |
+| comeback | "COMEBACK!" / "Never count them out!" | HYPE | the new leader was once 3+ knockouts behind | NOW |
+| bot_lead | "A BOT is winning. Let that sink in." / "Beaten by a toaster!" / "The robots are taking over!" / "Humans? Anyone?" / "Unplug it! UNPLUG IT!" | SMUG (the last one HYPE) | a bot becomes the sole leader (replaces the seat call and the comeback) | NOW |
+| last_life_1 .. last_life_8 | "Player one, last life!" ... | SMUG | a seat down to its last life (limited lives) | NOW |
+| player_joined | "New challenger!" / "Fresh meat on the couch!" | HYPE | a phone or pad joins mid-match | NOW |
+| player_left | "Rage quit!" / "And they're gone." | SMUG | a seat leaves mid-match | NOW |
 
 16 seat files + 11 variants = 27 lines. Variants are `_a` / `_b` files (comeback_a, comeback_b ...).
 Questions for BAMF69: the wording; "fresh meat" tone; whether bots leaving should ever trigger `player_left`
