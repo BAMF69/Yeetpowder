@@ -36,7 +36,7 @@
 
 ## App icons
 
-- none (license: Own work; source: Made in code: tools/make_icons.mjs (SVG rendered by Playwright Chromium))
+- none (license: Own work; textures inherit A-0023 (check OpenAI's terms for commercial use before release); source: Made in code: tools/make_icons.mjs renders concept c7 from tools/icon_art.mjs (SVG in Playwright Chromium). The Y is drawn in code in the title card's style; its bone texture (assets_src/icons/bone_texture.png, a mirrored 50 px patch) and the metal plate (dark_metal.webp) come from the A-0023 title art; assets_src/icons/title_y.png is the Y cut from title_metal.webp, used by the concept sheet only; modified)
 
 ## Approved production weapons and equipment (9 optimized GLBs)
 
