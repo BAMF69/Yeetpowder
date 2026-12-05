@@ -94,3 +94,6 @@ assets_src/reload-trial/
 
 # anti-cheat evidence from the duel server (src/net/cheatWatch.ts): player data, never commit
 cheat-watch.jsonl*
+
+# OpenGame CLI deploy state
+.opengame/

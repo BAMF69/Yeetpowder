@@ -71,7 +71,7 @@ import { HUD_TUNING, hitBearing } from "./yeet/hudLayout";
 import { localProfile, saveProfile } from "./playerProfile";
 import { CouchRespawnBadge, RespawnScreen, readAuto, writeAuto, type ScoreRow } from "./respawnScreen";
 import { ArenaOverlay, BAR_ICONS, type BarButton } from "./arenaOverlay";
-import { pickVariant } from "../core/announcerCues";
+import { pickVariant, sharedCues, worstGaps, type SharedMatch } from "../core/announcerCues";
 import { replaySoundNames } from "./yeet/replaySounds";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
 
@@ -84,6 +84,10 @@ export interface TvSetup {
 }
 
 /** Seat colours: the view's name chip and the body colour of that slot's operative. */
+/** Shared-screen announcer pacing (seconds): pause between lines, least time between lead calls, drop a queued line this old. */
+const VOICE_GAP = 0.25;
+const LEAD_VOICE_GAP = 8;
+const VOICE_STALE = 3;
 const SEAT_COLORS = ["#1e88e5", "#fb8c00", "#e53935", "#43a047", "#8e24aa", "#fdd835", "#00acc1", "#d81b60"];
 const SHOT_SOUND = { pistol: "pea", shotgun: "boom", sniper: "krak", copter: "brrt", reaper: "krak", sakura: "revolver", rocket: "lob", grenade: "lob", axe: "lob", shield: "bonk" } as const;
 
@@ -131,6 +135,12 @@ export class ArenaWorld implements World {
   private active: boolean[];
   private replay: ReplayClip | null = null;
   private lastPhase: "waiting" | "playing" | "finished" = "waiting";
+  /** The shared-screen announcer (sharedCues): the last status it compared, each seat's worst deficit, its queue. */
+  private cueMatch: SharedMatch | null = null;
+  private cueGaps: number[] = [];
+  private voiceQueue: { id: string; at: number }[] = [];
+  private voiceFreeAt = 0;
+  private leadVoiceAt = 0;
   private acc = 0;
   private seq: number[];
   private pending: CouchFrame[] = [];
@@ -216,7 +226,7 @@ export class ArenaWorld implements World {
     const viewCount = this.mode === "tv" || this.onlineSplit ? TV_SEATS : this.count;
     for (let v = 0; v < Math.max(1, viewCount); v++) this.views.push(this.makeView(aspect, v < viewCount));
     this.camera = this.views[0].camera; this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
-    this.cinema.onCue = (id) => this.voice(id);
+    this.cinema.onCue = (id) => this.voice(id) > 0;
     this.cinema.onSound = (s) => { for (const name of replaySoundNames(s)) this.sound.play(name); };
     this.sim.players.forEach((_, i) => {
       const op = makeOperative(SEAT_COLORS[i % SEAT_COLORS.length]);
@@ -895,8 +905,8 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
   }
 
   private matchChanged(): void {
+    this.sharedVoice();
     if (this.match.phase === "playing" && this.lastPhase === "waiting") {
-      this.voice("fight");
       if (this.onlineSplit) this.showBar();
     }
     this.lastPhase = this.match.phase;
@@ -907,13 +917,47 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (this.session?.transport.status === "closed") this.overlay.barTitle("Room closed · All players left.");
   }
 
-  /** The announcer on the shared screen (results and match-flow lines only: ANNOUNCER_SCRIPT.md wiring notes). */
-  private voice(id: string): boolean {
+  /**
+   * The announcer on the shared screen (ANNOUNCER_SCRIPT.md "Split views": match flow and seat lines, never personal
+   * stamps). Pseudocode:
+   *   cues = sharedCues(last status, this status) -> queue them (lead changes at most every LEAD_VOICE_GAP)
+   *   each frame: when the last line has finished, play the next one still fresh (VOICE_STALE), one at a time
+   *   a finished match clears the queue: the replay speaks the result
+   */
+  private sharedVoice(): void {
+    const o = this.room?.options ?? this.session?.options;
+    if (!o) return;
+    const m = this.match, kos = [...this.sim.kos], active = [...this.active];
+    if (m.phase === "playing" && this.cueMatch?.phase !== "playing") this.cueGaps = [];
+    this.cueGaps = worstGaps(this.cueGaps, kos, active);
+    const next: SharedMatch = { phase: m.phase, remaining: m.remaining, lives: [...m.lives], winners: [...m.winners], kos, active };
+    const now = performance.now();
+    // the first status counts as coming from "waiting", as the old voice("fight") did: couch starts already playing
+    const prev = this.cueMatch ?? { ...next, phase: "waiting" as const };
+    for (const id of sharedCues(prev, next, { mode: o.mode, scoreLimit: o.scoreLimit, startLives: o.lives,
+      minutes: o.minutes, worstGap: this.cueGaps, bots: (this.room?.bots ?? this.session?.latest?.bots ?? []).map((b) => !!b) })) {
+      const lead = id.startsWith("lead_") || id === "comeback" || id === "bot_lead";
+      if (lead && now < this.leadVoiceAt) continue;
+      if (lead) this.leadVoiceAt = now + LEAD_VOICE_GAP * 1000;
+      this.voiceQueue.push({ id, at: now });
+    }
+    this.cueMatch = next;
+    if (m.phase === "finished") this.voiceQueue = [];
+    if (!this.voiceQueue.length || now < this.voiceFreeAt) return;
+    const { id, at } = this.voiceQueue.shift()!;
+    if (now - at > VOICE_STALE * 1000) return; // old news by now (a long line held it up)
+    const seconds = this.voice(id);
+    Log.info("yeet", `SHARED_VOICE ${id}${seconds ? "" : " (no audio yet)"}`); // a smoke marker too
+    this.voiceFreeAt = now + (seconds + VOICE_GAP) * 1000;
+  }
+
+  /** Plays one announcer line now (a variant at random) with its subtitle; its length in seconds, 0 when it has no audio. */
+  private voice(id: string): number {
     const pick = pickVariant(id, (v) => this.sound.has(`vo_${v}`), Math.random());
-    if (!pick) return false;
+    if (!pick) return 0;
     this.sound.play(`vo_${pick}`);
     shell.subtitles.say(`announcer.${pick}`, { typewriter: false });
-    return true;
+    return this.sound.duration(`vo_${pick}`);
   }
 
   private playReplay(): void {

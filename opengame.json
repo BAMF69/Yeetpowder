@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Yeetpowder",
+  "tagline": "auto",
+  "description": "auto",
+  "genre": "party-social-sandbox",
+  "kind": "game",
+  "build": {
+    "command": "npm run build",
+    "output": "dist"
+  },
+  "controls": [
+    "keyboard",
+    "mouse",
+    "gamepad"
+  ],
+  "players": {
+    "mode": "private",
+    "min": 1,
+    "max": 8
+  }
+}
