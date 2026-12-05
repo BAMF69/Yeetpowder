@@ -16,9 +16,11 @@ import { TUNING } from "../src/core/yeet/tuning";
 const inp = (seq: number, extra: Partial<NetInput> = {}): NetInput => ({ ...NO_INPUT, seq, dYaw: 0, dPitch: 0, ...extra });
 
 describe("protocol helpers", () => {
-  it("room codes are 4 letters without I or O, and typed codes are cleaned", () => {
+  it("room codes prefer game words and fall back to unambiguous letters", () => {
     let k = 0;
-    const code = makeCode(() => (k++ * 0.137) % 1);
+    expect(makeCode(() => 0)).toBe("YEET");
+    expect(makeCode(() => .09)).toBe("BOOM");
+    const code = makeCode(() => (k++ * 0.137) % 1, 3);
     expect(code).toMatch(/^[A-HJ-NP-Z]{4}$/);
     expect(cleanCode(" ab-c d9 ")).toBe("ABCD");
   });

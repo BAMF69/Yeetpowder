@@ -37,7 +37,8 @@ import { roomLevel, type MatchStatus, type RoomOptions } from "../net/roomOption
 import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_MAX_LAG, TV_SEATS } from "../net/tvCouch";
 import LAN_HOSTS from "virtual:lan-hosts";
 import type { ReplayClip } from "../net/highlight";
-import type { SplitGuest } from "./net/onlineSplit";
+import { onlineInvite } from "./net/duelLink";
+import { OnlineSplit, type SplitGuest } from "./net/onlineSplit";
 import { PartySession } from "./net/partySession";
 import { TvHost } from "./net/tvHost";
 import { reportTvCode } from "./net/tvCast";
@@ -231,10 +232,10 @@ export class ArenaWorld implements World {
       const op = makeOperative(SEAT_COLORS[i % SEAT_COLORS.length]);
       this.actors.push(op); this.scene.add(op.root);
     });
-    if (this.onlineSplit && this.session) this.layout([this.session.slot]);
+    if (this.onlineSplit && this.session && !this.session.watching) this.layout([this.session.slot]);
     else if (this.mode === "couch" && !this.mixed) this.layout(Array.from({ length: this.count }, (_, i) => i));
     else this.layout([]);
-    if (this.session?.dropIn && this.session.watching) {
+    if (!this.onlineSplit && this.session?.dropIn && this.session.watching) {
       this.joinScreen = new RespawnScreen(document.getElementById("game")!, {
         i18n: shell.i18n, noart: shell.params.has("noart"), join: true,
         onOperatorStep: () => this.sound.play("popin"),
@@ -246,7 +247,7 @@ export class ArenaWorld implements World {
         },
         onProfile: profile => { if (this.queued) this.session?.updateClaimProfile(profile); },
         onLeave: () => shell.quitToTitle(),
-        onRoomCode: (code) => { if (!this.claiming) shell.push(joinScreen(shell, false, false, code)); },
+        onRoomCode: (code, local) => { if (!this.claiming) shell.push(joinScreen(shell, false, false, code, local)); },
         onTutorial: () => {
           if (this.claiming) return;
           shell.stopGame();
@@ -333,6 +334,34 @@ export class ArenaWorld implements World {
 
   readonly liveWhilePaused = true;
 
+  onlineMenu(): import("../shell/host").OnlineMenu | null {
+    const session = this.session;
+    if (!session || session.offline) return null;
+    const split = this.onlineSplit;
+    return {
+      room: session.code, invite: onlineInvite(session.code),
+      ...(split ? {
+        addLocal: () => {
+          if (!split.primaryEnabled) split.restorePrimary();
+          split.enableDevices();
+          this.showLocalQr = true;
+          shell.resumeGame();
+          this.showBar();
+        },
+        localPlayers: [
+          ...(split.primaryEnabled ? [{ name: split.keyboard ? "Mouse / keyboard" : "Gamepad 1", remove: () => split.removePrimary() }] : []),
+          ...split.guests.map(guest => ({ name: guest.profile.name, remove: () => split.removeGuest(guest) })),
+        ],
+      } : {
+        addLocal: () => {
+          session.split = new OnlineSplit(session);
+          if (session.watching) session.split.restorePrimary();
+          session.reloadWorld();
+        },
+      }),
+    };
+  }
+
   onPause(): void { this.controls?.onPause(); }
 
   update(dt: number, menuOpen = false): void {
@@ -415,7 +444,7 @@ export class ArenaWorld implements World {
     const live = new Set<PartySession>();
     frames.forEach(({ frame, connected }, device) => {
       const guest = device ? split.device(device, connected) : undefined;
-      const session = device ? guest?.session : primary;
+      const session = device ? guest?.session : split.primaryEnabled ? primary : undefined;
       if (guest && !menuOpen && frame.cycle && (!session || session.watching || !this.active[session.slot])) {
         split.cycle(guest, frame.cycle);
       }
@@ -462,7 +491,8 @@ export class ArenaWorld implements World {
     }
     split.update();
     this.splitGuests = split.guests;
-    const slots = [primary.slot, ...this.splitGuests.map((guest, i) => {
+    const primaryViews = split.primaryEnabled && !primary.watching ? [primary.slot] : [];
+    const slots = [...primaryViews, ...this.splitGuests.map((guest, i) => {
       const slot = guest.session?.slot ?? -1;
       return slot >= 0 && primary.latest?.present[slot] && this.active[slot] ? slot : -1 - i;
     })];
@@ -474,17 +504,18 @@ export class ArenaWorld implements World {
       else {
         view.badge.update(null);
         view.hud.setVisible(false);
-        const guest = this.splitGuests[i - 1];
+        const guest = this.splitGuests[i - primaryViews.length];
         view.lobby.textContent = `${guest.profile.name} · ${OPERATORS[guest.profile.operator].name}
 ${guest.note || "Waiting for the next match"}
 ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on your phone"}`;
       }
     });
+    if (!slots.length) this.orbitCamera(dt);
     const local = shell.params.has("local-link");
     const { base, warning } = local ? { base: location.origin + location.pathname, warning: "" } : joinBase(location.href, LAN_HOSTS);
     this.overlay.join(this.showLocalQr && !this.finished ? {
       local: true, code: split.host.code, views: slots.length, open: true,
-      link: padLink(base, split.host.code, local), status: split.host.failReason || warning || (split.host.code ? "" : "Opening the local room…"),
+      link: padLink(base, split.host.code, local) + "&choose=1", status: split.host.failReason || warning || (split.host.code ? "" : "Opening the local room…"),
     } : null);
   }
 
@@ -608,7 +639,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (p.sharkT > 0 || p.swallowed) followCamera(view.camera, this.sim.arena, new THREE.Vector3(p.pos.x, p.pos.y + 1, p.pos.z), new THREE.Vector3(8, 4, 8));
     this.applyCameraShake(view, dt);
     const step = dt / TUNING.aim.time;
-    view.aim = held.aiming && p.dead === 0 ? Math.min(1, view.aim + step) : Math.max(0, view.aim - step);
+    view.aim = (held.aiming || (held.touch && p.touchGuard)) && p.dead === 0 ? Math.min(1, view.aim + step) : Math.max(0, view.aim - step);
     view.guide.update(this.sim, p, held.aiming, dt);
     view.gun.setOperator(this.profile(slot).operator);
     if (view.weapon !== p.weapon) { view.gun.show(p.weapon); view.weapon = p.weapon; }

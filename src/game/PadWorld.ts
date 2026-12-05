@@ -105,7 +105,7 @@ export class PadWorld implements World {
   private tf: TouchFrame | null = null;
   private frameDt = 0;
   /** One-shot presses gathered between steps, so a tap shorter than a step still counts. */
-  private carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
+  private carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, guardShake: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
   private slotTap = -1;
   /** Shake moves (shake.ts), run here on the phone's copy of the match, as YeetWorld runs them in single player. */
   private readonly shakeRun = new ShakeRunner();
@@ -128,7 +128,7 @@ export class PadWorld implements World {
     const host = document.getElementById("game")!;
     this.transport = shell.params.has("local-link") ? new LocalGuest((m) => this.receive(m)) : new PeerGuest((m) => this.receive(m));
     this.hud = new YeetHud(host, TUNING.weaponOrder, { pad: true });
-    this.touch = new TouchControls(host, () => {}, shell.params.has("debug"));
+    this.touch = new TouchControls(host, () => {}, shell.params.has("debug"), false, true);
     this.hud.setTouch((i) => (this.slotTap = i));
     shell.touchSettings = () => this.touch.openSettings();
     this.style.textContent = CSS; document.head.append(this.style);
@@ -142,12 +142,16 @@ export class PadWorld implements World {
 
   readonly liveWhilePaused = true;
 
+  onlineMenu(): import("../shell/host").OnlineMenu | null {
+    return this.latest?.localView || this.latest?.localWaiting ? { room: "", invite: "" } : null;
+  }
+
   onPause(): void {
     this.touch.letGo();
     this.tf = null;
     this.slotTap = -1;
     this.shakeRun.stop();
-    this.carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
+    this.carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, guardShake: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
     this.sendQuiet();
   }
 
@@ -197,7 +201,10 @@ export class PadWorld implements World {
     c.dPitch += (-t.dy * TUNING.mouseSensitivity * (shell.settings.input.invert_y ? -1 : 1) + t.gyroPitch) * zoom;
     c.jump ||= t.jump; c.firePressed ||= t.firePressed; c.reload ||= t.reload; c.heal ||= !!t.heal; c.slash ||= t.slash;
     if (this.slotTap >= 0) { c.select = this.slotTap; this.slotTap = -1; }
-    if (me && t.shake) this.startShake(t.shake, me);
+    if (me && t.shake) {
+      if (me.weapon === "shield" || me.weapon === "grenade" && me.owned.includes("shield")) c.guardShake = true;
+      else this.startShake(t.shake, me);
+    }
     if (me && helpless(me)) this.shakeRun.stop();
     this.shakeRun.update(this.frameDt);
     const endLock = t.firePressed && !this.shakeRun.active && this.shakeRun.locking > 0; // your shot ends the lock-on
@@ -217,8 +224,8 @@ export class PadWorld implements World {
     const input: NetInput = { ...NO_INPUT, round: this.latest?.round ?? 1, seq: ++this.seq, dYaw: c.dYaw, dPitch: c.dPitch,
       moveX: t?.moveX ?? 0, moveZ: t?.moveZ ?? 0, sprint: !!t?.sprint, fireHeld: !!t?.fireHeld, aiming: this.aiming(),
       slashHeld: !!t?.slashHeld, touch: true, jump: c.jump, firePressed: c.firePressed, reload: c.reload, heal: c.heal,
-      slash: c.slash, spawn: c.spawn, select: c.select, ...(shaken ?? {}) };
-    this.carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
+      slash: c.slash, guardShake: c.guardShake, spawn: c.spawn, select: c.select, ...(shaken ?? {}) };
+    this.carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, guardShake: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
     return input;
   }
 

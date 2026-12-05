@@ -11,7 +11,7 @@ export class RoomDirectory {
 
   create(options?: Partial<RoomOptions>): Room {
     for (let attempt = 0; attempt < 1000; attempt++) {
-      const code = makeCode(this.random);
+      const code = makeCode(this.random, attempt);
       if (this.rooms.has(code)) continue;
       const room = new Room(code, options);
       this.rooms.set(code, room); return room;

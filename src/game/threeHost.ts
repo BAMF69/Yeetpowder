@@ -37,6 +37,7 @@ export interface World {
   /** One step of real time in seconds (clamped). */
   update(dt: number, menuOpen?: boolean): void;
   readonly liveWhilePaused?: boolean;
+  onlineMenu?(): import("../shell/host").OnlineMenu | null;
   onPause?(): void;
   resize(aspect: number): void;
   /** Optional split-screen or cinematic rendering, on the same renderer and canvas. */
@@ -70,6 +71,8 @@ export class ThreeHost implements GameHost {
 
   private readonly timer = new THREE.Timer();
   private world: World | null = null;
+
+  onlineMenu() { return this.world?.onlineMenu?.() ?? null; }
   private key: GameKey | null = null;
   private loaded = false;
   private paused = false;

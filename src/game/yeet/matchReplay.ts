@@ -1,6 +1,6 @@
 // Presentation-only highlight playback; recorded transforms never feed the live simulation.
 import * as THREE from "three";
-import { replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
+import { HIGHLIGHT, replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
 import { makeOperative, type Operative } from "./operative";
 import { TUNING } from "../../core/yeet/tuning";
 import { PIVOT } from "./figures";
@@ -46,6 +46,8 @@ export class MatchReplay {
   private clip: ReplayClip | null = null;
   private time = 0;
   private introTime = 0;
+  private highlightPov = 0;
+  private povSlot = -1;
   private killcamElapsed: number | null = null;
   private killGun: Viewmodel | null = null;
   private recordedShot = -Infinity;
@@ -118,7 +120,7 @@ export class MatchReplay {
 
   private prepare(clip: ReplayClip, firstFrame: ReplayFrame, done: () => void): void {
     this.clip = clip; this.done = done; this.time = clip.frames[0]?.time ?? firstFrame.time;
-    this.killcamElapsed = null; this.cameraPrimed = false; this.title = null;
+    this.killcamElapsed = null; this.highlightPov = 0; this.povSlot = -1; this.cameraPrimed = false; this.title = null;
     this.introTime = 0; this.soundAt = 0;
     while (this.actors.length < firstFrame.actors.length) {
       const op = makeOperative(["#1e88e5", "#fb8c00", "#e53935", "#43a047"][this.actors.length % 4]);
@@ -137,24 +139,7 @@ export class MatchReplay {
       const end = clip.frames.at(-1)!.time, start = clip.frames[0].time;
       const begin = Math.max(start, end - 4);
       const frame = replayFrame(clip, Math.min(end, begin + this.killcamElapsed));
-      this.drawActors(frame, clip, false, dt, clip.shooter);
-      const killer = frame.actors[clip.shooter!];
-      if (killer) {
-        this.camera.position.set(killer.x, killer.y + TUNING.player.eyeHeight, killer.z);
-        this.camera.rotation.set(killer.pitch, killer.yaw, 0, "YXZ");
-        this.camera.fov = fovForAspect(killer.aiming ? TUNING.aim.fov[killer.weapon] : TUNING.aim.hipFov, this.camera.aspect);
-        if (this.killGun) {
-          if (this.killGun.weapon !== killer.weapon) this.killGun.show(killer.weapon);
-          this.killGun.setAim(Number(!!killer.aiming));
-          if (killer.shotAt !== undefined && killer.shotAt > this.recordedShot) {
-            this.recordedShot = killer.shotAt;
-            this.killGun.fired(killer.weapon, TUNING.weapons[killer.weapon].trauma, !!killer.aiming);
-            this.onSound?.({ time: frame.time, type: "fire", weapon: killer.weapon }, null);
-          }
-          this.killGun.update(dt, false);
-        }
-        this.camera.updateProjectionMatrix();
-      }
+      this.drawPov(clip, frame, clip.shooter!, dt);
       if (this.killcamElapsed >= end - begin) this.stop();
       return;
     }
@@ -170,6 +155,24 @@ export class MatchReplay {
         this.title.className = "bz-plate bz-title";
         this.title.textContent = `Yeet of the match · ${clip.shooterName ? clip.shooterName + " yeeted " : ""}${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} yeters per second`;
       }
+    }
+    if (!intro && clip.killAt !== undefined && clip.shooter !== undefined && clip.shooter !== clip.slot && this.highlightPov < 9) {
+      const elapsed = this.highlightPov;
+      this.highlightPov += dt;
+      const slot = elapsed < 5 ? clip.shooter : clip.slot;
+      const time = clip.killAt + (elapsed < 5 ? elapsed - 5 : elapsed - 7);
+      const frame = replayFrame(clip, time);
+      this.drawPov(clip, frame, slot, dt);
+      if (this.title) this.title.textContent = slot === clip.shooter ? "Yeet of the match · Kill cam" : "Yeet of the match · Victim cam";
+      this.cameraPrimed = false;
+      this.time = Math.max(clip.frames[0].time, clip.peak - HIGHLIGHT.before);
+      return;
+    }
+    if (!intro && this.povSlot >= 0) {
+      if (this.killGun) this.killGun.root.visible = false;
+      this.povSlot = -1;
+      if (this.title) this.title.textContent = `Yeet of the match · ${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} y/s`;
+      while (clip.sounds?.[this.soundAt] && clip.sounds[this.soundAt].time < this.time) this.soundAt++;
     }
     if (!intro) this.time += dt * (Math.abs(this.time - clip.peak) < 0.6 ? 0.45 : 1);
     const frame = intro ? clip.intro ?? clip.frames.at(-1)! : replayFrame(clip, this.time);
@@ -200,6 +203,37 @@ export class MatchReplay {
     this.camera.fov = 70;
     this.camera.updateProjectionMatrix();
     if (!intro && this.time >= clip.frames.at(-1)!.time + 0.2) this.stop();
+  }
+
+  private drawPov(clip: ReplayClip, frame: ReplayFrame, slot: number, dt: number): void {
+    if (this.povSlot !== slot) {
+      this.povSlot = slot;
+      this.recordedShot = frame.actors[slot]?.shotAt ?? -Infinity;
+      if (!this.killGun) {
+        this.killGun = new Viewmodel();
+        this.camera.add(this.killGun.root);
+      }
+      this.killGun.setOperator(clip.operators?.[slot] ?? "navy");
+    }
+    if (this.killGun) this.killGun.root.visible = !!frame.actors[slot] && !frame.actors[slot]?.dead;
+      this.drawActors(frame, clip, false, dt, slot);
+      const killer = frame.actors[slot];
+      if (killer) {
+        this.camera.position.set(killer.x, killer.y + TUNING.player.eyeHeight, killer.z);
+        this.camera.rotation.set(killer.pitch, killer.yaw, 0, "YXZ");
+        this.camera.fov = fovForAspect(killer.aiming ? TUNING.aim.fov[killer.weapon] : TUNING.aim.hipFov, this.camera.aspect);
+        if (this.killGun) {
+          if (this.killGun.weapon !== killer.weapon) this.killGun.show(killer.weapon);
+          this.killGun.setAim(Number(!!killer.aiming));
+          if (killer.shotAt !== undefined && killer.shotAt > this.recordedShot) {
+            this.recordedShot = killer.shotAt;
+            this.killGun.fired(killer.weapon, TUNING.weapons[killer.weapon].trauma, !!killer.aiming);
+            this.onSound?.({ time: frame.time, type: "fire", weapon: killer.weapon }, null);
+          }
+          this.killGun.update(dt, false);
+        }
+        this.camera.updateProjectionMatrix();
+      }
   }
 
   private drawActors(frame: ReplayFrame, clip: ReplayClip, intro: boolean, dt: number, hide?: number): void {
