@@ -133,3 +133,18 @@ remesh. Provenance: `docs/ASSET_LOG.md` A-0019 and A-0026, `docs/licenses/scener
   (`PlayerState.damage`) and throw you `1 + damage x TUNING.ringOut.perDamage` harder (100% = double). It shows as
   DAMAGE n% in the HUD and resets to 0 on a knockout or respawn. The shark count resets only on land, so repeated
   splash-downs add up (tested).
+
+## Scenic additions (2026-12-06, `src/core/yeet/sceneryLandmarks.ts`)
+- **Coliseum:** four braziers (decor) on the 12 m outer wall at the diagonals, clear of the stairs on the axes and
+  of every pickup; two aqueduct arcades 110-120 m out, north and east, visual only.
+- **Sandbox, Fight Back, Duel:** solid locker rows (1.9 m, 0.39 m deep) flush with walls, away from spawns, pickups
+  and cover; Duel's rows are point-symmetric. Team colours and lane or range markings deferred (not built).
+- **Industrial Yard:** brick and chimney factories beyond the east fence (duel two, Party three), decor. The pressure
+  tank is drawn as the mixed-bed tank via `SceneryPlacement.look` (collider, launch and gas unchanged). The samovar
+  was held back as a dust-collector look: its footprint is 1.3x as deep as wide against the cyclone's 0.6x, so a fill
+  squashes it to half depth. Mixer, compressor and conveyor unchanged.
+- **Junkyard:** scrap mountains beyond the fence (duel two, Party three), decor. Moving existing wrecks closer to
+  play deferred (it changes routes).
+- **Shark Island:** a decorative sea-stack headland 125-160 m out with the lighthouse on it (one 10k-tri instance,
+  669 KB); five gulls circling slowly 17-24 m up, 40-60 m offshore (`SEAGULL` in game/yeet/scenery.ts).
+- Captures: `captures/progress/scenic-<level>-{ground,high,...}.png` via `node tools/test_scenic_additions_browser.mjs`.

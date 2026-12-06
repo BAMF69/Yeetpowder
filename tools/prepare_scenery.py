@@ -60,10 +60,29 @@ COMMUNITY = {
     'yellow-crane-6000': ('Yellow Giant Crane', 'danil.f7lipok', 'https://www.meshy.ai/posts/Yellow-Giant-Crane-01a09323-d2a0-76dd-ad7d-4e2600b7ca4e',
                           'Meshy_AI_Yellow_Giant_Crane_20260911_texture.glb', 1979110, '01a2134d-f48f-7041-b03a-ee51a02e8834'),
 }
+# 2026-12-06 additions: CC0 Meshy community models (BAMF69 confirmed the licence, 2026-12-06), remeshed in the
+# Meshy web app (no API task id). Creator names and listing URLs were not supplied with the files: recorded as
+# pending, to fill in from each listing before release. name: (title, original download, base colour px)
+ADDITIONS = {
+    'stone-brazier': ('A stone brazier standing on a small base', 'Meshy_AI_A_stone_brazier_standing_on_a_small_20261206_texture_remesh_tri.glb', 1024),
+    'roman-aqueduct': ('Ruined Roman Aqueduct', 'Meshy_AI_Ruined_Roman_Aqueduct_20261206_texture_remesh_tri.glb', 1024),
+    'metal-locker': ('Six Door Metal Locker', 'Meshy_AI_Six_Door_Metal_Locker_20261206_texture_remesh_tri.glb', 1024),
+    'scrap-pile': ('Stylized large pile of scrap vehicles', 'Meshy_AI_stylized_large_pile_of_scrap_vehicles_20261206_texture_remesh_tri.glb', 1024),
+    # 400 triangles with 28.5 MB of PNG maps: a small far-off bird needs no more than 256 px
+    'seagull': ('Low Poly Seagull In Flight', 'Meshy_AI_Low_Poly_Seagull_In_Flight_20261206_texture_remesh_tri.glb', 256),
+    'chimney-factory': ('Tall Brick Chimney Factory', 'Meshy_AI_Tall_Brick_Chimney_Factory_20261206_texture_remesh_tri.glb', 1024),
+    'brick-factory': ('Old Brick Factory', 'Meshy_AI_Old_Brick_Factory_20261206_texture_remesh_tri.glb', 1024),
+    'mixed-bed-tank': ('WSPWPM polished mixed bed 900x900x2100', 'Meshy_AI_WSPWPM抛光混床900x900x2100_20261205_texture_remesh_tri.glb', 1024),
+    'samovar': ('Samovar', 'Meshy_AI_Samovar_20261205_texture_remesh_tri.glb', 1024),
+    'lighthouse': ('Ironwatch Lighthouse', 'Meshy_AI_Ironwatch_Lighthouse_20261206_texture.glb', 1024),
+}
+ADDITIONS_REVIEWED = '2026-12-06'
 CONTAINER_TASK = '01a2134c-c1d3-740b-aa90-cff9faabcd7c'
-TEXTURE = {'fuel-drum': 512}
+TEXTURE = {'fuel-drum': 512}  # ADDITIONS add theirs below
 # metal/roughness and emissive maps: 512 px halves GPU memory per model with no visible loss at arena distances
 SECONDARY = 512
+for _name, (_t, _d, _px) in ADDITIONS.items():
+    TEXTURE[_name] = _px
 
 
 def digest(data: bytes) -> str:
@@ -101,6 +120,13 @@ def community_metadata(name: str):
         return credit, {'title': 'Shipping Container (remesh)', 'author': 'vinish.dev', 'license': 'CC BY 4.0',
                         'licenseUrl': 'https://creativecommons.org/licenses/by/4.0/', 'source': 'https://vinish.dev/free-3d-models/',
                         'credit': credit, 'modification': f'Meshy remesh task {CONTAINER_TASK}; base colour resized to 1024 px JPEG, other maps to {SECONDARY} px.'}
+    if name in ADDITIONS:
+        title, _, px = ADDITIONS[name]
+        credit = f'"{title}" (Meshy community, creator pending), CC0 1.0'
+        remeshed = 'not remeshed' if name == 'lighthouse' else 'Meshy web-app remesh'
+        return credit, {'title': title, 'author': 'pending (Meshy community listing)', 'license': 'CC0 1.0', 'licenseUrl': CC0,
+                        'source': 'https://www.meshy.ai/ (community listing URL pending)', 'credit': credit,
+                        'modification': f'{remeshed}; base colour resized to {px} px JPEG, other maps to {min(SECONDARY, px)} px.'}
     title, author, listing, _, _, task = COMMUNITY[name]
     credit = f'"{title}" by {author} (Meshy community, {listing}), CC0 1.0'
     return credit, {'title': title, 'author': author, 'license': 'CC0 1.0', 'licenseUrl': CC0, 'source': listing,
@@ -144,7 +170,7 @@ def main():
                      'source': extras['source'], 'license': extras['license'], 'licenseUrl': extras['licenseUrl'],
                      'credit': read_glb(data)[0]['asset']['copyright'], 'triangles': triangles(read_glb(data)[0]),
                      'modification': 'Original file unchanged. Runtime placement, rotation, uniform scale and gameplay collider.'})
-    for name in [*COMMUNITY, 'shipping-container-2000']:
+    for name in [*COMMUNITY, 'shipping-container-2000', *ADDITIONS]:
         source = ROOT / f'assets_src/approved-art/scenery/{name}.glb'
         target = ROOT / f'public/assets/models/scenery/community/{name}.glb'
         data = source.read_bytes()
@@ -160,7 +186,11 @@ def main():
                'title': extras['title'], 'author': extras['author'], 'source': extras['source'], 'license': extras['license'],
                'licenseUrl': extras['licenseUrl'], 'credit': credit, 'triangles': triangles(gltf),
                'modification': extras['modification'] + ' Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.'}
-        if name in COMMUNITY:
+        if name in ADDITIONS:
+            row.update({'aiAssisted': 'pre-generated', 'termsUrl': MESHY_TERMS, 'originalDownload': ADDITIONS[name][1],
+                        'reviewed': ADDITIONS_REVIEWED,
+                        'evidence': 'BAMF69 states every 2026-12-06 model is a CC0 Meshy community download; creator and listing URL to be recorded before release.'})
+        elif name in COMMUNITY:
             _, _, listing, download, faces, task = COMMUNITY[name]
             row.update({'aiAssisted': 'pre-generated', 'termsUrl': MESHY_TERMS, 'originalDownload': download,
                         'listingFaces': faces, 'remeshTask': task,

@@ -65,7 +65,9 @@ describe("reviewed scenery and playable routes", () => {
         expect(data.equals(source)).toBe(true); expect(gltf.asset.extras.license).toBe("CC BY 4.0");
       } else {
         expect(createHash("sha256").update(source).digest("hex")).toBe(a.sourceSha256);
-        expect(["CC0 1.0", "CC BY 4.0"]).toContain(a.license); expect(a.remeshTask).toMatch(/^[0-9a-f-]{36}$/);
+        expect(["CC0 1.0", "CC BY 4.0"]).toContain(a.license);
+        // 2026-12-06 additions were remeshed in the Meshy web app (no task id); their creator is still pending
+        if (a.reviewed === "2026-12-06") expect(a.license).toBe("CC0 1.0"); else expect(a.remeshTask).toMatch(/^[0-9a-f-]{36}$/);
         expect(a.bytes).toBeLessThan(a.sourceBytes);
       }
       if (a.title === "Crab") expect(gltf.animations.map((c: { name: string }) => c.name)).toContain("Idle");

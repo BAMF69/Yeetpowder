@@ -10,6 +10,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { ISLAND_WATER } from "./levelsOutdoor";
+import { islandBackdrop } from "./sceneryLandmarks";
 import { place, decor, type SceneryPlacement } from "./scenery";
 
 /** Boulder scales: a hop (collider 1.04 m), a step (1.83-2.09 m) and full cover (2.43 m). */
@@ -61,5 +62,5 @@ function party(): SceneryPlacement[] {
 }
 
 export function islandScenery(isParty: boolean): SceneryPlacement[] {
-  return isParty ? party() : duel();
+  return [...(isParty ? party() : duel()), ...islandBackdrop(isParty)];
 }

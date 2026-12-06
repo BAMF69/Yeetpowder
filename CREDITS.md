@@ -166,6 +166,10 @@
 
 - — (license: Local development preview; source: Launcher archive and loose ammo GLB from BAMF69's low-poly Meshy exports; modified)
 
+## Scenic additions (10 optimized GLBs)
+
+- Scenery from the Meshy community (CC0), remeshed and optimized for Yeetpowder. (license: CC0 1.0 (docs/licenses/CC0-1.0.txt), stated by BAMF69 2026-12-06; source: Meshy community listings (CC0 1.0): A stone brazier, Ruined Roman Aqueduct, Six Door Metal Locker, stylized large pile of scrap vehicles, Low Poly Seagull In Flight, Tall Brick Chimney Factory, Old Brick Factory, WSPWPM polished mixed bed tank, Samovar, Ironwatch Lighthouse. Download names and hashes: docs/licenses/scenery-sources.json; made with AI assistance (pre-generated); modified)
+
 ## SFX (51 WAVs, 27 events)
 
 - none (license: Own work (procedural synthesis, no samples); source: Made in code: tools/audio/yeet_sounds.py with the kit's Wavesmith synth (tools/audio/wavesmith/sfx_synth.py))

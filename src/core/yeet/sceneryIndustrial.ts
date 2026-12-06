@@ -11,6 +11,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import type { ExplosiveKind } from "./arena";
+import { industrialBackdrop } from "./sceneryLandmarks";
 import { place, decor, sceneryTop, type SceneryId, type SceneryPlacement } from "./scenery";
 
 /** Real-world scales for the normalised community models (metres per model unit). */
@@ -25,7 +26,8 @@ const mixer = (x: number, z: number) => explosive("mixer", "machine", x, z, 1);
 const crate = (x: number, z: number, high = 1, y = 0) => place("crate", x, y, z, SCALE.crate, 0, true, high);
 const container = (x: number, z: number, quarter = 0, high = 1) => place("container", x, 0, z, SCALE.container, quarter, true, high);
 const cargo = (x: number, z: number): SceneryPlacement => ({ ...container(x, z), craneCargo: true });
-const pressureTank = (x: number, z: number) => place("pressureTank", x, 0, z, 1.05);
+/** Drawn as the mixed-bed tank (2026-12-06); collider, launch and gas behaviour stay the pressure tank's. */
+const pressureTank = (x: number, z: number): SceneryPlacement => ({ ...place("pressureTank", x, 0, z, 1.05), look: "mixedBedTank" });
 /** Seven pallets make a 1.0 m step; a lone pallet would only snag feet, so pallets are always stacked. */
 const pallets = (x: number, z: number, quarter = 0, n = 7) => place("pallet", x, 0, z, SCALE.pallet, quarter, true, n);
 
@@ -105,5 +107,5 @@ function party(): SceneryPlacement[] {
 }
 
 export function industrialScenery(isParty: boolean): SceneryPlacement[] {
-  return isParty ? party() : duel();
+  return [...(isParty ? party() : duel()), ...industrialBackdrop(isParty)];
 }

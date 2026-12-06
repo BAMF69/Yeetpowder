@@ -8,6 +8,7 @@
 //           top 1.85 m -> a two-car stack; anything taller is a recoil perch. Lanes between stacks are >= 1.9 m.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { junkyardBackdrop } from "./sceneryLandmarks";
 import { place, decor, sceneryTop, type SceneryId, type SceneryPlacement } from "./scenery";
 
 /** Real-world scales: cars 4.2-4.6 m long and ~1.4 m tall (clearly not a hop: stacks are recoil routes); the pile 4.7 m; drums 1 m (a hop). */
@@ -101,5 +102,5 @@ function party(): SceneryPlacement[] {
 }
 
 export function junkyardScenery(isParty: boolean): SceneryPlacement[] {
-  return isParty ? party() : duel();
+  return [...(isParty ? party() : duel()), ...junkyardBackdrop(isParty)];
 }
