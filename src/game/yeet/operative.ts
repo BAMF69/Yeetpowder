@@ -754,8 +754,9 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       ragdoll.remove();
       apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt, playCue);
       first = false;
-      // a get-up clip owns the whole body, so the flop stands aside for it
-      const flop = input.getUp ? 0 : input.tumbling || input.dead ? TUNING.ragdoll.tumbleWeight : input.onGround ? 0 : TUNING.ragdoll.airWeight;
+      // a get-up clip owns the whole body, so the flop stands aside for it; a knockout goes back to the stiff spin
+      // (BAMF69, 2026-12-06) so being knocked out reads differently from being launched
+      const flop = input.getUp ? 0 : input.dead ? TUNING.ragdoll.koWeight : input.tumbling ? TUNING.ragdoll.tumbleWeight : input.onGround ? 0 : TUNING.ragdoll.airWeight;
       if (!frozen) ragdoll.apply(dt, flop);
       worn?.update();
       // Reset wrist translation before the get-up takes over. Pinning after the blend stretches the

@@ -170,7 +170,8 @@ export const TUNING = {
     limit: 1.4, // rad: largest swing per joint
     maxKick: 25, // m/s: clamps one frame's felt velocity change (respawn teleports)
     blendRate: 7, // 1/s fade-out (it fades in at once)
-    tumbleWeight: 1, // tumbling or knocked out
+    tumbleWeight: 1, // tumbling (launched, still alive)
+    koWeight: 0, // knocked out: the stiff spin, so a knockout reads differently from a launch
     airWeight: 0.45, // ordinary jumps and launches
   },
 
