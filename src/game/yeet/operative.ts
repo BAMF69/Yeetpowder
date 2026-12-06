@@ -35,6 +35,7 @@ import { buildMuzzleFlash } from "./muzzleFlash";
 import { POSE, heroLandingBodyDrop, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
 import { ClipLayer } from "./clipLayer";
 import { attachSkin, type Skin } from "./operativeSkin";
+import { RagdollRig } from "./ragdollRig";
 
 // ---- Proportions (metres before BODY_SCALE) ------------------------------------
 const BODY_SCALE = 0.93; // about 1.73 m tall: the sim's player is 1.7 m
@@ -61,6 +62,8 @@ export interface Operative extends DummyFigure {
   setOperator(operator: OperatorId): void;
   /** What the operative is doing (operativePose.ts): applied, eased, on the next update. */
   setPose(input: PoseInput): void;
+  /** Ragdoll-lite spring limbs on or off for this figure (on by default; ragdollRig.ts). */
+  setRagdoll(on: boolean): void;
   update(dt: number, camera: THREE.Camera, frozen?: boolean, playCue?: (name: string) => void): void;
   /** A shot: the pink muzzle flash at the held gun's barrel for a moment. */
   fire(weapon: WeaponId): void;
@@ -294,6 +297,11 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   let alert = 0;
   let pulse = 0;
   let first = true;
+  // ragdoll-lite: spring limbs that flop around the body's real motion (cosmetic; ragdollRig.ts)
+  const ragdoll = new RagdollRig(root, {
+    head, shoulderL: armL.shoulder, elbowL: armL.elbow, shoulderR: armR.shoulder, elbowR: armR.elbow,
+    hipL: legs[0].hip, kneeL: legs[0].knee, hipR: legs[1].hip, kneeR: legs[1].knee,
+  });
   let worn: Skin | null = null;
   /**
    * The shared grips fitted to the worn skin's body (new rigs): the code arms move to its shoulders and take its arm
@@ -614,6 +622,9 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   const api: Operative = {
     root,
     setOperator(operator) { if (selectedOperator === operator) return; selectedOperator = operator; cloth.color.set(OPERATORS[operator].color); tintSkin(); },
+    setRagdoll(on) {
+      ragdoll.enabled = on;
+    },
     setPose(p) {
       if (input.weapon && (p.weapon !== input.weapon || p.dead && !input.dead)) {
         guns.get(input.weapon === "shield" ? "pistol" : input.weapon)?.animation?.reset();
@@ -740,8 +751,12 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
         time += dt;
         stride += (input.weapon === "copter" && !input.onGround ? 13 : input.speed * POSE.runRate) * dt;
       }
+      ragdoll.remove();
       apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt, playCue);
       first = false;
+      // a get-up clip owns the whole body, so the flop stands aside for it
+      const flop = input.getUp ? 0 : input.tumbling || input.dead ? TUNING.ragdoll.tumbleWeight : input.onGround ? 0 : TUNING.ragdoll.airWeight;
+      if (!frozen) ragdoll.apply(dt, flop);
       worn?.update();
       // Reset wrist translation before the get-up takes over. Pinning after the blend stretches the
       // forearm back toward a grip that is already hidden, and the clip only drives wrist rotation.
