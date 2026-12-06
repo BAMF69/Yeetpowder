@@ -13,7 +13,9 @@ describe("render quality", () => {
   it("?quality= overrides either way; junk means auto", () => {
     expect(pickQuality({ dpr: 2, cores: 2, touch: true }, "high").tier).toBe("high");
     expect(pickQuality({ dpr: 2, cores: 16, touch: false }, "low").tier).toBe("low");
-    expect(pickQuality({ dpr: 2, cores: 16, touch: false }, "ultra").tier).toBe("high");
+    expect(pickQuality({ dpr: 2, cores: 16, touch: false }, "unknown").tier).toBe("high");
+    const device = { dpr: 1, cores: 16, touch: false };
+    expect(["ultra", "high", "medium", "low"].map((preset) => pickQuality(device, preset).pixelRatio)).toEqual([1.25, 1, 0.85, 0.7]);
   });
   it("slow frames step the resolution down to the floor, fast frames back up to the start", () => {
     const s = new AdaptiveScale(1);

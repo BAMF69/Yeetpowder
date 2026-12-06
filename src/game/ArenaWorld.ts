@@ -36,8 +36,11 @@ import { SNAP_EVERY } from "../net/protocol";
 import { roomLevel, type MatchStatus, type RoomOptions } from "../net/roomOptions";
 import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_MAX_LAG, TV_SEATS } from "../net/tvCouch";
 import LAN_HOSTS from "virtual:lan-hosts";
-import type { ReplayClip } from "../net/highlight";
-import { onlineInvite } from "./net/duelLink";
+import { KillcamRecorder, type ReplayClip } from "../net/highlight";
+import { cycleWeapon } from "../core/yeet/tuning";
+import { CopterCamera } from "./yeet/copterCamera";
+import { displayedSeats } from "../net/roomSeats";
+import { roomInvite, roomPreferences } from "./net/roomPresentation";
 import { OnlineSplit, type SplitGuest } from "./net/onlineSplit";
 import { PartySession } from "./net/partySession";
 import { TvHost } from "./net/tvHost";
@@ -92,7 +95,7 @@ const SEAT_COLORS = ["#1e88e5", "#fb8c00", "#e53935", "#43a047", "#8e24aa", "#fd
 const SHOT_SOUND = { pistol: "pea", shotgun: "boom", sniper: "krak", copter: "brrt", reaper: "krak", sakura: "revolver", rocket: "lob", grenade: "lob", axe: "lob", shield: "bonk" } as const;
 
 /** One split-screen view: everything drawn for one seat. */
-interface View { camera: THREE.PerspectiveCamera; gun: Viewmodel; guide: GrenadeGuide; region: HTMLDivElement; hud: YeetHud; badge: CouchRespawnBadge; shake: Shake; aim: number; weapon: string; lobby: HTMLDivElement }
+interface View { copter: CopterCamera; replay?: MatchReplay; camera: THREE.PerspectiveCamera; gun: Viewmodel; guide: GrenadeGuide; region: HTMLDivElement; hud: YeetHud; badge: CouchRespawnBadge; shake: Shake; aim: number; weapon: string; lobby: HTMLDivElement }
 
 export class ArenaWorld implements World {
   readonly scene = new THREE.Scene();
@@ -104,6 +107,33 @@ export class ArenaWorld implements World {
   private splitInputs = new Map<PartySession, CouchFrame>();
   private showLocalQr: boolean;
   private readonly localSeats: number[] = [];
+  private readonly couchSeatOptions = () => {
+    const room = this.room;
+    if (!room || !this.controls || this.mode !== "couch" || this.mixed) return [];
+    const max = Math.min(TV_SEATS, room.options.capacity);
+    return Array.from({ length: max }, (_, device) => {
+      const slot = this.localSeats[device];
+      const input = device === 0 && this.controls!.keyboard ? "Mouse / keyboard" : `Gamepad ${device + Number(!this.controls!.keyboard)}`;
+      return {
+        id: `${slot === undefined ? "add" : "remove"}-local-${device}`,
+        label: `${slot === undefined ? "Add" : "Remove"} ${input}`,
+        run: () => {
+          if (slot === undefined) {
+            const joined = room.join(device === 0 ? localProfile() : undefined, true);
+            if (joined < 0) return;
+            this.localSeats[device] = joined;
+          } else {
+            room.leave(slot);
+            this.padMoves[slot]?.stop();
+            delete this.pending[slot];
+            delete this.localSeats[device];
+          }
+          this.layout(this.localSeats.filter(slot => slot !== undefined));
+          this.showBar();
+        },
+      };
+    });
+  };
   private couchLobby = false;
   private lobbyTime = 0;
   private lobbyStamp = "";
@@ -120,6 +150,7 @@ export class ArenaWorld implements World {
   private readonly hudLayer = document.createElement("div");
   private readonly overlay = new ArenaOverlay();
   private readonly cinema: MatchReplay;
+  private readonly killcams = new KillcamRecorder();
   private readonly sound: YeetSound;
   private readonly fx: Effects;
   private readonly pickups: PickupViews;
@@ -146,6 +177,7 @@ export class ArenaWorld implements World {
   private pending: CouchFrame[] = [];
   private connected: boolean[] = [];
   private finished = false;
+  private highlightQueued = false;
   private target = 0;
   private overview = false;
   private spectatorYaw = Math.PI / 4;
@@ -206,7 +238,10 @@ export class ArenaWorld implements World {
     this.active = Array(options.capacity).fill(true);
     this.seq = Array(options.capacity).fill(0);
     if (this.room && this.mixed) this.room.mixedCouch = true;
-    if (this.room && this.mode === "couch" && !this.mixed) for (let i = 0; i < this.count; i++) this.room.join(i === 0 ? localProfile() : { name: `Player ${i + 1}`, operator: Object.keys(OPERATORS)[i % 4] as PlayerProfile["operator"] });
+    if (this.room && this.mode === "couch" && !this.mixed) {
+      for (let i = 0; i < this.count; i++) this.localSeats[i] = this.room.join(i === 0 ? localProfile() : { name: `Player ${i + 1}`, operator: Object.keys(OPERATORS)[i % 4] as PlayerProfile["operator"] });
+      shell.localSeatOptions = this.couchSeatOptions;
+    }
     if (this.room && this.mode === "tv") this.room.maxLag = TV_MAX_LAG; // phones never queue more than 0.1 s of input
     this.tv = this.room && (this.mode === "tv" || this.mixed) ? kept?.host ?? new TvHost(this.room, shell.params.has("local-link")) : null;
     if (this.tv && !this.mixed) this.tv.onSetup = (slot, o) => this.captainSetup(slot, o);
@@ -223,7 +258,7 @@ export class ArenaWorld implements World {
     this.pickups = new PickupViews(this.scene, this.sim.pickups); this.fx = new Effects(this.scene);
     this.hudLayer.style.cssText = "position:fixed;inset:var(--play-top, 0px) auto auto var(--play-left, 0px);width:var(--play-width, 100%);height:var(--play-height, 100%);pointer-events:none;z-index:5";
     document.body.append(this.hudLayer);
-    const viewCount = this.mode === "tv" || this.onlineSplit ? TV_SEATS : this.count;
+    const viewCount = this.mode === "tv" || this.onlineSplit ? TV_SEATS : this.mode === "couch" ? Math.min(TV_SEATS, options.capacity) : this.count;
     for (let v = 0; v < Math.max(1, viewCount); v++) this.views.push(this.makeView(aspect, v < viewCount));
     this.camera = this.views[0].camera; this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
     this.cinema.onCue = (id) => this.voice(id) > 0;
@@ -246,7 +281,7 @@ export class ArenaWorld implements World {
           this.showBar();
         },
         onProfile: profile => { if (this.queued) this.session?.updateClaimProfile(profile); },
-        onLeave: () => shell.quitToTitle(),
+        onLeave: () => shell.quitToMenu(),
         onRoomCode: (code, local) => { if (!this.claiming) shell.push(joinScreen(shell, false, false, code, local)); },
         onTutorial: () => {
           if (this.claiming) return;
@@ -268,6 +303,7 @@ export class ArenaWorld implements World {
       this.active = m.active ?? m.present; this.match = m.match ?? this.match;
       if (m.replay !== undefined) this.replay = m.replay;
       if (this.match.phase !== "finished") this.replay = null;
+      this.killcams.record(m.state.time, m.state.players, this.active, m.events, this.slots);
       for (const e of m.events) this.event(e);
       this.matchChanged();
     });
@@ -288,7 +324,8 @@ export class ArenaWorld implements World {
     const lobby = document.createElement("div");
     lobby.style.cssText = "display:none;position:absolute;inset:0;place-content:center;text-align:center;background:#141416e8;color:#e8dcc4;font:600 clamp(12px,3vmin,24px) Teko,sans-serif;white-space:pre-line;padding:8px";
     region.append(lobby);
-    return { camera, gun, guide, region, hud, badge, shake: new Shake(), aim: 0, weapon: "", lobby };
+    return { camera, gun, guide, region, hud, badge, copter: new CopterCamera(),
+      replay: seat ? new MatchReplay(this.scene, camera, this.sim.arena, region) : undefined, shake: new Shake(), aim: 0, weapon: "", lobby };
   }
 
   /**
@@ -336,10 +373,11 @@ export class ArenaWorld implements World {
 
   onlineMenu(): import("../shell/host").OnlineMenu | null {
     const session = this.session;
-    if (!session || session.offline) return null;
+    if (!session) return null;
     const split = this.onlineSplit;
     return {
-      room: session.code, invite: onlineInvite(session.code),
+      room: session.offline ? "" : session.code, invite: roomInvite(session.code, session.lan),
+      preferences: session.watching ? undefined : roomPreferences(session),
       ...(split ? {
         addLocal: () => {
           if (!split.primaryEnabled) split.restorePrimary();
@@ -390,6 +428,7 @@ export class ArenaWorld implements World {
           this.room.step(); this.active = this.room.active;
           if (this.room.tick % SNAP_EVERY !== 0) continue;
           const snap = this.room.snapshot();
+          this.killcams.record(snap.state.time, snap.state.players, this.active, snap.events, this.slots);
           for (const e of snap.events) this.event(e);
           if (snap.replay !== undefined) this.replay = snap.replay;
           this.tv?.broadcast(snap);
@@ -422,13 +461,15 @@ export class ArenaWorld implements World {
         i < this.count && this.active[i] && p.dead === 0 && p.hp > 0 ? Math.min(lowest, p.hp / TUNING.player.hp) : lowest, 1);
       this.sound.warnLowHealth(dt, health);
     }
-    if (this.onlineSplit) { this.updateOnlineSplit(dt, menuOpen); return; }
+    if (this.onlineSplit) { this.updateOnlineSplit(dt, menuOpen); this.maybePlayHighlight(); return; }
     if (!this.room) {
       this.spectatorCamera(dt);
       this.updateJoin();
+      this.maybePlayHighlight();
       return;
     }
     this.slots.forEach((slot, v) => this.updateView(this.views[v], slot, dt));
+    this.maybePlayHighlight();
     if (!this.slots.length) this.orbitCamera(dt);
   }
 
@@ -465,7 +506,7 @@ export class ArenaWorld implements World {
         if (guest && frame.cycle) split.cycle(guest, frame.cycle);
       } else {
         if (device || !split.keyboard) this.couchPadCombat(slot, frame, dt, connected);
-        if (frame.cycle) frame.input.select = TUNING.weaponOrder.indexOf(p.owned[(p.owned.indexOf(p.weapon) + frame.cycle + p.owned.length) % p.owned.length]);
+        if (frame.cycle) frame.input.select = cycleWeapon(TUNING.weaponOrder, p.owned, p.weapon, frame.cycle);
       }
       const old = this.splitInputs.get(session);
       if (old) {
@@ -499,6 +540,11 @@ export class ArenaWorld implements World {
       const slot = guest.session?.slot ?? -1;
       return slot >= 0 && primary.latest?.present[slot] && this.active[slot] ? slot : -1 - i;
     })];
+    if (primary.sharedOutput && primary.latest) {
+      for (const slot of displayedSeats(primary.latest.present, primary.latest.displays)) {
+        if (slots.length < TV_SEATS && !slots.includes(slot)) slots.push(slot);
+      }
+    }
     if (slots.join() !== this.slots.join()) this.layout(slots);
     slots.forEach((slot, i) => {
       const view = this.views[i];
@@ -524,12 +570,12 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
 
   /** Local couch: this frame's keyboard and pads into each seat's pending input (as before ADR 0010). */
   private couchInput(dt: number, menuOpen: boolean): void {
-    const frames = this.controls!.take(this.count, dt, (device) => {
-      const seat = this.mixed ? this.localSeats[device] : device;
+    const frames = this.controls!.take(this.mixed ? this.count : this.views.length, dt, (device) => {
+      const seat = this.localSeats[device];
       return !menuOpen && !this.couchLobby && this.sim.players[seat]?.dead === 0;
     });
     frames.forEach(({ frame: f, connected }, device) => {
-      let i = this.mixed ? this.localSeats[device] : device;
+      let i = this.localSeats[device];
       if (this.mixed && !connected && i !== undefined) {
         this.room!.leave(i);
         this.padMoves[i]?.stop();
@@ -564,7 +610,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
         f.cycle = 0;
       }
       if (device > 0 || !this.controls!.keyboard) this.couchPadCombat(i, f, dt, connected);
-      if (f.cycle) f.input.select = TUNING.weaponOrder.indexOf(p.owned[(p.owned.indexOf(p.weapon) + f.cycle + p.owned.length) % p.owned.length]);
+      if (f.cycle) f.input.select = cycleWeapon(TUNING.weaponOrder, p.owned, p.weapon, f.cycle);
       const old = this.pending[i];
       this.pending[i] = old ? { ...f, dYaw: old.dYaw + f.dYaw, dPitch: old.dPitch + f.dPitch, input: { ...f.input,
         jump: old.input.jump || f.input.jump, spawn: old.input.spawn || f.input.spawn, firePressed: old.input.firePressed || f.input.firePressed,
@@ -641,6 +687,14 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     view.camera.position.set(p.pos.x, p.pos.y + TUNING.player.eyeHeight, p.pos.z); view.camera.rotation.set(p.pitch, p.yaw, 0);
     if (p.sharkT > 0 || p.swallowed) followCamera(view.camera, this.sim.arena, new THREE.Vector3(p.pos.x, p.pos.y + 1, p.pos.z), new THREE.Vector3(8, 4, 8));
     this.applyCameraShake(view, dt);
+    view.copter.update(p, dt, p.sharkT > 0 || p.swallowed);
+    if (view.copter.blend > 0) view.copter.place(view.camera, this.sim.arena, p);
+    if (view.replay) {
+      const clip = this.killcams.take(slot);
+      if (clip && !view.replay.playing) view.replay.playKillcam(clip, () => view.hud.setVisible(true));
+      if (view.replay.playing) { view.hud.setVisible(false); view.badge.update(null); view.replay.update(dt); return; }
+      view.hud.setVisible(true);
+    }
     const step = dt / TUNING.aim.time;
     view.aim = (held.aiming || (held.touch && p.touchGuard)) && p.dead === 0 ? Math.min(1, view.aim + step) : Math.max(0, view.aim - step);
     view.guide.update(this.sim, p, held.aiming, dt);
@@ -710,16 +764,25 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       const x = Math.round(r.x * size.x), y = Math.round((1 - r.y - r.h) * size.y), w = Math.round(r.w * size.x), h = Math.round(r.h * size.y);
       if (slot < 0) return;
       renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
-      const firstPerson = !(p.sharkT > 0 || p.swallowed);
+      this.views.forEach((other, index) => other.replay?.showForRender(index === v));
+      if (view.replay?.playing) {
+        this.actors.forEach(op => { op.root.visible = false; });
+        this.views.forEach(other => { other.gun.root.visible = other.guide.root.visible = false; });
+        renderer.render(this.scene, view.camera);
+        return;
+      }
+      const firstPerson = !(p.sharkT > 0 || p.swallowed || view.copter.blend > 0.2);
       const zoom = firstPerson ? TUNING.aim.hipFov + (TUNING.aim.fov[p.weapon] - TUNING.aim.hipFov) * view.aim : TUNING.aim.hipFov;
       view.camera.aspect = w / h; view.camera.fov = splitFov(zoom, view.camera.aspect); view.camera.updateProjectionMatrix();
       if (firstPerson && p.weapon === "reaper" && view.gun.scoped) alignReaperScope(view.camera, view.hud.weaponSights("reaper"));
-      this.actors.forEach((op, s) => op.root.visible = this.active[s] && (s !== slot || p.sharkT > 0) && !this.sim.players[s].swallowed);
+      this.actors.forEach((op, s) => op.root.visible = this.active[s] && (s !== slot || !firstPerson) && !this.sim.players[s].swallowed);
       this.views.forEach((other, u) => {
-        other.gun.root.visible = u === v && p.dead === 0 && !p.sharkT && this.active[slot];
+        other.gun.root.visible = u === v && p.dead === 0 && firstPerson && this.active[slot];
         other.guide.root.visible = u === v && p.weapon === "grenade" && this.heldOf(slot).aiming;
       });
+      this.actors.forEach((op, index) => op.setTargetGlow(view.copter.blend > 0.15 && index !== slot && this.sim.players[index].dead === 0));
       renderer.render(this.scene, view.camera);
+      this.actors.forEach(op => op.setTargetGlow(false));
     });
     renderer.setScissorTest(false); renderer.setViewport(0, 0, size.x, size.y);
   }
@@ -740,6 +803,11 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
    */
   private event(e: TaggedEvent): void {
     const mine = this.viewOf(e.p);
+    if (e.type === "shieldBash") {
+      mine?.gun.slashed("shield", 1);
+      this.sound.play(e.hits ? "bonk" : "swish");
+      if (e.charged && mine) { mine.hud.pop("BASHED!", true); this.sound.rex("bashed"); }
+    }
     if (e.type === "sharkApproach") {
       const who = e.p ?? 0;
       this.props.shark(e.at, () => { const v = this.sim.players[who]; return v && (v.swimT > 0 || v.swallowed) ? v.pos : null; });
@@ -761,7 +829,9 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     }
     if (e.type === "pvpHit") {
       this.actors[e.target]?.flash(); this.fx.puff(new THREE.Vector3(e.at.x, e.at.y, e.at.z));
-      this.viewOf(e.by)?.hud.hitMarker();
+      const shooter = this.viewOf(e.by);
+      shooter?.hud.hitMarker();
+      if (e.headshot && shooter) { shooter.hud.pop("HEADSHOT", true); this.sound.rex("headshot"); }
       const t = this.sim.players[e.target], from = this.sim.players[e.by];
       if (t && from) this.viewOf(e.target)?.hud.hurtFlash(hitBearing(t.yaw, t.pos, from.pos));
     }
@@ -915,9 +985,15 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     this.lastPhase = this.match.phase;
     if (this.match.phase === "finished" && !this.finished) {
       // the shared screen names the winner by seat: "Player three wins!" (couch and TV results)
-      this.finished = true; this.showBar(); this.playReplay();
-    } else if (this.match.phase !== "finished" && this.finished) { this.finished = false; this.replay = null; this.cinema.stop(); this.showBar(); }
+      this.finished = true; this.showBar(); this.highlightQueued = true;
+    } else if (this.match.phase !== "finished" && this.finished) { this.finished = false; this.highlightQueued = false; this.replay = null; this.cinema.stop(); this.showBar(); }
     if (this.session?.transport.status === "closed") this.overlay.barTitle("Room closed · All players left.");
+  }
+
+  private maybePlayHighlight(): void {
+    if (!this.highlightQueued || this.slots.some((slot, index) => this.killcams.waiting(slot) || this.views[index].replay?.playing)) return;
+    this.highlightQueued = false;
+    this.playReplay();
   }
 
   /**
@@ -981,7 +1057,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
   private barLine(): string {
     const o = this.room!.options;
     const rule = o.mode === "timed" ? `${Math.ceil(this.match.remaining)} s left` : o.mode === "lives" ? `${o.lives} lives` : `First to ${o.scoreLimit}`;
-    const who = this.mixed ? `Split screen · room ${this.tv?.code || "..."} · ${this.slots.length} players` : this.mode === "tv" ? `TV · room ${this.tv!.code || "..."} · ${this.slots.length} of ${TV_SEATS} phones` : `Couch · ${this.count} players`;
+    const who = this.mixed ? `Split screen · room ${this.tv?.code || "..."} · ${this.slots.length} players` : this.mode === "tv" ? `TV · room ${this.tv!.code || "..."} · ${this.slots.length} of ${TV_SEATS} phones` : `Couch · ${this.slots.length} players`;
     const perf = this.fpsOn ? ` · ${Math.round(this.perf.fps)} FPS · ${(this.perf.tris / 1e6).toFixed(2)}M tris · x${this.perf.ratio}` : "";
     return `${this.sim.level.name} · ${who} · ${this.match.phase === "waiting" && this.mode === "tv" && !o.botFill ? "warm-up" : rule}${perf}`;
   }
@@ -1067,13 +1143,14 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
   private handedOff = false;
 
   dispose(): void {
+    if (shell.localSeatOptions === this.couchSeatOptions) shell.localSeatOptions = null;
     renderBudget.split = 1;
     this.stopCastReport(); if (!this.handedOff) this.tv?.close(); this.joinScreen?.dispose();
     this.overlay.dispose(); window.removeEventListener("keyup", this.keyUp);
     this.canvas.removeEventListener("pointermove", this.moveSpectator);
     this.canvas.removeEventListener("wheel", this.zoomSpectator);
     window.removeEventListener("blur", this.stopFlying);
-    for (const view of this.views) { view.guide.dispose(); view.hud.dispose(); view.gun.dispose(); }
+    for (const view of this.views) { view.replay?.dispose(); view.guide.dispose(); view.hud.dispose(); view.gun.dispose(); }
     this.session?.close(); this.controls?.dispose(); this.cinema.dispose(); this.hudLayer.remove();
     this.sound.dispose(); this.fx.dispose(); this.pickups.dispose(); this.props.dispose(); this.surroundings.dispose(); this.scenery.dispose(); this.roomView.dispose();
     for (const op of this.actors) op.dispose();

@@ -44,7 +44,13 @@ const WEAPON_KEYS: Record<string, number> = {
   Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6, Digit8: 7, Digit9: 8, Digit0: 9,
 };
 
+
+// Drop look accumulated across a stalled frame, and bound coalesced bursts on otherwise normal frames.
+const LOOK_STALL_MS = 100;
+const MAX_LOOK_PIXELS = 160;
+
 export class FpsInput {
+  private lastTake = performance.now();
   private dx = 0;
   private dy = 0;
   private firePressed = false;
@@ -71,7 +77,7 @@ export class FpsInput {
       Log.debug("fps", `pointer lock ${this.locked ? "on" : "off"}`);
     });
     this.on(window, "mousemove", (e) => {
-      if (!this.locked) return;
+      if (!this.locked || !document.hasFocus()) return;
       const m = e as MouseEvent;
       this.dx += m.movementX;
       this.dy += m.movementY;
@@ -98,7 +104,10 @@ export class FpsInput {
       if (c === "ShiftLeft" || c === "ShiftRight") this.sprintHeld = false;
       if (c === "KeyF") this.slashHeld = false;
     });
-    this.on(window, "blur", () => (this.sprintHeld = this.slashHeld = false)); // keys let go while away never send keyup
+    this.on(window, "blur", () => {
+      this.take();
+      this.fireHeld = this.aimHeld = this.sprintHeld = this.slashHeld = false;
+    });
     this.on(window, "wheel", (e) => {
       if (this.locked) this.cycle = Math.sign((e as WheelEvent).deltaY);
     });
@@ -137,8 +146,12 @@ export class FpsInput {
 
   /** Everything since the last call; one-shot values reset. */
   take(): FpsFrame {
+    const now = performance.now();
+    const magnitude = Math.hypot(this.dx, this.dy);
+    const scale = !this.locked || now - this.lastTake > LOOK_STALL_MS ? 0 : Math.min(1, MAX_LOOK_PIXELS / magnitude);
+    this.lastTake = now;
     const f: FpsFrame = {
-      dx: this.dx, dy: this.dy, firePressed: this.firePressed, fireHeld: this.fireHeld && this.locked,
+      dx: this.dx * scale, dy: this.dy * scale, firePressed: this.firePressed, fireHeld: this.fireHeld && this.locked,
       aimHeld: this.aimHeld && this.locked,
       sprintHeld: this.sprintHeld,
       select: this.select, cycle: this.cycle, reset: this.reset, reload: this.reload, slash: this.slash,

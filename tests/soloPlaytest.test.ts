@@ -73,9 +73,9 @@ describe("solo playtest fixes", () => {
     if (boom?.type === "blast") expect(Math.hypot(boom.at.x - path.at(-1)!.x, boom.at.z - path.at(-1)!.z)).toBeLessThan(0.15);
     expect(TUNING.projectile.grenade.blast.radius).toBe(8);
   });
-  it("keeps Boomstick pellets useful at midrange", () => {
-    expect(TUNING.weapons.shotgun.spread).toBe(0.065);
-    expect(TUNING.weapons.shotgun.range).toBe(55);
+  it("uses a wide Boomstick pattern and a longer-range central slug", () => {
+    expect(TUNING.weapons.shotgun.spread).toBeGreaterThan(0.065);
+    expect(TUNING.boomstickSlug.range).toBeGreaterThan(TUNING.weapons.shotgun.range);
   });
   it("holds a player visible for two seconds before the shark knockout and disappearance", () => {
     const sim = new YeetSim(TUNING, levelById("island")); sim.player.pos = { x: 50, y: -2, z: 0 };

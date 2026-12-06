@@ -70,6 +70,21 @@ export function boot(shell: Shell): Screen {
 }
 
 export function title(shell: Shell): Screen {
+  let welcome: HTMLAudioElement | undefined;
+  let voiceStarted = false;
+  let startingVoice = false;
+  function greet(fromGesture = false): void {
+    if (voiceStarted || startingVoice && !fromGesture || shell.drive || shell.volume("voice") <= 0) return;
+    welcome ??= new Audio(new URL("assets/audio/vo/announcer_welcome.mp3", document.baseURI).href);
+    welcome.volume = shell.volume("voice");
+    startingVoice = true;
+    void welcome.play().then(() => {
+      if (voiceStarted) return;
+      voiceStarted = true;
+      shell.subtitles.say("announcer.welcome", { typewriter: false });
+    }).catch(() => { /* no autoplay permission yet; the next gesture retries */ })
+      .finally(() => { startingVoice = false; });
+  }
   let go = () => {};
   let joining = false;
   const s = built("title", "", (root) => {
@@ -78,7 +93,6 @@ export function title(shell: Shell): Screen {
     // Art: public/assets/ui/title_metal.webp (docs/ASSET_LOG.md A-0023, chosen by BAMF69 2026-11-27).
     root.style.background = "#0e0c0a url(assets/ui/title_metal.webp) center / cover no-repeat";
     root.classList.add("yp-title");
-    shell.voice("title_card"); // "Welcome to YEETPOWDER!" (menuVoice.ts)
     root.style.alignItems = "flex-end";
     const col = el("div", "");
     col.style.textAlign = "center";
@@ -92,7 +106,9 @@ export function title(shell: Shell): Screen {
     // or with no warm start, the title opens the menu
     go = () => {
       if (shell.topId !== "title" || joining) return;
+      greet(true);
       const warm = shell.warm;
+      warm?.start(true);
       if (!warm?.canDropIn()) { warm?.cancel(); shell.replace(menu(shell)); return; }
       joining = true;
       warm.dropIn(() => { press.textContent = shell.i18n.t("title.joining"); press.classList.remove("blink"); },
@@ -100,6 +116,7 @@ export function title(shell: Shell): Screen {
     };
     root.addEventListener("click", () => go());
   }, {
+    enter: () => greet(),
     onAnyPress: () => {
       go();
       return true;
@@ -339,7 +356,11 @@ export function pause(shell: Shell): Screen {
       remove.el.textContent = `${shell.i18n.t("room.removeLocal")} · ${player.name}`;
       list.append(remove.el);
     }
+    if (shell.localSeatOptions || shell.enableLocalPlayers) {
+      list.append(m.add(buttonItem(shell.i18n, "mk.manage_players", () => shell.manageLocalPlayers(), "mk.players")).el);
+    }
     p.append(list);
+    if (online?.preferences) p.append(online.preferences);
     if (online?.room) {
       const invite = el("a", "online-match-invite");
       invite.href = online.invite;
@@ -355,6 +376,26 @@ export function pause(shell: Shell): Screen {
     }
     root.append(p);
   }, { cancel: () => shell.resumeGame() });
+}
+
+export function localPlayers(shell: Shell): Screen {
+  const screen = built("local-players", "dim", (root, menu) => {
+    const p = panel("narrow");
+    const list = el("div", "list");
+    for (const option of shell.localSeatOptions?.() ?? []) {
+      const button = el("div", "", option.label);
+      list.append(menu.add({ id: option.id, el: button, accept: () => { option.run(); screen.render?.(); } }).el);
+    }
+    list.append(menu.add(buttonItem(shell.i18n, "credits.back", () => shell.back())).el);
+    p.append(tl(shell.i18n, "mk.manage_players", "heading"), list);
+    root.append(p);
+  }, { cancel: () => shell.back() });
+  screen.tick = () => {
+    const keys = (shell.localSeatOptions?.() ?? []).map((option) => option.id).join();
+    if (keys !== previous) { previous = keys; screen.render?.(); }
+  };
+  let previous = "";
+  return screen;
 }
 
 /** A page of wrapped lines that up and down scroll, with Back: "What now?" and the dialogue history (#167). */

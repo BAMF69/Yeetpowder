@@ -146,6 +146,7 @@ export class YeetSound {
     const k = (performance.now() - this.fadeFrom) / (FADE_IN * 1000);
     return k >= 1 ? 0 : -40 * (1 - Math.max(0, k));
   }
+  private readonly rexAt = new Map<string, number>();
   /** When each event last showed its caption (performance.now ms). */
   private readonly captionAt = new Map<string, number>();
 
@@ -277,6 +278,22 @@ export class YeetSound {
   /** True once the browser lets this context play (after a click or key press). */
   isRunning(): boolean {
     return this.ctx?.state === "running";
+  }
+
+  rex(id: "headshot" | "bashed"): void {
+    const now = performance.now();
+    if (now - (this.rexAt.get(id) ?? -Infinity) < 1200) return;
+    this.rexAt.set(id, now);
+    shell.subtitles.say(`announcer.${id}`, { typewriter: false });
+    if (this.has(`vo_${id}`)) {
+      this.play(`vo_${id}`);
+    } else if (typeof speechSynthesis !== "undefined" && !speechSynthesis.speaking && shell.volume("voice") > 0) {
+      const line = new SpeechSynthesisUtterance(id === "headshot" ? "Headshot!" : "Bashed!");
+      line.lang = "en";
+      line.pitch = 0.8;
+      line.volume = shell.volume("voice");
+      speechSynthesis.speak(line);
+    }
   }
 
   /** True if the events file has this sound (voice lines exist only once they are recorded or generated). */

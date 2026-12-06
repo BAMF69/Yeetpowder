@@ -28,6 +28,8 @@
 // Updated : 2026-11-21 with Claude (Opus 5.5, claude-opus-5-5): playtest 3: levels, pickups, AI, tumbles, zoom
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
+import { cycleWeapon } from "../core/yeet/tuning";
+import { roomInvite, roomPreferences } from "./net/roomPresentation";
 import { Log } from "../core/log";
 import { getUpSeconds } from "../core/yeet/operatorMoves";
 import { effectiveShake } from "../core/settings";
@@ -86,7 +88,7 @@ import { firearmId } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { hitBearing } from "./yeet/hudLayout";
 import { SceneryViews } from "./yeet/scenery";
-import { captureReplayFrame, type ReplayFrame } from "../net/highlight";
+import { KILLCAM, captureReplayFrame, type ReplayFrame, type ReplayClip } from "../net/highlight";
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
 import { OPERATORS, type OperatorId, type PlayerProfile } from "../net/profile";
@@ -269,7 +271,7 @@ export class YeetWorld implements World {
   private readonly others: Operative[] = [];
   private killFrames: ReplayFrame[] = [];
   private nextKillFrame = 0;
-  private killView: { slot: number; name?: string } | null = null;
+  private killView: { slot: number; name?: string; at?: number; camera?: ReplayClip["camera"]; environment?: ReplayClip["environment"]; how?: string } | null = null;
   private resultReplay: (() => void) | null = null;
   private readonly copterMarks = new THREE.Group();
   private readonly copterRing = new THREE.RingGeometry(.54, .64, 28);
@@ -306,7 +308,9 @@ export class YeetWorld implements World {
   private readonly scoreOverlay: ScoreOverlay | null;
   private readonly fps: FpsInput;
   /** Phones and tablets (or ?touch): the on-screen stick and buttons, else null. */
-  private readonly touch: TouchControls | null;
+  private touch: TouchControls | null = null;
+  private readonly roomNote = document.createElement("div");
+  private roomLesson = 0;
   /** This frame's touch input (move, jump, sprint go into frameInput). */
   private tf: TouchFrame | null = null;
   /** A weapon slot tapped on the HUD since the last frame, or -1. */
@@ -414,7 +418,7 @@ export class YeetWorld implements World {
   private readonly qB = new THREE.Quaternion();
   private readonly lookM = new THREE.Matrix4();
   private readonly onCanvasDown = (event: MouseEvent) => {
-    if (this.editingGrips || event.button !== 0) return;
+    if (this.editingGrips || event.button !== 0 || this.partySession?.input === "gamepad" || this.partySession?.input === "touch") return;
     this.sound.resume(); // a click is what browsers need before audio may start
     if (!this.fps.locked && shell.top?.gameplay) this.fps.lock();
     shell.restoreGameFullscreen();
@@ -527,14 +531,15 @@ export class YeetWorld implements World {
       manualRespawn: this.sim.level.manualRespawn,
       onProfile: (p) => this.profileChanged(p),
       onOperatorStep: () => this.sound.play("popin"),
-      onLeave: () => this.training ? shell.leaveTutorial("solo") : shell.quitToTitle(),
+      onLeave: () => this.training ? shell.leaveTutorial("solo") : shell.quitToMenu(),
     });
     this.scoreOverlay = this.link ? null : new ScoreOverlay(() => this.sim.players.map((_, i) => `${i === 0 ? localProfile().name : this.playerName(i)} · ${this.sim.kos[i] + (i === 0 ? this.kos : 0)} KOs`));
     this.hud.setVisible(!shell.params.has("mapview"));
     this.fps = new FpsInput(this.canvas, host);
-    this.touch = TouchControls.wanted(shell.params) && !this.autoplay && !this.editingGrips
-      ? new TouchControls(host, () => this.sound.resume(), shell.params.has("debug"), this.training, !!this.link && !this.partySession?.offline)
-      : null;
+    this.syncRoomControls();
+    this.roomNote.className = "room-view-note";
+    this.roomNote.hidden = true;
+    host.append(this.roomNote);
     if (this.tutorial) this.tutorial.includeShakeDrills = !!this.touch;
     if (this.touch) {
       this.hud.setTouch((i) => (this.slotTap = i));
@@ -646,6 +651,8 @@ export class YeetWorld implements World {
   private disposed = false;
 
   dispose(): void {
+    this.roomNote.remove();
+    this.canvas.classList.remove("shared-controller-canvas");
     this.disposed = true;
     if (this.tutorial) shell.tutorial = null;
     this.respawn?.dispose();
@@ -697,9 +704,10 @@ export class YeetWorld implements World {
 
   onlineMenu(): import("../shell/host").OnlineMenu | null {
     const party = this.partySession;
-    if (!party || party.offline) return this.link && !party ? { room: this.link.code, invite: onlineInvite(this.link.code) } : null;
+    if (!party) return this.link ? { room: this.link.code, invite: onlineInvite(this.link.code) } : null;
     return {
-      room: party.code, invite: onlineInvite(party.code),
+      room: party.offline ? "" : party.code, invite: roomInvite(party.code, party.lan),
+      preferences: roomPreferences(party),
       addLocal: () => { party.split ??= new OnlineSplit(party); party.reloadWorld(); },
       localPlayers: [{ name: localProfile().name, remove: () => {
         party.split ??= new OnlineSplit(party);
@@ -707,6 +715,36 @@ export class YeetWorld implements World {
         party.reloadWorld();
       } }],
     };
+  }
+
+  private syncRoomControls(): void {
+    const input = this.partySession?.input ?? "auto";
+    const wanted = !this.autoplay && !this.editingGrips && (input === "touch" || input === "auto" && TouchControls.wanted(shell.params));
+    if (wanted === !!this.touch) return;
+    if (wanted) {
+      const host = document.getElementById("game")!;
+      const touch = this.touch = new TouchControls(host, () => this.sound.resume(), shell.params.has("debug"), this.training, !!this.link && !this.partySession?.offline);
+      this.hud.setTouch(i => { this.slotTap = i; });
+      shell.touchSettings = () => touch.openSettings();
+    } else {
+      this.touch?.dispose();
+      this.touch = this.tf = null;
+      this.hud.setTouch(null);
+      shell.touchSettings = null;
+    }
+  }
+
+  private updateRoomNote(input: YeetInput): void {
+    const party = this.partySession;
+    if (!party) return;
+    const shared = party.display === "shared";
+    const tutorial = party.options.practice === "tutorial";
+    if (tutorial && [Math.abs(input.moveX) + Math.abs(input.moveZ) > 0.1, input.jump, input.firePressed, input.select > 0][this.roomLesson]) this.roomLesson++;
+    const lesson = tutorial ? ["Move to get started", "Jump", "Fire your weapon", "Switch weapons", "Practice complete"][this.roomLesson] : "";
+    const label = [shared ? "Playing on the shared screen" : "", lesson].filter(Boolean).join(" · ");
+    this.canvas.classList.toggle("shared-controller-canvas", shared);
+    this.roomNote.hidden = !label;
+    if (this.roomNote.textContent !== label) this.roomNote.textContent = label;
   }
 
   get liveWhilePaused(): boolean { return !!(this.link || this.brain); }
@@ -724,6 +762,8 @@ export class YeetWorld implements World {
   }
 
   update(realDt: number, menuOpen = false): void {
+    this.syncRoomControls();
+    if (this.partySession?.display === "shared" && this.cinema.killcam) this.cinema.stop();
     this.announceQueue(); // the announcer talks over the replay too ("Yeet of the match!")
     if (this.cinema.playing && !this.cinema.killcam) {
       this.copterMarks.visible = false;
@@ -751,7 +791,8 @@ export class YeetWorld implements World {
     if (!menuOpen && !this.cinema.killcam) this.mergeTouch(f);
     menuOpen ||= shell.topId === "pause" || this.cinema.killcam;
     const padLook = shell.input.lookStick();
-    const usingPad = !menuOpen && shell.input.lastDevice.startsWith("pad_");
+    const usingPad = !menuOpen && this.partySession?.input !== "keyboard" && this.partySession?.input !== "touch"
+      && (this.partySession?.input === "gamepad" || shell.input.lastDevice.startsWith("pad_"));
     if (!menuOpen && !this.autoplay && !this.editingGrips) this.mergePad(f, pl.dead === 0 && this.link?.match?.phase !== "finished");
     if (this.tutorial && f.reset) {
       if (this.tutorial.step !== "free-practice") this.resetTutorialDrill();
@@ -798,7 +839,7 @@ export class YeetWorld implements World {
     }
     if (!menuOpen && f.cameraToggle && !this.animationSandbox) this.toggleKick();
     if (!menuOpen && f.hintToggle) this.hud.toggleHint();
-    const spawnPress = this.link?.match?.phase !== "finished" && !this.cinema.killcam && !this.killView && this.respawnFrame(!menuOpen);
+    const spawnPress = this.link?.match?.phase !== "finished" && !this.cinema.killcam && !this.killView && !this.link?.killcams.waiting(this.link.slot) && this.respawnFrame(!menuOpen);
     let first = menuOpen ? NO_INPUT : { ...this.frameInput(f, aiming), guardShake };
     if (spawnPress) first = { ...first, spawn: true };
     if (this.carry) {
@@ -843,6 +884,7 @@ export class YeetWorld implements World {
     while (this.acc >= TUNING.step) {
       this.acc -= TUNING.step;
       let input = first;
+      this.updateRoomNote(input);
       if (this.autoplay) {
         const s = autoplayStep(this.sim, this.sim.time);
         if (s.aim) {
@@ -936,8 +978,13 @@ export class YeetWorld implements World {
       for (const e of this.link.takeServerEvents()) this.onServerEvent(e);
     }
     this.recordKillView();
-    if (this.killView && !this.cinema.playing) this.startKillcam();
-    if (this.resultReplay && !this.cinema.playing) {
+    const readyKillcam = this.cinema.playing ? undefined : this.link?.killcams.take(this.link.slot);
+    const clip = this.partySession?.display === "shared" ? undefined : readyKillcam;
+    if (!this.cinema.playing && clip) {
+      this.killView = null;
+      this.playKillcam({ ...clip, operators: this.link?.profiles.map(p => p.operator) });
+    } else if (this.killView && !this.cinema.playing) this.startKillcam();
+    if (this.resultReplay && !this.cinema.playing && !this.killView && !this.link?.killcams.waiting(this.link.slot)) {
       const show = this.resultReplay;
       this.resultReplay = null;
       show();
@@ -1074,17 +1121,24 @@ export class YeetWorld implements World {
     if (this.killFrames.at(-1)?.time === now) this.killFrames.pop();
     this.killFrames.push(frame);
     // Keep a frame before the four-second cut even when render frames arrive unevenly.
-    this.killFrames = this.killFrames.filter((sample) => now - sample.time <= 4.5).slice(-92);
+    this.killFrames = this.killFrames.filter((sample) => now - sample.time <= KILLCAM.before + KILLCAM.after + 0.25).slice(-128);
   }
 
   private startKillcam(): void {
     const view = this.killView;
+    if (!view) return;
+    view.at ??= this.sim.time;
+    if (this.sim.time + 1e-6 < view.at + KILLCAM.after) return;
     this.killView = null;
-    if (!view || !this.killFrames.at(-1)?.actors[view.slot]) return;
     const slot = this.link?.slot ?? 0;
-    const frames = this.killFrames.filter((frame) => frame.actors[view.slot]);
-    this.cinema.playKillcam({ slot, shooter: view.slot, shooterName: view.name, speed: 0,
-      peak: frames.at(-1)!.time, frames, operators: this.link?.profiles.map(p => p.operator) }, () => {
+    const frames = this.killFrames.filter((frame) => frame.time >= view.at! - KILLCAM.before - 0.05);
+    if (frames.length) this.playKillcam({ slot, shooter: view.slot, shooterName: view.name, speed: 0,
+      peak: view.at, killAt: view.at, frames, camera: view.camera, how: view.how, environment: view.environment,
+      operators: this.link?.profiles.map(p => p.operator) });
+  }
+
+  private playKillcam(clip: ReplayClip): void {
+    this.cinema.playKillcam(clip, () => {
       this.selfKnockout = false;
       shell.input.clearPresses();
       this.applyFov();
@@ -1548,9 +1602,7 @@ export class YeetWorld implements World {
     if (select < 0 && f.cycle !== 0) {
       // the wheel skips guns you do not own yet
       const owned = TUNING.weaponOrder.filter((w) => this.sim.player.owned.includes(w));
-      const n = owned.length;
-      const next = owned[(owned.indexOf(this.sim.player.weapon) + f.cycle + n) % n];
-      select = TUNING.weaponOrder.indexOf(next);
+      select = cycleWeapon(TUNING.weaponOrder, owned, this.sim.player.weapon, f.cycle);
     }
     return {
       ...NO_INPUT,
@@ -1719,7 +1771,7 @@ export class YeetWorld implements World {
       const me = this.link?.slot ?? 0;
       if (e.who === "player" && ((e as TaggedEvent).p === me || e.by === me)) this.announceStamp("shark");
       if (e.who === "player" && (e as TaggedEvent).p === me) {
-        if (e.by < 0 && !this.training) this.killView = { slot: me, name: "Shark" };
+        if (e.by < 0 && !this.training && !this.link) this.killView = { slot: me, name: "Shark", how: "shark", camera: "environment", environment: { ...e.at } };
         this.hud.pop("EATEN BY A SHARK!", true);
         this.sound.play("crowd_aww");
       } else if (e.who === "player") {
@@ -1806,6 +1858,7 @@ export class YeetWorld implements World {
         v.lastWeapon = pl.crashing || e.damage === TUNING.copter.crashDamage ? "crash" : pl.weapon;
         this.hud.hitMarker();
         this.sound.play("thwack");
+        if (e.headshot) { this.hud.pop("HEADSHOT", true); this.sound.rex("headshot"); }
         this.stats.hits++;
         break;
       }
@@ -1898,7 +1951,7 @@ export class YeetWorld implements World {
         this.shake.addTrauma(0.35);
         break;
       case "playerDown":
-        if (!this.training) this.killView = { slot: this.sim.players.length + e.dummy, name: this.views[e.dummy]?.name };
+        if (!this.training && !this.link) this.killView = { slot: this.sim.players.length + e.dummy, name: this.views[e.dummy]?.name };
         this.killer = this.views[e.dummy]?.name ?? "a dummy";
         this.killerOp = undefined;
         this.hud.feedLine("WAS KNOCKED OUT BY", this.killer);
@@ -1909,8 +1962,19 @@ export class YeetWorld implements World {
         if (e.target !== this.sim.localIndex) break;
         this.selfKnockout = true;
         this.killer = shell.i18n.t(`hud.ko_${e.cause}`);
-        if (e.cause !== "bonk" && !this.training) this.killView = { slot: this.sim.localIndex, name: this.killer };
+        if (!this.training && !this.link && !this.killView) this.killView = { slot: this.sim.localIndex, name: this.killer, camera: "victim", how: e.cause };
         this.killerOp = undefined;
+        break;
+      case "environmentDown":
+        if (!this.training && !this.link && e.target === this.sim.localIndex) {
+          this.killView = { slot: e.target, at: this.sim.time, how: e.how, environment: e.how === "bonk" ? undefined : e.at,
+            camera: e.how === "bonk" ? "victim" : "environment" };
+        }
+        break;
+      case "shieldBash":
+        this.vm.slashed("shield", 1);
+        this.sound.play(e.hits ? "bonk" : "swish");
+        if (e.charged) { this.hud.pop("BASHED!", true); this.sound.rex("bashed"); }
         break;
       case "playerRespawn":
         this.selfKnockout = false;
@@ -2652,6 +2716,7 @@ export class YeetWorld implements World {
         this.sound.play("ouch");
         this.shake.addTrauma(0.35);
       } else if (e.by === me) {
+        if (e.headshot) { this.hud.pop("HEADSHOT", true); this.sound.rex("headshot"); }
         this.hud.hitMarker();
         this.sound.play("thwack");
       }
@@ -2662,7 +2727,8 @@ export class YeetWorld implements World {
       const verb = killVerb(e.how);
       if (e.target === me) {
         this.killer = this.playerName(e.by);
-        if (e.by >= 0 && e.by !== me) this.killView = { slot: e.by, name: this.killer };
+        if (!this.link && e.by >= 0) this.killView = { slot: e.by, name: this.killer, at: e.time, how: e.how,
+          camera: e.how === "bonk" ? "victim" : e.environment ? "environment" : "fight", environment: e.environment };
         this.killerOp = this.link?.profiles[e.by]?.operator;
         this.hud.feedLine(`GOT ${verb} BY`, this.killer);
         this.sound.play("ko");

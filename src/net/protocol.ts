@@ -14,7 +14,23 @@ import type { LevelId } from "../core/yeet/levels";
 import type { BotSkill } from "../core/yeet/bot";
 import type { MatchStatus, RoomOptions } from "./roomOptions";
 import type { ReplayClip } from "./highlight";
+import type { SeatDisplay } from "./roomSeats";
 import type { PlayerProfile } from "./profile";
+
+export const MAX_CLIENT_WIRE_BYTES = 64 * 1024;
+/** Replay snapshots can be larger than a room handshake. */
+export const MAX_SERVER_WIRE_BYTES = 256 * 1024;
+
+export function parseWireJson(raw: unknown, limit: number): object | null {
+  if (typeof raw !== "string" || raw.length > limit ||
+    (raw.length * 3 > limit && new TextEncoder().encode(raw).length > limit)) return null;
+  try {
+    const msg: unknown = JSON.parse(raw);
+    return msg && typeof msg === "object" && !Array.isArray(msg) ? msg : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The duel server's port on this PC (the page itself is served by Vite). */
 export const DUEL_PORT = 7357;
@@ -35,12 +51,13 @@ export interface NetInput extends YeetInput {
 
 export type ClientMsg =
   /** spectate: the browser hosting the room watches it first (the landing page's warm start, warmStart.ts). */
-  | { t: "create"; options?: Partial<RoomOptions>; profile?: PlayerProfile; spectate?: boolean }
+  | { t: "create"; options?: Partial<RoomOptions>; profile?: PlayerProfile; spectate?: boolean; display?: SeatDisplay }
   /** spectate: watch a Quick Play room without a seat (the landing page's warm start); "claim" seats you later. */
   | { t: "quick"; profile?: PlayerProfile; spectate?: boolean }
   /** A spectator takes a seat in the room it watches: answered with "joined" (its new slot) or "error". */
-  | { t: "claim"; profile?: PlayerProfile; wait?: boolean }
+  | { t: "claim"; profile?: PlayerProfile; wait?: boolean; display?: SeatDisplay }
   | { t: "cancelClaim" }
+  | { t: "display"; display: SeatDisplay }
   | { t: "releaseSeat" }
   | { t: "next" }
   | { t: "start" }
@@ -54,7 +71,7 @@ export type ClientMsg =
   /** Change your name or operator mid-match (the respawn screen, the pause menu). Sanitised by the room. */
   | { t: "profile"; profile: PlayerProfile }
   /** `seat`: TV couch (ADR 0010) - a phone's seat token, so a phone that reconnects gets its own seat back. */
-  | { t: "join"; code: string; spectate?: boolean; profile?: PlayerProfile; seat?: string }
+  | { t: "join"; code: string; spectate?: boolean; profile?: PlayerProfile; seat?: string; display?: SeatDisplay }
   | { t: "in"; inputs: NetInput[] }
   | { t: "ping"; at: number };
 
@@ -78,6 +95,7 @@ export interface Snapshot {
   match?: MatchStatus;
   owner?: number;
   profiles?: PlayerProfile[];
+  displays?: SeatDisplay[];
   round?: number;
   /** Sent once at the end; retained by the session while its world loads. */
   replay?: ReplayClip | null;
@@ -87,7 +105,7 @@ export interface Snapshot {
 
 export type ServerMsg =
   | { t: "round"; options: RoomOptions; round: number }
-  | { t: "joined"; code: string; slot: number; level: LevelId; options?: RoomOptions }
+  | { t: "joined"; code: string; slot: number; level: LevelId; options?: RoomOptions; display?: SeatDisplay }
   | Snapshot
   | { t: "error"; reason: string }
   | { t: "pong"; at: number };

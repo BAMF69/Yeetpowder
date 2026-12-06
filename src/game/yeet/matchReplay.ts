@@ -1,11 +1,12 @@
 // Presentation-only highlight playback; recorded transforms never feed the live simulation.
 import * as THREE from "three";
-import { HIGHLIGHT, replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
+import { HIGHLIGHT, KILLCAM, replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
 import { makeOperative, type Operative } from "./operative";
 import { TUNING } from "../../core/yeet/tuning";
 import { PIVOT } from "./figures";
 import { fovForAspect } from "../../core/yeet/view";
 import { Viewmodel } from "./viewmodel";
+import { SharkView } from "./sharkView";
 import { operativeArt } from "./meshyArt";
 import { rayArena, type Arena } from "../../core/yeet/arena";
 import { shell } from "../../shell/app";
@@ -51,6 +52,7 @@ export class MatchReplay {
   private killcamElapsed: number | null = null;
   private killGun: Viewmodel | null = null;
   private recordedShot = -Infinity;
+  private shark: SharkView | undefined;
   private readonly prevPosition = new THREE.Vector3();
   private readonly prevRotation = new THREE.Quaternion();
   private cameraPrimed = false;
@@ -63,30 +65,35 @@ export class MatchReplay {
   /** Plays a recorded moment's sound (set by the world: it owns the sound player); `at` is where it happened. */
   onCue: ((id: string) => boolean) | null = null;
   onSound: ((s: ReplaySound, at: THREE.Vector3 | null) => void) | null = null;
-  constructor(scene: THREE.Scene, private readonly camera: THREE.PerspectiveCamera, private readonly arena: Arena) {
+  constructor(scene: THREE.Scene, private readonly camera: THREE.PerspectiveCamera, private readonly arena: Arena, region?: HTMLElement) {
     scene.add(this.root); this.root.visible = false;
     this.overlay.style.cssText = "position:fixed;inset:0;z-index:60;pointer-events:none;display:none;color:white;font:bold 20px system-ui;text-align:center";
-    document.body.append(this.overlay);
+    if (region) this.overlay.style.position = "absolute";
+    (region ?? document.body).append(this.overlay);
   }
+  showForRender(show: boolean): void { this.root.visible = show && this.playing; if (this.killGun) this.killGun.root.visible = show && this.playing && this.povSlot >= 0; }
   get playing(): boolean { return !!this.clip; }
   get killcam(): boolean { return this.killcamElapsed !== null; }
 
   playKillcam(clip: ReplayClip, done: () => void): void {
-    if (clip.shooter === undefined || !clip.frames.length) return;
+    if (!clip.frames.length) return;
     this.prepare(clip, clip.frames[0], done);
     this.killcamElapsed = 0;
-    this.recordedShot = clip.frames[0].actors[clip.shooter]?.shotAt ?? -Infinity;
+    this.recordedShot = clip.frames[0].actors[clip.shooter ?? clip.slot]?.shotAt ?? -Infinity;
     if (!this.killGun) {
       this.killGun = new Viewmodel();
       this.camera.add(this.killGun.root);
     }
-    this.killGun.setOperator(clip.operators?.[clip.shooter] ?? "navy");
+    this.killGun.setOperator(clip.operators?.[clip.shooter ?? clip.slot] ?? "navy");
     this.killGun.root.visible = true;
     const title = document.createElement("div");
     title.className = "bz-plate bz-title";
     title.style.cssText = "margin:18px auto;padding:8px;width:fit-content";
     title.textContent = clip.shooterName ? `Kill cam · ${clip.shooterName}` : "Kill cam";
-    this.overlay.append(title);
+    const sides = document.createElement("div");
+    sides.className = "killcam-sides";
+    sides.setAttribute("aria-hidden", "true");
+    this.overlay.append(sides, title);
   }
   showResult(frame: ReplayFrame, name: string, winners: readonly number[], done: () => void, localSlot?: number, operators?: ReplayClip["operators"]): void {
     const slot = winners[0] ?? Math.max(0, frame.actors.findIndex(Boolean));
@@ -137,10 +144,13 @@ export class MatchReplay {
     if (this.killcamElapsed !== null) {
       this.killcamElapsed += dt;
       const end = clip.frames.at(-1)!.time, start = clip.frames[0].time;
-      const begin = Math.max(start, end - 4);
-      const frame = replayFrame(clip, Math.min(end, begin + this.killcamElapsed));
-      this.drawPov(clip, frame, clip.shooter!, dt);
-      if (this.killcamElapsed >= end - begin) this.stop();
+      const killAt = clip.killAt ?? end;
+      const begin = killAt - KILLCAM.before;
+      const time = begin + this.killcamElapsed;
+      const frame = replayFrame(clip, Math.max(start, Math.min(end, time)));
+      if (clip.camera === "victim" || clip.camera === "environment") this.drawKillcamScene(clip, frame, time, dt);
+      else this.drawPov(clip, frame, clip.shooter ?? clip.slot, dt);
+      if (this.killcamElapsed >= KILLCAM.before + KILLCAM.after) this.stop();
       return;
     }
     // Slow motion around the actual highest-speed instant, ordinary speed for the lead-in.
@@ -205,6 +215,22 @@ export class MatchReplay {
     if (!intro && this.time >= clip.frames.at(-1)!.time + 0.2) this.stop();
   }
 
+  private drawKillcamScene(clip: ReplayClip, frame: ReplayFrame, time: number, dt: number): void {
+    if (this.killGun) this.killGun.root.visible = false;
+    this.drawActors(frame, clip, false, dt);
+    const target = frame.actors[clip.slot];
+    const at = clip.environment ?? (target && { x: target.x, y: target.y + 1, z: target.z });
+    if (!at) return;
+    const offset = clip.camera === "environment" ? new THREE.Vector3(8, 5, 7) : new THREE.Vector3(Math.sin(target?.yaw ?? 0) * 7, 3, Math.cos(target?.yaw ?? 0) * 7);
+    followCamera(this.camera, this.arena, new THREE.Vector3(at.x, at.y, at.z), offset);
+    this.camera.fov = 70;
+    this.camera.updateProjectionMatrix();
+    if (clip.how === "shark" && clip.environment) {
+      if (!this.shark) { this.shark = new SharkView(); this.root.add(this.shark.root); }
+      this.shark.pose(clip.environment, time - (clip.killAt ?? time) + TUNING.shark.approach);
+    }
+  }
+
   private drawPov(clip: ReplayClip, frame: ReplayFrame, slot: number, dt: number): void {
     if (this.povSlot !== slot) {
       this.povSlot = slot;
@@ -259,10 +285,11 @@ export class MatchReplay {
   }
 
   stop(): void {
+    if (this.shark) this.shark.root.visible = false;
     if (this.voice) { window.speechSynthesis.cancel(); this.voice = null; }
     if (this.killGun) this.killGun.root.visible = false;
     this.clip = null; this.killcamElapsed = null; this.root.visible = false; this.overlay.style.display = "none";
     const done = this.done; this.done = null; done?.();
   }
-  dispose(): void { this.done = null; this.stop(); this.overlay.remove(); this.killGun?.root.removeFromParent(); this.killGun?.dispose(); for (const op of this.actors) op.dispose(); }
+  dispose(): void { this.done = null; this.stop(); this.overlay.remove(); this.shark?.dispose(); this.root.removeFromParent(); this.killGun?.root.removeFromParent(); this.killGun?.dispose(); for (const op of this.actors) op.dispose(); }
 }

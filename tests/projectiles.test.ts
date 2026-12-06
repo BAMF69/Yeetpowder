@@ -69,18 +69,18 @@ describe("Rocket Launcher", () => {
 });
 
 describe("Close-range knockdowns", () => {
-  it("an aimed shield bash scales damage with speed and uses a short recovery", () => {
+  it("an aimed shield bash scales damage with speed and knocks down at sprint speed", () => {
     const bash = (speed: number) => {
       const s = sim("shield", [], 2);
       const enemy = s.players[1];
       enemy.pos = vec(0, 0, 8.5);
       s.player.vel.z = -speed;
       s.step([{ ...NO_INPUT, aiming: true, firePressed: true }, NO_INPUT]);
-      expect(enemy.shortGetUp).toBe(true);
-      expect(enemy.tumbling).toBeGreaterThan(0);
+      expect(Boolean(enemy.shortGetUp)).toBe(speed >= TUNING.sprint.speed);
+      expect(enemy.tumbling > 0).toBe(speed >= TUNING.sprint.speed);
       return enemy.hp;
     };
-    expect(bash(12)).toBeLessThan(bash(0));
+    expect(bash(TUNING.sprint.speed)).toBeLessThan(bash(0));
   });
 
   it("grenade slash reaches beyond a normal slash and can cause a short knockdown", () => {
@@ -118,7 +118,7 @@ describe("Grenades", () => {
     p.cooldown = 0;
     enemy.pos = vec(0, 0, 8.5);
     const events = s.step([{ ...NO_INPUT, touch: true, guardShake: true }, NO_INPUT]);
-    expect(events).toContainEqual(expect.objectContaining({ type: "slash", weapon: "shield", hits: 1 }));
+    expect(events).toContainEqual(expect.objectContaining({ type: "shieldBash", hits: 1 }));
   });
   it("blocks a close grenade with an aimed shield, then slams at about 50 yeters per second", () => {
     const s = sim("shield", [], 2);

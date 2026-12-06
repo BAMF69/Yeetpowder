@@ -15,6 +15,15 @@
 
 /** The four guns, then the two gunblades (melee + gun, the slice's skill showcase). */
 export type WeaponId = "pistol" | "shotgun" | "sniper" | "copter" | "reaper" | "sakura" | "rocket" | "grenade" | "axe" | "shield";
+/** Returns the numeric slot of another owned weapon, in HUD order. */
+export function cycleWeapon(order: readonly WeaponId[], owned: readonly WeaponId[], current: WeaponId, step: number): number {
+  const available = order.filter((weapon) => owned.includes(weapon));
+  if (!available.length) return -1;
+  const index = available.indexOf(current);
+  const from = index >= 0 ? index : step < 0 ? 0 : -1;
+  return order.indexOf(available[(from + step + available.length) % available.length]);
+}
+
 /** A hip-carried shield shares the Pea Pistol's magazine, recoil and reload. */
 export const firearmId = (weapon: WeaponId): WeaponId => weapon === "shield" ? "pistol" : weapon;
 
@@ -215,7 +224,7 @@ export const TUNING = {
     shotgun: {
       name: "Boomstick", auto: false, cooldown: 0.75, recoil: 30, airRecoil: 1, airTwist: 1, airLiftCap: 999, mag: 2, reload: 1.4,
       twist: 3, aimedTwist: 0.15, hop: 0, damage: 9, pellets: 9,
-      spread: 0.065, knockback: 2.2, range: 55, trauma: 0.5,
+      spread: 0.23, knockback: 2.2, range: 24, trauma: 0.5,
     },
     sniper: {
       name: "Spin Doctor", auto: false, cooldown: 1.1, recoil: 16, airRecoil: 2, airTwist: 2, airLiftCap: SNIPER_AIR_LIFT, mag: 5, reload: 1.8,
@@ -351,7 +360,12 @@ export const TUNING = {
   pickupRadius: 1.4,
   supplies: { weaponRespawn: 6, grenadeRespawn: 45, healthRespawn: 60, healthUses: 3, applyTime: 3, healCooldown: 10 },
   sniperRecoil: { minDegrees: 145, maxDegrees: 255, backFallChance: 0.30 },
-  shield: { slam: { maxLaunch: 56, minSpeed: 20, damagePerSpeed: 2, radius: 5 }, bash: { range: 2.2, arc: 1.8, cooldown: .65, minDamage: 8, damagePerSpeed: 1.8, maxDamage: 55, knockback: 7 }, hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0 },
+  boomstickSlug: { damage: 18, knockback: 2.2, range: 65 },
+  shield: {
+    slam: { maxLaunch: 56, minSpeed: 20, damagePerSpeed: 2, radius: 5 },
+    hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0,
+    bash: { reach: 3, halfWidth: 1.15, height: 1.5, cooldown: 0.65, lunge: 12, damage: 18, maxDamage: 32, damagePerSpeed: 0.5, knockback: 5, getup: 1 },
+  },
   shark: { approach: 2 },
   /**
    * Ring Out (infinite hp, BAMF69 2026-11-27): damage you take adds up as a percentage instead, and every hit and

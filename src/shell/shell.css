@@ -64,6 +64,27 @@
   --danger: #ff004d;
 }
 
+.room-view-note {
+  position:fixed; top:5%; left:50%; transform:translateX(-50%); z-index:7;
+  padding:.45em .8em; background:#18131ae8; color:white; font:bold 15px system-ui; pointer-events:none;
+}
+.room-prefs { display:grid; gap:.3em; padding:.25em; }
+.room-prefs label { display:flex; align-items:center; justify-content:space-between; gap:.5em; }
+.room-prefs select { color:#fff; background:#201820; max-width:60%; }
+.mk-room-choice { display:flex; align-items:center; justify-content:space-between; gap:.6em; padding:.35em .6em; }
+.mk-room-choice select { max-width:60%; color:inherit; background:#211c1b; font:inherit; }
+.mk-join-choices { display:grid; gap:.25em; width:min(100%, 28em); }
+body { user-select: none; -webkit-user-select: none; }
+input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-select: text; }
+
+.replay-overlay {
+  inset: 0; z-index: 60; pointer-events: none; display: none; color: white;
+  font: bold 20px system-ui; text-align: center;
+  background: linear-gradient(90deg, #ff2e8890, #ff2e882c 6%, transparent 17% 83%, #ff2e882c 94%, #ff2e8890);
+  box-shadow: inset 3px 0 #ff2e88, inset -3px 0 #ff2e88;
+}
+.replay-overlay .bz-title { margin: 16px auto; padding: 8px 16px; width: fit-content; max-width: 90%; }
+
 /* the readable-font option (#167): Atkinson Hyperlegible, by the Braille Institute for low-vision readers (SIL OFL
    1.1, src/shell/fonts/OFL.txt) */
 @font-face { font-family: "Atkinson Hyperlegible"; src: url("./fonts/AtkinsonHyperlegible-Regular.ttf") format("truetype"); font-weight: 400; }
@@ -661,7 +682,7 @@ body.yt-touch .tutorial-menu {
 
 /* ---- Blast Zone panels (tablet playtest 2026-11-28): the pause menu, the room card and its results, the Tab
    scoreboards, the couch toolbar and kill banner, and Yeet of the match all wear the menus' chipped plates. ---- */
-.bz-plate, .yd .yd-panel, [data-screen="pause"] .panel {
+.bz-plate, .yd .yd-panel, :is([data-screen="pause"], [data-screen="settings"], [data-screen="local-players"]) .panel {
   background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, var(--mk-grain), var(--mk-scratch), linear-gradient(165deg, rgba(48,38,34,.96), rgba(22,17,15,.97) 60%) !important;
   border:2px solid #3b2f2a !important; border-radius:0 !important; clip-path:var(--bz-chip-s); box-shadow:0 6px 0 #000, 0 0 22px rgba(255,46,136,.18) !important;
   color:#f2e4c8 !important; font-family:"Teko", system-ui, sans-serif !important; letter-spacing:.04em; }
@@ -673,7 +694,7 @@ body.yt-touch .tutorial-menu {
 .yd .yd-panel h2, [data-screen="pause"] .heading { font-family:"Saira Stencil One", system-ui, sans-serif; font-weight:400; text-transform:uppercase; letter-spacing:.08em;
   color:#f2e4c8; text-shadow:2px 2px 0 rgba(194,19,95,.85); }
 .yd .yd-code { font-family:"Saira Stencil One", system-ui, sans-serif; color:#ff7ab3; text-shadow:2px 2px 0 #000; }
-.yd .yd-panel button, .bz-btn, .bz-toolbar button, [data-screen="pause"] .list .item {
+.yd .yd-panel button, .bz-btn, .bz-toolbar button, :is([data-screen="pause"], [data-screen="local-players"]) .list .item {
   font-family:"Teko", system-ui, sans-serif !important; font-weight:700 !important; font-size:calc(1.25em * var(--text-scale, 1)) !important; letter-spacing:.08em; text-transform:uppercase;
   color:#f2e4c8 !important; border:2px solid #3b2f2a !important; border-radius:0 !important; clip-path:var(--bz-chip-s);
   background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, linear-gradient(165deg, #3a2f2a, #1c1714) !important; box-shadow:0 4px 0 #000; padding:.35em 1.1em !important; cursor:pointer; }
@@ -709,3 +730,65 @@ body.yp-has-fs .mk-bar-right { margin-right: calc(54px + env(safe-area-inset-rig
 
 .pad-pointer-hidden, .pad-pointer-hidden * { cursor: none !important; }
 [data-pad-menu] :is(button, [role="button"]):focus { outline: 2px solid var(--mk-cyan, #6ff); outline-offset: 2px; }
+
+/* The lobby tile spans the home grid; the input silhouettes share one row within the plate. */
+.killcam-sides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #f928809c, #ee005e2e 9%, transparent 22%, transparent 78%, #ee005e2e 91%, #f928809c);
+}
+.shared-controller-canvas { opacity: 0; }
+.room-view-note {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .4em .8em;
+  background: #161014e8;
+  color: #f8e0cc;
+  pointer-events: none;
+  text-align: center;
+}
+.mk-home > [data-item="play"] { grid-column:2 / 4; }
+.mk-home > [data-item="join"] { grid-column:2; grid-row:2; }
+.mk-home > [data-item="settings"] { grid-column:3; grid-row:2; }
+.mk-lobby-devices { display:flex; align-items:center; justify-content:center; gap:.42em; width:min(86%, 12em); }
+.mk .mk-lobby-devices .mk-icon { flex:1 1 0; width:30%; height:auto; max-width:3em; min-width:0; }
+.mk .mk-home > [data-item="make"] .mk-word { font-size:clamp(1.1em, 3.3vw, 2.2em); line-height:1; }
+.mk-home .mk-portrait { width:100%; overflow:hidden; min-height:3.5em; }
+.mk-home .mk-portrait canvas { pointer-events:none; }
+@media (max-aspect-ratio: 4/5), (max-width: 650px) {
+  .mk-home { grid-template-rows:repeat(3, minmax(2.7em, 1fr)) minmax(4.5em, 1.35fr); }
+  .mk-home > [data-item="make"] { grid-column:1; grid-row:1 / 4; }
+  .mk-home > [data-item="play"] { grid-column:2; grid-row:1; }
+  .mk-home > [data-item="join"] { grid-column:2; grid-row:2; }
+  .mk-home > [data-item="settings"] { grid-column:2; grid-row:3; }
+  .mk-home > [data-item="operator"] { grid-column:1 / -1; grid-row:4; }
+}
+
+[data-screen="settings"].screen.dim, [data-screen="local-players"].screen.dim {
+  background:radial-gradient(ellipse at center, rgba(47,10,30,.56), rgba(10,8,10,.93) 80%);
+}
+[data-screen="settings"] .panel {
+  --edge:#57454a; --focus:#ff56a2; --muted:#c9b9af; padding:clamp(.75em, 2.4vw, 1.4em);
+}
+[data-screen="settings"] .heading, [data-screen="local-players"] .heading {
+  font-family:"Saira Stencil One", system-ui, sans-serif; font-weight:400; text-transform:uppercase; letter-spacing:.08em;
+  text-shadow:2px 2px 0 #771135;
+}
+[data-screen="settings"] .item { border-radius:0; background-color:#181215dd; }
+[data-screen="settings"] .item.focused {
+  border-color:#ff56a2; background-color:#4a1830; box-shadow:inset 0 0 16px #ff2e8833;
+}
+[data-screen="settings"] .tabs { gap:.35em; }
+[data-screen="settings"] .tab { text-transform:uppercase; letter-spacing:.07em; padding:.24em .6em; cursor:pointer; }
+[data-screen="settings"] .tab.current { color:#ffe2ef; border-color:#ff2e88; background:#4b142b; }
+[data-screen="settings"] .buttons .item {
+  background:linear-gradient(#25152077, #1d0f17bb), var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, #241918;
+  border:1px solid #795467; clip-path:var(--bz-chip-s); text-transform:uppercase; letter-spacing:.08em; color:#f2e4c8;
+}
+[data-screen="settings"] .buttons .item.focused { border-color:#ff56a2; box-shadow:inset 0 0 16px #ff2e8877; }
+#shell.readable :is([data-screen="settings"], [data-screen="local-players"]) :is(.panel, .heading) {
+  font-family:"Atkinson Hyperlegible", system-ui, sans-serif !important;
+}

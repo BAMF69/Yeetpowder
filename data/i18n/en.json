@@ -418,5 +418,19 @@
  "mk.small": "Small",
  "mk.large": "Large",
  "mk.scan": "Scan",
- "mk.join_tv_sub": "Code or scan"
+ "mk.join_tv_sub": "Code or scan",
+ "display.preset": "Video preset",
+ "opt.quality.auto": "Auto",
+ "opt.quality.ultra": "Ultra",
+ "opt.quality.high": "High",
+ "opt.quality.medium": "Medium",
+ "opt.quality.low": "Low",
+ "mk.online_room": "Online room",
+ "mk.lan_room": "Local network room",
+ "mk.same_device": "Same device",
+ "mk.practice_modes": "More practice modes",
+ "mk.host_screen": "Host a shared screen",
+ "mk.invincibility": "Invincibility",
+ "mk.start_lobby": "Start a lobby",
+ "mk.manage_players": "Add / remove players"
 }

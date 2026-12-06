@@ -15,6 +15,7 @@ export type GameKey = "main" | "juice" | "tutorial";
 export interface OnlineMenu {
   room: string;
   invite: string;
+  preferences?: HTMLElement;
   addLocal?: () => void;
   localPlayers?: { name: string; remove: () => void }[];
 }
@@ -32,6 +33,7 @@ export interface GameHost {
   backdrop(show: boolean): void;
   /** Frames per second at most; 0 = as fast as the display refreshes. */
   frameCap(fps: number): void;
+  videoPreset?(preset: import("../core/quality").VideoPreset): void;
   /** The renderer's own sound, if it has any: master volume 0..1 and mono output. */
   audio(master: number, mono: boolean): void;
   /** The frame on screen as a PNG data URL, or "" when the renderer cannot give one (F8 bug report). */

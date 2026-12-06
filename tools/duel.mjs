@@ -2,7 +2,7 @@
 // ---------------------------------------------------------------------------
 // duel.mjs
 // Purpose : One command for an online duel test on your home network: builds and starts the duel server
-//           (server/main.ts) and the game's dev server reachable from other devices (vite --host), then prints the
+//           (server/main.ts) and the game's dev server reachable from other devices, then prints the
 //           address to open on the laptop and the phone.
 // Usage   : npm run duel           (Ctrl+C stops both)
 // Notes   : Served over https with a self-signed certificate (ADR 0003: the gyro needs a secure page); each device
@@ -77,8 +77,8 @@ frontDoor.on("error", (err) => {
 });
 frontDoor.listen(PORT);
 setTimeout(() => {
-  console.log(`\n  Duel ready. Open on this PC:  https://localhost:${PORT}/?play&level=duel`);
-  for (const a of lan) console.log(`  On the phone (same Wi-Fi):   https://${a}:${PORT}/?play&level=duel`);
+  console.log(`\n  Duel ready. Open on this PC:  https://localhost:${PORT}/?lan=1`);
+  for (const a of lan) console.log(`  On the phone (same Wi-Fi):   https://${a}:${PORT}/?lan=1`);
   console.log("  (typing the address without https:// works too: it is sent on to https)");
   console.log("  First visit on each device the browser warns about the certificate (made on this PC):");
   console.log("  choose Advanced, then Continue / Proceed. HTTPS is what lets the gyro work (ADR 0003).");

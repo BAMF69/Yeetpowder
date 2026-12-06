@@ -35,6 +35,7 @@ import { DisplayStaging, RealClock } from "../core/displayStaging";
 import { PSEUDO_LOCALE } from "../core/i18n";
 import { COMBAT_PAD_BUTTONS } from "../core/yeet/couch";
 import { padButtonName } from "./input";
+import { VIDEO_PRESETS, type VideoPreset } from "../core/quality";
 import { Log } from "../core/log";
 import { COLORBLIND, CONSENT, DIFFICULTIES, DISPLAY_MODES, FRAME_CAPS, SUB_SIZES, type Settings } from "../core/settings";
 import type { Screen, Shell } from "./app";
@@ -198,6 +199,8 @@ function section(c: Ctx, tab: (typeof TABS)[number]): void {
       choiceRow(c, "display.mode", DISPLAY_MODES, () => st.value("mode") as string, (_s, v) => st.stage("mode", v), (v) => `opt.mode.${v}`, c.refresh);
       choiceRow(c, "display.frame_cap", FRAME_CAPS, () => st.value("frame_cap") as (typeof FRAME_CAPS)[number], (_s, v) => st.stage("frame_cap", v),
         (v) => (v === 0 ? "opt.frame_cap.0" : ["opt.fps", { n: v }]), c.refresh);
+      choiceRow(c, "display.preset", VIDEO_PRESETS, () => st.value("preset") as VideoPreset, (_s, v) => st.stage("preset", v),
+        (v) => `opt.quality.${v}`, c.refresh);
       numRow(c, "display.ui_scale", () => st.value("ui_scale") as number, (_s, v) => st.stage("ui_scale", v), 0.75, 2.0, 0.25, times, c.refresh);
       if (st.left !== null) c.menu.items.slice(first).forEach((it) => it.el.classList.add("disabled")); // the confirm is open
       break;

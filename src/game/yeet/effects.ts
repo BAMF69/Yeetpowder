@@ -45,7 +45,7 @@ export class Effects {
     return this.dustTexture = texture;
   }
 
-  constructor(private readonly scene: THREE.Scene) {}
+  constructor(private readonly scene: THREE.Object3D) {}
 
   tracer(from: THREE.Vector3, to: THREE.Vector3, hit: boolean): void {
     const geo = new THREE.BufferGeometry().setFromPoints([from, to]);

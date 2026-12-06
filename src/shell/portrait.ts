@@ -14,11 +14,13 @@ import { icon } from "./icons";
 export const OPERATOR_IDS = Object.keys(OPERATORS) as OperatorId[];
 export type Preview = { select(id: OperatorId): void; dispose(): void };
 
-export function livePortrait(host: HTMLElement, op: OperatorId, noart: boolean, alive: () => boolean): { get(): Preview | undefined } {
+export function livePortrait(host: HTMLElement, op: OperatorId, noart: boolean, alive: () => boolean, replaceIcon = false): { get(): Preview | undefined } {
   let preview: Preview | undefined;
   void import("../game/yeet/operatorPreview").then(({ operatorPreview }) => {
-    if (alive()) preview = operatorPreview(host, op, noart);
-  }).catch(() => { host.append(icon("person", "mk-icon")); });
+    if (!alive()) return;
+    preview = operatorPreview(host, op, noart, () => !host.closest(".screen.hidden") && alive());
+    if (replaceIcon) host.querySelector("svg")?.remove();
+  }).catch(() => { if (alive() && !replaceIcon) host.append(icon("person", "mk-icon")); });
   return { get: () => preview };
 }
 

@@ -103,6 +103,7 @@ describe("names and codes", () => {
   });
   it("makes valid codes from the secure source", () => {
     for (let i = 0; i < 50; i++) { const r = secureRandom(); expect(r).toBeGreaterThanOrEqual(0); expect(r).toBeLessThan(1); }
-    expect(makeCode(secureRandom)).toMatch(/^[A-HJ-NP-Z]{4}$/);
+    expect(makeCode(secureRandom)).toMatch(/^[A-Z]{4}$/);
+    expect(makeCode(secureRandom, 3)).toMatch(/^[A-HJ-NP-Z]{4}$/);
   });
 });

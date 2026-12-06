@@ -27,7 +27,7 @@
 import { deepCopy, hasKey, isObject } from "./jsonUtil";
 
 // ---- Tunables ----------------------------------------------------------------
-export const DISPLAY_APPLY_ORDER = ["mode", "resolution", "vsync", "frame_cap", "ui_scale"]; // mode before resolution
+export const DISPLAY_APPLY_ORDER = ["mode", "resolution", "vsync", "frame_cap", "ui_scale", "preset"]; // mode before resolution
 export const DISPLAY_CONFIRM_FIELDS = ["mode", "resolution"]; // can black out the screen: Apply asks "keep these?"
 export const DISPLAY_CONFIRM_S = 15; // real seconds before an unanswered confirm reverts
 

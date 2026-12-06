@@ -375,6 +375,7 @@ SUB_SIZES = ["small", "medium", "large", "xl"]
 GLYPH_SETS = ["auto", "keyboard", "xbox", "playstation", "generic"]
 DISPLAY_MODES = ["windowed", "fullscreen", "borderless"]
 FRAME_CAPS = [0, 30, 60, 120, 144, 240]
+VIDEO_PRESETS = ["auto", "ultra", "high", "medium", "low"]
 CONSENT = ["unset", "yes", "no"]
 
 DEFAULT_BINDINGS = {
@@ -389,7 +390,7 @@ DEFAULT_BINDINGS = {
 
 DEFAULT_SETTINGS = {
     "version": 1,
-    "display": {"mode": "windowed", "vsync": True, "frame_cap": 0, "resolution": [1920, 1080], "ui_scale": 1.0},
+    "display": {"preset": "auto", "mode": "windowed", "vsync": True, "frame_cap": 0, "resolution": [1920, 1080], "ui_scale": 1.0},
     "audio": {"master": 1.0, "music": 0.8, "sfx": 1.0, "ui": 1.0, "voice": 1.0, "mono": False},
     "language": "en",
     "access": {"text_scale": 1.0, "subtitles": True, "subtitle_size": "medium", "subtitle_background": 0.6,
@@ -412,7 +413,7 @@ DEFAULT_SETTINGS = {
 
 # per field: ("num", lo, hi) | ("bool",) | ("enum", values) | ("res",) | ("lang",); the default comes from above
 SCHEMA = {
-    "display": {"mode": ("enum", DISPLAY_MODES), "vsync": ("bool",), "frame_cap": ("enum", FRAME_CAPS),
+    "display": {"preset": ("enum", VIDEO_PRESETS), "mode": ("enum", DISPLAY_MODES), "vsync": ("bool",), "frame_cap": ("enum", FRAME_CAPS),
                 "resolution": ("res",), "ui_scale": ("num", 0.75, 2.0)},
     "audio": {k: ("num", 0.0, 1.0) for k in ("master", "music", "sfx", "ui", "voice")},
     "access": {"text_scale": ("num", 0.75, 2.0), "subtitles": ("bool",), "subtitle_size": ("enum", SUB_SIZES),
@@ -1125,7 +1126,7 @@ def credits_text(markdown):
 
 
 # ----------------------------------------------------------------------------------------------- display staging
-DISPLAY_APPLY_ORDER = ["mode", "resolution", "vsync", "frame_cap", "ui_scale"]  # mode before resolution
+DISPLAY_APPLY_ORDER = ["mode", "resolution", "vsync", "frame_cap", "ui_scale", "preset"]  # mode before resolution
 DISPLAY_CONFIRM_FIELDS = ("mode", "resolution")      # can black out the screen: Apply asks "keep these?"
 DISPLAY_CONFIRM_S = 15.0                             # real seconds before an unanswered confirm reverts
 

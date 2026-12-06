@@ -18,7 +18,7 @@
 import { Peer, type DataConnection } from "peerjs";
 import { Log } from "../../core/log";
 import { TUNING } from "../../core/yeet/tuning";
-import { makeCode, secureRandom, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
+import { makeCode, MAX_CLIENT_WIRE_BYTES, MAX_SERVER_WIRE_BYTES, parseWireJson, secureRandom, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
 import { shell } from "../../shell/app";
 import { trackLocalWeaponKos } from "../weaponKos";
 import { Room } from "../../net/room";
@@ -29,13 +29,8 @@ export const CONNECT = { reliable: true, serialization: "raw" } as const;
 const STEP_MS = TUNING.step * 1000;
 const MAX_STEPS_PER_TICK = 30; // after a long stall, catch up this much and drop the rest (as the server does)
 
-export const parse = (raw: unknown): ClientMsg | ServerMsg | null => {
-  try {
-    return JSON.parse(String(raw)) as ClientMsg | ServerMsg;
-  } catch {
-    return null; // not ours: ignore
-  }
-};
+export const parse = (raw: unknown, limit = MAX_CLIENT_WIRE_BYTES): ClientMsg | ServerMsg | null =>
+  parseWireJson(raw, limit) as ClientMsg | ServerMsg | null;
 
 /** Words for a PeerJS error a player might see. */
 export function reasonFor(type: string): string {
@@ -123,6 +118,10 @@ export class PeerHost implements Transport {
     if (msg.t === "ready") { this.room?.ready(this.hostSlot); return; }
     if (msg.t === "next") { this.room?.nextRound(this.hostSlot); return; }
     if (msg.t === "rematch") { this.room?.restart(this.hostSlot); return; }
+    if (msg.t === "display") {
+      if (this.room && !this.room.setDisplay(this.hostSlot, msg.display)) this.onMsg({ t: "error", reason: "All four shared views are in use." });
+      return;
+    }
     if (msg.t === "profile") { this.room?.setProfile(this.hostSlot, msg.profile); return; }
     if (msg.t === "releaseSeat" && this.room && this.hostSlot >= 0) {
       this.room.leave(this.hostSlot);
@@ -142,16 +141,16 @@ export class PeerHost implements Transport {
         });
         return;
       }
-      this.hostSlot = room.join(msg.profile);
+      this.hostSlot = room.join(msg.profile, false, msg.display);
       this.onMsg(this.hostSlot < 0 ? { t: "error", reason: "That room is full." }
-        : { t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options });
+        : { t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options, display: this.room.displays[this.hostSlot] });
       return;
     }
     if (msg.t !== "create" || this.room) return; // the host only ever makes its own room
     this.room = new Room(this.code, msg.options);
     trackLocalWeaponKos(this.room, shell.store);
-    this.hostSlot = msg.spectate ? -1 : this.room.join(msg.profile); // spectate: watch your own room until "claim"
-    this.onMsg({ t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options });
+    this.hostSlot = msg.spectate ? -1 : this.room.join(msg.profile, false, msg.display); // spectate: watch your own room until "claim"
+    this.onMsg({ t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options, display: this.room.displays[this.hostSlot] });
     this.last = performance.now();
     this.stopClock = tickWorker(() => this.tick());
     this.onMsg(this.room.snapshot(false));
@@ -179,6 +178,9 @@ export class PeerHost implements Transport {
       const msg = parse(raw) as ClientMsg | null;
       if (!msg || !this.room) return;
       if (msg.t === "ping") conn.send(JSON.stringify({ t: "pong", at: msg.at } satisfies ServerMsg));
+      else if (msg.t === "display" && slot >= 0) {
+        if (!this.room.setDisplay(slot, msg.display)) conn.send(JSON.stringify({ t: "error", reason: "All four shared views are in use." } satisfies ServerMsg));
+      }
       else if (msg.t === "profile" && slot >= 0) this.room.setProfile(slot, msg.profile);
       else if (msg.t === "in" && slot >= 0 && Array.isArray(msg.inputs)) this.room.push(slot, msg.inputs);
       else if (msg.t === "next" && slot >= 0) this.room.nextRound(slot);
@@ -215,7 +217,7 @@ export class PeerHost implements Transport {
           conn.send(JSON.stringify({ t: "joined", code: this.code, slot: -1, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
           conn.send(JSON.stringify({ ...this.room.snapshot(false), events: [] })); return;
         }
-        slot = this.room.join(msg.profile);
+        slot = this.room.join(msg.profile, false, msg.display);
         if (slot < 0) {
           conn.send(JSON.stringify({ t: "error", reason: "That room is full." } satisfies ServerMsg));
           return;
@@ -338,7 +340,7 @@ export class PeerGuest implements Transport {
   }
 
   private receive(raw: unknown): void {
-    const msg = parse(raw) as ServerMsg | null;
+    const msg = parse(raw, MAX_SERVER_WIRE_BYTES) as ServerMsg | null;
     if (!msg) return;
     if (msg.t === "pong") {
       this.rtt = performance.now() - msg.at;

@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "75dfe332c0c97ab479092bcb20bdf1140c7a3521679ef2aa6a39af8dcd6c6358",
+ "source_sha256": "3da0bfdfa636acc591977961fd21332d42a820b85a97033786b9aaeedc643a85",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -9194,6 +9194,116 @@
     }
    ],
    "audio": "vo/announcer_player_left_b.mp3"
+  },
+  "announcer.bashed": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "BASHED!",
+   "kind": "line",
+   "priority": 55,
+   "interrupt": "lower",
+   "cooldown_s": 1.2,
+   "duration_s": 0.438,
+   "reveal_source": "text",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0
+    },
+    {
+     "i": 1,
+     "t": 0.0625
+    },
+    {
+     "i": 2,
+     "t": 0.125
+    },
+    {
+     "i": 3,
+     "t": 0.1875
+    },
+    {
+     "i": 4,
+     "t": 0.25
+    },
+    {
+     "i": 5,
+     "t": 0.3125
+    },
+    {
+     "i": 6,
+     "t": 0.375
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.0,
+     "end": 0.833,
+     "lines": [
+      "BASHED!"
+     ]
+    }
+   ]
+  },
+  "announcer.headshot": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "Headshot!",
+   "kind": "line",
+   "priority": 50,
+   "interrupt": "lower",
+   "cooldown_s": 1.2,
+   "duration_s": 0.562,
+   "reveal_source": "text",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0
+    },
+    {
+     "i": 1,
+     "t": 0.0625
+    },
+    {
+     "i": 2,
+     "t": 0.125
+    },
+    {
+     "i": 3,
+     "t": 0.1875
+    },
+    {
+     "i": 4,
+     "t": 0.25
+    },
+    {
+     "i": 5,
+     "t": 0.3125
+    },
+    {
+     "i": 6,
+     "t": 0.375
+    },
+    {
+     "i": 7,
+     "t": 0.4375
+    },
+    {
+     "i": 8,
+     "t": 0.5
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.0,
+     "end": 0.833,
+     "lines": [
+      "Headshot!"
+     ]
+    }
+   ]
   }
  },
  "captions": {

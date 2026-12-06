@@ -92,6 +92,7 @@ export interface JoinState {
   local?: boolean;
   /** A line under the code: warm-up, waiting for the captain, why the room could not open. */
   status: string;
+  note?: string;
 }
 
 export class ArenaOverlay {
@@ -180,7 +181,7 @@ export class ArenaOverlay {
     q(".cta").textContent = s.local ? "Scan for local split-screen" : "Scan to join";
     q(".code").textContent = s.code || "· · · ·";
     q(".link").textContent = s.code ? s.link : "";
-    q(".note").textContent = "Point a phone camera at the code. Each phone is a controller: up to 4 players, and the screen splits as you join.";
+    q(".note").textContent = s.note ?? "Point a phone camera at the code. Each phone is a controller: up to 4 players, and the screen splits as you join.";
     q(".status").textContent = s.status;
   }
 

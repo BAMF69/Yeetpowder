@@ -1,25 +1,100 @@
 // Bounded, authoritative transform recording. Units stay 1:1 with physics; only the displayed name changes.
 import type { PlayerState, TaggedEvent } from "../core/yeet/sim";
+import type { Vec3 } from "../core/yeet/vec";
 import type { OperatorId } from "./profile";
 import type { WeaponId } from "../core/yeet/tuning";
 export interface ReplayActor { x: number; y: number; z: number; yaw: number; pitch: number; speed: number; weapon: WeaponId; dead: boolean; ground: boolean; hidden?: boolean; shotAt?: number; aiming?: boolean }
 export interface ReplayFrame { time: number; actors: (ReplayActor | null)[] }
+/** The match's best knockout. `slot` is the player knocked out (the camera follows them; `speed` is theirs, playtest
+ *  2026-11-29), `shooter` who did it (kept in frame). */
 /** A sound-making moment in the clip (playtest 2026-11-30: the replay was silent): what happened, who, when. */
 export interface ReplaySound { time: number; type: string; weapon?: WeaponId; p?: number; at?: { x: number; y: number; z: number } }
 /** Event types the replay replays as sound. */
 const SOUND_EVENTS = new Set(["fire", "bonk", "yeet", "crash", "pvpDown", "slash", "ultraslash", "yeetreap", "explode", "grenadeSlash"]);
-/** The match's best knockout. `slot` is the player knocked out (the camera follows them; `speed` is theirs, playtest
- *  2026-11-29), `shooter` who did it (kept in frame). */
-export interface ReplayClip { slot: number; shooter?: number; shooterName?: string; speed: number; peak: number; frames: ReplayFrame[]; killAt?: number; name?: string; operator?: OperatorId; operators?: OperatorId[]; winner?: { slot: number; name: string; score: number }; intro?: ReplayFrame; sounds?: ReplaySound[] }
+export interface ReplayClip { slot: number; shooter?: number; shooterName?: string; speed: number; peak: number; frames: ReplayFrame[]; killAt?: number; name?: string; operator?: OperatorId; operators?: OperatorId[]; winner?: { slot: number; name: string; score: number }; intro?: ReplayFrame; sounds?: ReplaySound[]; camera?: "fight" | "victim" | "environment"; how?: string; environment?: Vec3 }
+export const HIGHLIGHT = { interval: 0.05, before: 3, killerBefore: 5, after: 2, minSpeed: 0.1 };
 export function captureReplayFrame(time: number, players: PlayerState[], active: boolean[]): ReplayFrame {
-  return { time, actors: players.map((p, slot) => active[slot] ? {
+  return { time, actors: players.map((p, s) => active[s] ? {
     x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch,
-    speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon,
-    dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed, shotAt: p.lastShotAt,
+    speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon, dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed, shotAt: p.lastShotAt,
   } : null) };
 }
 
-export const HIGHLIGHT = { interval: 0.05, before: 3, killerBefore: 5, after: 2, minSpeed: 0.1 };
+type ReplayEffect = Extract<TaggedEvent, { type: "fire" | "blast" | "explode" }> & { time: number };
+
+export interface KillcamClip extends ReplayClip {
+  effects: ReplayEffect[];
+  how?: string;
+  killAt: number;
+  camera: "fight" | "victim" | "environment";
+  environment?: Vec3;
+}
+
+export const KILLCAM = { before: 4, after: 2, interval: 1 / 30 };
+
+export class KillcamRecorder {
+  private history: ReplayFrame[] = [];
+  private effects: ReplayEffect[] = [];
+  private pending = new Map<number, KillcamClip>();
+  private ready = new Map<number, KillcamClip>();
+  private lastTime = -Infinity;
+
+  reset(): void {
+    this.history = [];
+    this.effects = [];
+    this.pending.clear();
+    this.ready.clear();
+    this.lastTime = -Infinity;
+  }
+
+  record(time: number, players: PlayerState[], active: boolean[], events: TaggedEvent[], seats: readonly number[]): void {
+    if (time < this.lastTime) this.reset();
+    if (time <= this.lastTime) return;
+    this.lastTime = time;
+    const downs = events.filter((e) => e.type === "pvpDown" || e.type === "environmentDown" || e.type === "playerDown");
+    const effects = events.flatMap((e) => e.type === "fire" || e.type === "blast" || e.type === "explode"
+      ? [{ ...e, time: e.time ?? time }] : []);
+    this.effects.push(...effects);
+    const endDue = [...this.pending.values()].some((c) => time + 1e-8 >= c.killAt + KILLCAM.after);
+    for (const clip of this.pending.values()) clip.effects.push(...effects);
+    if (!downs.length && !endDue && time - (this.history.at(-1)?.time ?? -Infinity) < KILLCAM.interval - 1e-8) return;
+    const frame = captureReplayFrame(time, players, active.map((isActive, slot) => isActive || this.pending.has(slot)
+      || downs.some((e) => (e.type === "playerDown" ? e.p ?? 0 : e.target) === slot)));
+    this.history.push(frame);
+    const oldest = Math.min(time, ...downs.map((e) => e.time ?? time)) - KILLCAM.before;
+    while (this.effects.length && this.effects[0].time < oldest) this.effects.shift();
+    while (this.history.length > 1 && this.history[1].time <= oldest) this.history.shift();
+
+    for (const [slot, clip] of this.pending) {
+      clip.frames.push(frame);
+      if (time + 1e-8 < clip.killAt + KILLCAM.after) continue;
+      this.pending.delete(slot);
+      this.ready.set(slot, clip);
+    }
+
+    for (const e of downs) {
+      const slot = e.type === "playerDown" ? e.p ?? 0 : e.target;
+      if (!seats.includes(slot) || !frame.actors[slot]) continue;
+      const shooter = e.type === "pvpDown" ? e.by : undefined;
+      const how = e.type === "playerDown" ? undefined : e.how;
+      const environment = e.type === "environmentDown" ? e.at : e.type === "pvpDown" ? e.environment : undefined;
+      const camera = how === "bonk" ? "victim" : environment ? "environment" : shooter !== undefined ? "fight" : "victim";
+      const killAt = e.time ?? time;
+      this.pending.set(slot, { slot, shooter, speed: 0, peak: killAt, killAt, camera, how, environment, frames: [...this.history], effects: [...this.effects] });
+    }
+  }
+
+  waiting(slot: number): boolean {
+    return this.pending.has(slot) || this.ready.has(slot);
+  }
+
+  take(slot: number): KillcamClip | undefined {
+    const clip = this.ready.get(slot);
+    this.ready.delete(slot);
+    return clip;
+  }
+}
+
 export class HighlightRecorder {
   private history: ReplayFrame[] = [];
   private best: ReplayClip | null = null;
@@ -86,8 +161,9 @@ export class HighlightRecorder {
 
 /** Interpolate recorded transforms, never resimulate combat or change the match result. */
 export function replayFrame(clip: ReplayClip, time: number): ReplayFrame {
-  const a = [...clip.frames].reverse().find((f) => f.time <= time) ?? clip.frames[0];
-  const b = clip.frames.find((f) => f.time >= time) ?? clip.frames.at(-1)!;
+  const index = clip.frames.findIndex((f) => f.time >= time);
+  const b = clip.frames[index] ?? clip.frames.at(-1)!;
+  const a = index <= 0 || b.time === time ? b : clip.frames[index - 1];
   const k = a === b ? 0 : (time - a.time) / (b.time - a.time);
   return { time, actors: a.actors.map((p, i) => {
     const q = b.actors[i]; if (!p || !q) return p;
