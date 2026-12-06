@@ -157,6 +157,24 @@ export const TUNING = {
     knockedBy: 12, // m/s: thrown this hard by someone else in one step (hits + blasts summed) knocks you down
   },
 
+  /**
+   * Ragdoll-lite (src/core/yeet/ragdoll.ts): cosmetic spring limbs on the third-person operative, so a launch or
+   * a knockout flops. Never touches the sim. `?noragdoll` turns it off for comparison.
+   */
+  ragdoll: {
+    enabled: true,
+    stiffness: 35, // 1/s^2: lower is floppier
+    damping: 0.3, // fraction of critical: below 1 wobbles
+    gain: 1.5, // rad/s of swing per m/s of felt velocity change (a launch is a 10-25 m/s kick)
+    whip: 1.6, // forearms and shins swing this much more
+    limit: 1.4, // rad: largest swing per joint
+    maxKick: 25, // m/s: clamps one frame's felt velocity change (respawn teleports)
+    blendRate: 7, // 1/s fade-out (it fades in at once)
+    tumbleWeight: 1, // tumbling (launched, still alive)
+    koWeight: 0, // knocked out: the stiff spin, so a knockout reads differently from a launch
+    airWeight: 0.45, // ordinary jumps and launches
+  },
+
   /** Hold Shift to sprint for a few seconds (playtest 4). Firing while sprinting doubles the tumble chance. */
   sprint: {
     speed: 11, // m/s (run is 7)
