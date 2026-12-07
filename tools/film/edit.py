@@ -1,8 +1,9 @@
 # Cuts the Isaac Yeeton trailer from the frame-stepped takes in captures/trailer/ and rebuilds its sound
-# from each take's log. Run from the repo root:  python tools/film/edit.py [--logo PATH] [--stills]
-# Needs ffmpeg and Pillow. Writes captures/trailer/out/.
+# from each take's log. Run from the repo root:  python tools/film/edit.py [--logo VIDEO] [--dry|--audio]
+# Needs ffmpeg and Pillow. Quote animations are in titles.py. Writes captures/trailer/out/.
 import array, json, math, os, random, subprocess, sys
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+import titles
 
 FPS, W, H, SR = 60, 1920, 1080, 48000
 BPM = 168
@@ -11,35 +12,28 @@ CAP = "captures/trailer"
 OUT = f"{CAP}/out"
 AUDIO = "public/assets/audio"
 MUSIC = "assets_src/audio/music/elevenlabs/theme-expanded.mp3"
-LOGO = sys.argv[sys.argv.index("--logo") + 1] if "--logo" in sys.argv else "C:/Users/Shane/Documents/ChatGPT/Yeetpowder/yeetpowder_trailer-logo.png"
-
-Q1 = "An object in motion will stay in motion."
-Q2 = "Acceleration is directly proportional\nto force and mass."
-Q3 = "For every action there is a chaotic\nand violent reaction."
+LOGO = sys.argv[sys.argv.index("--logo") + 1] if "--logo" in sys.argv else "C:/Users/Shane/Documents/Yeetpowder backups/title-intro.mp4"
+NAME = "yeetpowder_isaac-yeeton-gameplay-trailer-v2.mp4"
 
 def S(take, a, b, beat=None, hit=None, **kw):
     """Source frames [a, b) of a take. hit: a source frame that must land on a musical beat."""
     return dict(take=take, a=a, b=b, hit=hit, **kw)
 
 EDL = [
-    # 1. the standoff, then the first shot
-    S("boom_tp", 0, 90, quote=Q1, lift=1.18, label="Bunker standoff (quote 1)"),
-    S("boom_side", 0, 90, quote=Q1, lift=1.18, label="Standoff, side on (quote 1)"),
-    S("boom_fp", 58, 190, hit=90, lift=1.18, mark="blast1", label="First person: two Boomstick blasts drive the shooter back through the closed doors"),
-    S("boom_side", 80, 252, hit=90, lift=1.18, label="Replay angle: recoil throws the shooter through the door; view through the wreckage"),
+    # 1. through the doors, then the same blasts through the shooter's eyes
+    S("boom_side", 83, 252, hit=90, lift=1.18, mark="blast1", label="Recoil throws the shooter through the door; view through the wreckage"),
+    S("boom_fp", 58, 190, lift=1.18, quote="q1", label="First person: two Boomstick blasts through the closed doors (quote 1 explodes in)"),
     # 2. the Gatling Copter
-    S("copter_over", 0, 66, quote=Q2, label="Coliseum, overhead (quote 2)"),
-    S("copter_lift", 22, 122, quote=Q2, label="Gatling Copter picked up (quote 2)"),
+    S("copter_over", 0, 66, label="Coliseum, overhead"),
+    S("copter_lift", 22, 122, label="Gatling Copter picked up"),
     S("copter_fp", 116, 222, hit=120, mark="copter", label="Downward fire lifts the player off"),
-    S("copter_lift", 170, 282, label="Climbing, third person"),
+    S("copter_lift", 170, 282, quote="q2", label="Climbing, third person (quote 2 fades in)"),
     S("copter_over", 250, 392, label="Overhead: height and chaos below"),
     S("copter_fp", 388, 458, hit=420, label="OVERYEATED"),
     S("copter_crash", 530, 678, hit=595, mark="crash", label="Dead-engine crash into the onlookers"),
     # 3. the montage
-    S("sakura_side", 0, 34, quote=Q3, lift=1.15, label="Montage cold open (quote 3)"),
-    S("reaper_tp", 0, 65, quote=Q3, lift=1.15, label="Reaper's Kick standoff (quote 3)"),
-    S("floor_fp", 0, 52, quote=Q3, label="Eyeing the container stack (quote 3)"),
-    S("floor_fp", 52, 214, hit=54, mark="floor", label="Floor Launch onto the stack to claim Six-Shot Sakura"),
+    S("floor_fp", 0, 214, hit=54, mark="floor", snap="prev", quote="q3",
+      label="Floor Launch onto the stack to claim Six-Shot Sakura (quote 3 blasts in on the shot)"),
     S("floor_side", 54, 138, label="Floor Launch arc from outside"),
     S("sakura_fp", 30, 150, hit=37, mark="sakura", label="Six-Shot Sakura: one lunge becomes a chain"),
     S("sakura_side", 134, 214, hit=158, lift=1.15, label="Chain finisher flings the robot"),
@@ -51,9 +45,9 @@ EDL = [
     S("yotm_over", 150, 218, label="Overhead: everyone scatters"),
     S("yotm_replay", 1346, 1572, hit=1396, label="Game's own Yeet of the Match replay: the robot flies"),
 ]
-LOGO_FRAMES = 216
+LOGO_FRAMES = 300  # the animated title card, whole
 BAD = {("floor_fp", 192): 193, ("yotm_replay", 1409): 1410}  # single bad frames (bare sky; a zoomed grab): hold the neighbour
-DROPS = [("blast1", 2), ("crash", 1), ("grenade", 2), ("logo", 1)]  # beats of music silence before each
+DROPS = [("crash", 1), ("floor", 1), ("grenade", 2)]  # beats of music silence before each
 
 # ---- timeline -------------------------------------------------------------------------------------------------------
 def timeline():
@@ -72,7 +66,11 @@ def timeline():
             else:
                 snapped = first + round((at - first) / BEAT) * BEAT
                 shift = int(round(snapped - at))  # later hit = earlier in-point
-                s["a"] -= shift
+                if s.get("snap") == "prev":  # keep this clip's frames; move the cut before it
+                    prev = EDL[EDL.index(s) - 1]
+                    prev["b"] += shift; prev["len"] += shift; t += shift
+                else:
+                    s["a"] -= shift
         if s["a"] < 0 or s["b"] > n:
             raise SystemExit(f"{s['take']}: frames {s['a']}-{s['b']} outside the take ({n})")
         s["t"], s["len"] = t, s["b"] - s["a"]
@@ -94,43 +92,36 @@ def timeline():
     return logs, marks, first, t + LOGO_FRAMES
 
 # ---- picture --------------------------------------------------------------------------------------------------------
-def font(name, size):
-    return ImageFont.truetype(f"C:/Windows/Fonts/{name}", size)
+def overlays():
+    """(first frame, frames shown, card) for each quote, on the timeline."""
+    seg = {s["quote"]: s for s in EDL if s.get("quote")}
+    q1, q2, q3 = seg["q1"], seg["q2"], seg["q3"]
+    a1 = q1["t"] + 90 - q1["a"]    # the first blast
+    a2 = q2["t"] + 4
+    a3 = q3["t"] + 54 - q3["a"]    # the Floor Launch shot
+    jolt = 156 - 90                # the second blast and the doors rattle the letters
+    return [
+        (a1, q1["t"] + q1["len"] + 28 - a1, titles.Explode(["An object in motion", "will stay in motion."], jolts=(jolt,))),
+        (a2, q2["t"] + q2["len"] + 34 - a2, titles.Fade(["Acceleration is directly proportional", "to force and mass."])),
+        (a3, 150, titles.Blast(["For every action there is a chaotic", "and violent reaction."])),
+    ]
 
-def quote_card(text):
-    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    f = font("georgiab.ttf", 66)
-    lines = f"\u201c{text}\u201d".split("\n")
-    y = 130  # upper third: the players stay visible under it
-    shade = Image.new("L", (1, H))  # a soft dark band behind the words only
-    bottom = y + len(lines) * 88 + 130
-    for row in range(H):
-        shade.putpixel((0, row), int(165 * max(0, min(1, (row - 20) / 110, (bottom + 60 - row) / 110))))
-    im.putalpha(shade.resize((W, H)))
-    d = ImageDraw.Draw(im)
-    for line in lines:
-        w = d.textlength(line, font=f)
-        d.text(((W - w) / 2 + 3, y + 4), line, font=f, fill=(0, 0, 0, 220))
-        d.text(((W - w) / 2, y), line, font=f, fill=(248, 244, 232, 255))
-        y += 88
-    d.rectangle((W / 2 - 90, y + 20, W / 2 + 90, y + 23), fill=(214, 170, 84, 255))
-    f2 = font("georgia.ttf", 38)
-    who = "\u2014  I S A A C   Y E E T O N"
-    w = d.textlength(who, font=f2)
-    d.text(((W - w) / 2 + 2, y + 48), who, font=f2, fill=(0, 0, 0, 220))
-    d.text(((W - w) / 2, y + 46), who, font=f2, fill=(224, 182, 96, 255))
-    return im
+def logo_frames():
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", LOGO, "-vf", f"scale={W}:{H}:flags=lanczos,fps={FPS}",
+                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+    last = None
+    for _ in range(LOGO_FRAMES):
+        raw = p.stdout.read(W * H * 3)
+        if len(raw) == W * H * 3:
+            last = Image.frombytes("RGB", (W, H), raw)
+        if last is None:
+            raise SystemExit(f"no frames from {LOGO}")
+        yield last
+    p.stdout.close(); p.wait()
 
 def frames(total):
-    cards = {q: quote_card(q) for q in (Q1, Q2, Q3)}
     luts = {}
-    # runs of the same quote across cuts fade once
-    runs = {}
-    for s in EDL:
-        if s.get("quote"):
-            a, b = runs.get(s["quote"], (s["t"], s["t"]))
-            runs[s["quote"]] = (min(a, s["t"]), max(b, s["t"] + s["len"]))
+    cards = overlays()
     for s in EDL:
         for i in range(s["len"]):
             t = s["t"] + i
@@ -143,28 +134,11 @@ def frames(total):
                 g = s["lift"]
                 lut = luts.setdefault(g, [round(255 * (v / 255) ** (1 / g)) for v in range(256)] * 3)
                 im = im.point(lut)
-            q = s.get("quote")
-            if q:
-                a, b = runs[q]
-                k = min(1, (t - a + 1) / 10, (b - t) / 8)
-                if q == Q1 and t == a:
-                    k = max(k, 0.6)
-                im = Image.blend(im, Image.new("RGB", (W, H)), 0.12 * k)
-                card = cards[q]
-                if k < 1:
-                    card = card.copy(); card.putalpha(card.getchannel("A").point(lambda v: int(v * k)))
-                im.paste(card, (0, 0), card)
+            for a, length, card in cards:
+                if a <= t < a + length:
+                    card(im, t - a, length)
             yield im
-    logo = Image.open(LOGO).convert("RGB").resize((W, H), Image.LANCZOS)
-    for i in range(LOGO_FRAMES):
-        z = 1.06 - 0.06 * min(1, i / 9) + 0.012 * i / LOGO_FRAMES  # slam in, then a slow push
-        cw, ch = W / z, H / z
-        im = logo.resize((W, H), Image.BILINEAR, box=((W - cw) / 2, (H - ch) / 2, (W + cw) / 2, (H + ch) / 2))
-        if i < 7:
-            im = Image.blend(im, Image.new("RGB", (W, H), (255, 232, 196)), 0.7 * (1 - i / 7))
-        if i > LOGO_FRAMES - 24:
-            im = Image.blend(im, Image.new("RGB", (W, H)), (i - (LOGO_FRAMES - 24)) / 24)
-        yield im
+    yield from logo_frames()
 
 # ---- sound ----------------------------------------------------------------------------------------------------------
 EVENTS = json.load(open("data/audio_events.json"))
@@ -223,12 +197,11 @@ def mix(logs, marks, first, total):
             play(sfx, vo, name, at, offset, rng)
             if name in ("boom", "door_smash", "grenade_blast", "kaboom", "krak"):
                 big.append(at)
-    # hits the edit owns: the logo slam, and the replay's title call
+    # hits the edit owns: the third quote's landing, and the replay's title call
     replay = EDL[-1]
     play(sfx, vo, "vo_yotm", replay["t"] / FPS + 0.05, 0, rng)
+    play(sfx, vo, "kaboom", marks["floor"] / FPS + 0.1, -4, rng)
     t_logo = marks["logo"] / FPS
-    for name, off in (("boom", 0), ("grenade_blast", -2), ("kaboom", -6)):
-        play(sfx, vo, name, t_logo, off, rng)
 
     # music: a downbeat of the theme's loud section sits on the first blast
     DOWNBEAT = 0.02 + 14 * 4 * 60 / BPM
@@ -236,26 +209,23 @@ def mix(logs, marks, first, total):
     t1 = first / FPS
     start = DOWNBEAT - t1
     drops = [(marks[m] / FPS - beats * 60 / BPM, marks[m] / FPS) for m, beats in DROPS]
+    overlays_at = overlays()
     out = array.array("f", bytes(n * 4))
     block = 240  # 5 ms
     g_prev = 0
     for b0 in range(0, n // 2, block):
         t = b0 / SR
         g = db(-5.0)
-        if t < t1:
-            g *= db(-7) * min(1, 0.2 + t / 0.8)  # held back under the quote
         for a, z in drops:
             if a <= t < z:
                 g = 0
-        for q in (Q2, Q3):
-            segs = [s for s in EDL if s.get("quote") == q]
-            if segs[0]["t"] / FPS <= t < (segs[-1]["t"] + segs[-1]["len"]) / FPS:
-                g *= db(-4)
+        for a, length, _ in overlays_at[1:2]:  # a little room under the quiet quote
+            if a / FPS <= t < (a + length) / FPS:
+                g *= db(-3)
         for h in big:
             if h <= t < h + 0.35:
                 g *= db(-5 * (1 - (t - h) / 0.35)); break
-        if t >= t_logo:
-            g = 0
+        g *= max(0.0, min(1.0, (t_logo - t) / 0.35))  # out of the way of the title card
         src = int((start + t) * SR) * 2
         for i in range(block):
             j = b0 * 2 + i * 2
@@ -267,9 +237,7 @@ def mix(logs, marks, first, total):
                 out[j] = music[k] * gg
                 out[j + 1] = music[k + 1] * gg
         g_prev = g
-    # the final hit: the theme's own downbeat, left to ring
-    stab = decode(MUSIC, ("-ss", f"{DOWNBEAT:.3f}", "-t", "0.36", "-af", "afade=t=out:st=0.25:d=0.11,apad=pad_dur=3,aecho=0.8:0.9:90|170|310|520:0.5|0.4|0.3|0.2,afade=t=out:st=1.8:d=1.5"))
-    add(out, stab, t_logo, db(-1))
+    add(out, decode(LOGO), t_logo, db(-1))  # the title card's own sound
 
     for i in range(n):
         out[i] += sfx[i] * 0.85 + vo[i] * 0.8
@@ -310,7 +278,7 @@ def main():
     master()
     if "--audio" in sys.argv:
         return
-    out = f"{OUT}/yeetpowder_isaac-yeeton-gameplay-trailer.mp4"
+    out = f"{OUT}/{NAME}"
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                             "-i", f"{OUT}/mix.wav", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
                             "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-profile:v", "high",

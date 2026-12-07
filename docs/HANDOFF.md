@@ -12,7 +12,7 @@
   Party doorways (hazards.ts kind "door", sim.ts smashDoors, game/yeet/door.ts, A-0048). tests/botOutdoors duel yard share
   now averages 16 seeds (> 0.38).
 - Capture: dev-only `?film` hook (game/yeet/filmHook.ts), `node tools/film/capture.mjs <take,...>`, then
-  `python tools/film/edit.py`. Output and shot list in captures/trailer/out/ (gitignored).
+  `python tools/film/edit.py`. Output and shot list in captures/trailer/out/ (gitignored). Second cut: quote animations in tools/film/titles.py, ends on the supplied title-card video.
 - Seen once while filming, not looked into: a single frame of bare sky as the player lands on the container stack.
 - Not verified: doors online against a live server.
 
