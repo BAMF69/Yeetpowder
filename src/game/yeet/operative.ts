@@ -34,7 +34,7 @@ import { rocketReloadPresentation } from "./rocketAnimation";
 import { shotgunReloadPalmDown } from "./sandboxWeaponAnimation";
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
-import { POSE, heroLandingBodyDrop, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
+import { POSE, blownHold, heroLandingBodyDrop, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
 import { ClipLayer } from "./clipLayer";
 import { attachSkin, type Skin } from "./operativeSkin";
 import { RagdollRig } from "./ragdollRig";
@@ -292,6 +292,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   barRoot.add(bg, fg);
 
   // ---- pose state ----
+  let thrown = 0; // blown-back amount on show (operativePose.ts blownHold)
   let input: PoseInput = { weapon: "pistol", speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 };
   let equipment: THREE.Object3D | null = null;
   let adjustedGrip: GripAdjustment | null = null;
@@ -777,12 +778,14 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
         time += dt;
         stride += (input.weapon === "copter" && !input.onGround ? 13 : input.speed * POSE.runRate) * dt;
       }
+      thrown = frozen || first ? input.blown ?? 0 : blownHold(thrown, input, dt);
+      const shown = thrown === (input.blown ?? 0) ? input : { ...input, blown: thrown };
       ragdoll.remove();
-      apply(targetPose(input, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt, playCue);
+      apply(targetPose(shown, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt, playCue);
       first = false;
       // a get-up clip owns the whole body, so the flop stands aside for it; a knockout goes back to the stiff spin
       // (BAMF69, 2026-12-06) so being knocked out reads differently from being launched
-      const flop = input.getUp ? 0 : input.dead ? TUNING.ragdoll.koWeight : input.tumbling ? TUNING.ragdoll.tumbleWeight : input.onGround ? 0 : TUNING.ragdoll.airWeight;
+      const flop = input.getUp ? 0 : input.dead ? TUNING.ragdoll.koWeight : input.tumbling ? TUNING.ragdoll.tumbleWeight : input.onGround ? 0 : TUNING.ragdoll.airWeight * (1 - 0.8 * thrown); // the springs would drag the thrown legs back
       if (!frozen) ragdoll.apply(dt, flop);
       worn?.update();
       // Reset wrist translation before the get-up takes over. Pinning after the blend stretches the
@@ -790,7 +793,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const recovering = !!input.getUp || (clips?.bodyWeight ?? 0) > 0.001;
       worn?.positionHand("right", !recovering && rightAdjusted ? armR.wrist.getWorldPosition(tmpA) : null);
       worn?.positionHand("left", !recovering && leftAdjusted ? armL.wrist.getWorldPosition(tmpA) : null);
-      clips?.update(input, frozen ? 0 : dt);
+      clips?.update(shown, frozen ? 0 : dt);
       // getting up: the clip has the whole body, so the code figure's grip is not where the hand is: no gun
       if (clips && clips.bodyWeight > 0.3) for (const g of guns.values()) g.holder.visible = false;
       if (input.weapon === "pistol" && worn?.rightHand) {

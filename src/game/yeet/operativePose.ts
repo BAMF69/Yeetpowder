@@ -35,6 +35,8 @@ export interface PoseInput extends WeaponAnimationState {
   pitch: number;
   /** 0..1: the Boomstick launch fling. */
   fling: number;
+  /** 0..1: thrown backwards (recoil or a hit): hands and feet trail out in front. Missing = 0. */
+  blown?: number;
   tumbling: boolean;
   dead: boolean;
   /** 0..1: how deep into the hero landing kneel. */
@@ -87,6 +89,10 @@ export const POSE = {
   copter: { pos: [-0.17, -0.02, 0.06] as V3, pitch: 0.04 }, // Gatling: rear handle by the hip
   blade: { pos: [-0.2, 0.16, 0.28] as V3, pitch: 0.55 }, // Sakura: blade up and forward
   fling: { pos: [-0.1, 0.55, 0.32] as V3, pitch: 1.2, thigh: -1.35, knee: 0.35 },
+  // blown backwards: folded at the hips, both legs and both arms left behind out in front. from: backward speed (m/s)
+  // where it starts (above a run, and sprinting is forward only, so walking back stays a walk); full: ramp above
+  // that; release: seconds the pose takes to leave, so the skid to a stop never turns into a backpedal
+  blown: { from: 7.5, full: 2.5, release: 0.35, pos: [-0.1, 0.4, 0.55] as V3, pitch: 0.35, lean: 0.4, thigh: -1.45, knee: 0.2, spread: 0.2, head: 0.15 },
   kneel: { lean: 1.26, back: 0.5, backKnee: 1.55, front: -1.73, frontKnee: 1.73 },
   flail: { rate: 9, arm: 0.9, leg: 0.7 },
   look: { head: 0.7, headMax: 0.75, lean: 0.18 }, // share of the look pitch the head and torso follow
@@ -184,6 +190,21 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
     lean = lerp(lean, -0.2, p.fling);
   }
 
+  // thrown backwards: this takes over from the run, the airborne tuck and the fling (not the Gatling's flight)
+  const blown = p.weapon === "copter" ? 0 : p.blown ?? 0;
+  if (blown > 0) {
+    const w = POSE.blown;
+    gunPos = lerp3(gunPos, w.pos, blown);
+    pitch = lerp(pitch, w.pitch, blown);
+    legs = legs.map((l, i) => ({
+      hip: [lerp(l.hip[0], w.thigh + (i === 0 ? -0.12 : 0.12), blown), l.hip[1], lerp(l.hip[2], i === 0 ? w.spread : -w.spread, blown)] as V3,
+      knee: lerp(l.knee, w.knee, blown),
+    })) as PoseTargets["legs"];
+    lean = lerp(lean, w.lean, blown);
+    // a free left hand (one-handed guns) flies out in front too
+    if (leftArm !== "fore") leftArm = { shoulder: [lerp(leftArm.shoulder[0], -1.5, blown), 0, lerp(leftArm.shoulder[2], 0.3, blown)], elbow: lerp(leftArm.elbow, -0.15, blown) };
+  }
+
   // a Reaper's Kick flip: knees to the chest and back out again
   const fl = p.flip ?? 0;
   if (fl > 0 && fl < 1) {
@@ -199,6 +220,7 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
   // the look: the head tilts most of the way, the torso a little (not while flailing or down on a knee)
   let head = Math.max(-POSE.look.headMax, Math.min(POSE.look.headMax, p.pitch * POSE.look.head));
   lean -= p.pitch * POSE.look.lean;
+  head = lerp(head, POSE.blown.head, blown);
 
   // tumbling: everything flails (the body's head-over-heels spin is the world's)
   if (p.tumbling) {
@@ -270,6 +292,7 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     reload: pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
     pitch: pl.slamAir || pl.slamLand ? -Math.PI / 2 : pl.pitch,
     fling,
+    blown: blownBack(pl.vel.x, pl.vel.z, pl.yaw),
     tumbling: pl.tumbling > 0,
     dead: pl.dead > 0,
     kneel,
@@ -278,6 +301,20 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     // getUp/getUpId are missing from a state sent by an older build: no get-up then
     getUp: (pl.getUp ?? 0) > 0 && (pl.getUpId ?? -1) >= 0 ? { id: pl.getUpId, elapsed: Math.max(0, getUpSeconds(pl.getUpId) * (1 - pl.getUp / (pl.getUpLength ?? getUpSeconds(pl.getUpId)))) } : undefined,
   };
+}
+
+/** 0..1: how hard a body is being thrown backwards, from its velocity against the way it faces. */
+export function blownBack(vx: number, vz: number, yaw: number): number {
+  const back = Math.sin(yaw) * vx + Math.cos(yaw) * vz; // forward is (-sin yaw, -cos yaw)
+  return Math.max(0, Math.min(1, (back - POSE.blown.from) / POSE.blown.full));
+}
+
+/** The blown-back amount a figure shows this frame: it follows a new throw at once and leaves over `release`. Going
+ * forwards again (a new launch the other way), knocked out or tumbling ends it at once. */
+export function blownHold(held: number, p: PoseInput, dt: number): number {
+  const forwards = p.speed > 2 && Math.abs(p.moveAngle ?? 0) < Math.PI / 2;
+  if (p.dead || p.tumbling || forwards) return 0;
+  return Math.max(p.blown ?? 0, held - dt / POSE.blown.release);
 }
 
 /** The direction of a ground velocity relative to a yaw (rad, 0 = forward, + = to the left). Forward is
