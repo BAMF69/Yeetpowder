@@ -7,6 +7,15 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-07: Isaac Yeeton gameplay trailer, flail and breakable doors, branch marketing/yeeton-trailer (not in main)
+- Game changes: third-person flail when a shot throws you; breakable doors in the Industrial Yard doorway and all three
+  Party doorways (hazards.ts kind "door", sim.ts smashDoors, game/yeet/door.ts, A-0048). tests/botOutdoors duel yard share
+  now averages 16 seeds (> 0.38).
+- Capture: dev-only `?film` hook (game/yeet/filmHook.ts), `node tools/film/capture.mjs <take,...>`, then
+  `python tools/film/edit.py`. Output and shot list in captures/trailer/out/ (gitignored).
+- Seen once while filming, not looked into: a single frame of bare sky as the player lands on the container stack.
+- Not verified: doors online against a live server.
+
 ## 2026-12-06: Quick Play split-screen fixes, branch claude/playtest-couch-fixes (from main fed67e2)
 - Six playtest notes fixed. Details and causes are in PLAYTEST_LOG "Quick Play split-screen playtest". Guns stayed
   invisible after a world change (`retainSharedArt` was never called), add-player now swaps in place, A joins on any

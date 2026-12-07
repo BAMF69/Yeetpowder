@@ -22,6 +22,7 @@
 //   screenshots asked for -> canvas.toDataURL right after the draw (no preserveDrawingBuffer needed)
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { film } from "./yeet/filmHook";
 import { AdaptiveScale, QUALITY, renderBudget, type Quality, type VideoPreset } from "../core/quality";
 import * as THREE from "three";
 import { Log } from "../core/log";
@@ -113,8 +114,15 @@ export class ThreeHost implements GameHost {
 
   /** Starts the frame loop. */
   run(): void {
+    if (film) {
+      // capture build: the capture script owns the clock, one output frame per step(dt)
+      // the real clock runs until the capture script sets film.manual, then only step(dt) advances the game
+      film.step = (dt: number) => { this.filmDt = dt; this.frame(0); this.filmDt = null; film!.frame++; };
+    }
     this.renderer.setAnimationLoop((t) => this.frame(t));
   }
+  /** Set only inside film.step: the fixed dt of the frame being captured. */
+  private filmDt: number | null = null;
 
   /** The canvas width / height. */
   get aspect(): number {
@@ -265,9 +273,13 @@ export class ThreeHost implements GameHost {
   private baseRatio: number | null = null;
 
   private frame(timestamp: number): void {
-    this.timer.update(timestamp);
-    this.pending += this.timer.getDelta();
-    if (this.cap > 0 && this.drawn && this.pending < 1 / this.cap - CAP_SLACK_S) return;
+    if (film?.manual && this.filmDt === null) return;
+    if (this.filmDt !== null) this.pending = this.filmDt;
+    else {
+      this.timer.update(timestamp);
+      this.pending += this.timer.getDelta();
+    }
+    if (this.filmDt === null && this.cap > 0 && this.drawn && this.pending < 1 / this.cap - CAP_SLACK_S) return;
     const realDt = this.pending;
     const dt = Math.min(realDt, MAX_DT);
     this.pending = 0;
@@ -275,7 +287,7 @@ export class ThreeHost implements GameHost {
     const world = this.world && this.loaded ? this.world : null;
     // adaptive resolution (core/quality.ts): only while a world is actually playing
     const ticking = world && (!this.paused || world.liveWhilePaused);
-    if (ticking && this.scaler) {
+    if (ticking && this.scaler && !film) {
       const ratio = this.scaler.frame(dt);
       if (ratio !== null) Log.info("render", `QUALITY_SCALE ${ratio}`);
     }
