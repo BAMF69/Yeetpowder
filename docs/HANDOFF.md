@@ -11,7 +11,7 @@
 - The "Tattooed Viking Warrior" replaces the removed Viking (id `samurai-titan`, so saved profiles carry over), low and
   HD, back in the picker with a new icon. Rig details: HD_OPERATOR_HANDOFF "new Viking"; asset log A-0048.
 - Verified: check, 920 tests, smoke quick&offline; screenshots of picker, third-person poses and first person.
-- Open: BAMF69 confirms the model is his own paid-plan Meshy generation (A-0048 assumes it). First person, the open
+- Open: BAMF69 confirms the model is their own paid-plan Meshy generation (A-0048 assumes it). First person, the open
   left hand rests beside the Boomstick (the Ninja does the same). Not checked with real players.
 
 ## 2026-12-06: Quick Play split-screen fixes, branch claude/playtest-couch-fixes (from main fed67e2)
