@@ -18,6 +18,7 @@
 - **ElevenLabs Terms of Service: paid plans (Starter and up) include a commercial licence for generated audio (verify current terms before release)**: A-0030 (public/assets/audio/vo/announcer_*.wav; sources assets_src/voice/announcer/*.wav; made by tools/audio/announcer_tts.py, imported by tools/audio/announcer.py)
 - **Local development preview**: A-0032 (assets_src/reload-trial/rocket-reload-low.glb (ignored local preview)), A-0034 (assets_src/reload-trial/{pistol,copter}-animation-low.glb (ignored local previews)), A-0035 (assets_src/reload-trial/*-animation-low.glb (ignored local previews))
 - **Meshy terms (verify before any use)**: A-0005 (Meshy_AI_Tactical_Sentinel_1122004834_generate.glb, ..._generate-quads.glb, ..._generate-quads (1).glb (repo root))
+- **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output**: A-0048 (public/assets/models/operators/samurai-titan.glb and operators-hd/samurai-titan.glb; rigged source assets_src/approved-art/operators/rigged/samurai-titan.glb; HD source assets_src/hd-operators/Meshy_AI_Tattooed_Viking_Warrior_20261207_texture.glb (raw 2,500-triangle export kept local: Yeetpowder backups/Operators))
 - **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output; 3.1: the rig and clips are licensed as part of that output**: A-0013 (public/assets/models/meshy/operative.glb (raw export kept local: Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation.glb, gitignored)), A-0028 (public/assets/models/meshy/operator-moves.glb (raw export kept local: Yeetpowder/animations/Meshy_AI_Tactical_Character_Rigged_20261122_animated_mixamo_All_animation (1).glb))
 - **Meshy Terms of Service (2026-09-19) 3.2: paid-plan customers own their output; Pro lists commercial rights**: A-0012 (public/assets/models/meshy/reaper_scythe.glb), A-0014 (public/assets/models/meshy/sakura_katana.glb (raw export kept outside the repo: Documents/game assets/Meshy_AI_Katana_Gunblade_2500__1124040550_texture.glb)), A-0015 (public/assets/models/meshy/rocket_axe.glb (raw export kept outside the repo: Documents/game assets/guns/Meshy_AI_Rocket_Axe_2500_Tris_1124060351_texture.glb))
 - **Not cleared for release; development-only previews**: A-0020 (assets_src/runtime-preview/)
@@ -397,18 +398,18 @@ express Statement of Purpose.
     "id": "samurai-titan",
     "source": "assets_src/approved-art/operators/rigged/samurai-titan.glb",
     "runtime": "public/assets/models/operators/samurai-titan.glb",
-    "sourceSha256": "8e7dc7c93ebef51abc9fcd633548e65082027528850263eaf7b9cdd27882c8e0",
-    "runtimeSha256": "cd743b4a3bf8d7bcfb0645b1635a92247a21825a1fa1d6b788aa5864aa89104e",
-    "sourceBytes": 12290812,
-    "runtimeBytes": 1073976,
+    "sourceSha256": "d6529968e2877fa36045b040193adfaf2565ef22c5f4e1c52a7fd69a60dc6931",
+    "runtimeSha256": "6dd28f05a23ad8335f7b43e789f0218e84810c8069cfc78e870be4931941b8b4",
+    "sourceBytes": 534840,
+    "runtimeBytes": 580204,
     "joints": 24,
-    "sourceCommit": "8a1f632",
-    "license": "CC0-1.0",
+    "sourceCommit": "2026-12-07 replacement",
+    "license": "Meshy generation terms (user's own output)",
     "releaseEnabled": true,
-    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
-    "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
+    "provenance": "BAMF69's Meshy 'Tattooed Viking Warrior' 2,500-triangle remesh, supplied 2026-12-07; replaces the 2026-11-25 community model under the same id.",
+    "licenseEvidence": "https://www.meshy.ai/terms-of-use",
     "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
+    "modifications": "Rigged onto the Soldier's skeleton with arm joints fitted to this body (tools/hd_rig_transfer.py + assets_src/hd-operators/rig-reports/samurai-titan-joints.json, tools/hd_child_order.mjs); textures 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs)."
   },
   {
     "id": "samurai-warrior",

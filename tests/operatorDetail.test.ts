@@ -28,11 +28,12 @@ describe("operator detail", () => {
 
 describe("lineup compatibility", () => {
   it("removed entries still load from saved profiles and group sensibly", () => {
-    for (const id of ["ember", "mint", "violet", "camo-soldier", "field-survivor-4000", "samurai-titan"] as const) {
+    for (const id of ["ember", "mint", "violet", "camo-soldier", "field-survivor-4000"] as const) {
       expect(playerProfile({ name: "A", operator: id }).operator).toBe(id);
       expect(OPERATOR_IDS).not.toContain(id);
     }
     expect(OPERATOR_IDS).toContain("navy");
+    expect(OPERATOR_IDS).toContain("samurai-titan"); // the new Viking, 2026-12-07
     for (const id of COLOR_VARIANTS) expect(operatorGroup(id)).toBe("navy");
     for (const id of Object.keys(OPERATORS) as (keyof typeof OPERATORS)[]) expect(OPERATOR_IDS).toContain(operatorGroup(id));
   });

@@ -55,3 +55,11 @@ Robot: no HD source yet.
   (joint offsets lengthened, at most MAX_ARM_STRETCH = 1.45x) before the shoulder slides. Sliding used to show the
   cut end of short arms (Ninja, Black Widow).
 - Not covered: the respawn/menu portrait icons and offline bots without a profile keep the low-res skin.
+
+## 2026-12-07: new Viking
+BAMF69's "Tattooed Viking Warrior" (Meshy: 2,500-triangle remesh and 14,223-triangle HD) replaces the community
+Viking under the same id, `samurai-titan`, and is back in the picker. The old Viking's skeleton was tried first and
+rejected: its hands rest 15 cm below this mesh's arms, so guns floated clear of them. Both meshes now use the
+Soldier's skeleton with the arm joints moved onto the mesh (`rig-reports/samurai-titan-joints.json`):
+`blender -b -P tools/hd_rig_transfer.py -- public/assets/models/operators/soldier.glb <mesh> <out> 1024 <report> transfer <joints.json>`,
+then `node tools/hd_child_order.mjs public/assets/models/operators/soldier.glb <out>`.

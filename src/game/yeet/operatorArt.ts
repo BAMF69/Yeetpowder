@@ -18,6 +18,7 @@ export const HD_OPERATOR_FILES: Partial<Record<OperatorId, string>> = {
   navy: "operative.glb", ember: "operative.glb", mint: "operative.glb", violet: "operative.glb",
   "alien-t-pose": "alien-t-pose.glb",
   ninja: "ninja.glb",
+  "samurai-titan": "samurai-titan.glb",
   "samurai-warrior": "samurai-warrior.glb",
   "shadow-vanguard": "shadow-vanguard.glb",
   "tactical-operator": "tactical-operator.glb",
