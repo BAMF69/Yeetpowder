@@ -1,0 +1,12 @@
+{
+ "donor": "public/assets/models/operators/shadow-vanguard.glb",
+ "hd": "assets_src/hd-operators/Meshy_AI_Shadow_Vanguard_20261206_texture_remesh_tri.glb",
+ "out": "build/hd/shadow-vanguard-auto.glb",
+ "scale": 0.8939284287706488,
+ "fitMean": 0.004485721827295673,
+ "fitP95": 0.012365931645035744,
+ "crossSideRemoved": 2270,
+ "unweighted": 0,
+ "verts": 27328,
+ "bytes": 3325796
+}

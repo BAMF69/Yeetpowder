@@ -29,6 +29,7 @@
 // Updated : 2026-11-17 with Claude (Opus 5.5, claude-opus-5-5): the Blood and Clean language rows (content.*,
 //           #171, #207), each hidden by its SHOW_ constant for a game without blood or strong language
 // ---------------------------------------------------------------------------
+import { DETAIL_CHOICES, cleanDetail } from "../core/operatorDetail";
 import presetData from "../../data/input/presets.json";
 import { DEFAULT_BINDINGS, GLYPH_SETS, findConflicts, glyphName, glyphSet, rebind } from "../core/bindings";
 import { DisplayStaging, RealClock } from "../core/displayStaging";
@@ -198,6 +199,8 @@ function section(c: Ctx, tab: (typeof TABS)[number]): void {
       choiceRow(c, "display.mode", DISPLAY_MODES, () => st.value("mode") as string, (_s, v) => st.stage("mode", v), (v) => `opt.mode.${v}`, c.refresh);
       choiceRow(c, "display.frame_cap", FRAME_CAPS, () => st.value("frame_cap") as (typeof FRAME_CAPS)[number], (_s, v) => st.stage("frame_cap", v),
         (v) => (v === 0 ? "opt.frame_cap.0" : ["opt.fps", { n: v }]), c.refresh);
+      // not staged: swapping operator models needs no confirm; an extra display key the settings loader keeps
+      choiceRow(c, "display.operator_detail", DETAIL_CHOICES, (s) => cleanDetail(s.display.operator_detail), (s, v) => (s.display.operator_detail = v), (v) => `opt.opdetail.${v}`);
       numRow(c, "display.ui_scale", () => st.value("ui_scale") as number, (_s, v) => st.stage("ui_scale", v), 0.75, 2.0, 0.25, times, c.refresh);
       if (st.left !== null) c.menu.items.slice(first).forEach((it) => it.el.classList.add("disabled")); // the confirm is open
       break;

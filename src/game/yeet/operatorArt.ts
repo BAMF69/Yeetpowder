@@ -8,17 +8,44 @@ const pending = new Map<string, Promise<THREE.Object3D | null>>();
 /** Set at world load, including subsequent worlds opened with ?noart. */
 export function enableOperatorArt(value: boolean): void { enabled = value; }
 export function operatorArtEnabled(): boolean { return enabled; }
-/** One download per chosen model, shared by every clone. Failures retain the current fallback. */
-export function loadOperatorArt(id: OperatorId): Promise<THREE.Object3D | null> {
-  const file = OPERATOR_MODELS[id] ? `assets/models/operators/${OPERATOR_MODELS[id]}` : "assets/models/meshy/operative.glb";
+
+/**
+ * HD remeshes on the same donor skeleton (tools/hd_rig_transfer.py, docs/HD_OPERATOR_HANDOFF.md). Only operators
+ * whose transfer passed review are listed; the rest stay low-res at every distance. The four legacy colours share
+ * the original Tactical (operative.glb), so they share its HD file too.
+ */
+export const HD_OPERATOR_FILES: Partial<Record<OperatorId, string>> = {
+  navy: "operative.glb", ember: "operative.glb", mint: "operative.glb", violet: "operative.glb",
+  "alien-t-pose": "alien-t-pose.glb",
+  ninja: "ninja.glb",
+  "samurai-warrior": "samurai-warrior.glb",
+  "shadow-vanguard": "shadow-vanguard.glb",
+  "tactical-operator": "tactical-operator.glb",
+  "tactical-shadow-4000": "tactical-shadow-4000.glb",
+};
+export function hasHdOperator(id: OperatorId): boolean { return HD_OPERATOR_FILES[id] !== undefined; }
+
+function fileFor(id: OperatorId, hd: boolean): string {
+  if (hd && HD_OPERATOR_FILES[id]) return `assets/models/operators-hd/${HD_OPERATOR_FILES[id]}`;
+  return OPERATOR_MODELS[id] ? `assets/models/operators/${OPERATOR_MODELS[id]}` : "assets/models/meshy/operative.glb";
+}
+
+/** One download per chosen model, shared by every clone. Failures resolve null: the caller keeps what it wears. */
+export function loadOperatorArt(id: OperatorId, hd = false): Promise<THREE.Object3D | null> {
   if (!enabled) return Promise.resolve(null);
+  const file = fileFor(id, hd);
   let request = pending.get(file);
   if (!request) {
     request = modelLoader().loadAsync(file).then(gltf => gltf.scene).catch(error => {
-      Log.warn("art", `Operator ${id} unavailable; fallback stays (${String(error)})`);
+      Log.warn("art", `Operator ${id}${hd ? " (HD)" : ""} unavailable; fallback stays (${String(error)})`);
       return null;
     });
     pending.set(file, request);
   }
   return request;
 }
+
+/** Whether HD may load right now; main.ts wires it to the Display setting and the render tier (core/operatorDetail). */
+let hdSource: () => boolean = () => false;
+export function setOperatorHdSource(fn: () => boolean): void { hdSource = fn; }
+export function operatorHdAllowed(): boolean { return enabled && hdSource(); }

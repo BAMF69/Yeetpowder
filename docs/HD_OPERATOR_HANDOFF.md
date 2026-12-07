@@ -19,3 +19,39 @@ existing operator rig and weights, validate animation and weapon grips, and
 preserve low-resolution assets for low-end devices and distance LOD. The robot
 HD source is not yet available. Existing rigged donor models and mappings are
 recorded in `docs/licenses/operator-sources.json` and `src/net/profile.ts`.
+
+## 2026-12-06: rig transfer results
+
+Method: `tools/hd_rig_transfer.py` (Blender 5.3, headless) imports the donor and the HD mesh, scales the HD
+mesh uniformly to the donor's height and centres it with the donor at its rest pose, copies weights
+(Data Transfer, nearest face interpolated), removes left/right cross-bleed, caps influences at 4 and normalizes them,
+resizes textures to 2048 px JPEG and exports. The donor skeleton, bind pose, joint names and clip are kept as they
+are. Afterwards, `tools/hd_child_order.mjs` restores the donor's child order: Blender's export reorders it, and
+`operativeSkin.ts` aims the Head bone at its first child, which pitched every head 90° forward until fixed.
+
+| HD source | Donor | Fit mean / p95 (mm) | Bytes | Status |
+| --- | --- | ---: | ---: | --- |
+| Alien | alien-t-pose | 1.2 / 2.7 | 1,524,164 | Ships: `public/assets/models/operators-hd/alien-t-pose.glb` |
+| Tactical Character | meshy/operative (navy, ember, mint, violet) | 1.9 / 5.4 | 2,212,988 | Ships: `operators-hd/operative.glb` |
+| Ninja | ninja | 2.6 / 6.6 | 1,535,272 | Ships |
+| Tactical Operator | tactical-operator | 5.1 / 14.3 | 2,397,896 | Ships |
+| Tactical Shadow | tactical-shadow-4000 (Black Widow) | 2.1 / 5.7 | 2,149,824 | Ships |
+| Shadow Vanguard | shadow-vanguard (Black Ops) | 4.5 / 12.4 | 3.3 MB | Ships. The donor's own weights tear into spikes, so this one uses `auto` mode: Blender bone-heat weights on a welded proxy, copied to the HD mesh. The low-res Black Ops still has the spikes. |
+| Samurai | samurai-warrior | 17.4 / 40.2 | 2.0 MB | Ships (BAMF69 approved 2026-12-06): a different design from the donor |
+
+Fit is the distance from HD vertices to the donor surface. The JSON reports are in `assets_src/hd-operators/rig-reports/`.
+Robot: no HD source yet.
+
+## Quality setting and distance LOD
+- Settings > Display > Operator detail: Auto (the default) means HD on the high render tier only, so phones,
+  weak machines and TV sticks never fetch HD. HD forces HD on; Standard is low-res only. It is stored as
+  `display.operator_detail`, an extra key the settings loader keeps, so the kit's golden schema is unchanged. Test override: `?operator-detail=hd|standard`.
+- Per figure (`src/core/operatorDetail.ts`): HD within 12 m, low-res beyond 16 m, and 1.5 s minimum between switches.
+  HD files load only when a figure first comes close. If an HD file fails, the figure wears its low-res model. `?debug`
+  logs `OPERATOR_DETAIL <id> <hd|low> at <m>`.
+- HD is a local render choice. Profiles and the network protocol do not change, so other clients see the same operator.
+- First person wears HD whenever HD is allowed, since it is always close (viewmodel.ts requestSkin).
+- First-person arm reach (firstPersonSkin.ts): on far forward grips such as the Gatling's, the arm now stretches
+  (joint offsets lengthened, at most MAX_ARM_STRETCH = 1.45x) before the shoulder slides. Sliding used to show the
+  cut end of short arms (Ninja, Black Widow).
+- Not covered: the respawn/menu portrait icons and offline bots without a profile keep the low-res skin.

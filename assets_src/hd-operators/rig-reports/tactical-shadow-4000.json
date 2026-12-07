@@ -1,0 +1,12 @@
+{
+ "donor": "public/assets/models/operators/tactical-shadow-4000.glb",
+ "hd": "assets_src/hd-operators/Meshy_AI_Tactical_Shadow_20261206_texture_remesh_tri.glb",
+ "out": "build/hd/tactical-shadow-4000.glb",
+ "scale": 0.8934819428464708,
+ "fitMean": 0.0020903469031307957,
+ "fitP95": 0.005667923483997583,
+ "crossSideRemoved": 2744,
+ "unweighted": 0,
+ "verts": 14961,
+ "bytes": 2149796
+}

@@ -1,6 +1,7 @@
 import { calibratedGrip } from "./thirdPersonGrips";
 import { OPERATOR_MODELS } from "../../net/profile";
-import { loadOperatorArt, operatorArtEnabled } from "./operatorArt";
+import { hasHdOperator, loadOperatorArt, operatorArtEnabled, operatorHdAllowed } from "./operatorArt";
+import { DetailLod, type Detail } from "../../core/operatorDetail";
 // ---------------------------------------------------------------------------
 // operative.ts
 // Purpose : The third-person operative (GDD character design, the keyframes' navy operative): a segmented N64-style
@@ -18,6 +19,7 @@ import { loadOperatorArt, operatorArtEnabled } from "./operatorArt";
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
+import { Log } from "../../core/log";
 import { buildHealthPack, healthPackGrip } from "./healthPack";
 import { OPERATORS, type OperatorId } from "../../net/profile";
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
@@ -132,6 +134,10 @@ function prism(rTop: number, rBot: number, h: number, sides: number, depth = 1, 
 export function makeOperative(suit: string, bank = new MaterialBank()): Operative {
   let selectedOperator: OperatorId | null = null;
   let requestedOperator: OperatorId | null = null;
+  /** HD or low-res skin by camera distance (core/operatorDetail.ts); requestedDetail is what was last asked for. */
+  const lod = new DetailLod();
+  let requestedDetail: Detail | null = null;
+  const lodTmp = new THREE.Vector3();
   let sourceSkin: THREE.Object3D | null = null;
   let disposed = false;
   const tintSkin = () => {
@@ -741,11 +747,18 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       alert = Math.max(0, Math.min(1, v));
     },
     update(dt, camera, frozen = false, playCue) {
-      if (operatorArtEnabled() && selectedOperator && requestedOperator !== selectedOperator) {
-        const id = selectedOperator; requestedOperator = id;
-        void loadOperatorArt(id).then(source => {
-          if (source && !disposed && selectedOperator === id && operatorArtEnabled()) api.useSkin(source);
-        });
+      if (operatorArtEnabled() && selectedOperator) {
+        const id = selectedOperator;
+        const distance = camera.getWorldPosition(lodTmp).distanceTo(root.getWorldPosition(tmpA));
+        const detail = lod.pick(distance, dt, operatorHdAllowed() && hasHdOperator(id));
+        if (requestedOperator !== id || requestedDetail !== detail) {
+          requestedOperator = id; requestedDetail = detail;
+          Log.info("art", `OPERATOR_DETAIL ${id} ${detail} at ${distance.toFixed(1)} m`);
+          // HD failing to load (null) keeps the low skin: ask for it instead, so a figure is never left bare
+          void loadOperatorArt(id, detail === "hd").then(source => source ?? (detail === "hd" ? loadOperatorArt(id) : null)).then(source => {
+            if (source && !disposed && selectedOperator === id && requestedDetail === detail && operatorArtEnabled()) api.useSkin(source);
+          });
+        }
       }
       if (!frozen) {
         time += dt;

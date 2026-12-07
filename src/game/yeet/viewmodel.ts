@@ -35,7 +35,7 @@ import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { buildHealthPack, healthPackGrip } from "./healthPack";
 import { FirstPersonSkin } from "./firstPersonSkin";
-import { loadOperatorArt, operatorArtEnabled } from "./operatorArt";
+import { hasHdOperator, loadOperatorArt, operatorArtEnabled, operatorHdAllowed } from "./operatorArt";
 import { OPERATOR_MODELS, OPERATORS, type OperatorId } from "../../net/profile";
 
 // ---- Tunables (presentation) --------------------------------------------------
@@ -200,7 +200,7 @@ export class Viewmodel {
   private readonly editorWrist = new THREE.Vector3();
   /** The operator whose arms and legs show (setOperator), the one whose art was last asked for, and its skin. */
   private operator: OperatorId | null = null;
-  private requestedOperator: OperatorId | null = null;
+  private requestedKey: string | null = null;
   private skin: FirstPersonSkin | null = null;
   private disposed = false;
 
@@ -434,10 +434,14 @@ export class Viewmodel {
 
   private requestSkin(): void {
     const id = this.operator;
-    if (!id || this.requestedOperator === id || !operatorArtEnabled()) return;
-    this.requestedOperator = id;
-    void loadOperatorArt(id).then((source) => {
-      if (this.disposed || this.operator !== id) return;
+    // first person is always close: HD whenever the operator detail setting allows it (core/operatorDetail.ts)
+    const hd = operatorHdAllowed() && hasHdOperator(id ?? "navy");
+    const key = id && `${id}:${hd ? "hd" : "low"}`;
+    if (!id || this.requestedKey === key || !operatorArtEnabled()) return;
+    this.requestedKey = key;
+    // a failed HD load (null) falls back to the low-res model rather than the code arms
+    void loadOperatorArt(id, hd).then((source) => source ?? (hd ? loadOperatorArt(id) : null)).then((source) => {
+      if (this.disposed || this.operator !== id || this.requestedKey !== key) return;
       const tint = OPERATOR_MODELS[id] ? null : new THREE.Color(OPERATORS[id].color);
       const skin = source ? new FirstPersonSkin(source, tint) : null;
       this.useSkin(skin?.ok ? skin : null);

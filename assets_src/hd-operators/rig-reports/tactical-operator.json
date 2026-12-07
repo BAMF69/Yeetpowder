@@ -1,0 +1,12 @@
+{
+ "donor": "public/assets/models/operators/tactical-operator.glb",
+ "hd": "assets_src/hd-operators/Meshy_AI_Tactical_Operator_20261206_texture_remesh_tri.glb",
+ "out": "build/hd/tactical-operator.glb",
+ "scale": 0.8935667928048399,
+ "fitMean": 0.0051399179774954794,
+ "fitP95": 0.01433247234672308,
+ "crossSideRemoved": 4253,
+ "unweighted": 0,
+ "verts": 17134,
+ "bytes": 2397872
+}
