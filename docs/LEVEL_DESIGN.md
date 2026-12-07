@@ -142,7 +142,8 @@ remesh. Provenance: `docs/ASSET_LOG.md` A-0019 and A-0026, `docs/licenses/scener
 - **Industrial Yard:** brick and chimney factories beyond the east fence (duel two, Party three), decor. The tall
   hopper dust collectors (cyclone) are drawn as the mixed-bed tank via `SceneryPlacement.look` (uniform scale to the
   cyclone's 3.3 m height, inside its collider; BAMF69's call). The orange bouncing pressure tanks keep their model.
-  The samovar is staged but not placed. Mixer, compressor and conveyor unchanged.
+  The exploding mixer tanks beside them are drawn as the samovar the same way (blast, respawn and scrap heap
+  unchanged). Mixer, compressor and conveyor unchanged.
 - **Junkyard:** scrap mountains beyond the fence (duel two, Party three), decor. Moving existing wrecks closer to
   play deferred (it changes routes).
 - **Shark Island:** a decorative sea-stack headland 125-160 m out with the lighthouse on it (one 10k-tri instance,

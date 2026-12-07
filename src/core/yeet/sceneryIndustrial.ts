@@ -22,7 +22,8 @@ export const truck = (x: number, z: number, quarter = 0) => explosive("boxTruck"
 export const fuelDrum = (x: number, z: number) => explosive("fuelDrum", "drum", x, z, SCALE.drum);
 /** Air compressors and mixers blow up too (BAMF69, 2026-11-27), leaving a low scrap pile (TUNING.explosive.machine). */
 const compressor = (x: number, z: number, quarter = 1) => explosive("compressor", "machine", x, z, 1, quarter);
-const mixer = (x: number, z: number) => explosive("mixer", "machine", x, z, 1);
+/** Drawn as the samovar (BAMF69, 2026-12-06): the mixer's collider, blast and scrap heap are unchanged. */
+const mixer = (x: number, z: number): SceneryPlacement => ({ ...explosive("mixer", "machine", x, z, 1), look: "samovar" });
 const crate = (x: number, z: number, high = 1, y = 0) => place("crate", x, y, z, SCALE.crate, 0, true, high);
 const container = (x: number, z: number, quarter = 0, high = 1) => place("container", x, 0, z, SCALE.container, quarter, true, high);
 const cargo = (x: number, z: number): SceneryPlacement => ({ ...container(x, z), craneCargo: true });

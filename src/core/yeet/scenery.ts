@@ -93,6 +93,7 @@ export const SCENERY_ART = {
   brickFactory: art("community/brick-factory", [-0.789, -0.953, -0.723], [1.566, 1.904, 1.454], "none"),
   // Visual replacement only (drawn over the cyclone dust collector's collider): see SceneryPlacement.look.
   mixedBedTank: art("community/mixed-bed-tank", [-0.258, -0.95, -0.26], [0.517, 1.9, 0.519], "none"),
+  // Visual replacement for the exploding mixer tanks (same collider, blast and scrap): see SceneryPlacement.look.
   samovar: art("community/samovar", [-0.503, -0.95, -0.62], [1.006, 1.898, 1.236], "none"),
   fishingBoat: art("community/fishing-boat", [-0.952, -0.377, -0.315], [1.902, 0.753, 0.634], "none"),
   lighthouse: art("community/lighthouse", [-0.191, -0.475, -0.191], [0.381, 0.949, 0.383], "none"),
