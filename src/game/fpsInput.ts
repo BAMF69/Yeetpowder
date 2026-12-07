@@ -16,6 +16,7 @@ export interface FpsFrame {
   dx: number;
   dy: number;
   firePressed: boolean;
+  aimedFirePressed: boolean;
   fireHeld: boolean;
   /** Right mouse held: aim down the sights. */
   aimHeld: boolean;
@@ -54,6 +55,7 @@ export class FpsInput {
   private dx = 0;
   private dy = 0;
   private firePressed = false;
+  private aimedFirePressed = false;
   private fireHeld = false;
   private aimHeld = false;
   private sprintHeld = false;
@@ -72,6 +74,7 @@ export class FpsInput {
     this.on(document, "pointerlockchange", () => {
       if (!this.locked) {
         this.fireHeld = this.aimHeld = false;
+        this.firePressed = this.aimedFirePressed = false;
         this.dx = this.dy = 0;
       }
       Log.debug("fps", `pointer lock ${this.locked ? "on" : "off"}`);
@@ -87,6 +90,7 @@ export class FpsInput {
       if (!this.locked) return;
       if (m.button === 0) {
         this.firePressed = true;
+        this.aimedFirePressed ||= this.aimHeld || (m.buttons & 2) !== 0;
         this.fireHeld = true;
       }
       if (m.button === 2) this.aimHeld = true;
@@ -152,6 +156,7 @@ export class FpsInput {
     this.lastTake = now;
     const f: FpsFrame = {
       dx: this.dx * scale, dy: this.dy * scale, firePressed: this.firePressed, fireHeld: this.fireHeld && this.locked,
+      aimedFirePressed: this.aimedFirePressed,
       aimHeld: this.aimHeld && this.locked,
       sprintHeld: this.sprintHeld,
       select: this.select, cycle: this.cycle, reset: this.reset, reload: this.reload, slash: this.slash,
@@ -161,7 +166,7 @@ export class FpsInput {
       hintToggle: this.hintToggle,
     };
     this.dx = this.dy = 0;
-    this.firePressed = false;
+    this.firePressed = this.aimedFirePressed = false;
     this.select = -1;
     this.cycle = 0;
     this.reset = false;

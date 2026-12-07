@@ -7,6 +7,7 @@ import { PIVOT } from "./figures";
 import { fovForAspect } from "../../core/yeet/view";
 import { Viewmodel } from "./viewmodel";
 import { SharkView } from "./sharkView";
+import { replayReaction } from "./replaySounds";
 import { operativeArt } from "./meshyArt";
 import { rayArena, type Arena } from "../../core/yeet/arena";
 import { shell } from "../../shell/app";
@@ -62,6 +63,10 @@ export class MatchReplay {
   private done: (() => void) | null = null;
   /** The next of clip.sounds to play. */
   private soundAt = 0;
+  private soundTime = -Infinity;
+  private replayCueAt = -Infinity;
+  private playbackTime = 0;
+  private readonly stamps = document.createElement("div");
   /** Plays a recorded moment's sound (set by the world: it owns the sound player); `at` is where it happened. */
   onCue: ((id: string) => boolean) | null = null;
   onSound: ((s: ReplaySound, at: THREE.Vector3 | null) => void) | null = null;
@@ -128,7 +133,7 @@ export class MatchReplay {
   private prepare(clip: ReplayClip, firstFrame: ReplayFrame, done: () => void): void {
     this.clip = clip; this.done = done; this.time = clip.frames[0]?.time ?? firstFrame.time;
     this.killcamElapsed = null; this.highlightPov = 0; this.povSlot = -1; this.cameraPrimed = false; this.title = null;
-    this.introTime = 0; this.soundAt = 0;
+    this.introTime = 0; this.soundAt = 0; this.soundTime = -Infinity; this.replayCueAt = -Infinity; this.playbackTime = 0;
     while (this.actors.length < firstFrame.actors.length) {
       const op = makeOperative(["#1e88e5", "#fb8c00", "#e53935", "#43a047"][this.actors.length % 4]);
       const skin = operativeArt(); if (skin) op.useSkin(skin);
@@ -137,10 +142,13 @@ export class MatchReplay {
     this.root.visible = true; this.overlay.style.display = "block";
     this.overlay.dataset.padMenu = "replay";
     this.actors.forEach((actor, slot) => actor.setOperator(clip.operators?.[slot] ?? (slot === clip.slot ? clip.operator : undefined) ?? "navy"));
-    this.overlay.replaceChildren();
+    this.stamps.className = shell.settings.access.reduce_motion ? "replay-stamps still" : "replay-stamps";
+    this.stamps.replaceChildren();
+    this.overlay.replaceChildren(this.stamps);
   }
   update(dt: number): void {
     const clip = this.clip; if (!clip) return;
+    this.playbackTime += dt;
     if (this.killcamElapsed !== null) {
       this.killcamElapsed += dt;
       const end = clip.frames.at(-1)!.time, start = clip.frames[0].time;
@@ -148,6 +156,7 @@ export class MatchReplay {
       const begin = killAt - KILLCAM.before;
       const time = begin + this.killcamElapsed;
       const frame = replayFrame(clip, Math.max(start, Math.min(end, time)));
+      this.playSounds(clip, frame, time - dt, time);
       if (clip.camera === "victim" || clip.camera === "environment") this.drawKillcamScene(clip, frame, time, dt);
       else this.drawPov(clip, frame, clip.shooter ?? clip.slot, dt);
       if (this.killcamElapsed >= KILLCAM.before + KILLCAM.after) this.stop();
@@ -172,6 +181,7 @@ export class MatchReplay {
       const slot = elapsed < 5 ? clip.shooter : clip.slot;
       const time = clip.killAt + (elapsed < 5 ? elapsed - 5 : elapsed - 7);
       const frame = replayFrame(clip, time);
+      this.playSounds(clip, frame, time - dt, time);
       this.drawPov(clip, frame, slot, dt);
       if (this.title) this.title.textContent = slot === clip.shooter ? "Yeet of the match · Kill cam" : "Yeet of the match · Victim cam";
       this.cameraPrimed = false;
@@ -182,17 +192,12 @@ export class MatchReplay {
       if (this.killGun) this.killGun.root.visible = false;
       this.povSlot = -1;
       if (this.title) this.title.textContent = `Yeet of the match · ${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} y/s`;
-      while (clip.sounds?.[this.soundAt] && clip.sounds[this.soundAt].time < this.time) this.soundAt++;
+      this.soundTime = -Infinity;
     }
+    const previousTime = this.time;
     if (!intro) this.time += dt * (Math.abs(this.time - clip.peak) < 0.6 ? 0.45 : 1);
     const frame = intro ? clip.intro ?? clip.frames.at(-1)! : replayFrame(clip, this.time);
-    // the match's sounds, as they happened (the intro orbit stays quiet for the announcer)
-    const sounds = clip.sounds ?? [];
-    while (!intro && this.soundAt < sounds.length && sounds[this.soundAt].time <= this.time) {
-      const s = sounds[this.soundAt++];
-      const a = s.at ?? (s.p !== undefined ? frame.actors[s.p] : null);
-      this.onSound?.(s, a ? new THREE.Vector3(a.x, a.y, a.z) : null);
-    }
+    if (!intro) this.playSounds(clip, frame, previousTime, this.time);
     this.drawActors(frame, clip, intro, dt);
     this.prevPosition.copy(this.camera.position);
     this.prevRotation.copy(this.camera.quaternion);
@@ -213,6 +218,38 @@ export class MatchReplay {
     this.camera.fov = 70;
     this.camera.updateProjectionMatrix();
     if (!intro && this.time >= clip.frames.at(-1)!.time + 0.2) this.stop();
+  }
+
+  private playSounds(clip: ReplayClip, frame: ReplayFrame, from: number, to: number): void {
+    const sounds = clip.sounds ?? [];
+    if (this.soundTime > to || this.soundTime === -Infinity) {
+      this.soundAt = sounds.findIndex((s) => s.time >= from - 1e-6);
+      if (this.soundAt < 0) this.soundAt = sounds.length;
+      this.stamps.replaceChildren();
+    }
+    this.soundTime = to;
+    let voice: ReturnType<typeof replayReaction>;
+    while (this.soundAt < sounds.length && sounds[this.soundAt].time <= to + 1e-6) {
+      const s = sounds[this.soundAt++];
+      const a = s.at ?? (s.p !== undefined ? frame.actors[s.p] : null);
+      this.onSound?.(s, a ? new THREE.Vector3(a.x, a.y, a.z) : null);
+      if (s.p !== undefined && s.p !== clip.slot && s.p !== clip.shooter) continue;
+      const reaction = replayReaction(s);
+      if (!reaction) continue;
+      if (![...this.stamps.children].some((el) => el.textContent === reaction.stamp)) {
+        const stamp = document.createElement("b");
+        stamp.textContent = reaction.stamp;
+        stamp.classList.toggle("impact", !!reaction.impact);
+        stamp.addEventListener("animationend", () => stamp.remove(), { once: true });
+        this.stamps.prepend(stamp);
+        if (this.stamps.children.length > 3) this.stamps.lastElementChild?.remove();
+      }
+      if (reaction.cue && (!voice || (reaction.priority ?? 1) > (voice.priority ?? 1))) voice = reaction;
+    }
+    if (voice?.cue && this.playbackTime >= this.replayCueAt) {
+      this.onCue?.(voice.cue);
+      this.replayCueAt = this.playbackTime + 0.65;
+    }
   }
 
   private drawKillcamScene(clip: ReplayClip, frame: ReplayFrame, time: number, dt: number): void {
@@ -254,7 +291,7 @@ export class MatchReplay {
           if (killer.shotAt !== undefined && killer.shotAt > this.recordedShot) {
             this.recordedShot = killer.shotAt;
             this.killGun.fired(killer.weapon, TUNING.weapons[killer.weapon].trauma, !!killer.aiming);
-            this.onSound?.({ time: frame.time, type: "fire", weapon: killer.weapon }, null);
+            if (!clip.sounds?.length) this.onSound?.({ time: frame.time, type: "fire", weapon: killer.weapon }, null);
           }
           this.killGun.update(dt, false);
         }

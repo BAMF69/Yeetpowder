@@ -110,14 +110,16 @@ export function home(shell: Shell, extras: (root: HTMLElement) => void = () => {
     const logo = el("div", "mk-logo");
     logo.append(tl(i, "game.title", "mk-name", { name: GAME_NAME }), tl(i, "menu.tagline", "mk-tag"));
     const grid = el("div", "mk-grid mk-home");
-    const make = tile(m, i, { id: "make", label: "mk.start_lobby", hero: true, accept: () => shell.push(makeLobby(shell)) });
+    const play = tile(m, i, { id: "play", icon: "bolt", label: "mk.play", sub: "mk.play_sub", hero: true,
+      accept: () => { shell.voice("menu_play"); shell.push(quickScreen(shell)); } });
+    const make = tile(m, i, { id: "make", label: "mk.start_lobby", accept: () => shell.push(makeLobby(shell)) });
     const devices = el("div", "mk-lobby-devices");
     devices.append(icon("computer"), icon("pad"), icon("mobile"));
     make.el.prepend(devices);
     grid.append(
+      play.el,
       make.el,
-      tile(m, i, { id: "play", icon: "bolt", label: "mk.play", sub: "mk.play_sub", accept: () => shell.push(quickScreen(shell)) }).el,
-      tile(m, i, { id: "join", icon: "door", label: "mk.join", accept: () => shell.push(joinScreen(shell, false)) }).el,
+      tile(m, i, { id: "join", icon: "door", label: "mk.join", accept: () => shell.push(joinScreen(shell, false, false, "")) }).el,
       tile(m, i, { id: "settings", icon: "gear", label: "mk.settings", accept: () => shell.push(settingsHub(shell)) }).el,
     );
     // the operator tile shows who you are now: the operator's icon, its name, your name
@@ -501,8 +503,9 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
   let role: (typeof roles)[number] = spectate ? "spectate" : shell.params.has("controller") ? "controller" : "play";
   let display = seatDisplay(shell.params.get("display"));
   let input = seatInput(shell.params.get("input"));
-  let connection: "lan" | "online" = shell.params.has("lan") ? "lan" : "online";
+  let connection: "lan" | "online" = code.length === 4 && shell.params.has("lan") ? "lan" : "online";
   const sharedOutput = shell.params.has("shared");
+  let focusCode = true;
   const go = async () => {
     if (busy) return;
     if (code.length !== 4) { status = i.t("room.codeRequired"); s.render?.(); return; }
@@ -523,8 +526,7 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
   };
   const s = mkScreen(tv ? "join-tv" : spectate ? "watch" : "join", (root, m) => {
     const head = bar(m, i, tv ? "mk.tv" : spectate ? "mk.watch" : "mk.join", () => shell.back());
-    const body = el("div", "mk-group");
-    body.style.cssText = "flex:1;justify-content:center;align-items:center;gap:1.4em";
+    const body = el("div", "mk-join-body");
     const boxes = el("div", "mk-code");
     boxes.setAttribute("aria-label", i.t("mk.code_hint"));
     const inputs = [0, 1, 2, 3].map((k) => {
@@ -550,27 +552,57 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
     codeItem.el.classList.add("mk-codeitem");
     const goItem = goButton(m, i, sharedOutput ? "mk.host_screen" : role === "spectate" ? "mk.watch" : "mk.join",
       role === "spectate" ? "eye" : "door", () => void go());
+    const actions = el("div", "mk-join-actions");
     body.append(boxes);
     if (!tv && !sharedOutput) {
       const choices = el("div", "mk-join-choices");
-      choices.append(choice(m, "join-role", "Join as", roles, { play: "Player", controller: "Phone controller", spectate: "Spectator" }, role,
-        (v) => { role = v; s.render?.(); }));
-      choices.append(choice(m, "join-connection", "Connection", ["online", "lan"], CONNECTION_LABEL, connection, (v) => { connection = v; }));
+      const iconRow = <T extends string>(id: string, label: string, values: readonly T[], names: Record<T, string>,
+        images: Record<T, string>, current: T, set: (v: T) => void) => {
+        const row = el("div", "mk-join-icons");
+        row.setAttribute("role", "group");
+        row.setAttribute("aria-label", label);
+        for (const value of values) {
+          const button = el("button", "mk-tile");
+          button.type = "button";
+          button.setAttribute("aria-pressed", String(value === current));
+          button.title = names[value];
+          button.append(icon(images[value]), el("span", "mk-join-label", names[value]));
+          row.append(m.add({ id: `${id}-${value}`, el: button, accept: () => { set(value); s.render?.(); } }).el);
+        }
+        return row;
+      };
+      choices.append(iconRow("join-role", "Join as", roles, { play: "Player", controller: "Controller", spectate: "Spectate" },
+        { play: "bolt", controller: "mobile", spectate: "eye" }, role, (v) => { role = v; }));
+      choices.append(iconRow("join-connection", "Connection", ["online", "lan"], { online: "Online", lan: "LAN" },
+        { online: "globe", lan: "screen" }, connection, (v) => { connection = v; }));
       if (role === "play") {
-        choices.append(choice(m, "join-input", "Controls", START_INPUTS, INPUT_LABEL, input, (v) => { input = v; }));
-        choices.append(choice(m, "join-display", "Show my view on", DISPLAY_CHOICES, DISPLAY_LABEL, display, (v) => { display = v; }));
+        const preferences = el("div", "mk-join-options");
+        preferences.append(choice(m, "join-input", "Controls", START_INPUTS, INPUT_LABEL, input, (v) => { input = v; }));
+        preferences.append(choice(m, "join-display", "Screen", DISPLAY_CHOICES, DISPLAY_LABEL, display, (v) => { display = v; }));
+        choices.append(preferences);
       }
       body.append(choices);
     }
-    body.append(goItem.el);
+    actions.append(goItem.el);
     {
       stopScan?.();
-      const scan = goButton(m, i, "mk.scan", "camera", () => { stopScan = scanQr((c, kind) => { code = c; localSplit = tv && kind === "local"; if (kind === "local") connection = "lan"; void go(); }, (why) => { status = why; s.render?.(); }, !tv); }, "scan");
-      body.append(scan.el);
+      const scan = goButton(m, i, "mk.scan", "camera", () => {
+        stopScan = scanQr((c, kind) => {
+          code = c;
+          localSplit = tv || kind === "local";
+          if (kind === "lan" || kind === "online") connection = kind;
+          void go();
+        }, (why) => { status = why; s.render?.(); }, !tv);
+      }, "scan");
+      actions.append(scan.el);
     }
+    body.append(actions);
     if (status) body.append(val(status, "mk-status", "room.status"));
     root.append(head.el, body);
-    queueMicrotask(() => { if (!busy && root.isConnected && !shell.input.lastDevice.startsWith("pad_")) inputs[Math.min(code.length, 3)].focus(); });
+    if (focusCode) queueMicrotask(() => {
+      if (!busy && root.isConnected && !shell.input.lastDevice.startsWith("pad_")) inputs[Math.min(code.length, 3)].focus();
+      focusCode = false;
+    });
   }, {
     cancel: () => shell.back(),
     enter: () => { if (code.length === 4 && !shell.params.has("choose") && !initialLocal) void go(); },

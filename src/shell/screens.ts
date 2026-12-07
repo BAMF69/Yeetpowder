@@ -339,7 +339,8 @@ export function pause(shell: Shell): Screen {
   return built("pause", "dim", (root, m) => {
     const p = panel("narrow");
     const online = shell.host?.onlineMenu?.();
-    if (online) p.classList.add("online-match-menu");
+    const side = online?.room || online?.preferences ? el("aside", "online-match-side") : null;
+    if (side) p.classList.add("online-match-menu");
     p.append(tl(shell.i18n, online ? "tutorial.menu" : "pause.title", "heading", {}, "div"));
     const list = el("div", "list");
     list.append(
@@ -360,7 +361,6 @@ export function pause(shell: Shell): Screen {
       list.append(m.add(buttonItem(shell.i18n, "mk.manage_players", () => shell.manageLocalPlayers(), "mk.players")).el);
     }
     p.append(list);
-    if (online?.preferences) p.append(online.preferences);
     if (online?.room) {
       const invite = el("a", "online-match-invite");
       invite.href = online.invite;
@@ -372,8 +372,10 @@ export function pause(shell: Shell): Screen {
       const code = el("strong");
       code.textContent = online.room;
       invite.append(qr, code);
-      p.append(invite);
+      side?.append(invite);
     }
+    if (online?.preferences) side?.append(online.preferences);
+    if (side) p.append(side);
     root.append(p);
   }, { cancel: () => shell.resumeGame() });
 }

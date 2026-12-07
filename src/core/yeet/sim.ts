@@ -32,7 +32,7 @@ import { IndustrialYard, type YardState } from "./industrialYard";
 import { moveBody, rayArena, rayBox, type Box, type ExplosiveKind } from "./arena";
 import type { Level } from "./levels";
 import { GET_UPS, getUpSeconds, pickGetUp, type TumbleCause } from "./operatorMoves";
-import { GUNBLADES, type Tuning, type WeaponId, type WeaponTuning } from "./tuning";
+import { GUNBLADES, INPUT_WEAPONS, type Tuning, type WeaponId, type WeaponTuning } from "./tuning";
 import { addScaled, aimDir, copy, len, lenXZ, normalize, spreadDir, vec, type Vec3 } from "./vec";
 import { blast, centerOf, makeExplosives, restoreExplosive, tickWrecks, wreck, type BlastSpec, type ExplosiveState } from "./hazards";
 
@@ -45,7 +45,7 @@ export interface YeetInput {
   firePressed: boolean;
   /** Fire held (auto guns, the copter). */
   fireHeld: boolean;
-  /** 0..3 to switch weapon this step, or -1. */
+  /** An index into INPUT_WEAPONS to switch weapon this step, or -1 to keep it. */
   select: number;
   /** Respawn the player (R). */
   reset: boolean;
@@ -117,7 +117,7 @@ export type YeetEvent =
   | { type: "knockedDown"; by: number }
   /** A tumble landed: lying in get-up `id`'s start pose, then getting up (operatorMoves.ts GET_UPS). */
   | { type: "getUp"; id: number }
-  | { type: "shieldBash"; hits: number; charged: boolean; victims: number[] }
+  | { type: "shieldBash"; hits: number; charged: boolean; victims: number[]; followup?: true }
   | { type: "pickup"; weapon: WeaponId }
   | { type: "heal"; amount: number }
   | { type: "healthPack" }
@@ -204,6 +204,7 @@ export interface PlayerState {
   tumbleAge: number;
   /** Seconds left in a charged shield bash knockdown and recovery. */
   bashDown?: number;
+  bash?: { remaining: number; direction: Vec3; entrySpeed: number; hit: number[]; charged: boolean };
   /** Head-over-heels rate (rad/s) for the third-person body while tumbling. */
   tumbleRoll: number;
   /** > 0 while getting up after a tumble landed: seconds of no control left (operatorMoves.ts). */
@@ -503,7 +504,7 @@ export class YeetSim {
       const start = ev.length;
       const controls = inputs[i] ?? NO_INPUT;
       const interacting = this.yard.hold(i, this.player.pos, this.player.dead === 0 && !!controls.slashHeld, dt);
-      this.stepPlayer(interacting ? { ...controls, slash: false, slashHeld: false } : controls, dt, ev);
+      this.stepPlayer(interacting ? { ...controls, slash: this.player.weapon === "shield" && controls.slash, slashHeld: false } : controls, dt, ev);
       for (let k = start; k < ev.length; k++) if (ev[k].p === undefined) ev[k].p = i;
     }
     this.cur = this.localIndex;
@@ -973,6 +974,7 @@ export class YeetSim {
     v.tumbling = this.t.player.respawnDelay;
     v.tumbleAge = 1e-6;
     v.bashDown = 0;
+    v.bash = undefined;
     v.tumbleRoll = this.t.tumble.roll;
     v.vel.y += 5;
   }
@@ -1028,7 +1030,7 @@ export class YeetSim {
     const control = !this.helpless;
 
     if (control && !pl.slamAir && !pl.slamLand && pl.grenadeCook === undefined && input.select >= 0 && input.select < t.weaponOrder.length && !pl.crashing) {
-      const w = t.weaponOrder[input.select];
+      const w = INPUT_WEAPONS[input.select];
       if (w !== pl.weapon && pl.owned.includes(w)) {
         pl.weapon = w;
         pl.touchGuard = false;
@@ -1054,6 +1056,14 @@ export class YeetSim {
     this.fireWeapons(combat, speedBefore, dt, ev);
     // A grenade can raise the shield. Its gesture is consumed by the throw.
     this.melee(weaponBeforeFire !== pl.weapon ? { ...combat, guardShake: false } : combat, speedBefore, dt, ev);
+    if (!control || pl.weapon !== "shield" || pl.healing > 0) pl.bash = undefined;
+    const bashFrom = pl.bash ? copy(pl.pos) : undefined;
+    if (pl.bash) {
+      const { direction, entrySpeed } = pl.bash;
+      const along = pl.vel.x * direction.x + pl.vel.z * direction.z;
+      const boost = Math.max(0, Math.max(t.shield.bash.lunge, entrySpeed) - along);
+      addScaled(pl.vel, direction, boost);
+    }
 
     // recoil twist: the camera and body turn, then settle
     pl.yaw += pl.spin * dt;
@@ -1112,6 +1122,7 @@ export class YeetSim {
       ev.push({ type: "bonk", who: "player", at: copy(pl.pos), speed: res.wallImpact });
       this.bonkDamage(pl, res.wallImpact, ev);
     }
+    if (bashFrom) this.sweepShieldBash(bashFrom, dt, res.wallImpact > 0, ev);
 
     if (pl.crashing && pl.onGround) this.crashLand(ev);
 
@@ -1217,6 +1228,14 @@ export class YeetSim {
       }
     } else {
       this.airSteer(wx, wz, t.airAccel, dt);
+      if (pl.slamAir && input.moveZ > 0) {
+        const forward = wx * fx + wz * fz;
+        const multiplier = this.t.shield.slam.forwardControl;
+        const available = t.runSpeed * multiplier - (pl.vel.x * fx + pl.vel.z * fz);
+        const extra = Math.max(0, Math.min(available, t.airAccel * dt * forward * (multiplier - 1)));
+        pl.vel.x += fx * extra;
+        pl.vel.z += fz * extra;
+      }
       const k = Math.exp(-t.airDrag * dt);
       pl.vel.x *= k;
       pl.vel.z *= k;
@@ -1526,7 +1545,9 @@ export class YeetSim {
       return;
     }
     if (pl.weapon === "shield" && (input.slash || (input.aiming && input.firePressed) || (input.touch && input.guardShake)) && pl.slashCd === 0) {
-      this.shieldBash(speedBefore, ev);
+      pl.bash = { remaining: t.shield.bash.lungeTime, direction: aimDir(pl.yaw, 0), entrySpeed: speedBefore,
+        hit: [], charged: speedBefore + 1e-6 >= t.sprint.speed };
+      pl.slashCd = t.shield.bash.cooldown;
       return;
     }
     if (!input.slash || !GUNBLADES.includes(pl.weapon) || pl.slashCd > 0) return;
@@ -1556,32 +1577,37 @@ export class YeetSim {
     ev.push({ type: "slash", weapon: "sakura", hits, reap: false, combo: pl.combo });
   }
 
-  private shieldBash(speedBefore: number, ev: YeetEvent[]): void {
+  private sweepShieldBash(previous: Vec3, dt: number, blocked: boolean, ev: YeetEvent[]): void {
     const pl = this.player;
     const { bash } = this.t.shield;
-    const forward = aimDir(pl.yaw, 0);
-    const speed = Math.max(bash.lunge, speedBefore);
-    pl.vel.x = forward.x * speed;
-    pl.vel.z = forward.z * speed;
-    pl.slashCd = bash.cooldown;
-    const charging = speedBefore + 1e-6 >= this.t.sprint.speed;
+    const state = pl.bash;
+    if (!state) return;
+    const { direction: forward, entrySpeed, charged } = state;
+    const first = state.remaining === bash.lungeTime;
+    const traveled = Math.max(0, (pl.pos.x - previous.x) * forward.x + (pl.pos.z - previous.z) * forward.z);
     const victims: number[] = [];
     let hits = 0;
     this.eachTarget((code, pos) => {
-      const dx = pos.x - pl.pos.x, dz = pos.z - pl.pos.z;
+      if (state.hit.includes(code)) return;
+      const dx = pos.x - previous.x, dz = pos.z - previous.z;
       const ahead = dx * forward.x + dz * forward.z;
       const across = Math.abs(dx * forward.z - dz * forward.x);
       const half = this.t.player.halfWidth;
-      if (ahead < 0 || ahead > bash.reach + half || across > bash.halfWidth + half || Math.abs(pos.y - pl.pos.y) > bash.height) return;
+      if (ahead < -bash.behind - half || ahead > traveled + bash.reach + half || across > bash.halfWidth + half) return;
+      const along = Math.max(0, Math.min(traveled, ahead));
+      const fraction = traveled > 0 ? along / traveled : 0;
+      const from = vec(previous.x + (pl.pos.x - previous.x) * fraction,
+        previous.y + (pl.pos.y - previous.y) * fraction + 1, previous.z + (pl.pos.z - previous.z) * fraction);
+      if (Math.abs(pos.y + 1 - from.y) > bash.height) return;
       const at = vec(pos.x, pos.y + 1, pos.z);
-      const from = vec(pl.pos.x, pl.pos.y + 1, pl.pos.z);
       const delta = vec(at.x - from.x, at.y - from.y, at.z - from.z);
       const distance = len(delta);
       if (distance > 0 && rayArena(this.arena, from, normalize(delta), distance) < distance - 0.01) return;
-      const damage = Math.min(bash.maxDamage, bash.damage + speedBefore * bash.damagePerSpeed);
+      const damage = Math.min(bash.maxDamage, bash.damage + entrySpeed * bash.damagePerSpeed);
       this.hitTarget(code, forward, damage, bash.knockback, at, ev);
+      state.hit.push(code);
       hits++;
-      if (!charging) return;
+      if (!charged) return;
       if (code < PLAYER_CODE) {
         const dummy = this.dummies[code];
         if (dummy.down === 0) {
@@ -1601,7 +1627,9 @@ export class YeetSim {
       }
       victims.push(slot);
     });
-    ev.push({ type: "shieldBash", hits, charged: charging && hits > 0, victims });
+    if (first || hits > 0) ev.push({ type: "shieldBash", hits, charged: charged && hits > 0, victims, ...(first ? {} : { followup: true }) });
+    state.remaining -= dt;
+    if (blocked || state.remaining <= 0) pl.bash = undefined;
   }
 
   /**
@@ -2059,6 +2087,7 @@ export class YeetSim {
     pl.sniperBackFall = false;
     pl.getUpLength = undefined;
     pl.bashDown = 0;
+    pl.bash = undefined;
     pl.dead = 0;
     pl.sharkT = 0; pl.swimT = 0; pl.damage = 0; pl.swallowed = false; pl.sharkBy = -1; pl.shielding = false;
     pl.hp = this.t.player.hp;

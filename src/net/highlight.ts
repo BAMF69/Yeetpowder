@@ -8,9 +8,23 @@ export interface ReplayFrame { time: number; actors: (ReplayActor | null)[] }
 /** The match's best knockout. `slot` is the player knocked out (the camera follows them; `speed` is theirs, playtest
  *  2026-11-29), `shooter` who did it (kept in frame). */
 /** A sound-making moment in the clip (playtest 2026-11-30: the replay was silent): what happened, who, when. */
-export interface ReplaySound { time: number; type: string; weapon?: WeaponId; p?: number; at?: { x: number; y: number; z: number } }
+export interface ReplaySound { time: number; type: string; weapon?: WeaponId; p?: number; at?: Vec3; how?: string; charged?: boolean; hit?: boolean }
 /** Event types the replay replays as sound. */
-const SOUND_EVENTS = new Set(["fire", "bonk", "yeet", "crash", "pvpDown", "slash", "ultraslash", "yeetreap", "explode", "grenadeSlash"]);
+const SOUND_EVENTS = new Set(["fire", "bonk", "yeet", "crash", "pvpDown", "slash", "ultraslash", "yeetreap", "explode", "grenadeSlash", "shieldBash", "heroLanding", "yeetSlam", "overheat", "finisher", "down", "playerDown", "environmentDown"]);
+
+export function captureReplaySounds(time: number, events: readonly TaggedEvent[]): ReplaySound[] {
+  return events.flatMap((e): ReplaySound[] => {
+    if ((e.type === "pvpHit" || e.type === "hit") && e.headshot) {
+      return [{ time: e.time ?? time, type: "headshot", p: e.type === "pvpHit" ? e.by : e.p, at: { ...e.at } }];
+    }
+    if (!SOUND_EVENTS.has(e.type)) return [];
+    return [{ time: e.time ?? time, type: e.type, weapon: "weapon" in e ? e.weapon : undefined,
+      p: e.p ?? (e.type === "pvpDown" ? e.by : e.type === "environmentDown" ? e.target : undefined),
+      at: "at" in e && e.at ? { ...e.at } : undefined,
+      how: "how" in e ? e.how : e.type === "bonk" && e.who === "player" ? "player" : undefined,
+      charged: e.type === "shieldBash" ? e.charged : undefined, hit: e.type === "shieldBash" ? e.hits > 0 : undefined }];
+  }).sort((a, b) => a.time - b.time);
+}
 export interface ReplayClip { slot: number; shooter?: number; shooterName?: string; speed: number; peak: number; frames: ReplayFrame[]; killAt?: number; name?: string; operator?: OperatorId; operators?: OperatorId[]; winner?: { slot: number; name: string; score: number }; intro?: ReplayFrame; sounds?: ReplaySound[]; camera?: "fight" | "victim" | "environment"; how?: string; environment?: Vec3 }
 export const HIGHLIGHT = { interval: 0.05, before: 3, killerBefore: 5, after: 2, minSpeed: 0.1 };
 export function captureReplayFrame(time: number, players: PlayerState[], active: boolean[]): ReplayFrame {
@@ -35,6 +49,7 @@ export const KILLCAM = { before: 4, after: 2, interval: 1 / 30 };
 export class KillcamRecorder {
   private history: ReplayFrame[] = [];
   private effects: ReplayEffect[] = [];
+  private sounds: ReplaySound[] = [];
   private pending = new Map<number, KillcamClip>();
   private ready = new Map<number, KillcamClip>();
   private lastTime = -Infinity;
@@ -42,6 +57,7 @@ export class KillcamRecorder {
   reset(): void {
     this.history = [];
     this.effects = [];
+    this.sounds = [];
     this.pending.clear();
     this.ready.clear();
     this.lastTime = -Infinity;
@@ -55,13 +71,19 @@ export class KillcamRecorder {
     const effects = events.flatMap((e) => e.type === "fire" || e.type === "blast" || e.type === "explode"
       ? [{ ...e, time: e.time ?? time }] : []);
     this.effects.push(...effects);
+    const heard = captureReplaySounds(time, events);
+    const oldest = Math.min(time, ...downs.map((e) => e.time ?? time)) - KILLCAM.before;
+    this.sounds.push(...heard);
+    this.sounds = this.sounds.filter((sound) => sound.time >= oldest);
     const endDue = [...this.pending.values()].some((c) => time + 1e-8 >= c.killAt + KILLCAM.after);
-    for (const clip of this.pending.values()) clip.effects.push(...effects);
+    for (const clip of this.pending.values()) {
+      clip.effects.push(...effects);
+      clip.sounds?.push(...heard);
+    }
     if (!downs.length && !endDue && time - (this.history.at(-1)?.time ?? -Infinity) < KILLCAM.interval - 1e-8) return;
     const frame = captureReplayFrame(time, players, active.map((isActive, slot) => isActive || this.pending.has(slot)
       || downs.some((e) => (e.type === "playerDown" ? e.p ?? 0 : e.target) === slot)));
     this.history.push(frame);
-    const oldest = Math.min(time, ...downs.map((e) => e.time ?? time)) - KILLCAM.before;
     while (this.effects.length && this.effects[0].time < oldest) this.effects.shift();
     while (this.history.length > 1 && this.history[1].time <= oldest) this.history.shift();
 
@@ -80,7 +102,8 @@ export class KillcamRecorder {
       const environment = e.type === "environmentDown" ? e.at : e.type === "pvpDown" ? e.environment : undefined;
       const camera = how === "bonk" ? "victim" : environment ? "environment" : shooter !== undefined ? "fight" : "victim";
       const killAt = e.time ?? time;
-      this.pending.set(slot, { slot, shooter, speed: 0, peak: killAt, killAt, camera, how, environment, frames: [...this.history], effects: [...this.effects] });
+      this.pending.set(slot, { slot, shooter, speed: 0, peak: killAt, killAt, camera, how, environment,
+        frames: [...this.history], effects: [...this.effects], sounds: [...this.sounds] });
     }
   }
 
@@ -109,10 +132,7 @@ export class HighlightRecorder {
     const sampled = time >= this.next;
     if (sampled) { this.next = time + HIGHLIGHT.interval; this.history.push(frame); }
     this.history = this.history.filter((f) => time - f.time <= HIGHLIGHT.killerBefore + HIGHLIGHT.interval);
-    const heard: ReplaySound[] = events.filter((e) => SOUND_EVENTS.has(e.type)).map((e) => {
-      const at = "at" in e && e.at ? { x: e.at.x, y: e.at.y, z: e.at.z } : undefined;
-      return { time, type: e.type, weapon: "weapon" in e ? e.weapon : undefined, p: e.p ?? (e.type === "pvpDown" ? e.target : undefined), at };
-    });
+    const heard = captureReplaySounds(time, events);
     this.sounds.push(...heard);
     this.sounds = this.sounds.filter((s) => time - s.time <= HIGHLIGHT.killerBefore + HIGHLIGHT.interval);
     for (const c of this.pending) c.sounds!.push(...heard);
@@ -140,8 +160,8 @@ export class HighlightRecorder {
     if (!this.pending.length) return;
     const until = sim.time + HIGHLIGHT.after;
     while (sim.time < until && this.pending.length) {
-      sim.step([]);
-      this.record(sim.time, sim.players, active);
+      const events = sim.step([]);
+      this.record(sim.time, sim.players, active, events);
       if (!this.pending.length) break;
     }
   }

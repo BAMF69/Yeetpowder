@@ -1,6 +1,6 @@
 import { padFrame, type CouchFrame } from "../core/yeet/couch";
 import { NO_INPUT } from "../core/yeet/sim";
-import { TUNING } from "../core/yeet/tuning";
+import { TUNING, weaponInputSlot } from "../core/yeet/tuning";
 import { shell } from "../shell/app";
 import { FpsInput } from "./fpsInput";
 
@@ -32,8 +32,8 @@ export class CouchControls {
       if (slot === 0 && this.keyboard) {
         const frame: CouchFrame = { input: { ...NO_INPUT,
           moveX: Number(this.keys.has("KeyD")) - Number(this.keys.has("KeyA")), moveZ: Number(this.keys.has("KeyW")) - Number(this.keys.has("KeyS")),
-          jump: this.jump, sprint: f.sprintHeld, firePressed: f.firePressed, fireHeld: f.fireHeld, aiming: f.aimHeld,
-          select: f.select, reload: f.reload, heal: f.heal, slash: f.slash, slashHeld: f.slashHeld },
+          jump: this.jump, sprint: f.sprintHeld, firePressed: f.firePressed, fireHeld: f.fireHeld, aiming: f.aimHeld || f.aimedFirePressed,
+          select: weaponInputSlot(f.select), reload: f.reload, heal: f.heal, slash: f.slash, slashHeld: f.slashHeld },
           dYaw: -f.dx * TUNING.mouseSensitivity, dPitch: -f.dy * TUNING.mouseSensitivity, cycle: f.cycle, pause: false };
         this.jump = false; return { frame, connected: true };
       }

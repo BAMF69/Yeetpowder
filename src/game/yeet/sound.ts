@@ -16,6 +16,7 @@
 import { inBatches, withRetry } from "./assetFetch";
 import eventsJson from "../../../data/audio_events.json";
 import type { AudioSliders } from "../../core/audioAccess";
+import { pickVariant } from "../../core/announcerCues";
 import { Log } from "../../core/log";
 import layersJson from "../../../data/audio_layers.json";
 import musicJson from "../../../data/music.json";
@@ -280,13 +281,15 @@ export class YeetSound {
     return this.ctx?.state === "running";
   }
 
-  rex(id: "headshot" | "bashed"): void {
+  rex(id: "headshot" | "bashed" | "bonked"): void {
     const now = performance.now();
-    if (now - (this.rexAt.get(id) ?? -Infinity) < 1200) return;
+    if (now - (this.rexAt.get(id) ?? -Infinity) < (id === "bonked" ? 4000 : 1200)) return;
+    const pick = pickVariant(id, (variant) => this.has(`vo_${variant}`), Math.random());
+    if (!pick && id === "bonked") return;
     this.rexAt.set(id, now);
-    shell.subtitles.say(`announcer.${id}`, { typewriter: false });
-    if (this.has(`vo_${id}`)) {
-      this.play(`vo_${id}`);
+    shell.subtitles.say(`announcer.${pick ?? id}`, { typewriter: false });
+    if (pick) {
+      this.play(`vo_${pick}`);
     } else if (typeof speechSynthesis !== "undefined" && !speechSynthesis.speaking && shell.volume("voice") > 0) {
       const line = new SpeechSynthesisUtterance(id === "headshot" ? "Headshot!" : "Bashed!");
       line.lang = "en";

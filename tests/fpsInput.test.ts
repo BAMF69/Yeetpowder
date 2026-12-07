@@ -21,6 +21,14 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("pointer-lock mouse look", () => {
+  it("keeps a guarded click when both mouse buttons come up before the next frame", () => {
+    const { input, win } = setup();
+    for (const [type, button, buttons] of [["mousedown", 2, 2], ["mousedown", 0, 3], ["mouseup", 0, 2], ["mouseup", 2, 0]] as const) {
+      win.dispatchEvent(Object.assign(new Event(type), { button, buttons }));
+    }
+    expect(input.take()).toMatchObject({ firePressed: true, aimHeld: false, aimedFirePressed: true });
+    expect(input.take().aimedFirePressed).toBe(false);
+  });
   it("preserves ordinary movement and drops the delta accumulated during a stalled frame", () => {
     const { input, move, at } = setup();
     move(5, -2);

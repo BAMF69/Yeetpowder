@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { box } from "../src/core/yeet/arena";
 import { levelById } from "../src/core/yeet/levels";
 import { NO_INPUT, YeetSim } from "../src/core/yeet/sim";
-import { cycleWeapon, TUNING, type WeaponId } from "../src/core/yeet/tuning";
+import { cycleWeapon, TUNING, weaponInputSlot, type WeaponId } from "../src/core/yeet/tuning";
 
 function lane(weapon: WeaponId) {
   const sim = new YeetSim(TUNING, levelById("duel"), 2);
@@ -44,6 +44,38 @@ describe("shield bash", () => {
     expect(sim.players[1].hp).toBe(TUNING.player.hp);
     expect(sim.players[0].vel.z).toBeLessThan(0);
   });
+
+  it("hits slightly behind after overshooting and sweeps once per target through the lunge", () => {
+    const sim = lane("shield");
+    const [player, target] = sim.players;
+    target.pos = { x: -6, y: 0, z: 9.8 };
+    const start = sim.step([{ ...NO_INPUT, slash: true }, NO_INPUT]);
+    expect(start.find((e) => e.type === "shieldBash")).toMatchObject({ hits: 1 });
+    expect(target.hp).toBe(TUNING.player.hp - TUNING.shield.bash.damage);
+
+    const chase = lane("shield");
+    chase.players[1].pos = { x: -6.1, y: 0, z: 3.5 };
+    expect(chase.step([{ ...NO_INPUT, slash: true }, NO_INPUT]).find((e) => e.type === "shieldBash")).toMatchObject({ hits: 0 });
+    const events = Array.from({ length: Math.ceil(TUNING.shield.bash.lungeTime / TUNING.step) }, () => chase.step([NO_INPUT, NO_INPUT])).flat();
+    expect(events.filter((e) => e.type === "shieldBash")).toEqual([expect.objectContaining({ hits: 1, followup: true })]);
+    expect(chase.players[0].pos.z).toBeLessThan(player.pos.z - 3);
+    expect(chase.players[1].hp).toBe(TUNING.player.hp - TUNING.shield.bash.damage);
+  });
+});
+
+it("doubles forward steering only during the flight into a Yeet Slam", () => {
+  const steer = (slamAir: boolean, moveX: number, moveZ: number) => {
+    const sim = lane("shield");
+    const p = sim.player;
+    p.onGround = false;
+    p.pos.y = 3;
+    p.slamAir = slamAir;
+    sim.step([{ ...NO_INPUT, moveX, moveZ }, NO_INPUT]);
+    return p.vel;
+  };
+  expect(steer(true, 0, 1).z).toBeCloseTo(2 * steer(false, 0, 1).z);
+  expect(steer(true, 0, -1).z).toBeCloseTo(steer(false, 0, -1).z);
+  expect(steer(true, 1, 1).x).toBeCloseTo(steer(false, 1, 1).x);
 });
 
 describe("Boomstick", () => {
@@ -64,6 +96,13 @@ describe("Boomstick", () => {
 });
 
 it("cycles acquired weapons by slot number in both directions", () => {
+  expect(TUNING.weaponOrder.slice(7, 9)).toEqual(["axe", "grenade"]);
+  const sim = lane("pistol");
+  sim.player.owned.push("axe", "grenade");
+  sim.step({ ...NO_INPUT, select: weaponInputSlot(7) });
+  expect(sim.player.weapon).toBe("axe");
+  sim.step({ ...NO_INPUT, select: weaponInputSlot(8) });
+  expect(sim.player.weapon).toBe("grenade");
   const owned: WeaponId[] = ["shield", "shotgun", "pistol", "rocket"];
   expect(cycleWeapon(TUNING.weaponOrder, owned, "pistol", 1)).toBe(TUNING.weaponOrder.indexOf("shotgun"));
   expect(cycleWeapon(TUNING.weaponOrder, owned, "pistol", -1)).toBe(TUNING.weaponOrder.indexOf("shield"));

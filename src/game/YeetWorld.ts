@@ -28,7 +28,7 @@
 // Updated : 2026-11-21 with Claude (Opus 5.5, claude-opus-5-5): playtest 3: levels, pickups, AI, tumbles, zoom
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
-import { cycleWeapon } from "../core/yeet/tuning";
+import { cycleWeapon, weaponInputSlot } from "../core/yeet/tuning";
 import { roomInvite, roomPreferences } from "./net/roomPresentation";
 import { Log } from "../core/log";
 import { getUpSeconds } from "../core/yeet/operatorMoves";
@@ -88,7 +88,7 @@ import { firearmId } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { hitBearing } from "./yeet/hudLayout";
 import { SceneryViews } from "./yeet/scenery";
-import { KILLCAM, captureReplayFrame, type ReplayFrame, type ReplayClip } from "../net/highlight";
+import { KILLCAM, captureReplayFrame, captureReplaySounds, type ReplayFrame, type ReplayClip, type ReplaySound } from "../net/highlight";
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
 import { OPERATORS, type OperatorId, type PlayerProfile } from "../net/profile";
@@ -271,6 +271,7 @@ export class YeetWorld implements World {
   private readonly others: Operative[] = [];
   private killFrames: ReplayFrame[] = [];
   private nextKillFrame = 0;
+  private killSounds: ReplaySound[] = [];
   private killView: { slot: number; name?: string; at?: number; camera?: ReplayClip["camera"]; environment?: ReplayClip["environment"]; how?: string } | null = null;
   private resultReplay: (() => void) | null = null;
   private readonly copterMarks = new THREE.Group();
@@ -447,6 +448,7 @@ export class YeetWorld implements World {
     if (this.link) this.link.onMatchReset = () => {
       this.cinema.stop();
       this.killFrames = [];
+      this.killSounds = [];
       this.nextKillFrame = 0;
       this.killView = null;
       this.resultReplay = null;
@@ -826,7 +828,7 @@ export class YeetWorld implements World {
     const axeHeld = pl.weapon === "axe" && f.slashHeld;
     if (!f.aimHeld) this.aimDropped = false; // let go: the next press aims again
     if (pl.weapon !== this.aimWeapon) {
-      if (this.aimWeapon && !this.forceAim) { this.aimDropped = f.aimHeld; this.touch?.clearAim(); }
+      if (this.aimWeapon && !this.forceAim) { this.aimDropped = pl.weapon !== "shield" && f.aimHeld; this.touch?.clearAim(); }
       this.aimWeapon = pl.weapon;
     }
     const aiming = !menuOpen && (this.gripEditor?.aiming() ?? ((f.aimHeld || !!this.touch && !!pl.touchGuard && pl.weapon === "shield") && !this.aimDropped && (this.forceAim || this.aimKnock === 0) && !this.sim.helpless && !axeHeld));
@@ -914,7 +916,9 @@ export class YeetWorld implements World {
         const out = this.reapHolding() ? { input: { ...NO_INPUT }, dYaw: 0, dPitch: 0 } : this.brain.think(this.sim);
         this.botAiming = out.input.aiming;
         this.sim.look(out.dYaw, out.dPitch, 1);
-        for (const e of this.sim.step([input, out.input])) this.routeBotMatch(e);
+        const events = this.sim.step([input, out.input]);
+        this.killSounds.push(...captureReplaySounds(this.sim.time, events));
+        for (const e of events) this.routeBotMatch(e);
       } else if (this.tutorial) {
         if (this.tutorial.takeRecoveryDemo()) {
           const demo: YeetEvent[] = [];
@@ -933,7 +937,9 @@ export class YeetWorld implements World {
           if (this.tutorial.step === "done" && shell.top?.gameplay) shell.pauseGame();
         }
       } else {
-        for (const e of this.sim.step(input)) this.onEvent(e);
+        const events = this.sim.step(input);
+        if (!this.autoplay) this.killSounds.push(...captureReplaySounds(this.sim.time, events));
+        for (const e of events) this.onEvent(e);
       }
       stepped = true;
       first = { ...input, jump: false, firePressed: false, select: -1, reset: false, reload: false, slash: false, guardShake: false, heal: false, spawn: false };
@@ -1122,6 +1128,7 @@ export class YeetWorld implements World {
     this.killFrames.push(frame);
     // Keep a frame before the four-second cut even when render frames arrive unevenly.
     this.killFrames = this.killFrames.filter((sample) => now - sample.time <= KILLCAM.before + KILLCAM.after + 0.25).slice(-128);
+    this.killSounds = this.killSounds.filter((sound) => now - sound.time <= KILLCAM.before + KILLCAM.after + 0.25);
   }
 
   private startKillcam(): void {
@@ -1133,7 +1140,8 @@ export class YeetWorld implements World {
     const slot = this.link?.slot ?? 0;
     const frames = this.killFrames.filter((frame) => frame.time >= view.at! - KILLCAM.before - 0.05);
     if (frames.length) this.playKillcam({ slot, shooter: view.slot, shooterName: view.name, speed: 0,
-      peak: view.at, killAt: view.at, frames, camera: view.camera, how: view.how, environment: view.environment,
+      peak: view.at, killAt: view.at, frames, sounds: this.killSounds.filter((sound) => sound.time >= frames[0].time),
+      camera: view.camera, how: view.how, environment: view.environment,
       operators: this.link?.profiles.map(p => p.operator) });
   }
 
@@ -1611,13 +1619,13 @@ export class YeetWorld implements World {
       jump: inp.takePress("jump") || (this.tf?.jump ?? false),
       firePressed: f.firePressed,
       fireHeld: f.fireHeld,
-      select,
+      select: weaponInputSlot(select),
       reset: f.reset,
       heal: f.heal,
       aiming,
       sprint: f.sprintHeld,
       reload: f.reload,
-      slash: f.slash,
+      slash: f.slash || this.sim.player.weapon === "shield" && f.aimedFirePressed,
       slashHeld: f.slashHeld,
       ...(this.touch ? { touch: true } : {}), // gentler Gatling wobble for thumbs (the server sees it too)
     };
@@ -1972,9 +1980,8 @@ export class YeetWorld implements World {
         }
         break;
       case "shieldBash":
-        this.vm.slashed("shield", 1);
-        this.sound.play(e.hits ? "bonk" : "swish");
-        if (e.charged) { this.hud.pop("BASHED!", true); this.sound.rex("bashed"); }
+        if (!e.followup) this.vm.slashed("shield", 1);
+        if (!this.link) this.shieldBashFeedback(e);
         break;
       case "playerRespawn":
         this.selfKnockout = false;
@@ -2700,10 +2707,19 @@ export class YeetWorld implements World {
     return { ...base, aim, flip, slash };
   }
 
+  private shieldBashFeedback(e: Extract<YeetEvent, { type: "shieldBash" }>): void {
+    this.sound.play(e.hits ? "bonk" : "swish");
+    if (e.charged) { this.hud.pop("BASHED!", true); this.sound.rex("bashed"); }
+  }
+
   /** Duel: the server's events. Your own moves already played from prediction; the hits and knockouts are the
    * server's call, and the other player's moves are heard and seen from here. */
   private onServerEvent(e: TaggedEvent): void {
     const me = this.link?.slot ?? 0;
+    if (e.type === "shieldBash" && e.p === me) {
+      this.shieldBashFeedback(e);
+      return;
+    }
     if (e.p !== me && this.onWorldEvent(e)) return;
     if (e.type === "pvpHit") {
       if (e.damage === 0) {
@@ -2758,7 +2774,7 @@ export class YeetWorld implements World {
       anim.kind = e.kind;
       anim.side = e.side || 1;
     }
-    if (anim && (e.type === "slash" || e.type === "ultraslash")) anim.slashT = start;
+    if (anim && (e.type === "slash" || e.type === "ultraslash" || e.type === "shieldBash" && !e.followup)) anim.slashT = start;
     switch (e.type) {
       case "fire": {
         // their shot is quieter the farther away it is (playtest 2026-11-30: "always loud, even far away")
@@ -2778,6 +2794,9 @@ export class YeetWorld implements World {
       case "ultraslash":
         if (this.others[e.p]) this.slashTrail(false, this.others[e.p].root);
         this.sound.play(e.hits > 0 ? "shing" : "swish");
+        break;
+      case "shieldBash":
+        this.sound.play(e.hits ? "bonk" : "swish");
         break;
       case "axeCanisterCue": {
         const actor = this.others[e.p];

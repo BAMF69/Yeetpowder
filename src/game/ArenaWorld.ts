@@ -37,7 +37,7 @@ import { roomLevel, type MatchStatus, type RoomOptions } from "../net/roomOption
 import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_MAX_LAG, TV_SEATS } from "../net/tvCouch";
 import LAN_HOSTS from "virtual:lan-hosts";
 import { KillcamRecorder, type ReplayClip } from "../net/highlight";
-import { cycleWeapon } from "../core/yeet/tuning";
+import { cycleWeapon, weaponInputSlot } from "../core/yeet/tuning";
 import { CopterCamera } from "./yeet/copterCamera";
 import { displayedSeats } from "../net/roomSeats";
 import { roomInvite, roomPreferences } from "./net/roomPresentation";
@@ -260,9 +260,7 @@ export class ArenaWorld implements World {
     document.body.append(this.hudLayer);
     const viewCount = this.mode === "tv" || this.onlineSplit ? TV_SEATS : this.mode === "couch" ? Math.min(TV_SEATS, options.capacity) : this.count;
     for (let v = 0; v < Math.max(1, viewCount); v++) this.views.push(this.makeView(aspect, v < viewCount));
-    this.camera = this.views[0].camera; this.cinema = new MatchReplay(this.scene, this.camera, this.sim.arena);
-    this.cinema.onCue = (id) => this.voice(id) > 0;
-    this.cinema.onSound = (s) => { for (const name of replaySoundNames(s)) this.sound.play(name); };
+    this.camera = this.views[0].camera; this.cinema = this.makeReplay(this.camera);
     this.sim.players.forEach((_, i) => {
       const op = makeOperative(SEAT_COLORS[i % SEAT_COLORS.length]);
       this.actors.push(op); this.scene.add(op.root);
@@ -325,7 +323,14 @@ export class ArenaWorld implements World {
     lobby.style.cssText = "display:none;position:absolute;inset:0;place-content:center;text-align:center;background:#141416e8;color:#e8dcc4;font:600 clamp(12px,3vmin,24px) Teko,sans-serif;white-space:pre-line;padding:8px";
     region.append(lobby);
     return { camera, gun, guide, region, hud, badge, copter: new CopterCamera(),
-      replay: seat ? new MatchReplay(this.scene, camera, this.sim.arena, region) : undefined, shake: new Shake(), aim: 0, weapon: "", lobby };
+      replay: seat ? this.makeReplay(camera, region) : undefined, shake: new Shake(), aim: 0, weapon: "", lobby };
+  }
+
+  private makeReplay(camera: THREE.PerspectiveCamera, region?: HTMLElement): MatchReplay {
+    const replay = new MatchReplay(this.scene, camera, this.sim.arena, region);
+    replay.onCue = (id) => this.voice(id) > 0;
+    replay.onSound = (s) => { for (const name of replaySoundNames(s)) this.sound.play(name); };
+    return replay;
   }
 
   /**
@@ -506,7 +511,7 @@ export class ArenaWorld implements World {
         if (guest && frame.cycle) split.cycle(guest, frame.cycle);
       } else {
         if (device || !split.keyboard) this.couchPadCombat(slot, frame, dt, connected);
-        if (frame.cycle) frame.input.select = cycleWeapon(TUNING.weaponOrder, p.owned, p.weapon, frame.cycle);
+        if (frame.cycle) frame.input.select = weaponInputSlot(cycleWeapon(TUNING.weaponOrder, p.owned, p.weapon, frame.cycle));
       }
       const old = this.splitInputs.get(session);
       if (old) {
@@ -610,7 +615,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
         f.cycle = 0;
       }
       if (device > 0 || !this.controls!.keyboard) this.couchPadCombat(i, f, dt, connected);
-      if (f.cycle) f.input.select = cycleWeapon(TUNING.weaponOrder, p.owned, p.weapon, f.cycle);
+      if (f.cycle) f.input.select = weaponInputSlot(cycleWeapon(TUNING.weaponOrder, p.owned, p.weapon, f.cycle));
       const old = this.pending[i];
       this.pending[i] = old ? { ...f, dYaw: old.dYaw + f.dYaw, dPitch: old.dPitch + f.dPitch, input: { ...f.input,
         jump: old.input.jump || f.input.jump, spawn: old.input.spawn || f.input.spawn, firePressed: old.input.firePressed || f.input.firePressed,
@@ -690,8 +695,8 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     view.copter.update(p, dt, p.sharkT > 0 || p.swallowed);
     if (view.copter.blend > 0) view.copter.place(view.camera, this.sim.arena, p);
     if (view.replay) {
-      const clip = this.killcams.take(slot);
-      if (clip && !view.replay.playing) view.replay.playKillcam(clip, () => view.hud.setVisible(true));
+      const clip = view.replay.playing ? undefined : this.killcams.take(slot);
+      if (clip) view.replay.playKillcam(clip, () => view.hud.setVisible(true));
       if (view.replay.playing) { view.hud.setVisible(false); view.badge.update(null); view.replay.update(dt); return; }
       view.hud.setVisible(true);
     }
@@ -804,7 +809,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
   private event(e: TaggedEvent): void {
     const mine = this.viewOf(e.p);
     if (e.type === "shieldBash") {
-      mine?.gun.slashed("shield", 1);
+      if (!e.followup) mine?.gun.slashed("shield", 1);
       this.sound.play(e.hits ? "bonk" : "swish");
       if (e.charged && mine) { mine.hud.pop("BASHED!", true); this.sound.rex("bashed"); }
     }
@@ -877,7 +882,10 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (e.type === "healthPack") { mine.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); mine.hud.notice(this.mode === "tv" ? "TAP + TO HEAL" : this.controls?.keyboard && e.p === 0 ? "V TO HEAL" : "TRIANGLE / Y TO HEAL"); }
     if (e.type === "heal") mine.hud.notice(`+${Math.round(e.amount)} HEALTH`);
     if (e.type === "yeet") mine.hud.pop("YEET!");
-    if (e.type === "bonk" && e.who === "player") mine.hud.pop("BONK!", false, true);
+    if (e.type === "bonk" && e.who === "player") {
+      mine.hud.pop("BONK!", false, true);
+      this.sound.rex("bonked");
+    }
     if (e.type === "tumble") mine.hud.pop("WHOA!", true);
     if (e.type === "overheat") mine.hud.pop("OVERYEATED!", true);
     if (e.type === "crash") mine.hud.pop("KABOOM!", true);

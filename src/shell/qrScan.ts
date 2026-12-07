@@ -52,7 +52,9 @@ const CSS = `
  *   no camera / refused / not a secure page -> close, failed(why in words)
  * Returns a function that closes it (Cancel does the same).
  */
-export function scanQr(found: (code: string, kind?: "local" | "online") => void, failed: (why: string) => void, online = false): () => void {
+type ScanRoomKind = "local" | "lan" | "online";
+
+export function scanQr(found: (code: string, kind?: ScanRoomKind) => void, failed: (why: string) => void, online = false): () => void {
   const style = document.createElement("style"); style.textContent = CSS;
   const root = document.createElement("div"); root.className = "qs"; root.dataset.screen = "qr-scan";
   const frame = document.createElement("div"); frame.className = "qv";
@@ -128,14 +130,14 @@ export function scanQr(found: (code: string, kind?: "local" | "online") => void,
       const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const qr = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
       let code = qr ? tvCodeFrom(qr.data) : "";
-      let kind: "local" | "online" | undefined;
+      let kind: ScanRoomKind | undefined;
       if (qr && online) {
         try {
           const params = new URL(qr.data).searchParams;
           if (code && params.has("pad")) kind = "local";
           else if (params.has("online")) {
             code = cleanCode(params.get("room") ?? "");
-            if (code.length === 4) kind = "online";
+            if (code.length === 4) kind = params.has("lan") ? "lan" : "online";
             else code = "";
           }
         } catch { /* plain room code */ }

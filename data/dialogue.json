@@ -6,6 +6,10 @@
  "lines": [
   {"id": "announcer.big_air", "speaker": "announcer", "text": "Look at that air!", "kind": "line", "priority": 40, "interrupt": "lower", "cooldown_s": 6, "audio": "vo/announcer_big_air.mp3"},
   {"id": "announcer.bonked", "speaker": "announcer", "text": "Bonk.", "kind": "line", "priority": 45, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_bonked.mp3"},
+  {"id": "announcer.bonked_a", "speaker": "announcer", "text": "Bonk!", "kind": "line", "priority": 45, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_bonked_a.mp3"},
+  {"id": "announcer.bonked_b", "speaker": "announcer", "text": "Bonk.", "kind": "line", "priority": 45, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_bonked_b.mp3"},
+  {"id": "announcer.bonked_c", "speaker": "announcer", "text": "Bonk.", "kind": "line", "priority": 45, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_bonked_c.mp3"},
+  {"id": "announcer.bonked_d", "speaker": "announcer", "text": "Bonk!", "kind": "line", "priority": 45, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_bonked_d.mp3"},
   {"id": "announcer.hero_landing", "speaker": "announcer", "text": "Hero landing!", "kind": "line", "priority": 60, "interrupt": "lower", "cooldown_s": 3, "audio": "vo/announcer_hero_landing.mp3"},
   {"id": "announcer.yeetreap", "speaker": "announcer", "text": "YEET-REAP!", "kind": "line", "priority": 70, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_yeetreap.mp3"},
   {"id": "announcer.finisher", "speaker": "announcer", "text": "Finisher!", "kind": "line", "priority": 70, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_finisher.mp3"},
@@ -107,8 +111,11 @@
   {"id": "announcer.player_joined_b", "speaker": "announcer", "text": "Fresh meat on the couch!", "kind": "line", "priority": 35, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_player_joined_b.mp3"},
   {"id": "announcer.player_left_a", "speaker": "announcer", "text": "Rage quit!", "kind": "line", "priority": 30, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_player_left_a.mp3"},
   {"id": "announcer.player_left_b", "speaker": "announcer", "text": "And they're gone.", "kind": "line", "priority": 30, "interrupt": "lower", "cooldown_s": 4, "audio": "vo/announcer_player_left_b.mp3"},
-  {"id": "announcer.bashed", "speaker": "announcer", "text": "BASHED!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 1.2},
-  {"id": "announcer.headshot", "speaker": "announcer", "text": "Headshot!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 1.2}
+  {"id": "announcer.bashed", "speaker": "announcer", "text": "BASHED!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 1.2, "audio": "vo/announcer_bashed.mp3"},
+  {"id": "announcer.bashed_a", "speaker": "announcer", "text": "SHIELD BASH!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 1.2, "audio": "vo/announcer_bashed_a.mp3"},
+  {"id": "announcer.headshot", "speaker": "announcer", "text": "Headshot!", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 1.2, "audio": "vo/announcer_headshot.mp3"},
+  {"id": "announcer.headshot_a", "speaker": "announcer", "text": "Headshot.", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 1.2, "audio": "vo/announcer_headshot_a.mp3"},
+  {"id": "announcer.headshot_b", "speaker": "announcer", "text": "Boom, headshot.", "kind": "line", "priority": 50, "interrupt": "lower", "cooldown_s": 1.2, "audio": "vo/announcer_headshot_b.mp3"}
  ],
  "sequences": {}
 }

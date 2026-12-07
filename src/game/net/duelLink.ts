@@ -232,7 +232,7 @@ export class DuelLink {
     if (this.party) this.party.queue(msg);
     else this.net?.queue(msg);
     // only your own moves: the other player's (their landing, pickups, bonks) come from the server, and hits are its call
-    return events.filter((e) => e.p === this.slot && e.type !== "pvpHit" && e.type !== "pvpDown" && e.type !== "environmentDown" && e.type !== "shieldBash");
+    return events.filter((e) => e.p === this.slot && e.type !== "pvpHit" && e.type !== "pvpDown" && e.type !== "environmentDown");
   }
 
   suspend(): void {

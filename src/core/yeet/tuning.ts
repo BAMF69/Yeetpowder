@@ -15,6 +15,13 @@
 
 /** The four guns, then the two gunblades (melee + gun, the slice's skill showcase). */
 export type WeaponId = "pistol" | "shotgun" | "sniper" | "copter" | "reaper" | "sakura" | "rocket" | "grenade" | "axe" | "shield";
+/** Stable numbering for simulation inputs sent across the network. */
+export const INPUT_WEAPONS: readonly WeaponId[] = ["pistol", "shotgun", "sniper", "copter", "reaper", "sakura", "rocket", "grenade", "axe", "shield"];
+
+export function weaponInputSlot(menuSlot: number): number {
+  return INPUT_WEAPONS.indexOf(TUNING.weaponOrder[menuSlot]);
+}
+
 /** Returns the numeric slot of another owned weapon, in HUD order. */
 export function cycleWeapon(order: readonly WeaponId[], owned: readonly WeaponId[], current: WeaponId, step: number): number {
   const available = order.filter((weapon) => owned.includes(weapon));
@@ -354,7 +361,7 @@ export const TUNING = {
     ultra: { minSpeed: 12, interval: 0.07, damage: 24, range: 3.6, arc: Math.PI, knockback: 5, lastKnockback: 18, lift: 3, lunge: 4 },
   },
 
-  weaponOrder: ["pistol", "shotgun", "sniper", "copter", "reaper", "sakura", "rocket", "grenade", "axe", "shield"] as WeaponId[],
+  weaponOrder: ["pistol", "shotgun", "sniper", "copter", "reaper", "sakura", "rocket", "axe", "grenade", "shield"] as WeaponId[],
 
   /** Pick up a gun by walking within this distance of it (m, from your middle). */
   pickupRadius: 1.4,
@@ -362,9 +369,10 @@ export const TUNING = {
   sniperRecoil: { minDegrees: 145, maxDegrees: 255, backFallChance: 0.30 },
   boomstickSlug: { damage: 18, knockback: 2.2, range: 65 },
   shield: {
-    slam: { maxLaunch: 56, minSpeed: 20, damagePerSpeed: 2, radius: 5 },
+    slam: { maxLaunch: 56, minSpeed: 20, damagePerSpeed: 2, radius: 5, forwardControl: 2 },
     hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0,
-    bash: { reach: 3, halfWidth: 1.15, height: 1.5, cooldown: 0.65, lunge: 12, damage: 18, maxDamage: 32, damagePerSpeed: 0.5, knockback: 5, getup: 1 },
+    bash: { reach: 3.5, behind: 0.95, halfWidth: 1.65, height: 1.8, cooldown: 0.65, lunge: 20, lungeTime: 0.18,
+      damage: 18, maxDamage: 32, damagePerSpeed: 0.5, knockback: 5, getup: 1 },
   },
   shark: { approach: 2 },
   /**
