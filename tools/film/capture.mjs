@@ -1,82 +1,66 @@
 // ---------------------------------------------------------------------------
 // capture.mjs
-// Purpose : Frame-exact capture of scripted gameplay shots for the sizzle reel (src/game/yeet/filmHook.ts).
-// Usage   : node tools/film/capture.mjs <shotId|all> [--out captures/film] [--size 1920x1080] [--fps 60]
-//           Shots live in tools/film/shots.mjs. Each shot writes <out>/<id>/f_00000.png ... and sounds.json
-//           ([frame, event, offsetDb]) for tools/film/edit.py to rebuild the audio from.
+// Purpose : Frame-exact capture of the sizzle reel's takes (tools/film/shots.mjs, hook: src/game/yeet/filmHook.ts).
+// Usage   : node tools/film/capture.mjs <id,id|all> [--dry] [--every N] [--out captures/film/v3] [--size 1920x1080]
+//           Each take writes <out>/<id>/f_00000.jpg ... (stamp-only takes: .png) and sounds.json ([frame, event, dB]).
+//           --dry steps without screenshots and prints events; --every N saves one frame in N (for a quick look).
 // Notes   : Starts its own Vite dev server (the hook exists only in dev). Headed Chromium on the real GPU; the game
-//           clock is stepped by the script, so slow screenshots never drop or rush a frame.
-// Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
+//           clock is stepped by this script. A take whose move never fired is shot again; one whose sim did not
+//           advance a whole step every frame is reported (it would read as a stutter).
+// Authored: Written with Claude (Opus 5.5, claude-opus-5-5); multi-take staging with Claude (Sonnet 5.5)
 // ---------------------------------------------------------------------------
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { createServer } from "vite";
-import { SHOTS } from "./shots.mjs";
 
 const args = process.argv.slice(2);
-const want = args[0] ?? "all";
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const outRoot = opt("--out", "captures/film");
+const outRoot = opt("--out", "captures/film/v3");
 const [W, H] = opt("--size", "1920x1080").split("x").map(Number);
-const FPS = Number(opt("--fps", "60"));
-const DRY = args.includes("--dry"); // step only: check the callouts fire before spending screenshots
-const shots = want === "all" ? SHOTS : SHOTS.filter((s) => want.split(",").includes(s.id));
-if (!shots.length) { console.error(`no shot "${want}" (have: ${SHOTS.map((s) => s.id).join(", ")})`); process.exit(2); }
+const FPS = 60, DRY = args.includes("--dry"), EVERY = Number(opt("--every", "1"));
 
-const server = await createServer({ root: process.cwd(), server: { port: 5233, strictPort: false, hmr: false }, logLevel: "error" });
+const server = await createServer({ root: process.cwd(), server: { port: 5233, strictPort: false, hmr: false, watch: null }, logLevel: "error" });
 await server.listen();
 const base = `http://localhost:${server.config.server.port}/`;
-const browser = await chromium.launch({ headless: false, args: ["--use-angle=d3d11", "--enable-gpu", "--autoplay-policy=no-user-gesture-required", `--window-size=${W + 20},${H + 140}`] });
-let failed = 0;
-for (const shot of shots) for (let attempt = 1; attempt <= 4; attempt++) {
-  const dir = `${outRoot}/${shot.id}`;
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
+const { SHOTS } = await server.ssrLoadModule("/tools/film/shots.mjs");
+const ids = !args[0] || args[0] === "all" ? Object.keys(SHOTS) : args[0].split(",");
+const browser = await chromium.launch({ headless: false, args: ["--use-angle=d3d11", "--enable-gpu", "--autoplay-policy=no-user-gesture-required",
+  "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"] });
+
+/** Clean feed: of all the HTML over the canvas only the game's stamps and the sniper scope are filmed. Their CSS fades
+ *  run on the wall clock, which would flicker under frame stepping, so they are off. */
+const css = (shot) => `
+  body * { visibility: hidden !important; }
+  canvas, .yh-stamps, .yh-stamps *, .yh-scope, .yh-scope * { visibility: visible !important; }
+  .yh-stamp b { transform: scale(2.1); }
+  .yh-stamp.land { animation: none !important; } .yh-stamp.gone { transition: none !important; }
+  ${shot.stampOnly ? "html, body, body div { background: transparent !important; } canvas, .yh-scope { visibility: hidden !important; }" : ""}`;
+
+async function take(id, shot) {
+  const dir = `${outRoot}/${id}`;
+  if (!DRY) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); }
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-  // no first-run consent prompt or tutorial nags over the footage
   await page.addInitScript(() => { try { localStorage.setItem("telemetry_consent", "no"); } catch { /* blocked */ } });
-  await page.goto(`${base}?play&film&nomusic&${shot.query}`);
+  await page.goto(`${base}?play&film&nomusic&quality=ultra&operator-detail=hd&${shot.query}${shot.aim ? "&aim" : ""}`);
   await page.waitForFunction(() => window.__film?.ready === true, null, { timeout: 120000 });
-  // let art stream in on the real clock before the take, then hand the clock to the script
-  await page.waitForTimeout(shot.warm ?? 4000);
-  await page.evaluate(({ setup, script, camera, view, ctx }) => {
-    const f = window.__film;
-    const mk = (src) => (src ? new Function("ctx", `return (${src});`)(ctx) : null);
-    f.manual = true;
-    f.view = view ?? "first";
-    f.script = mk(script);
-    f.camera = mk(camera);
-    if (setup) mk(setup)(f);
-    f.sounds.length = 0;
-    f.frame = 0;
-  }, { setup: shot.setup?.toString(), script: shot.script?.toString(), camera: shot.camera?.toString(), view: shot.view, ctx: shot.ctx ?? {} });
-  // clean feed: of all the HTML over the canvas, only the game's stamps (and the sniper scope) are filmed. Their
-  // two CSS fades run on the wall clock, which would flicker under frame stepping, so they are switched off.
-  await page.addStyleTag({ content: `
-    body * { visibility: hidden !important; }
-    canvas, .yh-stamps, .yh-stamps *, .yh-scope, .yh-scope * { visibility: visible !important; }
-    .yh-stamp b { transform: scale(1.8); } /* readable at feed size; the stamps keep their own places */
-    .yh-stamp.land { animation: none !important; } .yh-stamp.gone { transition: none !important; }
-    ${shot.stampOnly ? "html, body, body div { background: transparent !important; } canvas, .yh-scope { visibility: hidden !important; }" : ""}
-  ` });
-  // pre-roll on the stepped clock (not saved), so the take starts settled
-  for (let i = 0; i < (shot.preroll ?? 0); i++) await page.evaluate((dt) => window.__film.step(dt), 1 / FPS);
-  await page.evaluate(() => { const f = window.__film; f.sounds.length = 0; f.events.length = 0; f.frame = 0; f.rolling?.(); });
-  // real slow motion: after the payoff sound the sim advances one 120 Hz step per output frame (half speed).
-  // Only whole steps per frame, so nothing stutters.
-  let slowFrom = -1;
+  await page.evaluate(async (id) => { const m = await import("/tools/film/shots.mjs"); window.__take = m.install(window.__film, id); }, id);
+  await page.waitForTimeout(shot.warm ?? 6000); // operator and weapon art streams in on the real clock
+  await page.addStyleTag({ content: css(shot) });
+  await page.evaluate(() => window.__take.start());
+  for (let i = 0; i < (shot.preroll ?? 30); i++) await page.evaluate(() => window.__film.step(1 / 60));
+  await page.evaluate(() => window.__take.roll());
+  const uneven = []; // frames that did not advance exactly 2 sim steps (1 in slow motion)
   let stamped = false;
   for (let i = 0; i < shot.frames; i++) {
-    const slowed = slowFrom >= 0 && i - slowFrom < (shot.slowFrames ?? 48);
-    const hit = await page.evaluate(({ dt, name }) => {
-      const f = window.__film;
-      f.step(dt);
-      return !!name && f.sounds.some((s) => s[1].startsWith(name));
-    }, { dt: slowed ? 1 / (FPS * 2) : 1 / FPS, name: shot.slow ?? "" });
-    if (hit && slowFrom < 0) slowFrom = i + 3;
+    const [ran, due] = await page.evaluate((i) => {
+      const f = window.__film, speed = window.__take.speed(i), before = f.sim.time;
+      f.step(speed / 60);
+      return [Math.round((f.sim.time - before) * 120), Math.round(2 * speed)];
+    }, i);
+    if (ran !== due) uneven.push([i, ran, due]);
     // moves the game only announces get their stamp from the same renderer, on the same cue
     if (shot.stamp && !stamped) {
       stamped = await page.evaluate(({ stamp, i }) => {
@@ -86,21 +70,37 @@ for (const shot of shots) for (let attempt = 1; attempt <= 4; attempt++) {
         return due;
       }, { stamp: shot.stamp, i });
     }
+    // a small stamp still fading under the headline is taken off, so the two never print through each other
+    if (shot.under) await page.evaluate(({ hide, when }) => {
+      const all = [...document.querySelectorAll(".yh-stamp")];
+      if (all.some((e) => e.textContent.includes(when))) for (const e of all) if (e.textContent.includes(hide)) e.style.display = "none";
+    }, shot.under);
     const name = `${dir}/f_${String(i).padStart(5, "0")}`;
-    if (!DRY) await page.screenshot(shot.stampOnly ? { path: `${name}.png`, omitBackground: true } : { path: `${name}.jpg`, type: "jpeg", quality: 95 });
+    if (!DRY && i % EVERY === 0) await page.screenshot(shot.stampOnly ? { path: `${name}.png`, omitBackground: true } : { path: `${name}.jpg`, type: "jpeg", quality: 95 });
   }
   const { sounds, events } = await page.evaluate(() => ({ sounds: window.__film.sounds, events: window.__film.events }));
-  writeFileSync(`${dir}/sounds.json`, JSON.stringify({ fps: FPS, sounds, events }, null, 1));
-  console.log(`${shot.id}: ${shot.frames} frames, ${sounds.length} sounds -> ${dir}`);
-  if (errors.length) { failed++; console.error(`${shot.id} page errors:\n  ${errors.slice(0, 8).join("\n  ")}`); }
+  if (!DRY) writeFileSync(`${dir}/sounds.json`, JSON.stringify({ fps: FPS, sounds, events }));
   await page.close();
-  // a take whose callout never fired (the bot's randomness) is shot again
-  if (shot.expect && !sounds.some((s) => s[1].startsWith(shot.expect))) {
-    console.error(`${shot.id}: no ${shot.expect} (attempt ${attempt})${attempt < 4 ? ", retaking" : ", giving up"}`);
-    if (attempt === 4) failed++;
-    continue;
+  console.log(`${id}: ${shot.frames} frames, ${sounds.length} sounds`);
+  if (DRY) {
+    console.log("  voice/hits " + sounds.filter((s) => /^(vo_|boom|kaboom|grenade|bonk|krak)/.test(s[1])).slice(0, 16).map((s) => `${s[0]}:${s[1]}`).join(" "));
+    console.log("  events " + events.filter((e) => !/reload|dry|land|getUp|recover/.test(e[1])).slice(0, 24).map((e) => e.join(":")).join(" "));
   }
-  break;
+  if (uneven.length) console.error(`${id}: ${uneven.length} uneven sim frames ${JSON.stringify(uneven.slice(0, 8))}`);
+  if (errors.length) console.error(`${id} page errors:\n  ${errors.slice(0, 6).join("\n  ")}`);
+  const fired = !shot.expect || [...sounds, ...events].some((s) => s[1].startsWith(shot.expect));
+  return { fired, clean: !errors.length && !uneven.length };
+}
+
+let failed = 0;
+for (const id of ids) {
+  const shot = SHOTS[id];
+  if (!shot) { console.error(`no take "${id}" (have: ${Object.keys(SHOTS).join(", ")})`); failed++; continue; }
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const { fired, clean } = await take(id, shot);
+    if (!fired) console.error(`${id}: no ${shot.expect} (attempt ${attempt})`);
+    if (fired || attempt === 3) { if (!fired || !clean) failed++; break; }
+  }
 }
 await browser.close();
 await server.close();

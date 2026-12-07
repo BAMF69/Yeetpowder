@@ -1,201 +1,275 @@
 # ---------------------------------------------------------------------------
 # edit.py
-# Purpose : Cut the sizzle reel from the takes tools/film/capture.mjs wrote: picture cut on the music's beat grid,
-#           audio rebuilt from each take's sound log with the game's own files, the logo end card.
-# Usage   : python tools/film/edit.py [--takes captures/film] [--out captures/film/out]
-#           writes yeetpowder_sizzle_v2.mp4 (1920x1080 60 fps) and yeetpowder_sizzle_v2_vertical.mp4 (1080x1920).
-# Notes   : Needs ffmpeg on PATH (or the winget link). Music: public/assets/audio/music/theme.mp3 (168 bpm, beat 1 at
-#           0 s: measured by onset autocorrelation 2026-12-07). Each move appears once, hits land on beats, and the
-#           ultraslash is the footage BAMF69 approved (captures/film/locked, local only).
-# Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
+# Purpose : Cut the sizzle reel (version 3) from the takes tools/film/capture.mjs wrote: picture cut on the music's
+#           beat grid with punch-ins, shake and flashes on the hits, audio rebuilt from each take's sound log with
+#           the game's own files, and BAMF69's animated title as the ending.
+# Usage   : python tools/film/edit.py [--outro "<title video>"]
+#           reads captures/film/v3 and captures/film/locked, writes captures/film/out/yeetpowder_sizzle_v3.mp4
+#           (1920x1080 60 fps) and yeetpowder_sizzle_v3_vertical.mp4 (1080x1920).
+# Notes   : Needs ffmpeg (PATH or the winget link) and Pillow. Music: theme.mp3, 168 bpm, beat 1 at 0 s. The
+#           ultraslash is the footage BAMF69 approved (captures/film/locked: read only).
+# Authored: Written with Claude (Opus 5.5, claude-opus-5-5); version 3 with Claude (Sonnet 5.5)
 # ---------------------------------------------------------------------------
-import argparse, json, os, shutil, subprocess, sys
+import argparse, json, math, os, re, shutil, subprocess, sys
+from PIL import Image
 
 FPS = 60
-BPM = 168
-BEAT = FPS * 60 / BPM  # 21.43 frames
+BEAT = FPS * 60 / 168  # 21.43 frames
+W, H = 1920, 1080
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 AUDIO = os.path.join(ROOT, "public", "assets", "audio")
+TAKES = os.path.join(ROOT, "captures", "film", "v3")
+LOCKED = os.path.join(ROOT, "captures", "film", "locked")
+OUT = os.path.join(ROOT, "captures", "film", "out")
+WORK = os.path.join(OUT, "work_v3")
 FFMPEG = shutil.which("ffmpeg") or os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\WinGet\Links\ffmpeg.exe")
+OUTRO = r"C:\Users\Shane\Documents\Yeetpowder backups\yeetpowder title 1.5s.mp4"
 
-# what the reel must say: the variant the brief named, whatever the take rolled
-SWAP = {"vo_headshot": "vo_headshot_b", "vo_headshot_a": "vo_headshot_b", "vo_bashed": "vo_bashed_a"}
-# your-own-wipeout reactions read wrong in a highlight (the bot bonking a wall triggers them too)
-DROP = ("crowd_aww", "vo_bonked", "vo_knockout", "vo_big_air@copter", "pickup", "heal", "switch", "vo_gatling_copter@ultra")
-
-# Each move once, in order, ultraslash last. anchor: the take frame of the hit (a sound, or a fixed frame);
-# on: the beat of the move it lands on; beats: the move's length; shots: (take, first frame after the anchor
-# it is on screen from; None = from the start). A second view picks up where the first left off.
-MOVES = [
-    {"anchor": 69, "on": 1.5, "beats": 9, "shots": [("air_tp", None), ("air_fp", 60)]},
-    {"anchor": "vo_bashed", "on": 2.5, "beats": 8, "shots": [("bash_fp", None), ("bash_tp", -6)]},
-    {"anchor": "vo_yeetreap", "on": 3, "beats": 7, "shots": [("reap_fp", None), ("reap_tp", -4)]},
-    {"anchor": "vo_headshot", "on": 3.5, "beats": 9, "shots": [("headshot_fp", None), ("headshot_tp", -3)]},
-    {"anchor": 34, "on": 1.5, "beats": 9, "shots": [("copter_tp", None)]},
+# The cut: (take, first take frame, length in beats). "ultra" is cut by frames (see ULTRA).
+CUT = [
+    ("gslash_tp", 20, 4),
+    ("bash_fp", 5, 1), ("bash_tp", 24, 3.5),
+    ("head_fp", 21, 1), ("head_tp", 42, 3.5),
+    ("air_fp", 18, 1), ("air_tp", 36, 3),
+    ("reap_fp", 8, 1.86), ("reap_tp", 48, 2.5),
+    ("ultra", None, None),
+    ("copter_tp", 12, 3), ("copter_fp", 40, 1.5), ("copter_tp", 135, 2),
 ]
-TITLE_BEATS = 10
-ULTRA_FRAMES = (28, 79)  # the approved footage (captures/film/locked), the second piece without its dead tail
+ULTRA = list(range(32, 66))  # the approved footage: aim, third-person slashes, out before the camera meets the head
+ULTRA_STAMP_LEAD = 10        # its stamp is up from the first frame of the cut, so there is time to read it
+# Impacts: take -> [(take frame, strength 0..1, point to punch toward as fractions of the frame)]
+HITS = {
+    "gslash_tp": [(21, 0.6, (0.55, 0.45)), (70, 1.0, (0.40, 0.52))],
+    "bash_tp": [(26, 1.0, (0.5, 0.5))],
+    "head_tp": [(42, 0.9, (0.5, 0.42))],
+    "air_fp": [(18, 0.9, (0.5, 0.55))],
+    "reap_tp": [(48, 1.0, (0.5, 0.42))],
+    "ultra": [(32, 0.8, (0.5, 0.5)), (44, 0.5, (0.6, 0.45))],
+    "copter_tp": [(16, 0.5, (0.5, 0.4)), (156, 0.7, (0.5, 0.55))],
+}
+# One announcer line per move, said once: (take, take frame, event)
+LINES = [
+    ("gslash_tp", 21, "vo_grenade_slash"), ("bash_tp", 26, "vo_bashed_a"), ("head_tp", 43, "vo_headshot_b"),
+    ("air_tp", 49, "vo_big_air"), ("reap_tp", 49, "vo_yeetreap"), ("ultra", 32, "vo_ultraslash"),
+    ("copter_tp", 14, "vo_gatling_copter"),
+]
+# Extra weight under impacts whose own sound is thin: (take, take frame, event, dB)
+BOOSTS = [("bash_tp", 26, "kaboom", -5), ("head_tp", 42, "kaboom", -7), ("ultra", 32, "kaboom", -8),
+          ("gslash_tp", 70, "boom", -4), ("copter_tp", 156, "kaboom", -7)]
+DROP = ("vo_", "crowd_", "pickup", "heal", "switch")
 
 
 def run(cmd):
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
     if r.returncode:
         sys.exit(f"ffmpeg failed:\n{' '.join(cmd)}\n{r.stderr[-2000:]}")
+    return r.stderr
 
 
-def sounds_of(takes, tid):
-    path = os.path.join(takes, "locked", "ultra_sounds.json") if tid == "ultra" else os.path.join(takes, tid, "sounds.json")
+def sounds_of(take):
+    path = os.path.join(LOCKED, "ultra_sounds.json") if take == "ultra" else os.path.join(TAKES, take, "sounds.json")
     with open(path) as f:
         return json.load(f)["sounds"]
 
 
-def plan(takes):
-    """Pieces: (take, first frame, frames), cut so each hit lands on a beat of the music."""
-    pieces, done = [], 0
-    for m in MOVES:
-        first = m["shots"][0][0]
-        anchor = m["anchor"]
-        if isinstance(anchor, str):
-            hits = [s[0] for s in sounds_of(takes, first) if s[1].startswith(anchor)]
-            if not hits:
-                sys.exit(f"{first}: no {anchor} in the take: recapture it")
-            anchor = hits[0]
-        end_beat = done + m["beats"]
-        length = round(end_beat * BEAT) - round(done * BEAT)
-        start = anchor - round(m["on"] * BEAT)
-        if start < 0:
-            sys.exit(f"{first}: the take starts too late for its beat ({start})")
-        cuts = [start] + [anchor + off for _, off in m["shots"][1:]] + [start + length]
-        for i, (tid, _) in enumerate(m["shots"]):
-            pieces.append((tid, cuts[i], cuts[i + 1] - cuts[i]))
-        done = end_beat
-    pieces.append(("ultra", 0, ULTRA_FRAMES[0]))
-    pieces.append(("ultra", ULTRA_FRAMES[0], ULTRA_FRAMES[1]))
+def plan():
+    """[(take, [take frames])], each boundary rounded from the running beat count so cuts stay on the grid."""
+    pieces, beats, frame = [], 0.0, 0
+    for i, (take, first, length) in enumerate(CUT):
+        if take == "ultra":
+            pieces.append((take, ULTRA))
+            frame += len(ULTRA)
+            continue
+        beats += length
+        # the shot before the ultraslash absorbs its odd length, so the finale starts back on the beat
+        end = round(beats * BEAT)
+        if i + 1 < len(CUT) and CUT[i + 1][0] == "ultra":
+            ub = math.ceil((end + len(ULTRA)) / BEAT)
+            end = round(ub * BEAT) - len(ULTRA)
+            beats = ub
+        pieces.append((take, list(range(first, first + end - frame))))
+        frame = end
     return pieces
 
 
-def render_pieces(takes, pieces, work):
-    files = []
-    enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", "-r", str(FPS)]
-    for i, (tid, a, n) in enumerate(pieces):
-        out = os.path.join(work, f"p{i:02d}.mp4")
-        if tid == "ultra":
-            # approved picture, plus the game's stamp filmed on a clear background over the same take frames
-            clip = os.path.join(takes, "locked", "ultra_a.mp4" if a == 0 else "ultra_b.mp4")
-            run([FFMPEG, "-v", "error", "-y", "-i", clip, "-framerate", str(FPS), "-start_number", str(a),
-                 "-i", os.path.join(takes, "ultra_stamp", "f_%05d.png"), "-filter_complex", "[0][1]overlay=format=auto",
-                 "-frames:v", str(n), *enc, out])
-        else:
-            frames = os.path.join(takes, tid, "f_%05d.jpg")
-            have = len([x for x in os.listdir(os.path.dirname(frames)) if x.endswith(".jpg")])
-            if a + n > have:
-                sys.exit(f"{tid}: needs frame {a + n}, has {have}")
-            run([FFMPEG, "-v", "error", "-y", "-framerate", str(FPS), "-start_number", str(a), "-i", frames,
-                 "-frames:v", str(n), "-vf", "scale=in_range=pc:out_range=tv,format=yuv420p", *enc, out])
-        files.append(out)
-    return files
+def ultra_frames():
+    """The approved clips as stills, numbered the way their sound log counts (28 of the first, then the second)."""
+    d = os.path.join(WORK, "ultra")
+    os.makedirs(d)
+    run([FFMPEG, "-v", "error", "-y", "-i", os.path.join(LOCKED, "ultra_a.mp4"), "-i", os.path.join(LOCKED, "ultra_b.mp4"),
+         "-filter_complex", "[0:v]trim=end_frame=28,setpts=PTS-STARTPTS[a];[a][1:v]concat=n=2:v=1[v]", "-map", "[v]",
+         "-fps_mode", "passthrough", "-start_number", "0", os.path.join(d, "f_%05d.png")])
+    return d
 
 
-def end_card(work, frames):
-    out = os.path.join(work, "title.mp4")
-    logo = os.path.join(ROOT, "public", "assets", "ui", "title_metal.webp")
-    zoom = f"zoompan=z='1+0.05*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps={FPS}"
-    run([FFMPEG, "-v", "error", "-y", "-loop", "1", "-i", logo, "-frames:v", str(frames),
-         "-vf", f"scale=3840:2160,{zoom},fade=in:st=0:d=0.12:color=white,fade=out:st={frames/FPS-0.5}:d=0.5",
-         "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", out])
-    return out
+def source(take, n, udir):
+    if take != "ultra":
+        path = os.path.join(TAKES, take, f"f_{n:05d}.jpg")
+        if not os.path.exists(path):
+            sys.exit(f"{take}: no frame {n}: recapture it or shorten the shot")
+        return Image.open(path).convert("RGB")
+    im = Image.open(os.path.join(udir, f"f_{n:05d}.png")).convert("RGBA")
+    stamp = Image.open(os.path.join(TAKES, "ultra_stamp", f"f_{max(n + ULTRA_STAMP_LEAD, 44):05d}.png")).convert("RGBA")
+    return Image.alpha_composite(im, stamp).convert("RGB")
 
 
-def event_file(events, name):
-    e = events.get(name)
-    if not e:
-        return None, 0
-    lo, hi = (e.get("volume_db") or [0, 0])
-    return os.path.join(AUDIO, e["files"][0]), (lo + hi) / 2
+def finish(im, take, n, i, count):
+    """A slow push across every shot; on an impact a punch toward it, a short shake and a white flash."""
+    zoom, fx, fy, dx, dy, flash = 1.0 + 0.035 * i / max(count, 1), 0.5, 0.5, 0.0, 0.0, 0.0
+    for at, power, (px, py) in HITS.get(take, []):
+        d = n - at
+        if d < 0 or d > 36:
+            continue
+        k = math.exp(-d / 11)
+        zoom += 0.16 * power * k
+        fx, fy = fx + (px - 0.5) * k, fy + (py - 0.5) * k
+        if d < 14:
+            amp = 22 * power * (1 - d / 14)
+            dx, dy = dx + amp * math.sin(d * 2.4), dy + amp * math.cos(d * 3.1)
+        if d < 3:
+            flash = max(flash, power * (0.5, 0.26, 0.1)[d])
+    cw, ch = W / zoom, H / zoom
+    left = min(max(fx * W - cw / 2 + dx, 0), W - cw)
+    top = min(max(fy * H - ch / 2 + dy, 0), H - ch)
+    out = im.resize((W, H), Image.BICUBIC, box=(left, top, left + cw, top + ch))
+    return Image.blend(out, Image.new("RGB", (W, H), (255, 255, 255)), flash) if flash else out
 
 
-def dropped(name, move):
-    return any(name.startswith(d.split("@")[0]) and ("@" not in d or d.split("@")[1] == move) for d in DROP)
+def picture(pieces, outro, path):
+    udir = ultra_frames()
+    enc = subprocess.Popen([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
+                            "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264",
+                            "-preset", "slow", "-crf", "17", "-colorspace", "bt709", "-color_primaries", "bt709",
+                            "-color_trc", "bt709", path], stdin=subprocess.PIPE, cwd=ROOT)
+    for take, frames in pieces:
+        for i, n in enumerate(frames):
+            enc.stdin.write(finish(source(take, n, udir), take, n, i, len(frames)).tobytes())
+    # the title, scaled to the reel (1672x940 is 16:9 within a pixel)
+    odir = os.path.join(WORK, "outro")
+    os.makedirs(odir)
+    run([FFMPEG, "-v", "error", "-y", "-i", outro, "-vf", f"scale={W}:{H}:flags=lanczos", "-fps_mode", "passthrough",
+         os.path.join(odir, "f_%05d.png")])
+    stills = sorted(os.listdir(odir))
+    for name in stills:
+        enc.stdin.write(Image.open(os.path.join(odir, name)).convert("RGB").tobytes())
+    enc.stdin.close()
+    if enc.wait():
+        sys.exit("encoding the picture failed")
+    return len(stills)
 
 
-def mix(takes, pieces, title_at, total, out_wav):
-    with open(os.path.join(ROOT, "data", "audio_events.json")) as f:
-        events = json.load(f)["events"]
-    cues, t = [], 0  # (seconds, file, dB)
-    for tid, a, n in pieces:
-        move = tid.split("_")[0]
-        sounds = sounds_of(takes, tid)
-        seen = set()
-        for fr, name, off in sounds:
-            if a <= fr < a + n and not dropped(name, move):
-                name = SWAP.get(name, name)
-                key = (fr, name)
-                if key in seen:
-                    continue
-                seen.add(key)
-                path, db = event_file(events, name)
-                if path and os.path.exists(path):
-                    boost = 4 if name.startswith("vo_") else 0
-                    cues.append(((t + fr - a) / FPS, path, db + max(off, -30) + boost))
-        t += n
-    path, db = event_file(events, "vo_title_alt")
-    cues.append((title_at / FPS + 0.15, path or os.path.join(AUDIO, "vo", "announcer_title_alt.mp3"), 4))
-    # the Gatling's 15 rounds a second: thin it to every other shot so it stays a rattle, not a wall
-    thinned, last = [], {}
-    for c in sorted(cues):
-        if "rifle_" in c[1] or "brrt" in c[1]:
+def cues(pieces):
+    """(seconds, event, dB) for the effects, and for the announcer lines."""
+    fx, voice, t = [], [], 0
+    for take, frames in pieces:
+        where = {n: t + i for i, n in enumerate(frames)}
+        for n, name, off in sounds_of(take):
+            if n in where and not name.startswith(DROP):
+                fx.append((where[n] / FPS, name, max(off, -30)))
+        for tk, n, name, db in BOOSTS:
+            if tk == take and n in where:
+                fx.append((where[n] / FPS, name, db))
+        for tk, n, name in LINES:
+            if tk == take and n in where and name not in [v[1] for v in voice]:
+                voice.append((where[n] / FPS, name, 4))
+        t += len(frames)
+    missing = [line[2] for line in LINES if line[2] not in [v[1] for v in voice]]
+    if missing:
+        sys.exit(f"announcer lines whose moment is not in the cut: {missing}")
+    # the Gatling's 15 rounds a second: thin each of its sounds so it stays a rattle, not a wall
+    out, last = [], {}
+    for c in sorted(set(fx)):
+        if c[1].startswith(("rifle", "brrt")):
             if c[0] - last.get(c[1], -1) < 0.11:
                 continue
             last[c[1]] = c[0]
-        thinned.append(c)
-    cues = thinned
-    # every cue is an amovie source inside one graph script: a command line with ~150 inputs is too long for Windows
+        out.append(c)
+    return out, sorted(voice)
+
+
+def mix(pieces, body, tail, outro, path):
+    with open(os.path.join(ROOT, "data", "audio_events.json")) as f:
+        events = json.load(f)["events"]
     rel = lambda p: os.path.relpath(p, ROOT).replace("\\", "/")
-    graph = [f"amovie=public/assets/audio/music/theme.mp3,atrim=0:{total/FPS},aformat=sample_rates=48000:channel_layouts=stereo,volume=-9dB,afade=t=out:st={total/FPS-1.6}:d=1.6[m]"]
-    for i, (sec, path, db) in enumerate(cues):
-        ms = int(sec * 1000)
-        graph.append(f"amovie={rel(path)},aformat=sample_rates=48000:channel_layouts=stereo,volume={db:.1f}dB,adelay={ms}|{ms}[s{i}]")
-    ins = "[m]" + "".join(f"[s{i}]" for i in range(len(cues)))
-    graph.append(f"{ins}amix=inputs={len(cues)+1}:normalize=0:dropout_transition=0,volume=-6dB,loudnorm=I=-14:TP=-1.5:LRA=11,atrim=0:{total/FPS}[out]")
-    script = out_wav + ".graph.txt"
+    fmt = "aformat=sample_rates=48000:channel_layouts=stereo"
+    total, start = (body + tail) / FPS, body / FPS
+    fx, voice = cues(pieces)
+    graph, groups = [], {"fx": [], "vo": []}
+
+    def add(group, sec, name, db, until=None):
+        e = events.get(name)
+        if not e:
+            return
+        lo, hi = e.get("volume_db") or [0, 0]
+        ms, label = int(sec * 1000), f"{group}{len(groups[group])}"
+        trim = f",atrim=0:{until - sec:.3f},afade=t=out:st={max(until - sec - 0.12, 0):.3f}:d=0.12" if until else ""
+        graph.append(f"amovie={rel(os.path.join(AUDIO, e['files'][0]))},{fmt}{trim},volume={(lo + hi) / 2 + db:.1f}dB,adelay={ms}|{ms}[{label}]")
+        groups[group].append(f"[{label}]")
+
+    for sec, name, db in fx:
+        add("fx", sec, name, db)
+    for i, (sec, name, db) in enumerate(voice):  # a line gives way to the next one
+        add("vo", sec, name, db, voice[i + 1][0] if i + 1 < len(voice) else None)
+    # music runs unbroken through the title (a little lower under its own sound); only the effects are compressed
+    graph.append(f"amovie=public/assets/audio/music/theme.mp3,atrim=0:{total},{fmt},volume=-9dB,"
+                 f"volume='if(gte(t,{start}),0.7,1)':eval=frame,afade=t=out:st={total - 0.35}:d=0.35[music]")
+    graph.append(f"{''.join(groups['fx'])}amix=inputs={len(groups['fx'])}:normalize=0:dropout_transition=0,"
+                 f"acompressor=threshold=-12dB:ratio=4:attack=3:release=120[fxbus]")
+    graph.append(f"{''.join(groups['vo'])}amix=inputs={len(groups['vo'])}:normalize=0:dropout_transition=0[vobus]")
+    shutil.copy(outro, os.path.join(WORK, "outro.mp4"))  # amovie cannot take a path with spaces and a drive letter
+    ms = int(start * 1000)
+    graph.append(f"amovie={rel(os.path.join(WORK, 'outro.mp4'))},{fmt},adelay={ms}|{ms}[title]")
+    graph.append(f"[music][fxbus][vobus][title]amix=inputs=4:normalize=0:dropout_transition=0,volume=-6dB,apad,atrim=0:{total}[out]")
+    script, raw = path + ".graph.txt", path + ".raw.wav"
     with open(script, "w") as f:
         f.write(";\n".join(graph))
-    args = [FFMPEG, "-v", "error", "-y", "-/filter_complex", script, "-map", "[out]", "-ar", "48000", out_wav]
-    run(args)
-    return len(cues)
+    run([FFMPEG, "-v", "error", "-y", "-/filter_complex", script, "-map", "[out]", "-ar", "48000", "-c:a", "pcm_f32le", raw])
+    # to -14 LUFS with one fixed gain and a peak limiter, so nothing pumps; the limiter costs a little, so go again
+    gain = -14 - loudness(raw)
+    for _ in range(3):
+        run([FFMPEG, "-v", "error", "-y", "-i", raw, "-af", f"volume={gain:.2f}dB,alimiter=limit=0.8:attack=3:release=60:level=false",
+             "-ar", "48000", path])
+        miss = -14 - loudness(path)
+        if abs(miss) < 0.3:
+            break
+        gain += miss
+    return len(fx), len(voice)
+
+
+def loudness(path):
+    log = run([FFMPEG, "-nostats", "-i", path, "-af", "ebur128", "-f", "null", "-"])
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--takes", default=os.path.join(ROOT, "captures", "film"))
-    ap.add_argument("--out", default=os.path.join(ROOT, "captures", "film", "out"))
+    ap.add_argument("--outro", default=OUTRO)
     a = ap.parse_args()
-    work = os.path.join(a.out, "work")
-    shutil.rmtree(work, ignore_errors=True)
-    os.makedirs(work)
-    pieces = plan(a.takes)
-    files = render_pieces(a.takes, pieces, work)
-    title = round(TITLE_BEATS * BEAT)
-    files.append(end_card(work, title))
-    with open(os.path.join(work, "list.txt"), "w") as f:
-        f.writelines(f"file '{os.path.basename(x)}'\n" for x in files)
-    body = sum(p[2] for p in pieces)
-    total = body + title
-    wav = os.path.join(work, "mix.wav")
-    cues = mix(a.takes, pieces, body, total, wav)
-    wide = os.path.join(a.out, "yeetpowder_sizzle_v2.mp4")
-    run([FFMPEG, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", os.path.join(work, "list.txt"), "-i", wav,
-         "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
-         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", wide])
-    # vertical: a near-square window of the same cut over a blurred fill, so the stamps and both fighters stay in frame
-    tall = os.path.join(a.out, "yeetpowder_sizzle_v2_vertical.mp4")
+    if not os.path.exists(a.outro):
+        sys.exit(f"no title video at {a.outro}")
+    shutil.rmtree(WORK, ignore_errors=True)
+    os.makedirs(WORK)
+    pieces = plan()
+    body = sum(len(f) for _, f in pieces)
+    silent, wav = os.path.join(WORK, "picture.mp4"), os.path.join(WORK, "mix.wav")
+    tail = picture(pieces, a.outro, silent)
+    n_fx, n_vo = mix(pieces, body, tail, a.outro, wav)
+    wide = os.path.join(OUT, "yeetpowder_sizzle_v3.mp4")
+    run([FFMPEG, "-v", "error", "-y", "-i", silent, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", wide])
+    # vertical: a 4:3 window of the same cut (wide enough for every stamp) over a blurred fill; the title is shown whole, full width
+    tall = os.path.join(OUT, "yeetpowder_sizzle_v3_vertical.mp4")
     run([FFMPEG, "-v", "error", "-y", "-i", wide, "-filter_complex",
          f"[0:v]split=3[a][b][c];[a]crop=608:1080,scale=270:480,boxblur=8:2,eq=brightness=-0.25,scale=1080:1920[bg];"
-         f"[b]crop=1280:1080,scale=1080:-2[fg];[c]scale=1080:-2[logo];[bg][fg]overlay=0:(H-h)/2:enable='lt(t,{body/FPS})'[g];"
-         f"[g][logo]overlay=0:(H-h)/2:enable='gte(t,{body/FPS})',format=yuv420p[v]",
-         "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-c:a", "copy",
+         f"[b]crop=1500:1080,scale=1080:-2[fg];[c]scale=1080:-2[logo];[bg][fg]overlay=0:(H-h)/2:enable='lt(n,{body})'[g];"
+         f"[g][logo]overlay=0:(H-h)/2:enable='gte(n,{body})',format=yuv420p[v]",
+         "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-c:a", "copy",
          "-movflags", "+faststart", tall])
-    print(f"{wide}: {total/FPS:.2f} s, {len(pieces)} shots, {cues} sound cues")
+    t = 0
+    for take, frames in pieces:
+        print(f"  {t / FPS:5.2f}s  {take:10s} frames {frames[0]}-{frames[-1]}")
+        t += len(frames)
+    print(f"{wide}: {(body + tail) / FPS:.2f} s, {len(pieces)} shots, {n_fx} effects, {n_vo} lines, {loudness(wide):.1f} LUFS")
     print(tall)
 
 
