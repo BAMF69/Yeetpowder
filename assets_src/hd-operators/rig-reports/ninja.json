@@ -1,0 +1,12 @@
+{
+ "donor": "public/assets/models/operators/ninja.glb",
+ "hd": "assets_src/hd-operators/Meshy_AI_Ninja_20261206_image-to-3d-texture_remesh_tri.glb",
+ "out": "build/hd/ninja.glb",
+ "scale": 0.8933200688426687,
+ "fitMean": 0.002601694509362098,
+ "fitP95": 0.006588295102119446,
+ "crossSideRemoved": 1798,
+ "unweighted": 0,
+ "verts": 10862,
+ "bytes": 1535252
+}

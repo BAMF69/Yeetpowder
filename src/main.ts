@@ -28,6 +28,8 @@ import { PadWorld, hasPad, takePad } from "./game/PadWorld";
 import { decodeTvOptions } from "./net/tvCouch";
 import { peekParty, takeParty } from "./game/net/partySession";
 import { roomOptions } from "./net/roomOptions";
+import { cleanDetail, hdAllowed } from "./core/operatorDetail";
+import { setOperatorHdSource } from "./game/yeet/operatorArt";
 import { isTvAgent, pickQuality, renderBudget } from "./core/quality";
 import { useCheapShading } from "./core/cheapShading";
 import { Log } from "./core/log";
@@ -48,6 +50,8 @@ const device = { dpr: window.devicePixelRatio || 1, cores: nav.hardwareConcurren
   touch: matchMedia("(pointer: coarse)").matches, tv: isTvAgent(navigator.userAgent), cssHeight: host.clientHeight };
 const qualityOverride = shell.params.get("quality");
 const quality = pickQuality(device, shell.settings.display.preset === "auto" ? qualityOverride : shell.settings.display.preset);
+// HD operators (core/operatorDetail.ts): Auto = HD only on the high tier; ?operator-detail=hd|standard overrides the setting
+setOperatorHdSource(() => hdAllowed(cleanDetail(shell.params.get("operator-detail") ?? shell.settings.display.operator_detail), renderBudget.tier));
 renderBudget.tier = quality.tier; renderBudget.lowDetail = quality.tier !== "high";
 if (quality.tier === "tv") useCheapShading(); // Fire TV and similar: Lambert everywhere (core/cheapShading.ts)
 Log.info("render", `QUALITY ${quality.tier} ratio=${quality.pixelRatio} antialias=${quality.antialias} shadows=${quality.shadows}`);

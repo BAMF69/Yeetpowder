@@ -1,0 +1,12 @@
+{
+ "donor": "public/assets/models/operators/samurai-warrior.glb",
+ "hd": "assets_src/hd-operators/Meshy_AI_Realistic_or_stylized_3D_samurai_warrior_20261125_texture.glb",
+ "out": "build/hd/samurai-warrior.glb",
+ "scale": 0.9050142297719541,
+ "fitMean": 0.017446728453376522,
+ "fitP95": 0.04020443558692932,
+ "crossSideRemoved": 4637,
+ "unweighted": 0,
+ "verts": 8829,
+ "bytes": 1979500
+}

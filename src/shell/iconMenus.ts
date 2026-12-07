@@ -34,7 +34,7 @@ import { OPERATORS, playerProfile, type OperatorId } from "../net/profile";
 import { localProfile, saveProfile } from "../game/playerProfile";
 import { DISPLAY_CHOICES, DISPLAY_LABEL, INPUT_CHOICES, INPUT_LABEL, seatDisplay, seatInput, type SeatInput } from "../net/roomSeats";
 import { cleanCode } from "../net/protocol";
-import { OPERATOR_IDS, livePortrait } from "./portrait";
+import { COLOR_VARIANTS, OPERATOR_IDS, livePortrait, operatorGroup } from "./portrait";
 import { menuType } from "./menuType";
 import { operatorIcon } from "./operatorIcons";
 
@@ -752,13 +752,23 @@ export function operatorScreen(shell: Shell): Screen {
     const name = val(OPERATORS[profile.operator].name, "mk-opname", "operator.name");
     // every operator as a small icon: tap one to pick it; the current one is ringed
     const dots = el("div", "mk-opstrip");
-    const drawDots = () => dots.replaceChildren(...OPERATOR_IDS.map((id) => {
-      const b = el("div", id === profile.operator ? "mk-opchoice on" : "mk-opchoice");
+    const variants = el("div", "mk-opstrip");
+    const drawDots = () => {
+      dots.replaceChildren(...OPERATOR_IDS.map((id) => {
+      const b = el("div", id === operatorGroup(profile.operator) ? "mk-opchoice on" : "mk-opchoice");
       b.dataset.op = id; b.setAttribute("role", "button");
       b.append(operatorIcon(id));
-      b.addEventListener("click", () => step(OPERATOR_IDS.indexOf(id) - OPERATOR_IDS.indexOf(profile.operator)));
+      b.addEventListener("click", () => selectOperator(id));
       return b;
-    }));
+      }));
+      variants.replaceChildren(...(operatorGroup(profile.operator) === "navy" ? COLOR_VARIANTS.map((id) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = id === profile.operator ? "mk-opchoice on" : "mk-opchoice";
+        b.setAttribute("aria-label", OPERATORS[id].name); b.title = OPERATORS[id].name;
+        b.append(operatorIcon(id)); b.addEventListener("click", () => selectOperator(id));
+        return b;
+      }) : []));
+    };
     drawDots();
     const chipEl = el("label", "mk-namechip");
     const input = el("input");
@@ -768,13 +778,16 @@ export function operatorScreen(shell: Shell): Screen {
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
     chipEl.append(input, icon("pencil"));
     m.add({ id: "name", el: chipEl, accept: () => input.focus() });
-    center.append(pic, name, dots, chipEl);
+    center.append(pic, name, dots, variants, chipEl);
     stage.append(prev.el, center, next.el);
-    const step = (d: number) => {
-      const k = (OPERATOR_IDS.indexOf(profile.operator) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;
-      profile = { ...profile, operator: OPERATOR_IDS[k] }; save();
+    const selectOperator = (id: OperatorId) => {
+      profile = { ...profile, operator: id }; save();
       name.textContent = OPERATORS[profile.operator].name; drawDots();
       portrait?.get()?.select(profile.operator);
+    };
+    const step = (d: number) => {
+      const k = (OPERATOR_IDS.indexOf(operatorGroup(profile.operator)) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;
+      selectOperator(OPERATOR_IDS[k]);
     };
     // the d-pad's left/right on the portrait row changes the operator directly
     prev.left = next.left = () => step(-1); prev.right = next.right = () => step(1);

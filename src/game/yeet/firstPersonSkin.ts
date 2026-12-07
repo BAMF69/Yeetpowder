@@ -24,6 +24,12 @@ const BODY_HEIGHT = 1.75;
 /** The wrist sits this far behind the glove's centre, in glove space (the glove is centred on the fist). */
 const WRIST_IN_GLOVE = new THREE.Vector3(0, 0, -0.075);
 /** Elbow hints in the viewmodel's space: out to the side and down. */
+/**
+ * A pose that reaches past the model's arm stretches the upper arm and forearm (joint offsets lengthened, so the skin
+ * stretches across the blended elbow) up to this factor before the shoulder slides. Sliding alone showed where a
+ * short arm (Ninja, Black Widow) is cut off on far forward grips such as the Gatling's (BAMF69, 2026-12-06).
+ */
+const MAX_ARM_STRETCH = 1.45;
 const POLE = { right: new THREE.Vector3(1, -1, 0.25), left: new THREE.Vector3(-1, -1, 0.25) };
 
 type PartKind = "right" | "left" | "legs";
@@ -115,8 +121,17 @@ class Part {
   bone(name: string): THREE.Bone | undefined { return this.bones.get(name); }
 
   /** Back to the bind pose (the IK starts from it every frame, so nothing drifts). */
+  /** Bind positions too: Arm.update lengthens joint offsets when it stretches an arm. */
+  private readonly bindPos = new Map<THREE.Bone, THREE.Vector3>();
   reset(): void {
     for (const [b, q] of this.bind) b.quaternion.copy(q);
+    for (const [b, p] of this.bindPos) b.position.copy(p);
+  }
+  /** Scales a bone's offset from its parent (its bind offset times k), remembering the bind for reset(). */
+  stretch(b: THREE.Bone, k: number): void {
+    let p = this.bindPos.get(b);
+    if (!p) { p = b.position.clone(); this.bindPos.set(b, p); }
+    b.position.copy(p).multiplyScalar(k);
   }
 }
 
@@ -195,10 +210,18 @@ class Arm {
 
     const wrist = t.glove.localToWorld(this.w.copy(WRIST_IN_GLOVE));
     this.upper.getWorldPosition(this.s);
-    const a = this.upper.getWorldPosition(tv).distanceTo(this.fore.getWorldPosition(tv2));
-    const b = this.fore.getWorldPosition(tv).distanceTo(this.hand.getWorldPosition(tv2));
+    let a = this.upper.getWorldPosition(tv).distanceTo(this.fore.getWorldPosition(tv2));
+    let b = this.fore.getWorldPosition(tv).distanceTo(this.hand.getWorldPosition(tv2));
     this.axis.copy(wrist).sub(this.s);
     const reach = this.axis.length();
+    if (reach > (a + b) * 0.995) {
+      // too far: lengthen the arm first (see MAX_ARM_STRETCH), keeping the cut shoulder where it was
+      const k = Math.min(MAX_ARM_STRETCH, reach / ((a + b) * 0.995));
+      this.part.stretch(this.fore, k);
+      this.part.stretch(this.hand, k);
+      this.part.root.updateMatrixWorld(true);
+      a *= k; b *= k;
+    }
     if (reach > (a + b) * 0.995) {
       // too far for this arm: slide the (off-screen) shoulder toward the hand
       const from = view.worldToLocal(tv.copy(this.s));

@@ -90,6 +90,10 @@
 
 - Gun sounds by SnakeF8 (F8 Studios), Snake's Authentic Gun Sounds packs (credit not required, given with thanks). (license: Store-page terms: "All sounds can be used commercially, and credit is not needed"; docs/licenses/A-0027.txt; source: https://f8studios.itch.io/snakes-authentic-gun-sounds ; https://f8studios.itch.io/snakes-second-authentic-gun-sounds-pack; modified)
 
+## HD operator models (7 shipping)
+
+- none required (CC0) (license: Per source: CC0 or BAMF69's own generation; Samurai provenance to verify; source: Meshy remeshes in assets_src/hd-operators (sources listed in docs/HD_OPERATOR_HANDOFF.md) rigged with the existing operator skeletons; made with AI assistance (pre-generated); modified)
+
 ## HUD weapon icons and bullet-hole button rims
 
 - — (license: Project's own; source: Original, drawn as SVG paths in code for Yeetpowder (2026-11-28); made with AI assistance (pre-generated); modified)

@@ -1,0 +1,12 @@
+{
+ "donor": "public/assets/models/meshy/operative.glb",
+ "hd": "assets_src/hd-operators/Meshy_AI_Tactical_Character_20261206_image-to-3d-texture_remesh_tri.glb",
+ "out": "build/hd/operative.glb",
+ "scale": 0.9480694921863223,
+ "fitMean": 0.0019336424581955615,
+ "fitP95": 0.005373373627662659,
+ "crossSideRemoved": 4067,
+ "unweighted": 0,
+ "verts": 19771,
+ "bytes": 2212980
+}
