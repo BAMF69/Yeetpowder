@@ -28,6 +28,8 @@
 // Updated : 2026-11-21 with Claude (Opus 5.5, claude-opus-5-5): playtest 3: levels, pickups, AI, tumbles, zoom
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
+import { film } from "./yeet/filmHook";
+import { HighlightRecorder } from "../net/highlight";
 import { cycleWeapon, weaponInputSlot } from "../core/yeet/tuning";
 import { roomInvite, roomPreferences } from "./net/roomPresentation";
 import { Log } from "../core/log";
@@ -258,7 +260,8 @@ export class YeetWorld implements World {
   private readonly link = this.partySession ? new DuelLink(shell.params, this.partySession)
     : this.levelId === "duel" && !this.botSkill ? new DuelLink(shell.params) : null;
   private readonly sim = this.link ? this.link.predictor.sim : new YeetSim(TUNING,
-    this.training ? tutorialLevel() : YeetWorld.levelFor(this.levelId, !!this.botSkill, this.match.stillDummies), this.botSkill ? 2 : 1);
+    this.training ? tutorialLevel() : YeetWorld.levelFor(this.levelId, !!this.botSkill, this.match.stillDummies), film && film.players > 1 ? film.players : this.botSkill ? 2 : 1);
+  private readonly filmHighlight = film ? new HighlightRecorder() : null;
   private readonly tutorial = this.training ? new QuickTutorial(this.sim) : null;
   private readonly showTutorialTargets = this.training ? tutorialTargets(this.scene) : null;
   private readonly tutorialSign = this.training ? new TutorialBillboard(this.scene) : null;
@@ -511,7 +514,7 @@ export class YeetWorld implements World {
     if (shell.params.has("mapview")) this.scene.fog = null;
 
     this.syncDummyViews();
-    if (this.link || this.brain) {
+    if (this.link || this.brain || film && film.players > 1) {
       this.sim.players.forEach((_p, j) => {
         const fig = makeOperative(DUEL_SUITS[j % DUEL_SUITS.length]);
         fig.root.visible = false;
@@ -644,6 +647,25 @@ export class YeetWorld implements World {
     this.link?.markLoaded();
     progress(1);
     Log.info("yeet", `YEET_LEVEL_READY ${this.sim.level.id}`);
+    if (film) {
+      film.sim = this.sim;
+      film.world = {
+        // the launch kick-out camera: off for pure first-person takes
+        kick: ((on: boolean) => { this.kickOn = on; this.kickT = 99; }) as never,
+        // the game's own Yeet of the Match replay of the best knockout this take
+        yotm: ((names: string[], operators: string[]) => {
+          const clip = this.filmHighlight?.clip();
+          if (!clip) return false;
+          this.cinema.play({ ...clip, name: names[clip.slot], shooterName: names[clip.shooter ?? 0],
+            operators: operators as never }, () => {}, [0], 0);
+          return { slot: clip.slot, shooter: clip.shooter, speed: clip.speed };
+        }) as never,
+        // equip a weapon the way a pickup does, viewmodel included
+        give: ((w: string) => { const pl = this.sim.player; if (!pl.owned.includes(w as never)) pl.owned.push(w as never); pl.weapon = w as never; this.vm.show(w as never); }) as never,
+        announce: ((id: string) => this.announce(id)) as never,
+      };
+      film.ready = true;
+    }
   }
 
   /** Swaps the loaded weapon and operative art in for the code-built stand-ins (at load, or later when streamed). */
@@ -926,6 +948,11 @@ export class YeetWorld implements World {
         }
         input = { ...s.input, aiming };
       }
+      const fs = film?.script?.(this.sim, this.sim.time);
+      if (fs) {
+        if (fs.aim) { pl.yaw = fs.aim.yaw; pl.pitch = fs.aim.pitch; }
+        input = { ...NO_INPUT, ...fs.input };
+      }
       if (!this.training && this.debugHero && !this.heroFired && this.sim.time >= 1) {
         this.heroFired = true;
         pl.weapon = "reaper";
@@ -941,6 +968,8 @@ export class YeetWorld implements World {
       if (this.link) {
         for (const e of this.link.stepLocal(input, this.lookYaw, this.lookPitch)) this.onEvent(e);
         this.lookYaw = this.lookPitch = 0;
+      } else if (film && this.sim.players.length > 1 && !this.brain && !this.tutorial) {
+        this.stepStaged(input);
       } else if (this.brain) {
         // the bot plays through the same controls as you: a look turn, then its keys and buttons
         // (?yeetreap holds the bot still while the script hooks it: the check is the YEETREAP, not the fight)
@@ -950,6 +979,7 @@ export class YeetWorld implements World {
         const events = this.sim.step([input, out.input]);
         this.killSounds.push(...captureReplaySounds(this.sim.time, events));
         for (const e of events) this.routeBotMatch(e);
+        if (film) for (const e of events) film.events.push([film.frame, e.type, (e as { who?: string }).who ?? ""]);
       } else if (this.tutorial) {
         if (this.tutorial.takeRecoveryDemo()) {
           const demo: YeetEvent[] = [];
@@ -1027,16 +1057,25 @@ export class YeetWorld implements World {
       show();
     }
     this.editorReload = this.reloadEditor?.update(realDt, pl.weapon) ?? null;
+    if (film) this.showcase = film.view === "third"; // the body posed and drawn; the director camera places the lens
     this.placeCamera(dt);
+    if (film?.camera) { film.camera(this.camera, this.sim, this.sim.time); this.camera.updateMatrixWorld(); }
+    if (film) this.hud.setVisible(!film.clean);
     this.grenadeGuide.update(this.sim, pl, aiming, dt);
     this.drawDummies(dt);
     this.drawOthers(dt);
     this.updateCopterMarks(pl);
+    if (film?.view === "third") { this.vm.root.visible = false; this.body.root.visible = true; this.copterMarks.visible = false; }
     const myOperator = this.editorOperator ?? this.link?.profiles[this.link.slot]?.operator ?? localProfile().operator;
     this.body.setOperator(myOperator);
     // the first-person grip editor fits the code hands: it wears an operator's arms only when one is picked in it
     if (!this.editingFirstPerson || this.editorOperator) this.vm.setOperator(myOperator);
     this.others.forEach((op, i) => { const profile = this.link?.profiles[i]; if (profile) op.setOperator(profile.operator); });
+    if (film?.operators.length) {
+      this.others.forEach((op, i) => op.setOperator(film!.operators[i] as never));
+      this.body.setOperator(film.operators[0] as never);
+      this.vm.setOperator(film.operators[0] as never);
+    }
     if (pl.swallowed) { this.vm.root.visible = false; this.body.root.visible = false; }
     this.drawBalls();
     if (this.pickupCount !== this.sim.pickups.length) {
@@ -1054,7 +1093,11 @@ export class YeetWorld implements World {
     if (this.sim.level.outdoor && this.scene.fog instanceof THREE.Fog) {
       const haze = hazeFor(this.camera.position.y);
       this.scene.fog.near = haze.near; this.scene.fog.far = haze.far;
-      if (Math.abs(this.camera.far - Math.max(300, haze.far + 40)) > 1) { this.camera.far = Math.max(300, haze.far + 40); this.applyFov(); }
+      if (Math.abs(this.camera.far - Math.max(300, haze.far + 40)) > 1) {
+        const lens = this.camera.fov;
+        this.camera.far = Math.max(300, haze.far + 40); this.applyFov();
+        if (film?.camera) { this.camera.fov = lens; this.camera.updateProjectionMatrix(); } // the director's lens stands
+      }
     }
     // the barrels and the chop only while it really fires (not on an empty or reloading gun)
     const copterFiring = pl.weapon === "copter" && f.fireHeld && !pl.overheated && !this.sim.helpless &&
@@ -2488,6 +2531,7 @@ export class YeetWorld implements World {
   /** The level to play; in a bot match the dummies stay home (it is you against the bot). */
   private static levelFor(id: string, botMatch: boolean, still: boolean): ReturnType<typeof levelById> {
     const level = levelById(id);
+    if (film?.noDummies) level.arena.dummySpawns = [];
     if (botMatch) level.arena.dummySpawns = [];
     if (still) level.dummiesFight = false; // the "stand still" choice
     return level;
@@ -2543,6 +2587,39 @@ export class YeetWorld implements World {
     if (this.onWorldEvent(e)) return;
     if (e.type === "pvpHit" || e.type === "pvpDown" || e.p === 1) this.onServerEvent(e);
     else this.onEvent(e);
+  }
+
+  /** Capture only: one fixed step of a staged match (every seat scripted by the film hook). */
+  private stepStaged(input: YeetInput): void {
+    const inputs = [input];
+    for (let j = 1; j < this.sim.players.length; j++) {
+      const s = film!.others?.(this.sim, this.sim.time, j);
+      if (s?.aim) { this.sim.players[j].yaw = s.aim.yaw; this.sim.players[j].pitch = s.aim.pitch; }
+      inputs.push({ ...NO_INPUT, ...s?.input });
+    }
+    const events = this.sim.step(inputs);
+    this.filmHighlight?.record(this.sim.time, this.sim.players, this.sim.players.map(() => true), events);
+    this.killSounds.push(...captureReplaySounds(this.sim.time, events));
+    for (const e of events) {
+      film!.events.push([film!.frame, e.type, `p${e.p ?? "-"}${"target" in e ? `>${e.target}` : ""}`]);
+      if (this.onWorldEvent(e)) continue;
+      if (e.type === "pvpHit" || e.type === "pvpDown" || (e.p ?? 0) > 0) this.onServerEvent(e);
+      else this.onEvent(e);
+    }
+  }
+
+  /** A seat's figure straight from the sim (the bot, or a staged match's players). */
+  private drawSeat(j: number, aiming: boolean, dt: number): void {
+    const st = this.sim.players[j], fig = this.others[j];
+    if (!fig || !st) return;
+    fig.root.visible = !st.swallowed;
+    const kneel = this.sim.kneelDepth(st);
+    fig.root.position.set(st.pos.x, st.pos.y + PIVOT - heroLandingBodyDrop(kneel), st.pos.z);
+    this.otherRoll[j] = koRoll(this.otherRoll[j], st, dt);
+    facing(st.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[j]));
+    fig.setPose(this.otherPose(j, st, aiming, kneel, dt, fig.root.quaternion));
+    fig.setHp(st.hp / TUNING.player.hp);
+    fig.update(dt, this.camera, false, (name) => this.sound.play(name, falloffDb(fig.root.position.distanceTo(this.camera.position))));
   }
 
   /** The bot's figure, straight from the sim (no network smoothing), and the ?debug view. */
@@ -2686,6 +2763,10 @@ export class YeetWorld implements World {
   private drawOthers(dt: number): void {
     if (this.brain) {
       this.drawBot(dt);
+      return;
+    }
+    if (film && this.sim.players.length > 1) {
+      for (let j = 1; j < this.others.length; j++) this.drawSeat(j, false, dt);
       return;
     }
     if (!this.link) return;
