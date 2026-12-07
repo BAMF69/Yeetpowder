@@ -13,7 +13,7 @@ OUT = f"{CAP}/out"
 AUDIO = "public/assets/audio"
 MUSIC = "assets_src/audio/music/elevenlabs/theme-expanded.mp3"
 LOGO = sys.argv[sys.argv.index("--logo") + 1] if "--logo" in sys.argv else "C:/Users/Shane/Documents/Yeetpowder backups/title-intro.mp4"
-NAME = "yeetpowder_isaac-yeeton-gameplay-trailer-v2.mp4"
+NAME = "yeetpowder_isaac-yeeton-gameplay-trailer-v3.mp4"
 
 def S(take, a, b, beat=None, hit=None, **kw):
     """Source frames [a, b) of a take. hit: a source frame that must land on a musical beat."""
@@ -21,8 +21,8 @@ def S(take, a, b, beat=None, hit=None, **kw):
 
 EDL = [
     # 1. through the doors, then the same blasts through the shooter's eyes
-    S("boom_side", 83, 252, hit=90, lift=1.18, mark="blast1", label="Recoil throws the shooter through the door; view through the wreckage"),
-    S("boom_fp", 58, 190, lift=1.18, quote="q1", label="First person: two Boomstick blasts through the closed doors (quote 1 explodes in)"),
+    S("boom_side", 83, 252, hit=90, lift=1.18, mark="blast1", quote="q1", label="Recoil throws the shooter through the door; quote 1 is fired onto the screen on the crash"),
+    S("boom_fp", 58, 190, lift=1.18, label="First person: two Boomstick blasts through the closed doors"),
     # 2. the Gatling Copter
     S("copter_over", 0, 66, label="Coliseum, overhead"),
     S("copter_lift", 22, 122, label="Gatling Copter picked up"),
@@ -47,7 +47,24 @@ EDL = [
 ]
 LOGO_FRAMES = 300  # the animated title card, whole
 BAD = {("floor_fp", 192): 193, ("yotm_replay", 1409): 1410}  # single bad frames (bare sky; a zoomed grab): hold the neighbour
-DROPS = [("crash", 1), ("floor", 1), ("grenade", 2)]  # beats of music silence before each
+# stamps: (take, source frame, word, x, y, frames shown, look). Kept clear of whichever quote is up.
+STAMPS = [
+    ("boom_side", 90, "BOOM!", 1380, 660, 48, dict(style="burst")),
+    ("boom_side", 190, "YEET!", 460, 800, 50, dict(tilt=8)),
+    ("boom_fp", 90, "BOOM!", 450, 640, 48, dict(style="burst", tilt=6)),
+    ("boom_fp", 156, "YEET!", 1440, 650, 48, dict()),
+    ("copter_fp", 160, "BOOM!", 1440, 300, 44, dict(style="burst")),
+    ("copter_fp", 190, "YEET!", 480, 310, 48, dict(tilt=7)),
+    ("copter_crash", 590, "BOOM!", 960, 250, 60, dict(style="burst", size=140)),
+    ("floor_side", 85, "YEET!", 1420, 780, 55, dict()),
+    ("sakura_fp", 87, "COMBO!", 1430, 380, 30, dict(style="pink", tilt=8)),
+    ("sakura_fp", 114, "COMBO!", 470, 420, 28, dict(style="pink", size=140)),
+    ("sakura_fp", 137, "COMBO!", 1400, 300, 40, dict(style="pink", size=165, tilt=6)),
+    ("sakura_side", 178, "BOOM!", 520, 330, 44, dict(style="burst")),
+    ("reaper_fp", 66, "YEETREAP!", 960, 230, 105, dict(style="burst", size=140, tilt=-5)),
+    ("yotm_wide", 150, "BOOM!", 960, 230, 60, dict(style="burst", size=150)),
+    ("yotm_replay", 1393, "YEET!", 1440, 720, 70, dict(size=150)),
+]
 
 # ---- timeline -------------------------------------------------------------------------------------------------------
 def timeline():
@@ -92,19 +109,28 @@ def timeline():
     return logs, marks, first, t + LOGO_FRAMES
 
 # ---- picture --------------------------------------------------------------------------------------------------------
+def at_frame(take, frame):
+    """Timeline frame of a source frame, in the first clip of that take that holds it."""
+    for s in EDL:
+        if s["take"] == take and s["a"] <= frame < s["b"]:
+            return s["t"] + frame - s["a"]
+    raise SystemExit(f"{take} frame {frame} is not in the cut")
+
 def overlays():
-    """(first frame, frames shown, card) for each quote, on the timeline."""
+    """(first frame, frames shown, card): the three quotes, then the stamps."""
     seg = {s["quote"]: s for s in EDL if s.get("quote")}
-    q1, q2, q3 = seg["q1"], seg["q2"], seg["q3"]
-    a1 = q1["t"] + 90 - q1["a"]    # the first blast
-    a2 = q2["t"] + 4
-    a3 = q3["t"] + 54 - q3["a"]    # the Floor Launch shot
-    jolt = 156 - 90                # the second blast and the doors rattle the letters
-    return [
-        (a1, q1["t"] + q1["len"] + 28 - a1, titles.Explode(["An object in motion", "will stay in motion."], jolts=(jolt,))),
-        (a2, q2["t"] + q2["len"] + 34 - a2, titles.Fade(["Acceleration is directly proportional", "to force and mass."])),
-        (a3, 150, titles.Blast(["For every action there is a chaotic", "and violent reaction."])),
+    a1 = at_frame("boom_side", 157)    # the operator hits the door
+    q1_end = next(s for s in EDL if s["take"] == "boom_fp")
+    a2 = seg["q2"]["t"] + 4
+    a3 = at_frame("floor_fp", 54)      # the Floor Launch shot
+    cards = [
+        (a1, q1_end["t"] + q1_end["len"] + 24 - a1, titles.Gunfire(["An object in motion", "will stay in motion."])),
+        (a2, 284, titles.Fade(["Acceleration is directly proportional", "to force and mass."])),
+        (a3, 300, titles.Blast(["For every action there is a chaotic", "and violent reaction."])),
     ]
+    for take, frame, word, x, y, length, look in STAMPS:
+        cards.append((at_frame(take, frame), length, titles.Stamp(word, x, y, **look)))
+    return cards
 
 def logo_frames():
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", LOGO, "-vf", f"scale={W}:{H}:flags=lanczos,fps={FPS}",
@@ -178,12 +204,23 @@ def play(sfx, vo, name, at, offset, rng):
         path = f"{AUDIO}/{rng.choice(e['files'])}"
         add(vo if ev.startswith("vo_") else sfx, decode(path), at, db(vol))
 
+MUSIC_GAIN = 10 ** (-5 / 20)
+SAY_ONCE = {"vo_gatling_copter"}
+
+def squeeze(bus):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
+                        "-af", "acompressor=threshold=-14dB:ratio=3:attack=4:release=140,alimiter=limit=0.6:attack=3:release=60:level=disabled",
+                        "-f", "f32le", "-"], input=bus.tobytes(), capture_output=True, check=True)
+    out = array.array("f"); out.frombytes(r.stdout)
+    out.extend([0.0] * (len(bus) - len(out)))
+    return out
+
 def mix(logs, marks, first, total):
     dur = total / FPS
     n = int(dur * SR) * 2
     sfx, vo = array.array("f", bytes(n * 4)), array.array("f", bytes(n * 4))
     rng = random.Random(7)
-    big = []
+    said = {}
     for s in EDL:
         last = {}
         for frame, name, offset in logs[s["take"]]["sounds"]:
@@ -194,60 +231,49 @@ def mix(logs, marks, first, total):
             if at - last.get(name, -9) < cool:
                 continue
             last[name] = at
+            if name.startswith("vo_"):  # other angles of one moment must not repeat the announcer
+                before = said.get(name)
+                if before is not None and (name in SAY_ONCE or at - before < 4):
+                    continue
+                said[name] = at
             play(sfx, vo, name, at, offset, rng)
-            if name in ("boom", "door_smash", "grenade_blast", "kaboom", "krak"):
-                big.append(at)
     # hits the edit owns: the third quote's landing, and the replay's title call
     replay = EDL[-1]
     play(sfx, vo, "vo_yotm", replay["t"] / FPS + 0.05, 0, rng)
     play(sfx, vo, "kaboom", marks["floor"] / FPS + 0.1, -4, rng)
+    a1, _, gun = overlays()[0]
+    for i in range(len(gun.words)):  # a shot for every word of the first quote
+        hit = (a1 + gun.words[i]["at"] + gun.FLIGHT) / FPS
+        play(sfx, vo, "gun_pistol", hit - 0.02, -3, rng)
+        play(sfx, vo, "thwack", hit, -6, rng)
     t_logo = marks["logo"] / FPS
 
-    # music: a downbeat of the theme's loud section sits on the first blast
+    # music: a downbeat of the theme's loud section sits on the first blast, and it plays unbroken to the last frame
     DOWNBEAT = 0.02 + 14 * 4 * 60 / BPM
-    music = array.array("f", decode(MUSIC))
-    t1 = first / FPS
-    start = DOWNBEAT - t1
-    drops = [(marks[m] / FPS - beats * 60 / BPM, marks[m] / FPS) for m, beats in DROPS]
-    overlays_at = overlays()
-    out = array.array("f", bytes(n * 4))
-    block = 240  # 5 ms
-    g_prev = 0
-    for b0 in range(0, n // 2, block):
-        t = b0 / SR
-        g = db(-5.0)
-        for a, z in drops:
-            if a <= t < z:
-                g = 0
-        for a, length, _ in overlays_at[1:2]:  # a little room under the quiet quote
-            if a / FPS <= t < (a + length) / FPS:
-                g *= db(-3)
-        for h in big:
-            if h <= t < h + 0.35:
-                g *= db(-5 * (1 - (t - h) / 0.35)); break
-        g *= max(0.0, min(1.0, (t_logo - t) / 0.35))  # out of the way of the title card
-        src = int((start + t) * SR) * 2
-        for i in range(block):
-            j = b0 * 2 + i * 2
-            if j + 1 >= n:
-                break
-            gg = g_prev + (g - g_prev) * i / block
-            k = src + i * 2
-            if 0 <= k + 1 < len(music):
-                out[j] = music[k] * gg
-                out[j + 1] = music[k + 1] * gg
-        g_prev = g
-    add(out, decode(LOGO), t_logo, db(-1))  # the title card's own sound
-
+    music = decode(MUSIC)
+    start = int((DOWNBEAT - first / FPS) * SR) * 2
+    if start + n > len(music):
+        raise SystemExit("the theme is too short for this cut")
     for i in range(n):
-        out[i] += sfx[i] * 0.85 + vo[i] * 0.8
+        sfx[i] = sfx[i] * 0.85 + vo[i] * 0.8
+    card = decode(LOGO)  # the title card's own sound
+    add(sfx, card, t_logo, db(-3))
+    sfx = squeeze(sfx)  # peaks are tamed on the effects alone, so they never pump the music
+    out = array.array("f", bytes(n * 4))
+    for i in range(n):
+        t = i // 2 / SR
+        g = MUSIC_GAIN
+        if t > t_logo - 0.4:  # a little room for the title card, never silence
+            g *= 1 + (db(-4) - 1) * min(1.0, (t - t_logo + 0.4) / 0.6)
+        g *= max(0.0, min(1.0, (dur - t) / 0.8))
+        out[i] = music[start + i] * g + sfx[i]
     with open(f"{OUT}/mix.f32", "wb") as f:
         out.tofile(f)
 
 def master():
     base = ["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", f"{OUT}/mix.f32"]
-    # glue and catch the transients first, then set the loudness with a measured gain and a true-peak limiter
-    pre = "acompressor=threshold=-14dB:ratio=3:attack=4:release=140:makeup=1"
+    # set the loudness with a measured gain and a true-peak limiter (no bus compressor: it ducked the music)
+    pre = "anull"
     def measure(chain, src):
         r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", *src, "-af", chain + "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True)
         tail = r.stderr[r.stderr.rindex("Summary:"):]

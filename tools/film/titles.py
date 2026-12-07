@@ -1,14 +1,16 @@
-# The Isaac Yeeton quote cards, one entrance each, drawn over a finished frame. Used by edit.py.
-#   Explode(text)  letters burst out of the shot, tumble and land; a jolt can rattle them; they blow apart on the way out
+# The Isaac Yeeton quote cards and stamps, one entrance each, drawn over a finished frame. Used by edit.py.
+#   Gunfire(text)  words fired onto the screen one round at a time, each leaving cracks and a pink spray
+#   Stamp(word)    a stencil stamp slammed over the action
 #   Fade(text)     a slow rise and fade in the bottom half
 #   Blast(text)    the whole card slams in with a flash, a shock ring and sparks
 # Each is called as card(image, k, n): k frames since it started, n frames it stays. Seeded, so renders repeat.
 import math, random
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1920, 1080
 CREAM, GOLD, PINK = (248, 244, 232), (228, 184, 92), (255, 70, 170)
 WHO = "\u2014  I S A A C   Y E E T O N"
+STENCIL = "src/shell/fonts/BlackOpsOne-Regular.ttf"  # the game's own stamp face
 
 def font(name, size):
     return ImageFont.truetype(f"C:/Windows/Fonts/{name}", size)
@@ -56,69 +58,129 @@ def word_layer(text, f, fill, stroke=0, pad=24):
     return im, (x0 - pad, y0 - pad)
 
 
-class Explode:
-    BURST = (960, 600)  # about where the blast leaves the gun
+def starburst(rng, cx, cy, r_in, r_out, points=22):
+    return [(cx + math.cos(i / points / 2 * math.tau) * (rng.uniform(0.8, 1.25) * (r_out if i % 2 == 0 else r_in)),
+             cy + math.sin(i / points / 2 * math.tau) * (rng.uniform(0.8, 1.25) * (r_out if i % 2 == 0 else r_in)) * 0.62)
+            for i in range(points * 2)]
 
-    def __init__(self, lines, top=92, size=104, jolts=(), seed=11):
-        self.jolts = jolts  # frames (since the start) at which something hits hard
+
+class Gunfire:
+    """Each word is a round fired at the glass: it streaks in from the muzzle, cracks the screen and sprays pink."""
+    MUZZLE = (1560, 1040)
+    EVERY, FLIGHT = 5, 4  # frames between shots, and in the air
+
+    def __init__(self, lines, top=110, size=106, seed=23):
         rng = random.Random(seed)
-        self.band = band(top, top + len(lines) * 124 + 70, 120)
-        self.glyphs = []
-        rows = [(f"\u201c{lines[0]}", font("georgiab.ttf", size), CREAM, 3, top)]
-        rows += [(l + ("\u201d" if i == len(lines) - 2 else ""), font("georgiab.ttf", size), CREAM, 3, top + (i + 1) * 124)
-                 for i, l in enumerate(lines[1:])]
-        rows.append((WHO, font("georgia.ttf", 44), GOLD, 2, top + len(lines) * 124 + 26))
-        for text, f, fill, stroke, y in rows:
-            left = (W - f.getlength(text)) / 2
-            for i, ch in enumerate(text):
-                if ch == " ":
-                    continue
-                sprite, (ox, oy) = word_layer(ch, f, fill, stroke)
-                home = (left + f.getlength(text[:i]) + ox + sprite.width / 2, y + oy + sprite.height / 2)
-                self.glyphs.append(dict(
-                    sprite=sprite, home=home, delay=rng.uniform(0, 5), flight=rng.uniform(17, 25),
-                    spin=rng.choice((-1, 1)) * rng.uniform(220, 640), arc=rng.uniform(20, 150), swerve=rng.uniform(-170, 170),
-                    out=rng.uniform(-1, 1), shake=(rng.uniform(-1, 1), rng.uniform(-1, 1))))
+        f, f2 = ImageFont.truetype(STENCIL, size), ImageFont.truetype(STENCIL, 46)
+        rows = [("\u201c" if i == 0 else "") + l + ("\u201d" if i == len(lines) - 1 else "") for i, l in enumerate(lines)]
+        self.band = band(top - 20, top + len(lines) * 128 + 70, 135)
+        self.words = []
+        for r, row in enumerate(rows):
+            words = row.split()
+            x = (W - f.getlength(row) - 14 * (len(words) - 1)) / 2
+            for i, word in enumerate(words):
+                side = -1 if i == 0 else 1 if i == len(words) - 1 else 0
+                self.words.append(self._round(rng, word, f, CREAM, 6, x, top + r * 128, side))
+                x += f.getlength(word + " ") + 14
+        self.words.append(self._round(rng, "- ISAAC YEETON", f2, GOLD, 4, (W - f2.getlength("- ISAAC YEETON")) / 2, top + len(rows) * 128 + 22, 0))
+        for n, w in enumerate(self.words):
+            w["at"] = n * self.EVERY
+
+    def _round(self, rng, text, f, fill, stroke, x, y, side):
+        sprite, (ox, oy) = word_layer(text, f, fill, stroke)
+        cx, cy = x + ox + sprite.width / 2, y + oy + sprite.height / 2
+        # what the hit leaves on the screen: a pink spray, cracks and the hole
+        pad = 150
+        mark = Image.new("RGBA", (sprite.width + pad * 2, sprite.height + pad * 2), (0, 0, 0, 0))
+        d = ImageDraw.Draw(mark)
+        mx, my = mark.width / 2, mark.height / 2
+        d.polygon(starburst(rng, mx, my, sprite.width * 0.34, sprite.width * 0.56 + 30), fill=PINK + (80,))
+        for _ in range(20):
+            a, far, dot = rng.uniform(0, math.tau), rng.uniform(0.5, 0.78), rng.uniform(3, 12)
+            px, py = mx + math.cos(a) * (sprite.width * far + 20), my + math.sin(a) * (sprite.height * far + 20)
+            d.ellipse((px - dot, py - dot, px + dot, py + dot), fill=PINK + (190,))
+        hx, hy = mx + side * (sprite.width / 2 + 26), my + rng.uniform(-30, 30)
+        for _ in range(7 if side else 0):
+            a, px, py = rng.uniform(0, math.tau), hx, hy
+            for _ in range(3):
+                nx, ny = px + math.cos(a) * rng.uniform(14, 36), py + math.sin(a) * rng.uniform(14, 36)
+                d.line((px, py, nx, ny), fill=(255, 255, 255, 175), width=2)
+                px, py, a = nx, ny, a + rng.uniform(-0.6, 0.6)
+        if side:
+            d.ellipse((hx - 15, hy - 15, hx + 15, hy + 15), fill=(235, 235, 240, 200))
+            d.ellipse((hx - 9, hy - 9, hx + 9, hy + 9), fill=(10, 6, 12, 255))
+        return dict(sprite=sprite, mark=mark, x=cx, y=cy, tilt=rng.uniform(-2.5, 2.5))
 
     def __call__(self, im, k, n):
-        leave = clamp((k - (n - 16)) / 16)
-        if k < 9:  # the pink flash the letters come out of
-            glow = Image.new("L", (W // 8, H // 8), 0)
-            cx, cy, r = self.BURST[0] / 8, self.BURST[1] / 8, 12 + k * 6
-            star = [(cx + math.cos(i / 28 * math.tau) * r * (1.5 if i % 2 else 0.6), cy + math.sin(i / 28 * math.tau) * r * (1.2 if i % 2 else 0.5))
-                    for i in range(28)]
-            ImageDraw.Draw(glow).polygon(star, fill=int(215 * (1 - k / 9)))
-            im.paste(Image.new("RGB", (W, H), (255, 130, 200)), (0, 0), glow.filter(ImageFilter.GaussianBlur(3)).resize((W, H), Image.BILINEAR))
-        put(im, self.band, 0, 0, smooth((k - 6) / 14) * (1 - leave))
-        for g in self.glyphs:
-            p = (k - g["delay"]) / g["flight"]
-            if p <= 0:
+        leave = clamp((k - (n - 14)) / 14)
+        put(im, self.band, 0, 0, smooth(k / 18) * (1 - leave))
+        shake_x = shake_y = 0.0
+        for w in self.words:
+            since = k - w["at"] - self.FLIGHT
+            if 0 <= since < 12:
+                d = math.exp(-since / 3)
+                shake_x += 9 * d * math.sin(since * 2.4 + w["at"])
+                shake_y += 11 * d * math.cos(since * 2.1)
+        for w in self.words:  # marks first, so no spray covers a neighbouring word
+            if k - w["at"] >= self.FLIGHT:
+                put(im, w["mark"], w["x"] - w["mark"].width / 2 + shake_x, w["y"] - w["mark"].height / 2 + shake_y, (1 - leave) * 0.95)
+        for w in self.words:
+            age = k - w["at"]
+            if age < 0:
                 continue
-            e = ease_out(p)
-            hx, hy = g["home"]
-            x = self.BURST[0] + (hx - self.BURST[0]) * e + math.sin(math.pi * clamp(p)) * g["swerve"]
-            y = self.BURST[1] + (hy - self.BURST[1]) * e - math.sin(math.pi * clamp(p)) * g["arc"]
-            turn = g["spin"] * (1 - e)
-            scale = 0.25 + 0.75 * e + 0.3 * math.sin(math.pi * clamp(p))
-            if p > 1:  # a small bounce on landing
-                after = k - g["delay"] - g["flight"]
-                y -= 18 * math.exp(-after / 5) * abs(math.sin(after / 2.6))
-            for j in self.jolts:
-                if k >= j:
-                    d = math.exp(-(k - j) / 7)
-                    x += g["shake"][0] * 34 * d * math.cos((k - j) * 1.7)
-                    y += g["shake"][1] * 42 * d * math.sin((k - j) * 1.9 + 1)
-                    turn += g["shake"][0] * 26 * d
-            if leave:
-                x += (hx - self.BURST[0]) * 0.9 * leave * leave + g["out"] * 260 * leave
-                y += -240 * leave + 900 * leave * leave
-                turn += g["spin"] * 0.7 * leave
-            s = g["sprite"]
-            if abs(scale - 1) > 0.01:
-                s = s.resize((max(1, int(s.width * scale)), max(1, int(s.height * scale))), Image.BILINEAR)
-            if abs(turn) > 0.3:
-                s = s.rotate(turn, resample=Image.BICUBIC, expand=True)
-            put(im, s, x - s.width / 2, y - s.height / 2, min(1, p * 4) * (1 - leave * leave))
+            if age < self.FLIGHT:  # in the air: a smear from the muzzle
+                for ghost, alpha in ((-0.5, 0.2), (-0.25, 0.4), (0, 1.0)):
+                    p = clamp((age + 1) / (self.FLIGHT + 1) + ghost * 0.4)
+                    x = self.MUZZLE[0] + (w["x"] - self.MUZZLE[0]) * p
+                    y = self.MUZZLE[1] + (w["y"] - self.MUZZLE[1]) * p
+                    size = 0.2 + 1.2 * p
+                    s = w["sprite"].resize((int(w["sprite"].width * size), int(w["sprite"].height * size)), Image.BILINEAR)
+                    put(im, s, x - s.width / 2, y - s.height / 2, alpha)
+                continue
+            since = age - self.FLIGHT
+            size = 1 + 0.22 * math.exp(-since / 2.5) + 0.3 * leave
+            s = w["sprite"]
+            if size > 1.004:
+                s = s.resize((int(s.width * size), int(s.height * size)), Image.BILINEAR)
+            s = s.rotate(w["tilt"], resample=Image.BICUBIC, expand=True)
+            put(im, s, w["x"] - s.width / 2 + shake_x, w["y"] - s.height / 2 + shake_y, 1 - leave)
+            if since < 4:  # the strike itself
+                flash = Image.new("RGBA", (260, 180), (0, 0, 0, 0))
+                ImageDraw.Draw(flash).polygon(starburst(random.Random(w["at"]), 130, 90, 20, 100, 9), fill=(255, 236, 246, 220))
+                put(im, flash, w["x"] - 130, w["y"] - 90, 0.8 * (1 - since / 4))
+
+
+class Stamp:
+    """The game's own stencil stamps, slammed on over the action. style: box, burst (pink starburst) or pink."""
+
+    def __init__(self, text, x, y, size=120, tilt=-7, style="box", seed=3):
+        f = ImageFont.truetype(STENCIL, size)
+        colour = PINK if style == "pink" else CREAM
+        word, _ = word_layer(text, f, colour, 7, pad=20)
+        w, h = word.width + 60, word.height + 30
+        card = Image.new("RGBA", (int(w * 1.7), int(h * 2.6)), (0, 0, 0, 0))
+        d = ImageDraw.Draw(card)
+        cx, cy = card.width / 2, card.height / 2
+        if style == "burst":
+            rng = random.Random(seed)
+            d.polygon(starburst(rng, cx, cy, w * 0.52, w * 0.74, 14), fill=PINK + (235,), outline=(30, 8, 24, 255))
+        else:
+            box = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+            d.rectangle(box, fill=(18, 12, 20, 150), outline=colour + (255,), width=10)
+        card.alpha_composite(word, (int(cx - word.width / 2), int(cy - word.height / 2)))
+        self.card = card.rotate(-tilt, resample=Image.BICUBIC, expand=True)
+        self.x, self.y = x, y
+
+    def __call__(self, im, k, n):
+        leave = clamp((k - (n - 10)) / 10)
+        scale = 1 + 1.3 * max(0.0, 1 - k / 5) ** 2
+        if k >= 5:
+            scale = 1 - 0.07 * math.exp(-(k - 5) / 4) * math.cos((k - 5) / 2)
+        scale *= 1 + 0.2 * leave
+        s = self.card
+        if abs(scale - 1) > 0.004:
+            s = s.resize((int(s.width * scale), int(s.height * scale)), Image.BILINEAR)
+        put(im, s, self.x - s.width / 2, self.y - s.height / 2, min(1, 0.4 + k / 5) * (1 - leave))
 
 
 class Fade:
