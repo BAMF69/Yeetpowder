@@ -54,7 +54,11 @@ export function industrialPartyLevel(): Level {
   // Three warehouse doors avoid funnelling eight people through the duel map's one entrance. The end segments run
   // all the way to the outer walls (the first Party build left 1 m slots at z = +-39.5).
   for (const [z0, z1] of [[-40, -27], [-17, -5], [5, 17], [27, 40]]) structure.push(wall(box(-0.5, 0, z0, 0.5, 400, z1)));
-  for (const z of [-22, 0, 22]) structure.push(box(-0.5, 6, z - 5, 0.5, 12, z + 5));
+  for (const z of [-22, 0, 22]) {
+    structure.push(box(-0.5, 6, z - 5, 0.5, 12, z + 5));
+    // two breakable leaves per doorway, as on the duel map (hazards.ts; they swing back later)
+    for (const z0 of [z - 5, z]) structure.push({ ...box(-0.15, 0, z0, 0.15, 6, z0 + 5), prop: "door" });
+  }
   // Low concrete barriers along the east lane: 1 m, hoppable (machinery and containers: sceneryIndustrial.ts).
   for (const z of [-22, 0, 22]) structure.push(painted(box(40, 0, z - 3, 41, 1, z + 3), "concrete"));
   return {

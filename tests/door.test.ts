@@ -1,8 +1,9 @@
-// The Industrial Yard's doorway doors: breakables that never explode (hazards.ts, sim.ts smashDoors).
+// The Industrial Yard's doorway doors (duel and Party layouts): breakables that never explode (hazards.ts, sim.ts smashDoors).
 import { describe, expect, it } from "vitest";
 import { rayArena } from "../src/core/yeet/arena";
 import { walkable } from "../src/core/yeet/botNav";
 import { industrialLevel } from "../src/core/yeet/levelsOutdoor";
+import { industrialPartyLevel } from "../src/core/yeet/levelsParty";
 import { NO_INPUT, YeetSim, type YeetEvent, type YeetInput } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
 
@@ -23,6 +24,15 @@ const run = (sim: YeetSim, seconds: number, input: Partial<YeetInput> = {}) => {
 const WEST = Math.PI / 2; // facing -x, so a recoil launch goes east, through the doorway
 
 describe("doorway doors", () => {
+  it("the Party layout closes all three doorways with two leaves each", () => {
+    const sim = new YeetSim(structuredClone(TUNING), industrialPartyLevel());
+    expect(sim.explosives.filter((e) => e.kind === "door")).toHaveLength(6);
+    for (const z of [-24, -20, -2, 2, 20, 24]) {
+      expect(rayArena(sim.arena, { x: -4, y: 1.5, z }, { x: 1, y: 0, z: 0 }, 8)).toBeLessThan(4);
+      expect(rayArena(walkable(sim.arena), { x: -4, y: 1.5, z }, { x: 1, y: 0, z: 0 }, 8)).toBe(8);
+    }
+  });
+
   it("stand closed: two leaves that block the line from hall to yard", () => {
     const { sim, doors } = make();
     expect(doors()).toHaveLength(2);
