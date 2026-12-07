@@ -3,7 +3,7 @@
 # Purpose : A second sizzle that follows the original key art video (yeetpowder-recoil-sizzle.mp4): a pink gunshot
 #           that opens onto the first frame, Boomstick recoil through the doors, Gatling Copter take-off and crash, Reaper's backflip and landing, then the title.
 #           Cut from footage that already exists; nothing is re-filmed.
-# Usage   : node tools/film/blast.mjs (once), then python tools/film/keyart.py   writes captures/film/out/yeetpowder_keyart_v2.mp4 and _vertical.mp4
+# Usage   : node tools/film/blast.mjs (once), then python tools/film/keyart.py   writes captures/film/out/yeetpowder_keyart_v3.mp4 and _vertical.mp4
 # Notes   : Needs the reel takes (captures/film/v3) and the Isaac Yeeton trailer's takes and stamp lettering in the
 #           sibling checkout ../repo-trailer (local only, branch marketing/yeeton-trailer). Shares edit.py's
 #           encoder, impact moves, mix and delivery.
@@ -44,7 +44,8 @@ BOOSTS = [("boom_tp", 90, "kaboom", -3), ("boom_side", 157, "kaboom", -6), ("cop
 # (take, take frame, word, x, y, frames shown, look): the Gatling's stamp is already in its take
 STAMPS = [("boom_tp", 90, "YEET!", 1360, 330, 46, dict()),
           ("copter_crash", 596, "BOOM!", 960, 250, 56, dict(style="burst", size=140)),
-          ("reaper_tp", 66, "YEETREAP!", 960, 905, 70, dict(style="burst", size=118, tilt=-5))]
+          ("reaper_tp", 66, "YEETREAP!", 960, 905, 70, dict(style="burst", size=118, tilt=-5)),
+          ("reaper_tp", 168, "HERO LANDING!", 960, 210, 101, dict(size=140))]
 
 
 def sounds_of(take):
@@ -162,7 +163,7 @@ def main():
         proc.stdin.close()
         if proc.wait():
             sys.exit("encoding the picture failed")
-    edit.deliver("yeetpowder_keyart_v2", pieces, silent, window, body, tail, edit.OUTRO, edit.OUTRO_TALL)
+    edit.deliver("yeetpowder_keyart_v3", pieces, silent, window, body, tail, edit.OUTRO, edit.OUTRO_TALL)
 
 
 if __name__ == "__main__":
