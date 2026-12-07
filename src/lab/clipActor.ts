@@ -18,7 +18,7 @@ import type { WeaponId } from "../core/yeet/tuning";
 import { OPERATORS, OPERATOR_MODELS, type OperatorId } from "../net/profile";
 import { buildWeapon, type WeaponModel } from "../game/yeet/gunModels";
 import { MaterialBank } from "../game/yeet/materials";
-import { loadOperatorArt } from "../game/yeet/operatorArt";
+import { editorDetail, hasHdOperator, loadOperatorArt } from "../game/yeet/operatorArt";
 import type { ClipEntry } from "./library";
 import { charSpace, plainBoneName, readRest, Retargeter, type RigRest } from "./rig";
 import { ZERO_FIT, type WeaponFit } from "./weaponFit";
@@ -60,6 +60,8 @@ export class ClipActor {
   private headBone: THREE.Bone | null = null;
   private eyeBone: THREE.Bone | null = null;
   operator: OperatorId | null = null;
+  /** Whether the worn model is the HD one (Model detail in the workspace). */
+  hd = false;
   fit: WeaponFit = ZERO_FIT;
   inPlace = true;
   leftHandIk = false;
@@ -80,9 +82,11 @@ export class ClipActor {
 
   /** Loads (once, shared) and wears an operator. Resolves false if it failed or another call overtook it. */
   async setOperator(id: OperatorId): Promise<boolean> {
-    if (id === this.operator && this.model) return true;
+    // HD only when the workspace's Model detail says so (the lab has no game setting; standard by default)
+    const hd = editorDetail() === "hd" && hasHdOperator(id);
+    if (id === this.operator && hd === this.hd && this.model) return true;
     const token = ++this.loadToken;
-    const source = await loadOperatorArt(id);
+    const source = (await loadOperatorArt(id, hd)) ?? (hd ? await loadOperatorArt(id) : null);
     if (token !== this.loadToken || !source) return false;
     this.dropModel();
     const model = cloneSkinned(source);
@@ -104,6 +108,7 @@ export class ClipActor {
     this.wrap.updateMatrixWorld(true);
     this.model = model;
     this.operator = id;
+    this.hd = hd;
     this.rest = readRest(model);
     this.headBone = this.rest.bones.get("head") ?? null;
     this.eyeBone = null;

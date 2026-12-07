@@ -55,3 +55,9 @@ Robot: no HD source yet.
   (joint offsets lengthened, at most MAX_ARM_STRETCH = 1.45x) before the shoulder slides. Sliding used to show the
   cut end of short arms (Ninja, Black Widow).
 - Not covered: the respawn/menu portrait icons and offline bots without a profile keep the low-res skin.
+
+## Assessing in the dev workspace (2026-12-07)
+`/workspace.html`: both grip editors have **Model detail** (Game setting / HD / Standard); the first-person editor also has
+**Arm stretch** (on by default; off shows the old shoulder slide). The Animation Lab has HD / Standard models under
+Operator. The choices are saved in this browser (`yeetpowder.editor.operatorDetail`, `yeetpowder.editor.armStretch`),
+shared by every tab, and never written by the game's own menus. Arm stretch off also applies to play in that browser.

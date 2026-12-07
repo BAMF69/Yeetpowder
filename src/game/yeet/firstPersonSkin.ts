@@ -30,6 +30,17 @@ const WRIST_IN_GLOVE = new THREE.Vector3(0, 0, -0.075);
  * short arm (Ninja, Black Widow) is cut off on far forward grips such as the Gatling's (BAMF69, 2026-12-06).
  */
 const MAX_ARM_STRETCH = 1.45;
+
+/** Dev tools only: the grip editors can switch the stretch off to compare (saved in this browser; default on). */
+const ARM_STRETCH_KEY = "yeetpowder.editor.armStretch";
+export function armStretchOn(): boolean {
+  try { return localStorage.getItem(ARM_STRETCH_KEY) !== "off"; } catch { return true; }
+}
+export function setArmStretch(on: boolean): void {
+  try { if (on) localStorage.removeItem(ARM_STRETCH_KEY); else localStorage.setItem(ARM_STRETCH_KEY, "off"); } catch { /* storage off */ }
+  stretchCap = on ? MAX_ARM_STRETCH : 1;
+}
+let stretchCap = armStretchOn() ? MAX_ARM_STRETCH : 1;
 const POLE = { right: new THREE.Vector3(1, -1, 0.25), left: new THREE.Vector3(-1, -1, 0.25) };
 
 type PartKind = "right" | "left" | "legs";
@@ -216,7 +227,7 @@ class Arm {
     const reach = this.axis.length();
     if (reach > (a + b) * 0.995) {
       // too far: lengthen the arm first (see MAX_ARM_STRETCH), keeping the cut shoulder where it was
-      const k = Math.min(MAX_ARM_STRETCH, reach / ((a + b) * 0.995));
+      const k = Math.min(stretchCap, reach / ((a + b) * 0.995));
       this.part.stretch(this.fore, k);
       this.part.stretch(this.hand, k);
       this.part.root.updateMatrixWorld(true);

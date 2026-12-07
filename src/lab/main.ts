@@ -22,6 +22,7 @@ import { FitPanel } from "./fitPanel";
 import { GetUpPanel } from "./getUpPanel";
 import { GET_UPS, MOVE_SOURCES, sourceOf } from "../core/yeet/operatorMoves";
 import { movesUrl, useOperatorMovesFrom } from "../game/yeet/clipLayer";
+import { editorDetail, setEditorDetail } from "../game/yeet/operatorArt";
 import { ANIMATION_GAPS, GAP_CANDIDATES } from "./gaps";
 import { LibraryPane } from "./libraryPane";
 import { loadCandidateClips, loadClipLibrary } from "./library";
@@ -308,6 +309,10 @@ async function boot(): Promise<void> {
   opSel.append(models, tints);
   opSel.value = state.operator;
   opSel.addEventListener("change", () => void setOperator(opSel.value as OperatorId));
+  // HD vs standard, shared with the grip editors (operatorArt editorDetail); operators without an HD model stay standard
+  const detailSel = $<HTMLSelectElement>("detail");
+  detailSel.value = editorDetail() === "hd" ? "hd" : "";
+  detailSel.addEventListener("change", () => { setEditorDetail(detailSel.value === "hd" ? "hd" : "standard"); void setOperator(state.operator); });
   const wSel = $<HTMLSelectElement>("weapon");
   for (const id of TUNING.weaponOrder) wSel.append(new Option(TUNING.weapons[id].name, id));
   wSel.append(new Option("No weapon (clips)", ""));

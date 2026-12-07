@@ -87,7 +87,7 @@ import { buildRoom } from "./yeet/room";
 import { SCOPE_AT, Viewmodel } from "./yeet/viewmodel";
 import { fovForAspect } from "../core/yeet/view";
 import { ART_WEAPONS, healthPackPreviewArt, isArtPreview, loadGripOperators, loadMeshyArt, operativeArt, shieldPreviewArt } from "./yeet/meshyArt";
-import { loadOperatorArt } from "./yeet/operatorArt";
+import { hasHdOperator, loadOperatorArt, operatorHdAllowed } from "./yeet/operatorArt";
 import { firearmId } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { hitBearing } from "./yeet/hudLayout";
@@ -624,7 +624,9 @@ export class YeetWorld implements World {
           if (this.editingFirstPerson) { this.vm.setOperator(operator); return; }
           if (pick?.real || id === "operative") {
             this.body.setOperator(operator);
-            void loadOperatorArt(operator).then((art) => { if (art && (this.editorOperator ?? localProfile().operator) === operator) this.body.useSkin(art); });
+            const hd = operatorHdAllowed() && hasHdOperator(operator);
+            void loadOperatorArt(operator, hd).then((art) => art ?? (hd ? loadOperatorArt(operator) : null))
+              .then((art) => { if (art && (this.editorOperator ?? localProfile().operator) === operator) this.body.useSkin(art); });
           } else this.body.useSkin(pick?.scene ?? skin);
         },
       }, this.editingFirstPerson ? FIRST_PERSON_GRIPS : THIRD_PERSON_GRIPS, this.editingFirstPerson,

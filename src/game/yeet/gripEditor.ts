@@ -1,5 +1,7 @@
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
 import type { PoseInput, V3 } from "./operativePose";
+import { editorDetail, setEditorDetail, type EditorDetail } from "./operatorArt";
+import { armStretchOn, setArmStretch } from "./firstPersonSkin";
 
 export interface HandAdjustment {
   position: V3;
@@ -187,6 +189,19 @@ export function makeGripEditor(
   }
   field("Operator", operator);
   operator.onchange = () => operators.select(operator.value);
+  // HD vs standard operator models, and (first person) the long-grip arm stretch: assess them here (BAMF69, 2026-12-07)
+  const detail = document.createElement("select");
+  for (const [v, name] of [["", "Game setting"], ["hd", "HD"], ["standard", "Standard"]] as const) detail.add(new Option(name, v));
+  detail.value = editorDetail();
+  field("Model detail", detail);
+  detail.onchange = () => { setEditorDetail(detail.value as EditorDetail); operators.select(operator.value); };
+  if (firstPerson) {
+    const stretch = document.createElement("input");
+    stretch.type = "checkbox";
+    stretch.checked = armStretchOn();
+    field("Arm stretch", stretch).title = "Long grips lengthen a short arm (up to 1.45x) instead of sliding it into view";
+    stretch.onchange = () => setArmStretch(stretch.checked);
+  }
   const animation = document.createElement("input");
   animation.type = "checkbox";
   field("Animation", animation);

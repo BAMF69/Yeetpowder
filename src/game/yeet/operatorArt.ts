@@ -48,4 +48,20 @@ export function loadOperatorArt(id: OperatorId, hd = false): Promise<THREE.Objec
 /** Whether HD may load right now; main.ts wires it to the Display setting and the render tier (core/operatorDetail). */
 let hdSource: () => boolean = () => false;
 export function setOperatorHdSource(fn: () => boolean): void { hdSource = fn; }
-export function operatorHdAllowed(): boolean { return enabled && hdSource(); }
+export function operatorHdAllowed(): boolean {
+  const o = editorDetail();
+  return enabled && (o ? o === "hd" : hdSource());
+}
+
+/**
+ * Dev tools only (grip editors, Animation Lab): force HD or standard operator models over the game setting, saved in
+ * this browser so every workspace tab agrees. "" follows the game setting. The game's own menus never write it.
+ */
+export type EditorDetail = "" | "hd" | "standard";
+const EDITOR_DETAIL_KEY = "yeetpowder.editor.operatorDetail";
+export function editorDetail(): EditorDetail {
+  try { const v = localStorage.getItem(EDITOR_DETAIL_KEY); return v === "hd" || v === "standard" ? v : ""; } catch { return ""; }
+}
+export function setEditorDetail(v: EditorDetail): void {
+  try { if (v) localStorage.setItem(EDITOR_DETAIL_KEY, v); else localStorage.removeItem(EDITOR_DETAIL_KEY); } catch { /* storage off */ }
+}
