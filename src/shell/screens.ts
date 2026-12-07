@@ -352,6 +352,10 @@ export function pause(shell: Shell): Screen {
     if (online?.addLocal) {
       list.append(m.add(buttonItem(shell.i18n, "room.addLocal", online.addLocal)).el);
     }
+    if (online?.localQr) {
+      const qr = online.localQr;
+      list.append(m.add(buttonItem(shell.i18n, qr.shown ? "room.hideLocalQr" : "room.showLocalQr", () => { qr.toggle(); shell.resumeGame(); }, "local-qr")).el);
+    }
     for (const [index, player] of (online?.localPlayers ?? []).entries()) {
       const remove = m.add(buttonItem(shell.i18n, "room.removeLocal", () => { player.remove(); if (shell.topId === "pause") shell.rerender(); }, `remove-local-${index}`));
       remove.el.textContent = `${shell.i18n.t("room.removeLocal")} · ${player.name}`;

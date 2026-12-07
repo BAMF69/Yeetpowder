@@ -47,14 +47,15 @@ export class OnlineSplit {
       break;
     }
   }
-  get keyboard(): boolean { return this.primary.input === "keyboard" || (this.primary.input === "auto" && !shell.input.lastDevice.startsWith("pad_")); }
+  /** Player 1 on keyboard and mouse (device 0) or on the first pad. `pinned` (a pad's join press decided it) beats the last-used device. */
+  get keyboard(): boolean { return this.primary.input === "keyboard" || (this.primary.input === "auto" && (this.pinned ?? !shell.input.lastDevice.startsWith("pad_"))); }
   readonly devices = new Map<number, SplitGuest>();
   readonly phones = new Map<number, SplitGuest>();
   readonly host: TvHost;
   private readonly phoneLobby: Room;
   private lastPhoneSnapshot: Snapshot | null = null;
 
-  constructor(readonly primary: PartySession) {
+  constructor(readonly primary: PartySession, private readonly pinned?: boolean) {
     this.phoneLobby = new Room("PAD", { ...primary.options, capacity: TV_SEATS, botFill: false, botCount: 0 });
     this.phoneLobby.mixedCouch = true;
     this.host = new TvHost(this.phoneLobby, shell.params.has("local-link"));
@@ -87,11 +88,17 @@ export class OnlineSplit {
 
   get guests(): SplitGuest[] { return [...this.devices.values(), ...this.phones.values()]; }
 
-  device(index: number, connected: boolean): SplitGuest | undefined {
+  /**
+   * The guest seated on a local device. A new controller joins only when `join` (it pressed A this frame:
+   * press to join, playtest 2026-12-06), so a pad lying on the table takes no seat. A removed one also comes back
+   * that way: pressing a join button is a clear request.
+   */
+  device(index: number, connected: boolean, join = false): SplitGuest | undefined {
     if (!connected) { this.remove(this.devices, index); return; }
-    if (this.disabledDevices.has(index)) return;
     let guest = this.devices.get(index);
-    if (!guest && this.guests.length < TV_SEATS - 1) {
+    if (!guest && join) this.disabledDevices.delete(index);
+    if (this.disabledDevices.has(index)) return;
+    if (!guest && join && this.guests.length < TV_SEATS - 1) {
       guest = this.open({ name: "Player", operator: "navy" });
       this.devices.set(index, guest);
     }

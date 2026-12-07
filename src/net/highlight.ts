@@ -3,7 +3,15 @@ import type { PlayerState, TaggedEvent } from "../core/yeet/sim";
 import type { Vec3 } from "../core/yeet/vec";
 import type { OperatorId } from "./profile";
 import type { WeaponId } from "../core/yeet/tuning";
-export interface ReplayActor { x: number; y: number; z: number; yaw: number; pitch: number; speed: number; weapon: WeaponId; dead: boolean; ground: boolean; hidden?: boolean; shotAt?: number; aiming?: boolean }
+/**
+ * One figure in a replay frame. The pose fields (aiming, stance, slashAt, hook, healing, tumbling) let replays pick
+ * the same third-person grip as live play (thirdPersonGrips.ts blends ready/aimed and the move's grip state):
+ * without them every kill cam and Yeet of the match drew the hip-ready grip (playtest 2026-12-06).
+ */
+export interface ReplayActor { x: number; y: number; z: number; yaw: number; pitch: number; speed: number; weapon: WeaponId; dead: boolean; ground: boolean; hidden?: boolean; shotAt?: number; aiming?: boolean;
+  stance?: boolean; slashAt?: number; hook?: boolean; healing?: boolean; tumbling?: boolean }
+/** What a seat holds down, as far as replays care (YeetInput fits). */
+export type HeldAim = { aiming: boolean } | undefined;
 export interface ReplayFrame { time: number; actors: (ReplayActor | null)[] }
 /** The match's best knockout. `slot` is the player knocked out (the camera follows them; `speed` is theirs, playtest
  *  2026-11-29), `shooter` who did it (kept in frame). */
@@ -27,10 +35,12 @@ export function captureReplaySounds(time: number, events: readonly TaggedEvent[]
 }
 export interface ReplayClip { slot: number; shooter?: number; shooterName?: string; speed: number; peak: number; frames: ReplayFrame[]; killAt?: number; name?: string; operator?: OperatorId; operators?: OperatorId[]; winner?: { slot: number; name: string; score: number }; intro?: ReplayFrame; sounds?: ReplaySound[]; camera?: "fight" | "victim" | "environment"; how?: string; environment?: Vec3 }
 export const HIGHLIGHT = { interval: 0.05, before: 3, killerBefore: 5, after: 2, minSpeed: 0.1 };
-export function captureReplayFrame(time: number, players: PlayerState[], active: boolean[]): ReplayFrame {
+export function captureReplayFrame(time: number, players: PlayerState[], active: boolean[], held?: readonly HeldAim[]): ReplayFrame {
   return { time, actors: players.map((p, s) => active[s] ? {
     x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch,
     speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon, dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed, shotAt: p.lastShotAt,
+    aiming: !!held?.[s]?.aiming || !!p.shielding, stance: p.stance, slashAt: p.lastSlashAt, hook: p.hook >= 0,
+    healing: p.healing > 0, tumbling: p.tumbling > 0,
   } : null) };
 }
 
@@ -63,7 +73,7 @@ export class KillcamRecorder {
     this.lastTime = -Infinity;
   }
 
-  record(time: number, players: PlayerState[], active: boolean[], events: TaggedEvent[], seats: readonly number[]): void {
+  record(time: number, players: PlayerState[], active: boolean[], events: TaggedEvent[], seats: readonly number[], held?: readonly HeldAim[]): void {
     if (time < this.lastTime) this.reset();
     if (time <= this.lastTime) return;
     this.lastTime = time;
@@ -82,7 +92,7 @@ export class KillcamRecorder {
     }
     if (!downs.length && !endDue && time - (this.history.at(-1)?.time ?? -Infinity) < KILLCAM.interval - 1e-8) return;
     const frame = captureReplayFrame(time, players, active.map((isActive, slot) => isActive || this.pending.has(slot)
-      || downs.some((e) => (e.type === "playerDown" ? e.p ?? 0 : e.target) === slot)));
+      || downs.some((e) => (e.type === "playerDown" ? e.p ?? 0 : e.target) === slot)), held);
     this.history.push(frame);
     while (this.effects.length && this.effects[0].time < oldest) this.effects.shift();
     while (this.history.length > 1 && this.history[1].time <= oldest) this.history.shift();
@@ -126,8 +136,8 @@ export class HighlightRecorder {
   private next = 0;
   private recent: ReplayFrame[] = [];
   private sounds: ReplaySound[] = [];
-  record(time: number, players: PlayerState[], active: boolean[], events: TaggedEvent[] = []): void {
-    const frame = captureReplayFrame(time, players, active);
+  record(time: number, players: PlayerState[], active: boolean[], events: TaggedEvent[] = [], held?: readonly HeldAim[]): void {
+    const frame = captureReplayFrame(time, players, active, held);
     this.recent.push(frame); this.recent = this.recent.filter((f) => time - f.time <= HIGHLIGHT.after);
     const sampled = time >= this.next;
     if (sampled) { this.next = time + HIGHLIGHT.interval; this.history.push(frame); }

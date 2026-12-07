@@ -244,6 +244,12 @@ export function weaponAnimationState(pl: PlayerState): WeaponAnimationState {
 }
 
 /** The pose input for a player (their sim state, the sim's clock, how far they aim, the hero-landing kneel 0..1). */
+/** How far through its slash a blade is (0..1), `since` seconds after the slash; 0 when not slashing. */
+export function slashProgress(weapon: WeaponId, since: number): number {
+  const duration = weapon === "sakura" ? TUNING.sakura.slash.recovery : weapon === "reaper" ? TUNING.reaper.slash.cooldown : weapon === "axe" ? TUNING.axe.slash.cooldown : 0;
+  return duration && since >= 0 && since < duration ? since / duration : 0;
+}
+
 export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, kneel: number): PoseInput {
   const since = simTime - pl.lastShotAt;
   let fling = 0;
@@ -252,13 +258,11 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     const { rise, hold, fall } = FLING_TIME;
     fling = since < rise ? since / rise : since < rise + hold ? 1 : Math.max(0, 1 - (since - rise - hold) / fall);
   }
-  const slashDuration = pl.weapon === "sakura" ? TUNING.sakura.slash.recovery : pl.weapon === "reaper" ? TUNING.reaper.slash.cooldown : pl.weapon === "axe" ? TUNING.axe.slash.cooldown : 0;
-  const sinceSlash = simTime - pl.lastSlashAt;
   return {
     weapon: pl.weapon,
     ...weaponAnimationState(pl),
     stance: pl.weapon === "sakura" && pl.stance,
-    slash: slashDuration && sinceSlash >= 0 && sinceSlash < slashDuration ? sinceSlash / slashDuration : 0,
+    slash: slashProgress(pl.weapon, simTime - pl.lastSlashAt),
     speed: Math.hypot(pl.vel.x, pl.vel.z),
     onGround: pl.onGround,
     aim: pl.weapon === "shield" ? Number(pl.shielding || pl.slamAir || pl.slamLand) : aim,

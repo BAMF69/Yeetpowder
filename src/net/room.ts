@@ -344,7 +344,7 @@ export class Room {
     }
     if (this.legacy) return; // Keep the original unbounded duel flow; configured rooms own match rules.
     if (this.match.phase !== "playing") return;
-    this.recorder.record(this.sim.time, this.sim.players, active, stepEvents);
+    this.recorder.record(this.sim.time, this.sim.players, active, stepEvents, this.sim.players.map((_, slot) => this.heldInput(slot)));
     this.match.elapsed = this.sim.time - this.startedAt!;
     if (this.options.practice) return;
     this.match.remaining = Math.max(0, this.options.minutes * 60 - this.match.elapsed);

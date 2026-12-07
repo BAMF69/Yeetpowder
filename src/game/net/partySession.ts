@@ -30,7 +30,7 @@ export class PartySession {
   useSharedOutput(shared: boolean): void {
     if (this.sharedOutput === shared) return;
     this.sharedOutput = shared;
-    this.reloadWorld();
+    this.reloadWorld(true);
   }
   initialDisplay: SeatDisplay = "device";
   get display(): SeatDisplay { return this.latest?.displays?.[this.slot] ?? this.initialDisplay; }
@@ -75,12 +75,14 @@ export class PartySession {
     this.claiming = null;
   }
 
-  reloadWorld(): void {
+  /** Rebuilds the world for this session; inPlace swaps it without a loading screen (same match, new layout). */
+  reloadWorld(inPlace = false): void {
     this.keepForReload = true;
     this.listener = null;
     prepareParty(this);
     shell.worldOption = this.options.level;
-    shell.startGame("main");
+    if (inPlace) shell.swapGame("main");
+    else shell.startGame("main");
   }
 
   receive(message: ServerMsg): void {
@@ -93,7 +95,7 @@ export class PartySession {
       this.initialDisplay = seatDisplay(message.display);
       Log.info("net", `CLAIMED ${this.code} slot=${this.slot}`);
       done?.(true, "");
-      if (this.listener && !this.auxiliary && !this.split) this.reloadWorld();
+      if (this.listener && !this.auxiliary && !this.split) this.reloadWorld(true);
       return;
     }
     if (message.t === "round") {

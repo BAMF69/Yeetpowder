@@ -296,7 +296,7 @@ export class DuelLink {
       this.killcams.reset();
       this.killcamRound = s.round;
     }
-    this.killcams.record(s.state.time, s.state.players, s.active ?? s.present, s.events, [this.slot]);
+    this.killcams.record(s.state.time, s.state.players, s.active ?? s.present, s.events, [this.slot], s.held);
     this.serverEvents.push(...s.events);
     const wasFull = this.full;
     this.present = s.present;
@@ -488,7 +488,7 @@ export class DuelLink {
     };
     if (!finished && this.roomOpen && !party.offline) button("Local split-screen", () => {
       party.split = new OnlineSplit(party);
-      party.reloadWorld();
+      party.reloadWorld(true);
     });
     if (!finished && this.roomOpen && !party.offline) {
       this.panel.append(roomPreferences(party));

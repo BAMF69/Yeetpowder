@@ -1,4 +1,5 @@
 // Presentation-only highlight playback; recorded transforms never feed the live simulation.
+import { slashProgress } from "./operativePose";
 import * as THREE from "three";
 import { HIGHLIGHT, KILLCAM, replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
 import { makeOperative, type Operative } from "./operative";
@@ -306,7 +307,11 @@ export class MatchReplay {
       op.root.visible = !!p && i !== hide && (intro ? i === focus : !p.hidden);
       if (!p) return;
       op.root.position.set(p.x, p.y + PIVOT, p.z); op.root.rotation.set(0, p.yaw + Math.PI, 0);
-      op.setPose({ weapon: p.weapon, speed: p.speed, onGround: p.ground, aim: 0, pitch: p.pitch, fling: p.ground ? 0 : 1, tumbling: false, dead: p.dead, kneel: 0 });
+      // the recorded aim and move state pick the same third-person grip as live play (thirdPersonGrips.ts)
+      op.setPose({ weapon: p.weapon, speed: p.speed, onGround: p.ground, aim: p.aiming ? 1 : 0, pitch: p.pitch, fling: p.ground ? 0 : 1,
+        tumbling: !!p.tumbling, dead: p.dead, kneel: 0, stance: p.weapon === "sakura" && !!p.stance,
+        slash: p.slashAt === undefined ? 0 : slashProgress(p.weapon, frame.time - p.slashAt),
+        hook: p.weapon === "reaper" && !!p.hook, healing: !!p.healing });
       op.update(dt, this.camera, intro);
     });
   }

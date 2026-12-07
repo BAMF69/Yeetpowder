@@ -21,6 +21,7 @@ import { getUpSeconds } from "../core/yeet/operatorMoves";
 import { Shake } from "../core/shake";
 import { effectiveShake } from "../core/settings";
 import { Log } from "../core/log";
+import { koRoll } from "../core/yeet/koRoll";
 import { couchViews, splitFov, type CouchFrame } from "../core/yeet/couch";
 import { YeetSim, downFor, NO_INPUT, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
 import { ShakeRunner } from "../core/yeet/shake";
@@ -118,22 +119,29 @@ export class ArenaWorld implements World {
         id: `${slot === undefined ? "add" : "remove"}-local-${device}`,
         label: `${slot === undefined ? "Add" : "Remove"} ${input}`,
         run: () => {
-          if (slot === undefined) {
-            const joined = room.join(device === 0 ? localProfile() : undefined, true);
-            if (joined < 0) return;
-            this.localSeats[device] = joined;
-          } else {
-            room.leave(slot);
-            this.padMoves[slot]?.stop();
-            delete this.pending[slot];
-            delete this.localSeats[device];
-          }
+          if (slot === undefined) { this.addCouchSeat(device); return; }
+          room.leave(slot);
+          this.padMoves[slot]?.stop();
+          delete this.pending[slot];
+          delete this.localSeats[device];
           this.layout(this.localSeats.filter(slot => slot !== undefined));
           this.showBar();
         },
       };
     });
   };
+  /** Seats a local device (the menu's Add, or a controller's A: press to join, playtest 2026-12-06). */
+  private addCouchSeat(device: number): boolean {
+    const room = this.room;
+    if (!room || this.localSeats[device] !== undefined) return false;
+    const joined = room.join(device === 0 ? localProfile() : undefined, true);
+    if (joined < 0) return false;
+    this.localSeats[device] = joined;
+    this.layout(this.localSeats.filter(slot => slot !== undefined));
+    this.showBar();
+    Log.info("yeet", `COUCH_PRESS_JOIN device=${device} slot=${joined + 1}`);
+    return true;
+  }
   private couchLobby = false;
   private lobbyTime = 0;
   private lobbyStamp = "";
@@ -151,6 +159,8 @@ export class ArenaWorld implements World {
   private readonly overlay = new ArenaOverlay();
   private readonly cinema: MatchReplay;
   private readonly killcams = new KillcamRecorder();
+  /** Each figure's head-over-heels roll (koRoll.ts). */
+  private readonly rolls: number[] = [];
   private readonly sound: YeetSound;
   private readonly fx: Effects;
   private readonly pickups: PickupViews;
@@ -301,7 +311,7 @@ export class ArenaWorld implements World {
       this.active = m.active ?? m.present; this.match = m.match ?? this.match;
       if (m.replay !== undefined) this.replay = m.replay;
       if (this.match.phase !== "finished") this.replay = null;
-      this.killcams.record(m.state.time, m.state.players, this.active, m.events, this.slots);
+      this.killcams.record(m.state.time, m.state.players, this.active, m.events, this.slots, m.held);
       for (const e of m.events) this.event(e);
       this.matchChanged();
     });
@@ -391,6 +401,7 @@ export class ArenaWorld implements World {
           shell.resumeGame();
           this.showBar();
         },
+        localQr: { shown: this.showLocalQr, toggle: () => { this.showLocalQr = !this.showLocalQr; this.showBar(); } },
         localPlayers: [
           ...(split.primaryEnabled ? [{ name: split.keyboard ? "Mouse / keyboard" : "Gamepad 1", remove: () => split.removePrimary() }] : []),
           ...split.guests.map(guest => ({ name: guest.profile.name, remove: () => split.removeGuest(guest) })),
@@ -399,7 +410,7 @@ export class ArenaWorld implements World {
         addLocal: () => {
           session.split = new OnlineSplit(session);
           if (session.watching) session.split.restorePrimary();
-          session.reloadWorld();
+          session.reloadWorld(true);
         },
       }),
     };
@@ -433,7 +444,7 @@ export class ArenaWorld implements World {
           this.room.step(); this.active = this.room.active;
           if (this.room.tick % SNAP_EVERY !== 0) continue;
           const snap = this.room.snapshot();
-          this.killcams.record(snap.state.time, snap.state.players, this.active, snap.events, this.slots);
+          this.killcams.record(snap.state.time, snap.state.players, this.active, snap.events, this.slots, snap.held);
           for (const e of snap.events) this.event(e);
           if (snap.replay !== undefined) this.replay = snap.replay;
           this.tv?.broadcast(snap);
@@ -449,7 +460,10 @@ export class ArenaWorld implements World {
       const faceDown = p.grenadeRecovery && p.getUp > getUpSeconds(p.getUpId);
       op.root.visible = this.active[i] && !p.swallowed;
       op.root.position.set(pos.x, pos.y + (faceDown ? .24 : PIVOT), pos.z);
-      op.root.rotation.set(faceDown ? Math.PI / 2 : p.dead > 0 ? -Math.PI / 2 : 0, (view?.yaw ?? p.yaw) + Math.PI, 0, "YXZ");
+      // tumbling and knocked out figures spin head over heels, as in YeetWorld (playtest 2026-12-06)
+      const st = view?.state ?? p;
+      this.rolls[i] = faceDown ? Math.PI / 2 : koRoll(this.rolls[i] ?? 0, st, dt);
+      op.root.rotation.set(this.rolls[i], (view?.yaw ?? p.yaw) + Math.PI, 0, "YXZ");
       const localView = this.viewOf(i);
       const held = this.heldOf(i);
       const aim = localView?.aim ?? Number(held.aiming || !!(view?.state ?? p).shielding);
@@ -492,7 +506,9 @@ export class ArenaWorld implements World {
     }
     const live = new Set<PartySession>();
     frames.forEach(({ frame, connected }, device) => {
-      const guest = device ? split.device(device, connected) : undefined;
+      const known = device ? split.devices.has(device) : true;
+      const guest = device ? split.device(device, connected, !menuOpen && frame.input.jump) : undefined;
+      if (device && !known && guest) return; // the join press is not also a jump or a pause
       const session = device ? guest?.session : split.primaryEnabled ? primary : undefined;
       if (guest && !menuOpen && frame.cycle && (!session || session.watching || !this.active[session.slot])) {
         split.cycle(guest, frame.cycle);
@@ -567,11 +583,25 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (!slots.length) this.orbitCamera(dt);
     const local = shell.params.has("local-link");
     const { base, warning } = local ? { base: location.origin + location.pathname, warning: "" } : joinBase(location.href, LAN_HOSTS);
+    if (!menuOpen && this.padSelectPressed()) { this.showLocalQr = !this.showLocalQr; this.showBar(); }
     this.overlay.join(this.showLocalQr && !this.finished ? {
       local: true, code: split.host.code, views: slots.length, open: true,
+      note: "Phones: point the camera at the code. Controllers: press A to join. SELECT / BACK hides this.",
       link: padLink(base, split.host.code, local) + "&choose=1", status: split.host.failReason || warning || (split.host.code ? "" : "Opening the local room…"),
     } : null);
   }
+
+  /** SELECT / BACK (button 8) just pressed on any pad: shows or hides the local join card (playtest 2026-12-06). */
+  private padSelectPressed(): boolean {
+    let pressed = false;
+    Array.from(navigator.getGamepads?.() ?? []).forEach((pad, i) => {
+      const down = !!pad?.connected && !!pad.buttons[8]?.pressed;
+      if (down && !this.selectWas[i]) pressed = true;
+      this.selectWas[i] = down;
+    });
+    return pressed;
+  }
+  private readonly selectWas: boolean[] = [];
 
   /** Local couch: this frame's keyboard and pads into each seat's pending input (as before ADR 0010). */
   private couchInput(dt: number, menuOpen: boolean): void {
@@ -588,9 +618,16 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
         delete this.localSeats[device];
         return;
       }
-      if (this.mixed && connected && i === undefined && tvHasSeat(this.room!.present)) {
+      // a controller joins by pressing A (not just by being plugged in; START stays pause); the keyboard player is always in
+      const keyboardSeat = device === 0 && this.controls!.keyboard;
+      const wantsJoin = connected && i === undefined && !menuOpen && (keyboardSeat ? this.mixed : f.input.jump);
+      if (wantsJoin && this.mixed && tvHasSeat(this.room!.present)) {
         const joined = this.room!.join(device === 0 ? localProfile() : undefined);
         if (joined >= 0) this.localSeats[device] = i = joined;
+        if (!keyboardSeat) return; // the join press is not also a jump or a pause
+      } else if (wantsJoin && !this.mixed) {
+        this.addCouchSeat(device);
+        return;
       }
       if (i === undefined) return;
       if (this.couchLobby) {

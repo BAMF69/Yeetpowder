@@ -18,12 +18,16 @@ export interface OnlineMenu {
   preferences?: HTMLElement;
   addLocal?: () => void;
   localPlayers?: { name: string; remove: () => void }[];
+  /** The local split-screen join card (QR): shown now, and a toggle (a gamepad can hide it from the menu). */
+  localQr?: { shown: boolean; toggle: () => void };
 }
 
 export interface GameHost {
   onlineMenu?(): OnlineMenu | null;
   /** Starts world key: progress(0..1) while it loads, ready() once it is up and running. */
   start(key: GameKey, progress: (v: number) => void, ready: () => void): void;
+  /** Optional: replaces the running world with key without a loading screen (the old one draws until the new is up). */
+  swap?(key: GameKey, ready: () => void): void;
   /** Freezes world key on its last frame (pause menu, a screenshot). */
   pause(key: GameKey): void;
   resume(key: GameKey): void;
