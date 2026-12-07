@@ -20,7 +20,8 @@ export function replaySoundNames(s: ReplaySound): string[] {
     case "bonk": return ["bonk"];
     case "shieldBash": return [s.hit ? "bonk" : "swish"];
     case "yeet": return ["whistle"];
-    case "crash": case "yeetreap": case "explode": return ["kaboom"];
+    case "explode": return [s.how === "door" ? "door_smash" : "kaboom"];
+    case "crash": case "yeetreap": return ["kaboom"];
     case "slash": case "ultraslash": case "grenadeSlash": return ["swish"];
     case "pvpDown": return ["ko", "crowd_cheer"];
     default: return [];

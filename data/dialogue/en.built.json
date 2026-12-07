@@ -9701,6 +9701,12 @@
   }
  },
  "captions": {
+  "door_smash": {
+   "text": "[door smashes apart]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
   "alert": {
    "text": "[dummy takes aim]",
    "priority": 30,

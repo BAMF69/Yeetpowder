@@ -1771,6 +1771,13 @@ export class YeetWorld implements World {
       this.props.shark(e.at, () => { const v = this.sim.players[who]; return v && (v.swimT > 0 || v.swallowed) ? v.pos : null; });
       return true;
     }
+    if (e.type === "explode" && e.kind === "door") { // it only breaks: splinters and a crash, no fireball
+      this.props.smashDoor(e.index, e.push ?? { x: 0, y: 0, z: 0 });
+      const away = this.tmpA.set(e.at.x, e.at.y, e.at.z).distanceTo(this.camera.position);
+      this.sound.play("door_smash", falloffDb(away));
+      this.shake.addTrauma(away < 6 ? 0.55 : 0.2);
+      return true;
+    }
     if (e.type === "explode") {
       const spec = TUNING.explosive[e.kind];
       this.fx.explosion(this.tmpA.set(e.at.x, e.at.y + 0.4, e.at.z), spec.radius);
