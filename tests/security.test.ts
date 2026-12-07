@@ -103,6 +103,7 @@ describe("names and codes", () => {
   });
   it("makes valid codes from the secure source", () => {
     for (let i = 0; i < 50; i++) { const r = secureRandom(); expect(r).toBeGreaterThanOrEqual(0); expect(r).toBeLessThan(1); }
+    // first tries are themed words (BOOM, SPIN: may use I and O); after 3 collisions, random letters without I and O
     expect(makeCode(secureRandom)).toMatch(/^[A-Z]{4}$/);
     expect(makeCode(secureRandom, 3)).toMatch(/^[A-HJ-NP-Z]{4}$/);
   });

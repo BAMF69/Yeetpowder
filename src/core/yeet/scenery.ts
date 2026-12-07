@@ -82,6 +82,21 @@ export const SCENERY_ART = {
   seaStack: art("community/sea-stack", [-0.992, -0.656, -0.907], [1.988, 1.313, 1.815], [0.62, 0.92, 0.6]),
   leaningPalm: art("community/leaning-palm", [-0.516, -0.995, -0.529], [1.014, 1.958, 1.036], "none"),
   stylizedPalm: art("community/stylized-palm", [-0.72, -0.999, -0.691], [1.415, 1.999, 1.393], [0.14, 0.62, 0.14]),
+  // ---- 2026-12-06 community additions (CC0 Meshy community, remeshed): landmarks, distant scenery, locker rows ----
+  brazier: art("community/stone-brazier", [-0.998, -0.587, -0.995], [1.988, 1.131, 1.979], "none"),
+  aqueduct: art("community/roman-aqueduct", [-0.95, -0.172, -0.064], [1.898, 0.341, 0.122], "none"),
+  // A full-height row against a wall: 1.9 m at scale 1, clearly a wall, never a hop.
+  locker: art("community/metal-locker", [-0.455, -0.953, -0.197], [0.909, 1.905, 0.391], [1, 1, 1]),
+  scrapPile: art("community/scrap-pile", [-0.986, -0.3, -0.931], [1.928, 0.621, 1.827], "none"),
+  seagull: art("community/seagull", [-0.947, -0.252, -0.391], [1.893, 0.499, 0.784], "none"),
+  chimneyFactory: art("community/chimney-factory", [-0.952, -0.879, -0.945], [1.902, 1.756, 1.889], "none"),
+  brickFactory: art("community/brick-factory", [-0.789, -0.953, -0.723], [1.566, 1.904, 1.454], "none"),
+  // Visual replacement only (drawn over the cyclone dust collector's collider): see SceneryPlacement.look.
+  mixedBedTank: art("community/mixed-bed-tank", [-0.258, -0.95, -0.26], [0.517, 1.9, 0.519], "none"),
+  // Visual replacement for the exploding mixer tanks (same collider, blast and scrap): see SceneryPlacement.look.
+  samovar: art("community/samovar", [-0.503, -0.95, -0.62], [1.006, 1.898, 1.236], "none"),
+  fishingBoat: art("community/fishing-boat", [-0.952, -0.377, -0.315], [1.902, 0.753, 0.634], "none"),
+  lighthouse: art("community/lighthouse", [-0.191, -0.475, -0.191], [0.381, 0.949, 0.383], "none"),
 } as const satisfies Record<string, SceneryArt>;
 export type SceneryId = keyof typeof SCENERY_ART;
 
@@ -103,6 +118,12 @@ export interface SceneryPlacement {
   /** An explosive's hazard kind: its first collider becomes the hazard box (hazards.ts). */
   prop?: ExplosiveKind;
   craneCargo?: boolean;
+  /**
+   * Draw this model instead of `art`, scaled uniformly to art's height and centred on its footprint: colliders,
+   * hazards and yard behaviour all still come from `art` (a visual swap, e.g. the mixed-bed tank over the cyclone
+   * dust collector). Renderer only.
+   */
+  look?: SceneryId;
 }
 
 export const place = (art: SceneryId, x: number, y: number, z: number, scale = 1, quarter = 0, solid = true, count = 1): SceneryPlacement =>

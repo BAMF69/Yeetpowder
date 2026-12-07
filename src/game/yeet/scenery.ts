@@ -44,7 +44,7 @@ const FALLBACK_TINT: Partial<Record<SceneryId, string>> = {
 /** The model files a level's scenery loads (the landing page's warm start fetches them early into the HTTP cache). */
 export function sceneryFiles(level: Pick<Level, "scenery">): string[] {
   const wanted = new Set<SceneryId>();
-  for (const p of level.scenery ?? []) { wanted.add(p.art); const w = WRECK_OF[p.art]; if (w && p.prop) wanted.add(w.art); }
+  for (const p of level.scenery ?? []) { wanted.add(p.look ?? p.art); const w = WRECK_OF[p.art]; if (w && p.prop) wanted.add(w.art); }
   return [...wanted].map((art) => `assets/models/scenery/${SCENERY_ART[art].file}.glb`);
 }
 
@@ -75,6 +75,8 @@ export class SceneryViews {
   private readonly cable = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)),
     new THREE.LineBasicMaterial({ color: 0xb9ac95 }));
   private readonly placements: readonly SceneryPlacement[];
+  private gulls: Gull[] = [];
+  private gullTime = 0;
 
   constructor(private readonly level: Pick<Level, "scenery" | "arena">, private readonly explosives: readonly ExplosiveState[] = [],
     private readonly procedural: ProceduralProps | null = null, private readonly yard?: IndustrialYard) {
@@ -91,7 +93,7 @@ export class SceneryViews {
     let instances = 0, clones = 0, fallbacks = 0;
     const statics = new Map<SceneryId, THREE.Matrix4[]>();
     for (const [slot, p] of this.placements.entries()) {
-      const source = sources.get(p.art);
+      const source = sources.get(p.look ?? p.art);
       const interactive = this.yard?.props.find((prop) => prop.slot === slot);
       if (interactive?.kind === "crane" && source) {
         this.drawCrane(slot, p, source);
@@ -112,10 +114,12 @@ export class SceneryViews {
       if (!source) { fallbacks += this.drawFallback(p); continue; }
       if (p.prop) { clones += this.drawExplosive(p, source, sources); continue; }
       if (AMBIENT[p.art]) { this.drawAnimated(p, source); clones++; continue; }
+      if (p.art === "seagull") { this.drawGull(p, source); clones++; continue; }
+      const drawn = p.look ?? p.art;
       for (let layer = 0; layer < (p.count ?? 1); layer++) {
-        const list = statics.get(p.art) ?? [];
+        const list = statics.get(drawn) ?? [];
         list.push(placementMatrix(p, layer));
-        statics.set(p.art, list);
+        statics.set(drawn, list);
       }
     }
     for (const [art, matrices] of statics) instances += this.drawInstanced(sources.get(art)!, matrices, art);
@@ -178,6 +182,8 @@ export class SceneryViews {
       }
     }
     this.mixers.forEach((m) => m.update(dt));
+    this.gullTime += dt;
+    for (const g of this.gulls) gullPose(g, this.gullTime);
     for (const v of this.explosiveViews) {
       const ex = this.explosives[v.slot];
       if (!ex) continue;
@@ -242,7 +248,7 @@ export class SceneryViews {
   private async loadSources(): Promise<Map<SceneryId, THREE.Object3D>> {
     const loader = modelLoader();
     const wanted = new Set<SceneryId>();
-    for (const p of this.placements) { wanted.add(p.art); const w = WRECK_OF[p.art]; if (w && p.prop) wanted.add(w.art); }
+    for (const p of this.placements) { wanted.add(p.look ?? p.art); const w = WRECK_OF[p.art]; if (w && p.prop) wanted.add(w.art); }
     const sources = new Map<SceneryId, THREE.Object3D>();
     // six at a time, each tried up to three times (playtest 2026-11-29: "Failed to fetch" on a phone over Pages)
     await inBatches([...wanted], 6, async (art) => {
@@ -283,12 +289,21 @@ export class SceneryViews {
     const model = clone(source);
     const pivot = new THREE.Group();
     pivot.add(model);
-    const m = placementMatrix({ ...p, art, scale }, 0);
+    const m = placementMatrix({ ...p, art, scale, look: art === p.art ? p.look : undefined }, 0);
     m.decompose(pivot.position, pivot.quaternion, pivot.scale);
     pivot.name = `scenery:${art}`;
     pivot.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
     this.group.add(pivot);
     return pivot;
+  }
+
+  /** A seagull glides a slow, wide circle round its placement with a gentle bob (no clip: the model is a still pose). */
+  private drawGull(p: SceneryPlacement, source: THREE.Object3D): void {
+    const pivot = this.place(p, source);
+    const seed = Math.abs(p.pos.x * 1.7 + p.pos.z * 2.3);
+    const gull = { pivot, base: pivot.position.clone(), phase: seed % (Math.PI * 2), radius: SEAGULL.radius * (0.8 + (seed % 0.4)) };
+    this.gulls.push(gull);
+    gullPose(gull, 0);
   }
 
   private drawAnimated(p: SceneryPlacement, source: THREE.Object3D): void {
@@ -421,14 +436,26 @@ export class SceneryViews {
   }
 }
 
+/** Seagull flight: a wide slow circle and a soft bob, far off and high so it never sits in a sightline. */
+export const SEAGULL = { radius: 6, period: 26, bob: 0.4 } as const;
+interface Gull { pivot: THREE.Object3D; base: THREE.Vector3; phase: number; radius: number }
+function gullPose(g: Gull, t: number): void {
+  const a = g.phase + t * Math.PI * 2 / SEAGULL.period;
+  g.pivot.position.set(g.base.x + Math.cos(a) * g.radius, g.base.y + Math.sin(t * 0.9 + g.phase) * SEAGULL.bob, g.base.z + Math.sin(a) * g.radius);
+  // the model's long axis (wingspan) is x, so its beak points along +z or -z: face along the circle's tangent
+  g.pivot.rotation.set(0, -a, Math.sin(t * 0.7 + g.phase) * 0.12);
+}
+
 /**
  * World matrix for a placement's model: base-centred by the catalog bounds (the same numbers the colliders use),
  * lifted one model height per stack layer, scaled, quarter-turned and moved to its spot.
  */
 export function placementMatrix(p: SceneryPlacement, layer: number): THREE.Matrix4 {
-  const a = SCENERY_ART[p.art];
+  const base = SCENERY_ART[p.art], a = SCENERY_ART[p.look ?? p.art];
   const centre = new THREE.Matrix4().makeTranslation(-(a.min[0] + a.size[0] / 2), -a.min[1] + layer * a.size[1], -(a.min[2] + a.size[2] / 2));
   const turn = new THREE.Matrix4().makeRotationY(p.quarter * Math.PI / 2);
-  const scale = new THREE.Matrix4().makeScale(p.scale, p.scale, p.scale);
+  // a look matches the base model's height (uniform scale), standing centred on the same footprint
+  const s = p.scale * base.size[1] / a.size[1];
+  const scale = new THREE.Matrix4().makeScale(s, s, s);
   return new THREE.Matrix4().makeTranslation(p.pos.x, p.pos.y, p.pos.z).multiply(turn).multiply(scale).multiply(centre);
 }

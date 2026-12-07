@@ -19,6 +19,7 @@ import { sceneryBoxes, type SceneryPlacement } from "./scenery";
 import { industrialScenery } from "./sceneryIndustrial";
 import { junkyardScenery } from "./sceneryJunkyard";
 import { islandScenery } from "./sceneryIsland";
+import { coliseumScenery, roomScenery } from "./sceneryLandmarks";
 import { industrialLevel, islandLevel, junkyardLevel } from "./levelsOutdoor";
 import { industrialPartyLevel, islandPartyLevel, junkyardPartyLevel, PARTY_LEVELS } from "./levelsParty";
 import { coliseumLevel } from "./levelColiseum";
@@ -188,13 +189,14 @@ function baseLevelById(id: string | null | undefined): Level {
   }
 }
 
-/** The reviewed scenery for a level (sceneryIndustrial/Junkyard/Island.ts); none for indoor maps or the Coliseum. */
+/** The reviewed scenery for a level (sceneryIndustrial/Junkyard/Island.ts; sceneryLandmarks.ts for the rooms and the Coliseum). */
 export function sceneryFor(id: string): SceneryPlacement[] {
   const party = id.endsWith("-party");
   if (id.startsWith("industrial")) return industrialScenery(party);
   if (id.startsWith("junkyard")) return junkyardScenery(party);
   if (id.startsWith("island")) return islandScenery(party);
-  return [];
+  if (id === "coliseum") return coliseumScenery();
+  return roomScenery(id);
 }
 
 /** Rare supplies stay more than this far (m, on the ground plane) from every spawn. */
@@ -207,8 +209,9 @@ export function isClearSupplyGround(arena: Arena, p: Vec3): boolean {
 
 export function levelById(id: string | null | undefined): Level {
   const level = baseLevelById(id);
-  if (level.outdoor) {
-    level.scenery = sceneryFor(level.id);
+  const scenery = sceneryFor(level.id);
+  if (scenery.length) {
+    level.scenery = scenery;
     level.arena.boxes.push(...level.scenery.flatMap(sceneryBoxes));
   }
   if (level.id === "sandbox") return level;
