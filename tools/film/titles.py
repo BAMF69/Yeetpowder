@@ -1,5 +1,5 @@
 # The Isaac Yeeton quote cards and stamps, one entrance each, drawn over a finished frame. Used by edit.py.
-#   Gunfire(text)  words fired onto the screen one round at a time, each leaving cracks and a pink spray
+#   Gunfire(text)  the whole quote fired onto the screen in one blast, leaving cracks and a pink spray
 #   Stamp(word)    a stencil stamp slammed over the action
 #   Fade(text)     a slow rise and fade in the bottom half
 #   Blast(text)    the whole card slams in with a flash, a shock ring and sparks
@@ -65,9 +65,9 @@ def starburst(rng, cx, cy, r_in, r_out, points=22):
 
 
 class Gunfire:
-    """Each word is a round fired at the glass: it streaks in from the muzzle, cracks the screen and sprays pink."""
+    """One blast at the glass: every word streaks in from the muzzle together, cracks the screen and sprays pink."""
     MUZZLE = (1560, 1040)
-    EVERY, FLIGHT = 5, 4  # frames between shots, and in the air
+    FLIGHT = 4  # frames in the air
 
     def __init__(self, lines, top=110, size=106, seed=23):
         rng = random.Random(seed)
@@ -83,8 +83,6 @@ class Gunfire:
                 self.words.append(self._round(rng, word, f, CREAM, 6, x, top + r * 128, side))
                 x += f.getlength(word + " ") + 14
         self.words.append(self._round(rng, "- ISAAC YEETON", f2, GOLD, 4, (W - f2.getlength("- ISAAC YEETON")) / 2, top + len(rows) * 128 + 22, 0))
-        for n, w in enumerate(self.words):
-            w["at"] = n * self.EVERY
 
     def _round(self, rng, text, f, fill, stroke, x, y, side):
         sprite, (ox, oy) = word_layer(text, f, fill, stroke)
@@ -114,26 +112,21 @@ class Gunfire:
     def __call__(self, im, k, n):
         leave = clamp((k - (n - 14)) / 14)
         put(im, self.band, 0, 0, smooth(k / 18) * (1 - leave))
-        shake_x = shake_y = 0.0
-        for w in self.words:
-            since = k - w["at"] - self.FLIGHT
-            if 0 <= since < 12:
-                d = math.exp(-since / 3)
-                shake_x += 9 * d * math.sin(since * 2.4 + w["at"])
-                shake_y += 11 * d * math.cos(since * 2.1)
+        since = k - self.FLIGHT
+        kick = math.exp(-since / 4) if 0 <= since < 16 else 0.0
+        shake_x, shake_y = 22 * kick * math.sin(since * 2.4), 26 * kick * math.cos(since * 2.1)
+        cx, cy = W / 2, sum(w["y"] for w in self.words) / len(self.words)
         for w in self.words:  # marks first, so no spray covers a neighbouring word
-            if k - w["at"] >= self.FLIGHT:
+            if k >= self.FLIGHT:
                 put(im, w["mark"], w["x"] - w["mark"].width / 2 + shake_x, w["y"] - w["mark"].height / 2 + shake_y, (1 - leave) * 0.95)
         for w in self.words:
-            age = k - w["at"]
-            if age < 0:
-                continue
+            age = k
             if age < self.FLIGHT:  # in the air: a smear from the muzzle
                 for ghost, alpha in ((-0.5, 0.2), (-0.25, 0.4), (0, 1.0)):
                     p = clamp((age + 1) / (self.FLIGHT + 1) + ghost * 0.4)
-                    x = self.MUZZLE[0] + (w["x"] - self.MUZZLE[0]) * p
-                    y = self.MUZZLE[1] + (w["y"] - self.MUZZLE[1]) * p
-                    size = 0.2 + 1.2 * p
+                    size = 0.2 + 1.02 * p  # the whole quote flies as one block
+                    x = self.MUZZLE[0] + (cx - self.MUZZLE[0]) * p + (w["x"] - cx) * size
+                    y = self.MUZZLE[1] + (cy - self.MUZZLE[1]) * p + (w["y"] - cy) * size
                     s = w["sprite"].resize((int(w["sprite"].width * size), int(w["sprite"].height * size)), Image.BILINEAR)
                     put(im, s, x - s.width / 2, y - s.height / 2, alpha)
                 continue
@@ -143,10 +136,11 @@ class Gunfire:
             if size > 1.004:
                 s = s.resize((int(s.width * size), int(s.height * size)), Image.BILINEAR)
             s = s.rotate(w["tilt"], resample=Image.BICUBIC, expand=True)
-            put(im, s, w["x"] - s.width / 2 + shake_x, w["y"] - s.height / 2 + shake_y, 1 - leave)
+            x, y = cx + (w["x"] - cx) * size, cy + (w["y"] - cy) * size
+            put(im, s, x - s.width / 2 + shake_x, y - s.height / 2 + shake_y, 1 - leave)
             if since < 4:  # the strike itself
                 flash = Image.new("RGBA", (260, 180), (0, 0, 0, 0))
-                ImageDraw.Draw(flash).polygon(starburst(random.Random(w["at"]), 130, 90, 20, 100, 9), fill=(255, 236, 246, 220))
+                ImageDraw.Draw(flash).polygon(starburst(random.Random(int(w["x"])), 130, 90, 20, 100, 9), fill=(255, 236, 246, 220))
                 put(im, flash, w["x"] - 130, w["y"] - 90, 0.8 * (1 - since / 4))
 
 

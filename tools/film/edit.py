@@ -13,7 +13,7 @@ OUT = f"{CAP}/out"
 AUDIO = "public/assets/audio"
 MUSIC = "assets_src/audio/music/elevenlabs/theme-expanded.mp3"
 LOGO = sys.argv[sys.argv.index("--logo") + 1] if "--logo" in sys.argv else "C:/Users/Shane/Documents/Yeetpowder backups/title-intro.mp4"
-NAME = "yeetpowder_isaac-yeeton-gameplay-trailer-v3.mp4"
+NAME = "yeetpowder_isaac-yeeton-gameplay-trailer-v4.mp4"
 
 def S(take, a, b, beat=None, hit=None, **kw):
     """Source frames [a, b) of a take. hit: a source frame that must land on a musical beat."""
@@ -21,7 +21,7 @@ def S(take, a, b, beat=None, hit=None, **kw):
 
 EDL = [
     # 1. through the doors, then the same blasts through the shooter's eyes
-    S("boom_side", 83, 252, hit=90, lift=1.18, mark="blast1", quote="q1", label="Recoil throws the shooter through the door; quote 1 is fired onto the screen on the crash"),
+    S("boom_side", 83, 252, hit=90, lift=1.18, mark="blast1", quote="q1", label="Recoil throws the shooter through the door; quote 1 is blasted onto the screen on the crash"),
     S("boom_fp", 58, 190, lift=1.18, label="First person: two Boomstick blasts through the closed doors"),
     # 2. the Gatling Copter
     S("copter_over", 0, 66, label="Coliseum, overhead"),
@@ -49,18 +49,11 @@ LOGO_FRAMES = 300  # the animated title card, whole
 BAD = {("floor_fp", 192): 193, ("yotm_replay", 1409): 1410}  # single bad frames (bare sky; a zoomed grab): hold the neighbour
 # stamps: (take, source frame, word, x, y, frames shown, look). Kept clear of whichever quote is up.
 STAMPS = [
-    ("boom_side", 90, "BOOM!", 1380, 660, 48, dict(style="burst")),
-    ("boom_side", 190, "YEET!", 460, 800, 50, dict(tilt=8)),
-    ("boom_fp", 90, "BOOM!", 450, 640, 48, dict(style="burst", tilt=6)),
-    ("boom_fp", 156, "YEET!", 1440, 650, 48, dict()),
-    ("copter_fp", 160, "BOOM!", 1440, 300, 44, dict(style="burst")),
-    ("copter_fp", 190, "YEET!", 480, 310, 48, dict(tilt=7)),
+    ("boom_side", 90, "YEET!", 1380, 660, 48, dict()),
     ("copter_crash", 590, "BOOM!", 960, 250, 60, dict(style="burst", size=140)),
-    ("floor_side", 85, "YEET!", 1420, 780, 55, dict()),
     ("sakura_fp", 87, "COMBO!", 1430, 380, 30, dict(style="pink", tilt=8)),
     ("sakura_fp", 114, "COMBO!", 470, 420, 28, dict(style="pink", size=140)),
     ("sakura_fp", 137, "COMBO!", 1400, 300, 40, dict(style="pink", size=165, tilt=6)),
-    ("sakura_side", 178, "BOOM!", 520, 330, 44, dict(style="burst")),
     ("reaper_fp", 66, "YEETREAP!", 960, 230, 105, dict(style="burst", size=140, tilt=-5)),
     ("yotm_wide", 150, "BOOM!", 960, 230, 60, dict(style="burst", size=150)),
     ("yotm_replay", 1393, "YEET!", 1440, 720, 70, dict(size=150)),
@@ -119,7 +112,7 @@ def at_frame(take, frame):
 def overlays():
     """(first frame, frames shown, card): the three quotes, then the stamps."""
     seg = {s["quote"]: s for s in EDL if s.get("quote")}
-    a1 = at_frame("boom_side", 157)    # the operator hits the door
+    a1 = at_frame("boom_side", 157) - titles.Gunfire.FLIGHT    # lands as the operator hits the door
     q1_end = next(s for s in EDL if s["take"] == "boom_fp")
     a2 = seg["q2"]["t"] + 4
     a3 = at_frame("floor_fp", 54)      # the Floor Launch shot
@@ -242,10 +235,9 @@ def mix(logs, marks, first, total):
     play(sfx, vo, "vo_yotm", replay["t"] / FPS + 0.05, 0, rng)
     play(sfx, vo, "kaboom", marks["floor"] / FPS + 0.1, -4, rng)
     a1, _, gun = overlays()[0]
-    for i in range(len(gun.words)):  # a shot for every word of the first quote
-        hit = (a1 + gun.words[i]["at"] + gun.FLIGHT) / FPS
-        play(sfx, vo, "gun_pistol", hit - 0.02, -3, rng)
-        play(sfx, vo, "thwack", hit, -6, rng)
+    hit = (a1 + gun.FLIGHT) / FPS  # one blast puts the whole first quote on the screen
+    play(sfx, vo, "gun_shotgun", a1 / FPS, 0, rng)
+    play(sfx, vo, "thwack", hit, -3, rng)
     t_logo = marks["logo"] / FPS
 
     # music: a downbeat of the theme's loud section sits on the first blast, and it plays unbroken to the last frame
