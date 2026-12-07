@@ -17,7 +17,7 @@ import * as THREE from "three";
 import { shell } from "../shell/app";
 import { Log } from "../core/log";
 import { YeetSim, NO_INPUT, downFor, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
-import { TUNING, firearmId } from "../core/yeet/tuning";
+import { TUNING, firearmId, weaponInputSlot } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { respawnView } from "../core/yeet/respawnView";
 import { roomLevel, roomOptions, type RoomOptions } from "../net/roomOptions";
@@ -224,7 +224,7 @@ export class PadWorld implements World {
     const input: NetInput = { ...NO_INPUT, round: this.latest?.round ?? 1, seq: ++this.seq, dYaw: c.dYaw, dPitch: c.dPitch,
       moveX: t?.moveX ?? 0, moveZ: t?.moveZ ?? 0, sprint: !!t?.sprint, fireHeld: !!t?.fireHeld, aiming: this.aiming(),
       slashHeld: !!t?.slashHeld, touch: true, jump: c.jump, firePressed: c.firePressed, reload: c.reload, heal: c.heal,
-      slash: c.slash, guardShake: c.guardShake, spawn: c.spawn, select: c.select, ...(shaken ?? {}) };
+      slash: c.slash, guardShake: c.guardShake, spawn: c.spawn, select: weaponInputSlot(c.select), ...(shaken ?? {}) };
     this.carry = { jump: false, firePressed: false, reload: false, heal: false, slash: false, guardShake: false, spawn: false, select: -1, dYaw: 0, dPitch: 0 };
     return input;
   }
@@ -301,7 +301,9 @@ export class PadWorld implements World {
   private event(e: TaggedEvent): void {
     if (e.type === "pvpHit" && e.target === this.slot) navigator.vibrate?.(35);
     if (e.type === "pvpHit" && e.by === this.slot) this.hud.hitMarker();
-    if (e.type === "pvpDown" && e.by === this.slot) this.hud.pop("KNOCKOUT!", true);
+    if (e.type === "shieldBash" && e.charged && (e.p === this.slot || e.victims.includes(this.slot))) this.hud.pop("BASHED!", true);
+    if (e.type === "pvpHit" && e.by === this.slot && e.headshot) this.hud.pop("HEADSHOT", true);
+    if (e.type === "pvpDown" && e.by === this.slot && !e.headshot) this.hud.pop("KNOCKOUT!", true);
     if (e.type === "pvpDown" && e.target === this.slot) navigator.vibrate?.([60, 40, 120]);
     if (e.p !== this.slot) return;
     if (e.type === "pickup") this.hud.feedNote(`PICKED UP · ${TUNING.weapons[e.weapon].name}`);

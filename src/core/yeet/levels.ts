@@ -43,6 +43,8 @@ export interface Level {
   /** Ring Out: hits and blasts still push players, but only leaving the arena knocks them out. */
   infiniteHp?: boolean;
   healthRespawn?: number;
+  /** Practice rooms can turn off HP damage without changing knockback scaling. */
+  invincible?: boolean;
   arena: Arena;
   spawn: Vec3;
   spawnYaw: number;
@@ -87,7 +89,7 @@ export interface Decor {
 export function sandboxLevel(): Level {
   return {
     id: "sandbox", name: "Sandbox", arena: testRoom(), spawn: { x: 0, y: 0, z: 14 }, spawnYaw: 0,
-    startWeapons: ["pistol", "shotgun", "sniper", "copter", "reaper", "sakura", "rocket", "grenade", "axe", "shield"], // every weapon, for testing
+    startWeapons: ["pistol", "shotgun", "sniper", "copter", "reaper", "sakura", "rocket", "axe", "grenade", "shield"], // every weapon, for testing
     pickups: [], dummiesFight: false, dummyRespawn: 2.5,
     seed: 1,
   };
@@ -200,6 +202,11 @@ export function sceneryFor(id: string): SceneryPlacement[] {
 /** Rare supplies stay more than this far (m, on the ground plane) from every spawn. */
 export const RARE_SPAWN_CLEARANCE = 6;
 
+export function isClearSupplyGround(arena: Arena, p: Vec3): boolean {
+  return arena.boxes.some((b) => b.max.y <= p.y + 0.05 && Math.abs(b.max.y - p.y) < 0.1 && p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z)
+    && !arena.boxes.some((b) => b.max.y > p.y + 0.1 && b.min.y < p.y + 1.7 && b.min.x < p.x + 0.5 && b.max.x > p.x - 0.5 && b.min.z < p.z + 0.5 && b.max.z > p.z - 0.5);
+}
+
 export function levelById(id: string | null | undefined): Level {
   const level = baseLevelById(id);
   const scenery = sceneryFor(level.id);
@@ -209,8 +216,7 @@ export function levelById(id: string | null | undefined): Level {
   }
   if (level.id === "sandbox") return level;
   const spawns = level.spawns ?? [level.spawn];
-  const clear = (p: Vec3) => level.arena.boxes.some((b) => b.max.y <= p.y + 0.05 && Math.abs(b.max.y - p.y) < 0.1 && p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z)
-    && !level.arena.boxes.some((b) => b.max.y > p.y + 0.1 && b.min.y < p.y + 1.7 && b.min.x < p.x + 0.5 && b.max.x > p.x - 0.5 && b.min.z < p.z + 0.5 && b.max.z > p.z - 0.5);
+  const clear = (p: Vec3) => isClearSupplyGround(level.arena, p);
   const farFromSpawns = (p: Vec3) => spawns.every((s) => Math.hypot(p.x - s.x, p.z - s.z) > RARE_SPAWN_CLEARANCE);
   // Shotguns remain starter gear. Exactly one grenade and one health pack: the first declared of each is kept.
   const firstOf = (w: Pickup["weapon"]) => level.pickups.find((p) => p.weapon === w);

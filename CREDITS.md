@@ -142,6 +142,10 @@
 
 - none required (license: Same voice and service terms as A-0030; source: ElevenLabs Eleven v4, Rex Thunder; delivery prompts in assets_src/voice/rex-stamp-pilot/rex-lines.json; made with AI assistance (pre-generated); modified)
 
+## Rex Thunder headshot, bonk, and shield bash reactions (9 clips)
+
+- none required (license: Same voice and service terms as A-0030; source: ElevenLabs Eleven v4, Rex Thunder - Deep N Tough. Prompts in tools/audio/announcer_tts.py; made with AI assistance (pre-generated); modified)
+
 ## Rex Thunder tutorial narration (38 clips)
 
 - none required (license: Same voice and service terms as A-0030; source: ElevenLabs text-to-speech (eleven_v4), Rex Thunder - Deep N Tough, generated on the Starter plan; made with AI assistance (pre-generated); modified)

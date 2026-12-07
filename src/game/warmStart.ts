@@ -41,8 +41,8 @@ function env(shell: Shell): WarmEnv {
 }
 
 /** Starts loading and joining as a spectator behind the title (once per page; no-op when not wanted). */
-export function startWarm(shell: Shell): void {
-  if (warm || used || !warmWanted(env(shell))) return;
+export function startWarm(shell: Shell, explicit = false): void {
+  if (warm || used || !warmWanted(env(shell), explicit)) return;
   const controller = new AbortController();
   const started = performance.now();
   const noart = shell.params.has("noart");
@@ -55,8 +55,9 @@ export function startWarm(shell: Shell): void {
     const failed = r.filter((x) => x.status === "rejected").length;
     Log.info("net", `WARM_ASSETS ${Math.round(performance.now() - started)} ms${failed ? ` (${failed} failed: the world tries again)` : ""}`);
   });
-  const session = watchQuick(controller.signal, shell.params.has("offline")).then((s) => {
+  const session = watchQuick(controller.signal, shell.params.has("offline"), shell.params.has("lan")).then((s) => {
     s.dropIn = true;
+    s.lan = shell.params.has("lan");
     Log.info("net", `WARM_WATCHING ${s.code} ${s.options.level}${s.offline ? " offline" : ""} ${Math.round(performance.now() - started)} ms`);
     // the match's map: fetch its models into the HTTP cache now, the world parses them when it opens
     if (!noart) for (const url of sceneryFiles(roomLevel(s.options))) void fetch(url).catch(() => {});

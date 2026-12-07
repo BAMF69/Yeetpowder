@@ -418,5 +418,19 @@
  "mk.small": "Petite",
  "mk.large": "Grande",
  "mk.scan": "Scanner",
- "mk.join_tv_sub": "Code ou scan"
+ "mk.join_tv_sub": "Code ou scan",
+ "display.preset": "Qualité vidéo",
+ "opt.quality.auto": "Auto",
+ "opt.quality.ultra": "Ultra",
+ "opt.quality.high": "Élevée",
+ "opt.quality.medium": "Moyenne",
+ "opt.quality.low": "Faible",
+ "mk.online_room": "Salle en ligne",
+ "mk.lan_room": "Salle en réseau local",
+ "mk.same_device": "Même appareil",
+ "mk.practice_modes": "Autres entraînements",
+ "mk.host_screen": "Héberger un écran partagé",
+ "mk.invincibility": "Invincibilité",
+ "mk.start_lobby": "Créer un salon",
+ "mk.manage_players": "Ajouter / retirer des joueurs"
 }

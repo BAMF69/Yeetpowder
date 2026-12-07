@@ -15,24 +15,28 @@ import { preparePad } from "../game/PadWorld";
 import { castTv } from "../game/net/tvCast";
 import { encodeTvOptions, tvOptions } from "../net/tvCouch";
 import { roomOptions, type RoomOptions } from "../net/roomOptions";
+import type { SeatInput } from "../net/roomSeats";
 import type { ClientMsg } from "../net/protocol";
 import { Log } from "../core/log";
+import { OnlineSplit } from "../game/net/onlineSplit";
 import { codeLobby } from "./iconMenus";
 
 export type RoomKind = "quick" | "create" | "join" | "couch" | "spectate" | "solo" | "tv";
+export interface RoomPresentation { lan?: boolean; input?: SeatInput; sharedOutput?: boolean }
 export type LaunchResult = { ok: true } | { ok: false; reason: string };
 
 export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMsg, signal: AbortSignal,
-  couch?: { players: number; keyboard: boolean; mixed?: boolean }): Promise<LaunchResult> {
+  couch?: { players: number; keyboard: boolean }, presentation: RoomPresentation = {}): Promise<LaunchResult> {
   if (kind === "solo" && request.t === "create") {
     const session = localParty(roomOptions({ ...request.options, visibility: "private", botFill: true }) as RoomOptions);
+    session.input = presentation.input ?? "auto";
     prepareParty(session);
     shell.worldOption = session.options.level; shell.startGame("main");
     return { ok: true };
   }
   if (kind === "couch" && request.t === "create" && couch) {
     const o = request.options ?? {};
-    const options = roomOptions({ ...o, visibility: "private", capacity: o.botFill ? Math.max(couch.players, o.capacity ?? 8) : couch.players });
+    const options = roomOptions({ ...o, visibility: "private", capacity: o.botFill ? Math.max(couch.players, o.capacity ?? 8) : 4 });
     prepareCouch({ ...couch, options });
     shell.worldOption = "couch"; shell.startGame("main");
     return { ok: true };
@@ -44,10 +48,16 @@ export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMs
     return { ok: true };
   }
   try {
-    if (kind === "create" && request.t === "create" && request.options?.visibility !== "public") {
+    if (kind === "create" && request.t === "create" && request.options?.visibility !== "public" && !request.options?.practice) {
       request = { ...request, options: { ...request.options, waitForHost: true } };
     }
-    const session = await connectParty(request, signal, shell.params.has("offline"));
+    const session = await connectParty(request, signal, shell.params.has("offline"), presentation.lan);
+    session.input = presentation.input ?? "auto";
+    session.sharedOutput = presentation.sharedOutput === true;
+    if (session.sharedOutput) {
+      session.split = new OnlineSplit(session);
+      session.split.primaryEnabled = !session.watching;
+    }
     if (signal.aborted) { session.close(); return { ok: false, reason: "" }; }
     if (session.options.waitForHost && session.slot >= 0 && session.latest?.match?.phase !== "playing") {
       shell.stopGame();
@@ -58,7 +68,8 @@ export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMs
     return { ok: true };
   } catch (error) {
     if (signal.aborted) return { ok: false, reason: "" };
-    return { ok: false, reason: error instanceof Error ? error.message : shell.i18n.t("room.failed") };
+    const reason = error instanceof Error ? error.message : shell.i18n.t("room.failed");
+    return { ok: false, reason: presentation.lan ? `${reason} Open the game from the LAN host (npm run duel).` : reason };
   }
 }
 

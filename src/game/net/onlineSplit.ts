@@ -47,7 +47,7 @@ export class OnlineSplit {
       break;
     }
   }
-  readonly keyboard = !shell.input.lastDevice.startsWith("pad_");
+  get keyboard(): boolean { return this.primary.input === "keyboard" || (this.primary.input === "auto" && !shell.input.lastDevice.startsWith("pad_")); }
   readonly devices = new Map<number, SplitGuest>();
   readonly phones = new Map<number, SplitGuest>();
   readonly host: TvHost;
@@ -112,7 +112,13 @@ export class OnlineSplit {
 
   private open(profile: PlayerProfile, phone?: number): SplitGuest {
     const guest: SplitGuest = { profile, phone, abort: new AbortController(), note: "Connecting to room" };
-    void connectParty({ t: "join", code: this.primary.code, spectate: true, profile }, guest.abort.signal).then(session => {
+    if (this.primary.offline) {
+      const session = this.primary.addOfflineSeat(profile);
+      guest.session = session ?? undefined;
+      guest.note = session ? "" : "Waiting for an open slot";
+      return guest;
+    }
+    void connectParty({ t: "join", code: this.primary.code, spectate: true, profile }, guest.abort.signal, false, this.primary.lan).then(session => {
       if (guest.abort.signal.aborted) { session.close(); return; }
       session.auxiliary = true;
       guest.session = session;

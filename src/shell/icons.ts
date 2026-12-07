@@ -41,6 +41,8 @@ const ICONS: Record<string, string | [string, string]> = {
   tablet: `<rect x="4" y="2" width="16" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
   mouse: `<rect x="6" y="2" width="12" height="20" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
   keyboard: `<path fill="currentColor" d="M1 6h22v12H1zm3 3v2h2V9zm4 0v2h2V9zm4 0v2h2V9zm4 0v2h4V9zM4 13v2h3v-2zm5 0v2h6v-2zm8 0v2h3v-2z"/>`,
+  computer: ["0 0 28 24", `<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M1.5 8.5h16v10h-16zM4.5 15.5h10"/><rect x="20" y="5.5" width="6.5" height="13" rx="3.25"/><path d="M23.25 6.2v4"/></g><path stroke="currentColor" stroke-width="2" stroke-dasharray="1.4 1.7" d="M4.5 12h10"/>`],
+  mobile: `<g fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2.3"/><path d="M10 18.5h4"/></g>`,
   pencil: `<path fill="currentColor" d="m15.5 3.5 5 5L9 20H4v-5zm-2 3.4L6 14.4V18h3.6l7.5-7.5z"/>`,
   respawn: `<path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M19.5 12A7.5 7.5 0 1 1 17 6.4"/><path fill="currentColor" d="M21 3v7h-7z"/>`,
   auto: `<path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6z"/><circle cx="19" cy="19" r="4" fill="none" stroke="currentColor" stroke-width="2"/>`,

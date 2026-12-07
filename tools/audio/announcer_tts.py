@@ -51,11 +51,18 @@ DELIVERY_TAGS = {
     "STATEMENT": "[confident] [quickly]",
     "PLAIN": "[excited]",                   # tags come mid-line from SPOKEN
     "DRY": "[deadpan] [flat]",              # dry, unimpressed, quiet   # flat, fast, a fact not a question (the "!" becomes ".")
+    "BORED": "[bored] [flat]",
+    "IRRITATED": "[irritated] [clipped]",
+    "ANNOYED": "[annoyed] [exasperated]",
+    "URGENT": "[urgent] [shouting]",
 }
 # Delivery per dialogue.json id (from the script's tables; ids not listed get HYPE)
 DELIVERY = {
     "big_air": "HYPE", "hero_landing": "STATEMENT",  # BAMF69 2026-11-30: faster, a statement
     "bonked": "DRY",                                  # BAMF69 2026-11-30: a flat, dry "bonk."
+    "bonked_a": "HYPE", "bonked_b": "IRRITATED", "bonked_c": "ANNOYED", "bonked_d": "URGENT",
+    "headshot": "HYPE", "headshot_a": "BORED", "headshot_b": "DEADPAN",
+    "bashed": "HYPE", "bashed_a": "PUNCH",
     "yeetreap": "HYPE", "finisher": "HYPE", "knockout": "HYPE", "gatling_copter": "HYPE",
     "overyeated": "HYPE",
     # section 1: title and menus

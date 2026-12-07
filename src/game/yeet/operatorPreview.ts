@@ -4,7 +4,7 @@ import { makeOperative } from "./operative";
 import { enableOperatorArt } from "./operatorArt";
 
 /** A disposable renderer confined to the profile card; gameplay's viewmodel is untouched. */
-export function operatorPreview(host: HTMLElement, initial: OperatorId, noart: boolean): { select(id: OperatorId): void; dispose(): void } {
+export function operatorPreview(host: HTMLElement, initial: OperatorId, noart: boolean, visible = () => true): { select(id: OperatorId): void; dispose(): void } {
   enableOperatorArt(!noart);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -21,8 +21,9 @@ export function operatorPreview(host: HTMLElement, initial: OperatorId, noart: b
   let frame = 0, previous = performance.now(), disposed = false;
   const draw = (now: number) => {
     if (disposed) return;
+    if (!visible()) { previous = now; frame = requestAnimationFrame(draw); return; }
     const { w, h } = size();
-    if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio())) renderer.setSize(w, h, false);
+    if (renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.floor(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     op.root.rotation.y = Math.sin(now / 3500) * 0.4; op.update(Math.min((now - previous) / 1000, 0.05), camera); previous = now;
     renderer.render(scene, camera); frame = requestAnimationFrame(draw);

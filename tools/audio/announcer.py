@@ -116,10 +116,11 @@ def process(path, pa, echo):
     return [v * g for v in x], rate
 
 
-def update_events(done):
-    """Rewrites the vo_ event lines (one line each) just before the events object closes."""
+def update_events(done, selected=None):
+    """Rewrites the selected vo_ events (or all of them on a full import)."""
     s = EVENTS.read_text(encoding="utf-8")
-    s = re.sub(r'\n  "vo_[a-z0-9_]+": \{[^\n]*\},?(?=\n)', "", s)  # digits too: player_wins_1
+    s = re.sub(r'\n  "vo_([a-z0-9_]+)": \{[^\n]*\},?(?=\n)',
+               lambda m: "" if selected is None or m[1] in selected else m[0], s)
     tail = "\n }\n}"
     if not s.rstrip().endswith("}\n}".strip()) or tail not in s:
         sys.exit("[FAIL] data/audio_events.json: could not find the end of the events object")
@@ -131,10 +132,12 @@ def update_events(done):
     EVENTS.write_text(s, encoding="utf-8")
 
 
-def update_dialogue(done):
+def update_dialogue(done, selected=None):
     d = json.loads(DIALOGUE.read_text(encoding="utf-8"))
     for l in d["lines"]:
         lid = l["id"].split(".", 1)[1]
+        if selected is not None and lid not in selected:
+            continue
         if lid in done:
             l["audio"] = f"vo/announcer_{lid}.mp3"
         else:
@@ -151,9 +154,15 @@ def main():
     ap.add_argument("--pa", action="store_true", help="stadium PA punch: band-limited, a little drive")
     ap.add_argument("--echo", action="store_true", help="a short arena slap-back")
     ap.add_argument("--list", action="store_true", help="the lines to record and which recordings exist")
+    ap.add_argument("--only", nargs="+", metavar="ID", help="import just these line ids")
     args = ap.parse_args()
     SRC.mkdir(parents=True, exist_ok=True)
     todo = lines()
+    if args.only:
+        unknown = set(args.only) - {lid for lid, _ in todo}
+        if unknown:
+            sys.exit(f"[FAIL] not announcer ids in dialogue.json: {', '.join(sorted(unknown))}")
+        todo = [(lid, text) for lid, text in todo if lid in args.only]
     if args.list:
         print(f"Record into {SRC.relative_to(ROOT)}/ as <id>.wav:")
         for lid, text in todo:
@@ -167,6 +176,9 @@ def main():
     for lid, text in todo:
         src = recording(lid)
         if not src:
+            if args.only:
+                failed.append(f"{lid}: no recording found")
+                continue
             stale = OUT / f"announcer_{lid}.mp3"
             if stale.exists():
                 stale.unlink()  # its recording is gone: the recordings are the source of truth
@@ -192,8 +204,10 @@ def main():
             mp3.replace(OUT / f"announcer_{lid}.mp3")
         done.append(lid)
         print(f"[ OK ] {lid}: {len(samples) / rate:.2f} s from {src.name}")
-    update_events(done)
-    update_dialogue(done)
+    if done or not args.only:
+        selected = set(done) if args.only else None
+        update_events(done, selected)
+        update_dialogue(done, selected)
     res = subprocess.run([sys.executable, str(WAVESMITH), "dialogue", "build", str(DIALOGUE), "--root",
                           str(ROOT / "public" / "assets" / "audio"), "--events", str(EVENTS), "--out", str(BUILT),
                           "--overwrite"], capture_output=True, text=True)

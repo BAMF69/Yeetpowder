@@ -10,8 +10,10 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-28
 // ---------------------------------------------------------------------------
 
-export type QualityTier = "high" | "low" | "tv";
 export interface DeviceInfo { dpr: number; cores: number; memoryGb?: number; touch: boolean; /** A streaming stick or TV box (Fire TV): starts on the TV tier. */ tv?: boolean; /** Viewport height in CSS pixels (TV tier sizes its render target from it). */ cssHeight?: number }
+export const VIDEO_PRESETS = ["auto", "ultra", "high", "medium", "low"] as const;
+export type VideoPreset = (typeof VIDEO_PRESETS)[number];
+export type QualityTier = Exclude<VideoPreset, "auto"> | "tv";
 export interface Quality { tier: QualityTier; pixelRatio: number; antialias: boolean; shadows: boolean }
 
 export const QUALITY = {
@@ -44,14 +46,17 @@ export function isTvAgent(ua: string): boolean {
 /** The starting quality. `override` is the ?quality= address flag ("high" or "low"); anything else means auto. */
 export function pickQuality(d: DeviceInfo, override?: string | null): Quality {
   const weak = d.touch || d.cores <= QUALITY.weakCores || (d.memoryGb !== undefined && d.memoryGb <= QUALITY.weakMemoryGb);
-  const tier: QualityTier = override === "high" || override === "low" || override === "tv" ? override : d.tv ? "tv" : weak ? "low" : "high";
-  if (tier === "tv") {
-    const lines = d.cssHeight && d.cssHeight > 0 ? d.cssHeight : 1080;
-    return { tier, pixelRatio: Math.round(Math.min(1, QUALITY.tvLines / lines) * 100) / 100, antialias: false, shadows: false };
-  }
-  return tier === "high"
-    ? { tier, pixelRatio: Math.min(d.dpr, QUALITY.highMaxRatio), antialias: true, shadows: true }
-    : { tier, pixelRatio: Math.min(d.dpr, QUALITY.lowRatio), antialias: false, shadows: false };
+  const preset = VIDEO_PRESETS.find((value) => value === override);
+  const tier: QualityTier = override === "tv" ? "tv" : preset && preset !== "auto" ? preset : d.tv ? "tv" : weak ? "low" : "high";
+  if (tier === "tv") return { tier, pixelRatio: Math.min(d.dpr, QUALITY.tvLines / Math.max(1, d.cssHeight ?? 720)), antialias: false, shadows: false };
+  const pixelRatio = {
+    ultra: Math.min(d.dpr * 1.25, 2.5),
+    high: Math.min(d.dpr, QUALITY.highMaxRatio),
+    medium: Math.min(d.dpr * 0.85, 1.25),
+    low: Math.min(override === "low" ? d.dpr * 0.7 : d.dpr, QUALITY.lowRatio),
+  }[tier];
+  const shadows = tier === "high" || tier === "ultra";
+  return { tier, pixelRatio, antialias: shadows, shadows };
 }
 
 /**
@@ -62,7 +67,7 @@ export function pickQuality(d: DeviceInfo, override?: string | null): Quality {
  */
 export const SPLIT_SCALE = { high: [1, 1, 0.9, 0.8, 0.8], low: [1, 1, 0.85, 0.7, 0.7], tv: [1, 1, 0.9, 0.8, 0.8] } as const;
 export function splitScale(views: number, tier: QualityTier): number {
-  const t = SPLIT_SCALE[tier];
+  const t = SPLIT_SCALE[tier === "medium" ? "low" : tier === "ultra" ? "high" : tier];
   return t[Math.max(0, Math.min(t.length - 1, Math.round(views)))];
 }
 

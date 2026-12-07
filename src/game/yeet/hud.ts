@@ -520,7 +520,7 @@ export class YeetHud {
     this.hint = el("yh-hint", this.root);
     el("chip", this.hint, "H · controls");
     el("full", this.hint,
-      "WASD move · Space jump · Left click fire (aim at the floor to launch!) · Right click aim / brace shield · Shift sprint · R reload · V use health pack · 0 shield + pistol · 1–9 or wheel switch weapons · F slash / hold move · C launch camera · Backspace respawn · Esc menu · H hide");
+      "WASD move · Space jump · Left click fire (aim at the floor to launch!) · Right click aim / guard shield · Left click while guarding to bash · Shift sprint · R reload · V use health pack · 0 shield + pistol · 1–9 or wheel switch weapons · F slash / bash / hold move · C launch camera · Backspace respawn · Esc pause · H hide");
     this.feed = el("yh-feed", this.root);
     this.click = el("yh-click", this.root, "Click to play");
   }
@@ -530,9 +530,11 @@ export class YeetHud {
    * the touch buttons gets the weapon chip (tap: picker), the picker and the owned-weapon strip (tap: switch, swipe:
    * scroll). The scope and effects stay in the lower layer, under the buttons.
    */
-  setTouch(onSlot: (i: number) => void): void {
-    this.root.classList.add("touch");
+  setTouch(onSlot: ((i: number) => void) | null): void {
+    this.root.classList.toggle("touch", !!onSlot);
     this.onSlot = onSlot;
+    if (this.top) { this.top.style.display = onSlot ? "" : "none"; return; }
+    if (!onSlot) return;
     const top = el("yhT", this.root.parentElement ?? document.body);
     this.top = top;
     // chip

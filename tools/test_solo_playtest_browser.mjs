@@ -42,7 +42,7 @@ try {
   await item('op-prev').click(); assert.equal(await savedOp(), 'mint', 'the previous arrow steps back');
   await page.screenshot({ path: 'captures/progress/player-operator.png' });
   await item('back').click();
-  await item('solo').click(); await item('bots').click();
+  await item('make').click(); await item('solo').click(); await item('bots').click();
   await item('map-industrial').click();
   for (let i = 0; i < 2; i++) await page.locator('.screen:not(.hidden) [data-item="opponents"] [data-dir="left"]').click(); // 5 -> 3 bots
   await item('skill-easy').click();

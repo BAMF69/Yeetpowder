@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 
 /** URL flags that go somewhere specific: the warm start stays out of their way. */
-const DEEP_LINKS = ["play", "quick", "online", "room", "couch", "make-room", "drive", "nowarm", "mapview", "autoplay", "shadercheck", "tv", "pad"];
+const DEEP_LINKS = ["play", "quick", "online", "room", "couch", "make-room", "drive", "nowarm", "lan", "mapview", "autoplay", "shadercheck", "tv", "pad"];
 
 export interface WarmEnv {
   params: URLSearchParams;
@@ -19,11 +19,11 @@ export interface WarmEnv {
 }
 
 /** Whether to warm up behind the title. */
-export function warmWanted(env: WarmEnv): boolean {
-  if (DEEP_LINKS.some((k) => env.params.has(k))) return false;
+export function warmWanted(env: WarmEnv, explicit = false): boolean {
+  if (DEEP_LINKS.some((k) => env.params.has(k) && !(explicit && k === "lan"))) return false;
   if (env.automated && !env.params.has("warm")) return false;
-  if (env.saveData) return false;
-  if (env.effectiveType && /(^|-)2g$/.test(env.effectiveType)) return false;
+  if (!explicit && env.saveData) return false;
+  if (!explicit && env.effectiveType && /(^|-)2g$/.test(env.effectiveType)) return false;
   return true;
 }
 

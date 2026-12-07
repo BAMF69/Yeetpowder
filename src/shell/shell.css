@@ -64,6 +64,35 @@
   --danger: #ff004d;
 }
 
+.room-view-note {
+  position:fixed; top:5%; left:50%; transform:translateX(-50%); z-index:7;
+  padding:.45em .8em; background:#18131ae8; color:white; font:bold 15px system-ui; pointer-events:none;
+}
+.room-prefs { display:grid; gap:.3em; padding:.25em; }
+.room-prefs label { display:flex; align-items:center; justify-content:space-between; gap:.5em; }
+.room-prefs select { color:#fff; background:#201820; max-width:60%; }
+.mk-room-choice { display:flex; align-items:center; justify-content:space-between; gap:.6em; padding:.35em .6em; }
+.mk-room-choice select { max-width:60%; color:inherit; background:#211c1b; font:inherit; }
+.mk-join-body { flex:1; min-height:0; display:grid; justify-items:center; align-content:center; gap:clamp(.35em,1.8vh,.8em); }
+.mk-join-choices { display:grid; gap:.35em; width:min(100%, 25em); }
+.mk-join-icons, .mk-join-options, .mk-join-actions { display:flex; justify-content:center; gap:.4em; }
+.mk-join-icons .mk-tile { flex:1 1 0; }
+.mk .mk-join-icons .mk-tile.item { gap:.14em; padding:.22em .35em; }
+.mk-join-icons .mk-tile .mk-icon { width:1.35em; height:1.35em; }
+.mk-join-label { color:#f2e4c8; font-weight:700; text-transform:uppercase; line-height:1; }
+.mk-join-options .mk-room-choice { flex:1 1 0; min-width:0; }
+.mk-join-options .mk-room-choice select { min-width:0; }
+body { user-select: none; -webkit-user-select: none; }
+input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-select: text; }
+
+.replay-overlay {
+  inset: 0; z-index: 60; pointer-events: none; display: none; color: white;
+  font: bold 20px system-ui; text-align: center;
+  background: linear-gradient(90deg, #ff2e8890, #ff2e882c 6%, transparent 17% 83%, #ff2e882c 94%, #ff2e8890);
+  box-shadow: inset 3px 0 #ff2e88, inset -3px 0 #ff2e88;
+}
+.replay-overlay .bz-title { margin: 16px auto; padding: 8px 16px; width: fit-content; max-width: 90%; }
+
 /* the readable-font option (#167): Atkinson Hyperlegible, by the Braille Institute for low-vision readers (SIL OFL
    1.1, src/shell/fonts/OFL.txt) */
 @font-face { font-family: "Atkinson Hyperlegible"; src: url("./fonts/AtkinsonHyperlegible-Regular.ttf") format("truetype"); font-weight: 400; }
@@ -661,7 +690,7 @@ body.yt-touch .tutorial-menu {
 
 /* ---- Blast Zone panels (tablet playtest 2026-11-28): the pause menu, the room card and its results, the Tab
    scoreboards, the couch toolbar and kill banner, and Yeet of the match all wear the menus' chipped plates. ---- */
-.bz-plate, .yd .yd-panel, [data-screen="pause"] .panel {
+.bz-plate, .yd .yd-panel, :is([data-screen="pause"], [data-screen="settings"], [data-screen="local-players"]) .panel {
   background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, var(--mk-grain), var(--mk-scratch), linear-gradient(165deg, rgba(48,38,34,.96), rgba(22,17,15,.97) 60%) !important;
   border:2px solid #3b2f2a !important; border-radius:0 !important; clip-path:var(--bz-chip-s); box-shadow:0 6px 0 #000, 0 0 22px rgba(255,46,136,.18) !important;
   color:#f2e4c8 !important; font-family:"Teko", system-ui, sans-serif !important; letter-spacing:.04em; }
@@ -673,7 +702,7 @@ body.yt-touch .tutorial-menu {
 .yd .yd-panel h2, [data-screen="pause"] .heading { font-family:"Saira Stencil One", system-ui, sans-serif; font-weight:400; text-transform:uppercase; letter-spacing:.08em;
   color:#f2e4c8; text-shadow:2px 2px 0 rgba(194,19,95,.85); }
 .yd .yd-code { font-family:"Saira Stencil One", system-ui, sans-serif; color:#ff7ab3; text-shadow:2px 2px 0 #000; }
-.yd .yd-panel button, .bz-btn, .bz-toolbar button, [data-screen="pause"] .list .item {
+.yd .yd-panel button, .bz-btn, .bz-toolbar button, :is([data-screen="pause"], [data-screen="local-players"]) .list .item {
   font-family:"Teko", system-ui, sans-serif !important; font-weight:700 !important; font-size:calc(1.25em * var(--text-scale, 1)) !important; letter-spacing:.08em; text-transform:uppercase;
   color:#f2e4c8 !important; border:2px solid #3b2f2a !important; border-radius:0 !important; clip-path:var(--bz-chip-s);
   background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, linear-gradient(165deg, #3a2f2a, #1c1714) !important; box-shadow:0 4px 0 #000; padding:.35em 1.1em !important; cursor:pointer; }
@@ -682,10 +711,15 @@ body.yt-touch .tutorial-menu {
 [data-screen="pause"] .list .item::before { content:none; }
 [data-screen="pause"] .list { display:grid; gap:.5em; }
 [data-screen="pause"].screen.dim { background:radial-gradient(ellipse at center, rgba(20,6,12,.55), rgba(11,9,8,.88) 80%); }
-.online-match-menu { width: min(91vw, 680px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, 32%); gap: 12px; }
-.online-match-menu .heading { grid-column: 1 / -1; }
-.online-match-invite { align-self: center; text-align: center; color: inherit; font-size: 1.4em; }
+.panel.narrow.online-match-menu { width:min(92vw, 720px); display:grid; grid-template-columns:minmax(0, 1.25fr) minmax(0, 1fr); align-content:start; align-items:start; gap:clamp(.45em,2vw,1em); }
+.online-match-menu > .heading { grid-column:1 / -1; margin-block:0; }
+.online-match-side { min-width:0; display:grid; align-content:start; gap:.35em; }
+.online-match-invite { display:block; justify-self:center; width:min(100%, 7em, 26vh); text-align:center; color:#ff80b8; font:1.2em "Saira Stencil One", sans-serif; text-decoration:none; }
 .online-match-invite svg { display: block; width: 100%; height: auto; }
+.online-match-side .room-prefs { padding:0; width:min(100%,12em); justify-self:center; }
+.online-match-side .room-prefs label { display:grid; justify-content:stretch; gap:.12em; color:#e7c9d4; font-family:"Teko",sans-serif; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+.online-match-side .room-prefs select { width:100%; max-width:none; min-width:0; border:1px solid #8c596c; border-radius:0; padding:.15em .35em; color:#f2e4c8; background:linear-gradient(#201216cc,#24151cee),var(--bz-metal,var(--bz-speck)) 0 0 / 420px auto,#2b1821; font:inherit; }
+.online-match-side .room-prefs select:focus-visible { outline:2px solid #ff56a2; outline-offset:1px; }
 body.live-match-menu #shell { z-index: 80; }
 body.live-match-menu [data-screen="pause"].screen.dim { background: rgba(11, 9, 8, .28); }
 body.live-match-menu :is(.yt, .rs, .yd, [data-pad-menu="results"], [data-pad-menu="replay"] button) { visibility: hidden !important; }
@@ -709,3 +743,71 @@ body.yp-has-fs .mk-bar-right { margin-right: calc(54px + env(safe-area-inset-rig
 
 .pad-pointer-hidden, .pad-pointer-hidden * { cursor: none !important; }
 [data-pad-menu] :is(button, [role="button"]):focus { outline: 2px solid var(--mk-cyan, #6ff); outline-offset: 2px; }
+
+/* The lobby tile spans the home grid; the input silhouettes share one row within the plate. */
+.killcam-sides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #f928809c, #ee005e2e 9%, transparent 22%, transparent 78%, #ee005e2e 91%, #f928809c);
+}
+.replay-stamps { position:absolute; inset:32% 0 auto; z-index:1; display:grid; justify-items:center; gap:.28em; pointer-events:none; }
+.replay-stamps b { padding:.04em .32em; max-width:90%; border:.09em solid currentColor; color:#ff63ad; background:#28101dc7; font:clamp(16px,4vmin,44px) "Black Ops One",Impact,sans-serif; text-shadow:2px 3px #180711; animation:replay-stamp 1.4s both; }
+.replay-stamps b.impact { color:#ffe3ee; background:#a91c5bea; }
+.replay-stamps.still b { animation-name:replay-stamp-still; }
+@keyframes replay-stamp { 0% { opacity:0; transform:scale(1.18); } 12%,68% { opacity:1; transform:scale(1); } 100% { opacity:0; } }
+@keyframes replay-stamp-still { 0%,68% { opacity:1; } 100% { opacity:0; } }
+.shared-controller-canvas { opacity: 0; }
+.room-view-note {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .4em .8em;
+  background: #161014e8;
+  color: #f8e0cc;
+  pointer-events: none;
+  text-align: center;
+}
+.mk-home > [data-item="make"] { grid-column:2 / 4; }
+.mk-home > [data-item="join"] { grid-column:2; grid-row:2; }
+.mk-home > [data-item="settings"] { grid-column:3; grid-row:2; }
+.mk-lobby-devices { display:flex; align-items:center; justify-content:center; gap:.42em; width:min(86%, 12em); }
+.mk .mk-lobby-devices .mk-icon { flex:1 1 0; width:30%; height:auto; max-width:3em; min-width:0; }
+.mk .mk-home > [data-item="make"] .mk-word { font-size:clamp(1.1em, 3.3vw, 2.2em); line-height:1; }
+.mk-home .mk-portrait { width:100%; overflow:hidden; min-height:3.5em; }
+.mk-home .mk-portrait canvas { pointer-events:none; }
+@media (max-aspect-ratio: 4/5), (max-width: 650px) {
+  .mk-home { grid-template-rows:repeat(3, minmax(2.7em, 1fr)) minmax(4.5em, 1.35fr); }
+  .mk-home > [data-item="play"] { grid-column:1; grid-row:1 / 4; }
+  .mk-home > [data-item="make"] { grid-column:2; grid-row:1; }
+  .mk-home > [data-item="join"] { grid-column:2; grid-row:2; }
+  .mk-home > [data-item="settings"] { grid-column:2; grid-row:3; }
+  .mk-home > [data-item="operator"] { grid-column:1 / -1; grid-row:4; }
+}
+
+[data-screen="settings"].screen.dim, [data-screen="local-players"].screen.dim {
+  background:radial-gradient(ellipse at center, rgba(47,10,30,.56), rgba(10,8,10,.93) 80%);
+}
+[data-screen="settings"] .panel {
+  --edge:#57454a; --focus:#ff56a2; --muted:#c9b9af; padding:clamp(.75em, 2.4vw, 1.4em);
+}
+[data-screen="settings"] .heading, [data-screen="local-players"] .heading {
+  font-family:"Saira Stencil One", system-ui, sans-serif; font-weight:400; text-transform:uppercase; letter-spacing:.08em;
+  text-shadow:2px 2px 0 #771135;
+}
+[data-screen="settings"] .item { border-radius:0; background-color:#181215dd; }
+[data-screen="settings"] .item.focused {
+  border-color:#ff56a2; background-color:#4a1830; box-shadow:inset 0 0 16px #ff2e8833;
+}
+[data-screen="settings"] .tabs { gap:.35em; }
+[data-screen="settings"] .tab { text-transform:uppercase; letter-spacing:.07em; padding:.24em .6em; cursor:pointer; }
+[data-screen="settings"] .tab.current { color:#ffe2ef; border-color:#ff2e88; background:#4b142b; }
+[data-screen="settings"] .buttons .item {
+  background:linear-gradient(#25152077, #1d0f17bb), var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, #241918;
+  border:1px solid #795467; clip-path:var(--bz-chip-s); text-transform:uppercase; letter-spacing:.08em; color:#f2e4c8;
+}
+[data-screen="settings"] .buttons .item.focused { border-color:#ff56a2; box-shadow:inset 0 0 16px #ff2e8877; }
+#shell.readable :is([data-screen="settings"], [data-screen="local-players"]) :is(.panel, .heading) {
+  font-family:"Atkinson Hyperlegible", system-ui, sans-serif !important;
+}

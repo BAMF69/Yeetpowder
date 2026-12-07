@@ -12,6 +12,12 @@ import { quickOptions } from "../src/net/roomOptions";
 
 const p = (q: string) => new URLSearchParams(q);
 
+it("keeps LAN quiet until the user passes the title", () => {
+  const env = { params: new URLSearchParams("lan=1") };
+  expect(warmWanted(env)).toBe(false);
+  expect(warmWanted(env, true)).toBe(true);
+});
+
 describe("warmWanted", () => {
   it("warms up on the plain landing page", () => {
     expect(warmWanted({ params: p("") })).toBe(true);

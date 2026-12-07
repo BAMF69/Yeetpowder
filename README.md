@@ -69,7 +69,10 @@ Engine notes and setup details: [`docs/ENGINE.md`](docs/ENGINE.md). Architecture
   Ring Out uses Shark Island. Public Quick Play rooms need eight seats with bot fill; elimination rooms are private.
 - **Join a Room** accepts a code; the in-game **Invite** button provides a link and QR code. The authority's map
   and rules are loaded before joining play. The owner can start a rematch after results.
-- Run `npm run duel` for human matchmaking on the home network. A static web build alone cannot discover public
+- **Make** offers Same device, Local network, and Online rooms. For LAN play, run `npm run duel` on the host and open the address it prints. Enable **Host a shared screen** to show up to four room seats locally.
+- **Join** offers Player, Phone controller, and Spectator. Use the invite link or enter the room code on the host's LAN page. Players can update their controls and screen destination during play.
+- **Sandbox** and **Tutorial** can be hosted from Make. Sandbox offers an invincibility toggle.
+- A static web build alone cannot discover public
   rooms; the backend and secure `/duel-ws` route must also be hosted for internet matchmaking. Private invitations
   retain the browser-hosted fallback.
 
