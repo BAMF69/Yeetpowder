@@ -13,6 +13,8 @@
   as a separate layer (h_*.png).
   Output in captures/film/out/ (gitignored). Needs captures/film/locked (approved ultraslash, local only) and the title
   video in `Documents/Yeetpowder backups/`.
+- Key art cut: `python tools/film/keyart.py` (recoil, copter, Reaper, after the original concept video). It reads the
+  trailer's takes from ../repo-trailer/captures. Vertical versions end on the vertical yeetpowder.com title.
 - The reel's "stutter" was applyFov() resetting the director camera's lens when the far plane moved (fixed).
 - Not verified: the audio mix by ear.
 

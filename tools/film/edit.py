@@ -27,7 +27,10 @@ FFPROBE = os.path.join(os.path.dirname(FFMPEG), "ffprobe.exe")
 BLAST = os.path.join(TAKES, "blast")  # tools/film/blast.mjs
 LEAD = round(BEAT)   # one beat of explosion on black; the first shot starts on beat 2, inside the fire
 TALL_W = 1500        # the window of the wide picture the vertical version shows
+OPENING = [(0.0, "kaboom", 0), (0.0, "boom", -2)]  # the blast's own sound: (seconds, event, dB)
 OUTRO = r"C:\Users\Shane\Documents\Yeetpowder backups\yeetpowder title 1.5s.mp4"
+# the vertical version ends on the vertical title with the web address (BAMF69's pick)
+OUTRO_TALL = r"C:\Users\Shane\Documents\Yeetpowder backups\yeetpowdercom vertical.mp4"
 
 # The cut: (take, first take frame, length in beats). "ultra" is cut by frames (see ULTRA).
 CUT = [
@@ -210,7 +213,15 @@ def picture(pieces, outro, path, tall_path):
     tall.stdin.close()
     if tall.wait():
         sys.exit("encoding the vertical picture failed")
-    # the title, scaled to the reel (1672x940 is 16:9 within a pixel)
+    n = title(enc, outro)
+    enc.stdin.close()
+    if enc.wait():
+        sys.exit("encoding the picture failed")
+    return n
+
+
+def title(enc, outro):
+    """The title video, scaled to the reel (1672x940 is 16:9 within a pixel), written after the cut; its length."""
     odir = os.path.join(WORK, "outro")
     os.makedirs(odir)
     run([FFMPEG, "-v", "error", "-y", "-i", outro, "-vf", f"scale={W}:{H}:flags=lanczos", "-fps_mode", "passthrough",
@@ -218,15 +229,12 @@ def picture(pieces, outro, path, tall_path):
     stills = sorted(os.listdir(odir))
     for name in stills:
         enc.stdin.write(Image.open(os.path.join(odir, name)).convert("RGB").tobytes())
-    enc.stdin.close()
-    if enc.wait():
-        sys.exit("encoding the picture failed")
     return len(stills)
 
 
 def cues(pieces):
     """(seconds, event, dB) for the effects, and for the announcer lines."""
-    fx, voice, t = [(0.0, "kaboom", 0), (0.0, "boom", -2)], [], LEAD
+    fx, voice, t = list(OPENING), [], LEAD
     for take, frames in pieces:
         where = {n: t + i for i, n in enumerate(frames)}
         for n, name, off in sounds_of(take):
@@ -315,37 +323,44 @@ def loudness(path):
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])
 
 
+def deliver(name, pieces, silent, window, body, tail, outro, outro_tall):
+    """Mixes and writes <name>.mp4 and <name>_vertical.mp4 from the wide picture and the vertical window's body."""
+    wide, tall = os.path.join(OUT, f"{name}.mp4"), os.path.join(OUT, f"{name}_vertical.mp4")
+    wav, wav_tall = os.path.join(WORK, "mix.wav"), os.path.join(WORK, "mix_tall.wav")
+    n_fx, n_vo = mix(pieces, body, tail, outro, wav)
+    mix(pieces, body, tail, outro_tall, wav_tall)
+    run([FFMPEG, "-v", "error", "-y", "-i", silent, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", wide])
+    # vertical: a window of the same cut (wide enough for every stamp) over a blurred fill, then the vertical title
+    run([FFMPEG, "-v", "error", "-y", "-i", wide, "-i", window, "-i", outro_tall, "-i", wav_tall, "-filter_complex",
+         f"[0:v]crop=608:1080,scale=270:480,boxblur=8:2,eq=brightness=-0.25,scale=1080:1920[bg];[1:v]scale=1080:-2[fg];"
+         f"[bg][fg]overlay=0:(H-h)/2,trim=end_frame={body},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[cut];"
+         f"[2:v]scale=1080:1920:flags=lanczos,fps={FPS},setsar=1,format=yuv420p[title];[cut][title]concat=n=2:v=1[v]",
+         "-map", "[v]", "-map", "3:a", "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-c:a", "aac", "-b:a", "192k",
+         "-movflags", "+faststart", tall])
+    print(f"{wide}: {(body + tail) / FPS:.2f} s, {len(pieces)} shots, {n_fx} effects, {n_vo} lines, {loudness(wide):.1f} LUFS")
+    print(f"{tall}: {loudness(tall):.1f} LUFS")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--outro", default=OUTRO)
+    ap.add_argument("--outro-tall", default=OUTRO_TALL)
     a = ap.parse_args()
-    if not os.path.exists(a.outro):
-        sys.exit(f"no title video at {a.outro}")
+    for path in (a.outro, a.outro_tall):
+        if not os.path.exists(path):
+            sys.exit(f"no title video at {path}")
     shutil.rmtree(WORK, ignore_errors=True)
     os.makedirs(WORK)
     pieces = plan()
     body = LEAD + sum(len(f) for _, f in pieces)
-    silent, wav = os.path.join(WORK, "picture.mp4"), os.path.join(WORK, "mix.wav")
-    window = os.path.join(WORK, "tall_body.mp4")
+    silent, window = os.path.join(WORK, "picture.mp4"), os.path.join(WORK, "tall_body.mp4")
     tail = picture(pieces, a.outro, silent, window)
-    n_fx, n_vo = mix(pieces, body, tail, a.outro, wav)
-    wide = os.path.join(OUT, "yeetpowder_sizzle_v4.mp4")
-    run([FFMPEG, "-v", "error", "-y", "-i", silent, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", wide])
-    # vertical: a window of the same cut (wide enough for every stamp) over a blurred fill; the title is shown whole, full width
-    tall = os.path.join(OUT, "yeetpowder_sizzle_v4_vertical.mp4")
-    run([FFMPEG, "-v", "error", "-y", "-i", wide, "-i", window, "-filter_complex",
-         f"[0:v]split=2[a][c];[a]crop=608:1080,scale=270:480,boxblur=8:2,eq=brightness=-0.25,scale=1080:1920[bg];"
-         f"[1:v]scale=1080:-2[fg];[c]scale=1080:-2[logo];[bg][fg]overlay=0:(H-h)/2:enable='lt(n,{body})'[g];"
-         f"[g][logo]overlay=0:(H-h)/2:enable='gte(n,{body})',format=yuv420p[v]",
-         "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-c:a", "copy",
-         "-movflags", "+faststart", tall])
     t = LEAD
     for take, frames in pieces:
         print(f"  {t / FPS:5.2f}s  {take:10s} frames {frames[0]}-{frames[-1]}")
         t += len(frames)
-    print(f"{wide}: {(body + tail) / FPS:.2f} s, {len(pieces)} shots, {n_fx} effects, {n_vo} lines, {loudness(wide):.1f} LUFS")
-    print(tall)
+    deliver("yeetpowder_sizzle_v4", pieces, silent, window, body, tail, a.outro, a.outro_tall)
 
 
 if __name__ == "__main__":
