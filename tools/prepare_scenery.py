@@ -74,6 +74,7 @@ ADDITIONS = {
     'brick-factory': ('Old Brick Factory', 'Meshy_AI_Old_Brick_Factory_20261206_texture_remesh_tri.glb', 1024),
     'mixed-bed-tank': ('WSPWPM polished mixed bed 900x900x2100', 'Meshy_AI_WSPWPM抛光混床900x900x2100_20261205_texture_remesh_tri.glb', 1024),
     'samovar': ('Samovar', 'Meshy_AI_Samovar_20261205_texture_remesh_tri.glb', 1024),
+    'fishing-boat': ('Harbor Lantern (fishing boat)', 'Meshy_AI_Harbor_Lantern_20261204_texture_remesh_tri.glb', 1024),
     'lighthouse': ('Ironwatch Lighthouse', 'Meshy_AI_Ironwatch_Lighthouse_20261206_texture.glb', 1024),
 }
 ADDITIONS_REVIEWED = '2026-12-06'

@@ -737,6 +737,27 @@
       "evidence": "BAMF69 states every 2026-12-06 model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
+      "sourceFile": "assets_src/approved-art/scenery/fishing-boat.glb",
+      "runtimeFile": "public/assets/models/scenery/community/fishing-boat.glb",
+      "sourceBytes": 11767924,
+      "sourceSha256": "0ccf6829f34ca07bc70152d8b67071800f8ad2929826e050478a6b6b4d367761",
+      "bytes": 447932,
+      "sha256": "f6ef9074880f5cac8c4eba3010ac85b47c8f6791a2c45e6a3069bd818114264e",
+      "title": "Harbor Lantern (fishing boat)",
+      "author": "pending (Meshy community listing)",
+      "source": "https://www.meshy.ai/ (community listing URL pending)",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "\"Harbor Lantern (fishing boat)\" (Meshy community, creator pending), CC0 1.0",
+      "triangles": 1940,
+      "modification": "Meshy web-app remesh; base colour resized to 1024 px JPEG, other maps to 512 px. Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.",
+      "aiAssisted": "pre-generated",
+      "termsUrl": "https://www.meshy.ai/terms-of-use",
+      "originalDownload": "Meshy_AI_Harbor_Lantern_20261204_texture_remesh_tri.glb",
+      "reviewed": "2026-12-06",
+      "evidence": "BAMF69 states every 2026-12-06 model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+    },
+    {
       "sourceFile": "assets_src/approved-art/scenery/lighthouse.glb",
       "runtimeFile": "public/assets/models/scenery/community/lighthouse.glb",
       "sourceBytes": 3882020,

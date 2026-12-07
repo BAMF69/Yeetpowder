@@ -26,8 +26,9 @@ const mixer = (x: number, z: number) => explosive("mixer", "machine", x, z, 1);
 const crate = (x: number, z: number, high = 1, y = 0) => place("crate", x, y, z, SCALE.crate, 0, true, high);
 const container = (x: number, z: number, quarter = 0, high = 1) => place("container", x, 0, z, SCALE.container, quarter, true, high);
 const cargo = (x: number, z: number): SceneryPlacement => ({ ...container(x, z), craneCargo: true });
-/** Drawn as the mixed-bed tank (2026-12-06); collider, launch and gas behaviour stay the pressure tank's. */
-const pressureTank = (x: number, z: number): SceneryPlacement => ({ ...place("pressureTank", x, 0, z, 1.05), look: "mixedBedTank" });
+const pressureTank = (x: number, z: number) => place("pressureTank", x, 0, z, 1.05);
+/** The tall hopper dust collector, drawn as the mixed-bed tank (BAMF69, 2026-12-06); its collider is unchanged. */
+const cyclone = (x: number, z: number): SceneryPlacement => ({ ...place("cyclone", x, 0, z), look: "mixedBedTank" });
 /** Seven pallets make a 1.0 m step; a lone pallet would only snag feet, so pallets are always stacked. */
 const pallets = (x: number, z: number, quarter = 0, n = 7) => place("pallet", x, 0, z, SCALE.pallet, quarter, true, n);
 
@@ -44,7 +45,7 @@ function duel(): SceneryPlacement[] {
     compressor(-26.4, -4.3, 1), compressor(-26.4, -6.3, 1),
     // a crate climb: singles (1 m) up to a two-high column (2 m) with a supply crate on top
     crate(-19, 5, 2), crate(-18, 5), crate(-19, 6), crate(-18, 6), decor("supplyCrate", -19, 1.99, 5, 1, 1),
-    place("cyclone", -22.5, 0, 11.5), pallets(-24.6, 11.5, 1),
+    cyclone(-22.5, 11.5), pallets(-24.6, 11.5, 1),
     // scaffold on the south wall: crate hop to its 2 m deck, the 4 m top deck by recoil
     place("scaffold", -20, 0, 18.7), crate(-20.5, 17),
     place("forklift", -6, 0, 10, SCALE.forklift, 1),
@@ -70,13 +71,13 @@ function party(): SceneryPlacement[] {
   const out: SceneryPlacement[] = [];
   // ---- warehouse: each lane gets its own machinery so the three doors read differently ----
   // north lane (z -22): a mixing station
-  out.push(mixer(-41, -23.5), mixer(-41, -21), place("cyclone", -41.2, 0, -18.4),
+  out.push(mixer(-41, -23.5), mixer(-41, -21), cyclone(-41.2, -18.4),
     place("conveyor", -22, 0, -25), place("conveyor", -22, 0, -21.9), compressor(-22, -19.3, 1));
   // centre lane (z 0): conveyor wall with a gap in the middle, crate climb by the west spawns' corridor
   out.push(place("conveyor", -22, 0, -4), place("conveyor", -22, 0, 4), mixer(-22, 0),
     crate(-41, -1, 2), crate(-40, -1), crate(-41, 0), crate(-40, 0), crate(-41, 1, 1), decor("supplyCrate", -41, 1.99, -1, 1, 1));
   // south lane (z 22): compressors and a cyclone pair
-  out.push(place("cyclone", -41, 0, 20.4), place("cyclone", -41, 0, 23.6), compressor(-41.2, 26.2, 0),
+  out.push(cyclone(-41, 20.4), cyclone(-41, 23.6), compressor(-41.2, 26.2, 0),
     place("conveyor", -22, 0, 19.2), place("conveyor", -22, 0, 22.3), compressor(-22, 24.8, 1));
   // scaffold perches on the west wall between the spawn corridors (2 m deck by crate, 4 m by recoil)
   out.push(place("scaffold", -62.9, 0, -11, 1, 1), crate(-61.3, -12.3), place("scaffold", -62.9, 0, 11, 1, 3), crate(-61.3, 12.3));

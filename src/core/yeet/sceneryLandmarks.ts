@@ -16,7 +16,7 @@ import { SCENERY_ART, decor, place, sceneryTop, type SceneryPlacement } from "./
 
 /** Real-world scales (metres per model unit) for the additions. */
 export const LANDMARK = {
-  locker: 1, brazier: 1.6, aqueduct: 70, brickFactory: 15, chimneyFactory: 19, scrapPile: 26, seaHead: 16, lighthouse: 22, gull: 0.8,
+  locker: 1, brazier: 1.6, aqueduct: 70, brickFactory: 15, chimneyFactory: 19, scrapPile: 26, seaHead: 16, boat: 4, lighthouse: 22, gull: 0.8,
 } as const;
 const LOCKER_W = SCENERY_ART.locker.size[0] * LANDMARK.locker, LOCKER_D = SCENERY_ART.locker.size[2] * LANDMARK.locker;
 
@@ -87,5 +87,8 @@ export function islandBackdrop(isParty: boolean): SceneryPlacement[] {
   const [gx, gz, gy] = isParty ? [58, -30, 22] : [40, -22, 17];
   const gulls = [[0, 0, 0], [5, 3, 1.5], [-4, 5, -1], [3, -5, 2.2], [-6, -2, 0.8]]
     .map(([dx, dz, dy]) => decor("seagull", gx + dx, gy + dy, gz + dz, LANDMARK.gull));
-  return [head, decor("lighthouse", hx, top, hz, LANDMARK.lighthouse), ...gulls];
+  // a fishing boat moored offshore, clear of the launch platforms (on the axes) and the sea-stack perches; decor,
+  // so a knock-off still ends in the sea. Sat 0.5 m into the water so the hull reads as afloat.
+  const [bx, bz, bq] = isParty ? [44, 40, 1] : [30, 30, 1];
+  return [head, decor("lighthouse", hx, top, hz, LANDMARK.lighthouse), decor("fishingBoat", bx, ISLAND_WATER - 0.5, bz, LANDMARK.boat, bq), ...gulls];
 }

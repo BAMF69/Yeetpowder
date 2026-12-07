@@ -9,7 +9,7 @@
 - **AI-generated reference; no third-party model license granted or assumed**: A-0003 (assets_src/experiments/operative_01/front-v1.png)
 - **CC BY 4.0; docs/licenses/vinish-CC-BY-4.0.txt**: A-0016 (public/assets/vfx/vinish/), A-0017 (public/assets/audio/sfx/vinish/), A-0019 (public/assets/models/scenery/vinish/)
 - **CC0 1.0 (13 models; docs/licenses/CC0-1.0.txt); CC BY 4.0 for the container (docs/licenses/vinish-CC-BY-4.0.txt)**: A-0026 (public/assets/models/scenery/community/; originals assets_src/approved-art/scenery/)
-- **CC0 1.0 (docs/licenses/CC0-1.0.txt), stated by BAMF69 2026-12-06**: A-0046 (public/assets/models/scenery/community/{stone-brazier,roman-aqueduct,metal-locker,scrap-pile,seagull,chimney-factory,brick-factory,mixed-bed-tank,samovar,lighthouse}.glb; originals assets_src/approved-art/scenery/)
+- **CC0 1.0 (docs/licenses/CC0-1.0.txt), stated by BAMF69 2026-12-06**: A-0046 (public/assets/models/scenery/community/{stone-brazier,roman-aqueduct,metal-locker,scrap-pile,seagull,chimney-factory,brick-factory,mixed-bed-tank,samovar,lighthouse,fishing-boat}.glb; originals assets_src/approved-art/scenery/)
 - **CC0 1.0 Universal; docs/licenses/CC0-1.0.txt**: A-0018 (public/assets/textures/terrain/)
 - **CC0 1.0 Universal; docs/licenses/CC0-1.0.txt; user-supplied provenance**: A-0022 (public/assets/models/approved/)
 - **CC0 1.0 Universal; included archive License.txt**: A-0004 (public/assets/models/quaternius/modular_men/Swat.gltf; License.txt)
@@ -1274,6 +1274,27 @@ The game's visible Credits screen includes these attributions, generated from AS
       "aiAssisted": "pre-generated",
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Samovar_20261205_texture_remesh_tri.glb",
+      "reviewed": "2026-12-06",
+      "evidence": "BAMF69 states every 2026-12-06 model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+    },
+    {
+      "sourceFile": "assets_src/approved-art/scenery/fishing-boat.glb",
+      "runtimeFile": "public/assets/models/scenery/community/fishing-boat.glb",
+      "sourceBytes": 11767924,
+      "sourceSha256": "0ccf6829f34ca07bc70152d8b67071800f8ad2929826e050478a6b6b4d367761",
+      "bytes": 447932,
+      "sha256": "f6ef9074880f5cac8c4eba3010ac85b47c8f6791a2c45e6a3069bd818114264e",
+      "title": "Harbor Lantern (fishing boat)",
+      "author": "pending (Meshy community listing)",
+      "source": "https://www.meshy.ai/ (community listing URL pending)",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "\"Harbor Lantern (fishing boat)\" (Meshy community, creator pending), CC0 1.0",
+      "triangles": 1940,
+      "modification": "Meshy web-app remesh; base colour resized to 1024 px JPEG, other maps to 512 px. Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.",
+      "aiAssisted": "pre-generated",
+      "termsUrl": "https://www.meshy.ai/terms-of-use",
+      "originalDownload": "Meshy_AI_Harbor_Lantern_20261204_texture_remesh_tri.glb",
       "reviewed": "2026-12-06",
       "evidence": "BAMF69 states every 2026-12-06 model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },

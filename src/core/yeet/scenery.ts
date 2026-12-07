@@ -91,9 +91,10 @@ export const SCENERY_ART = {
   seagull: art("community/seagull", [-0.947, -0.252, -0.391], [1.893, 0.499, 0.784], "none"),
   chimneyFactory: art("community/chimney-factory", [-0.952, -0.879, -0.945], [1.902, 1.756, 1.889], "none"),
   brickFactory: art("community/brick-factory", [-0.789, -0.953, -0.723], [1.566, 1.904, 1.454], "none"),
-  // Visual replacement only (drawn over the pressure tank's collider and launch behaviour): see SceneryPlacement.look.
+  // Visual replacement only (drawn over the cyclone dust collector's collider): see SceneryPlacement.look.
   mixedBedTank: art("community/mixed-bed-tank", [-0.258, -0.95, -0.26], [0.517, 1.9, 0.519], "none"),
   samovar: art("community/samovar", [-0.503, -0.95, -0.62], [1.006, 1.898, 1.236], "none"),
+  fishingBoat: art("community/fishing-boat", [-0.952, -0.377, -0.315], [1.902, 0.753, 0.634], "none"),
   lighthouse: art("community/lighthouse", [-0.191, -0.475, -0.191], [0.381, 0.949, 0.383], "none"),
 } as const satisfies Record<string, SceneryArt>;
 export type SceneryId = keyof typeof SCENERY_ART;
@@ -117,8 +118,9 @@ export interface SceneryPlacement {
   prop?: ExplosiveKind;
   craneCargo?: boolean;
   /**
-   * Draw this model instead of `art`, stretched to fill art's bounds exactly: colliders, hazards and yard behaviour
-   * all still come from `art` (a visual swap, e.g. the mixed-bed tank over the pressure tank). Renderer only.
+   * Draw this model instead of `art`, scaled uniformly to art's height and centred on its footprint: colliders,
+   * hazards and yard behaviour all still come from `art` (a visual swap, e.g. the mixed-bed tank over the cyclone
+   * dust collector). Renderer only.
    */
   look?: SceneryId;
 }
