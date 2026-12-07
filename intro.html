@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Yeetpowder title intro preview</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0e0c0a; font: 16px system-ui, sans-serif; }
+      #stage { position: fixed; inset: 0; cursor: pointer; }
+      #hint { position: fixed; left: 0; right: 0; bottom: 6vh; text-align: center; color: #f2e4c8; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <!-- Development preview of the animated title card (src/shell/titleIntro); not part of the production build. -->
+    <div id="stage"></div>
+    <div id="hint">Click to play with sound</div>
+    <script type="module">
+      import { createTitleIntro } from "/src/shell/titleIntro/index.ts";
+      const stage = document.getElementById("stage");
+      const hint = document.getElementById("hint");
+      const intro = await createTitleIntro(stage);
+      window.intro = intro;
+      stage.addEventListener("click", async () => {
+        hint.textContent = "";
+        await intro.play();
+        hint.textContent = "Click to replay";
+      });
+    </script>
+  </body>
+</html>
