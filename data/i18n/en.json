@@ -160,6 +160,8 @@
  "action.interact": "Interact and guard",
  "room.addLocal": "Add local player",
  "room.removeLocal": "Remove local player",
+ "room.hideLocalQr": "Hide local join code",
+ "room.showLocalQr": "Show local join code",
  "room.localSplit": "Local splitscreen",
  "action.pause": "Pause",
  "access.text_scale": "Text size",

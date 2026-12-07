@@ -3,9 +3,19 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-12-04 (security hardening)
-**Branch:** codex/quick-tutorial, based on public main 668654c
+**Last updated:** 2026-12-06 (Quick Play split-screen fixes)
+**Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
+
+## 2026-12-06: Quick Play split-screen fixes, branch claude/playtest-couch-fixes (from main fed67e2)
+- Six playtest notes fixed. Details and causes are in PLAYTEST_LOG "Quick Play split-screen playtest". Guns stayed
+  invisible after a world change (`retainSharedArt` was never called), add-player now swaps in place, A joins on any
+  pad, SELECT toggles the join card, split KOs spin, and replays pose with the recorded aim and moves.
+- Verified: check, 916 tests (padJoin, koRoll and replayPose are new), smoke `quick&offline` and `play&couch=2`.
+  In Chromium with fake gamepads, solo then A on pad 2 gives 2 views and A on pad 3 gives 3 views, with guns in hand
+  and no pause. SELECT toggles the card and a split kill cam plays after a KO.
+- Next: BAMF69 retests with real controllers. Edge case: when player 1 is on pad 2 and pad 1 joins, the devices may
+  map swapped (CouchControls maps device n to pad n).
 
 ## 2026-12-04: security hardening (docs/SECURITY_AUDIT.md), branch claude/laughing-lamport-i1li6d
 - Audit plus fixes: server per-IP and global limits, message rate, ping timeout, Origin check, join throttle, crypto

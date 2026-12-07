@@ -58,6 +58,10 @@ import { FpsInput, type FpsFrame } from "./fpsInput";
 import { TouchControls, type TouchFrame } from "./touchControls";
 import { DuelLink, onlineInvite } from "./net/duelLink";
 import { OnlineSplit } from "./net/onlineSplit";
+import { PadJoinWatch } from "../core/yeet/padJoin";
+import { koRoll, settleRoll } from "../core/yeet/koRoll";
+/** Keyboard or mouse-look this recently means player 1 is on keyboard and mouse, so any pad's A joins. */
+const PAD_JOIN_KEYBOARD_MS = 3000;
 import { takeParty } from "./net/partySession";
 import { BotBrain } from "../core/yeet/bot";
 import { INTERP_MS } from "./net/remote";
@@ -432,6 +436,8 @@ export class YeetWorld implements World {
   };
 
   constructor(aspect: number) {
+    window.addEventListener("keydown", this.noteKeyboard);
+    window.addEventListener("mousemove", this.noteKeyboard);
     // an interior (the rooms have ceilings now): dark, with soft fog for depth (GDD: restrained lighting)
     this.scene.background = new THREE.Color("#1c1e22");
     this.scene.fog = new THREE.Fog("#30343a", 55, 170); // light fog: the keyframe has almost none, and the 24 m ceiling must not vanish
@@ -656,6 +662,8 @@ export class YeetWorld implements World {
     this.roomNote.remove();
     this.canvas.classList.remove("shared-controller-canvas");
     this.disposed = true;
+    window.removeEventListener("keydown", this.noteKeyboard);
+    window.removeEventListener("mousemove", this.noteKeyboard);
     if (this.tutorial) shell.tutorial = null;
     this.respawn?.dispose();
     this.scoreOverlay?.dispose();
@@ -710,14 +718,35 @@ export class YeetWorld implements World {
     return {
       room: party.offline ? "" : party.code, invite: roomInvite(party.code, party.lan),
       preferences: roomPreferences(party),
-      addLocal: () => { party.split ??= new OnlineSplit(party); party.reloadWorld(); },
+      addLocal: () => { party.split ??= new OnlineSplit(party); party.reloadWorld(true); },
       localPlayers: [{ name: localProfile().name, remove: () => {
         party.split ??= new OnlineSplit(party);
         party.split.removePrimary();
-        party.reloadWorld();
+        party.reloadWorld(true);
       } }],
     };
   }
+
+  /** A second controller pressed A: go split-screen in place, that pad already seated (playtest 2026-12-06). */
+  private watchPadJoin(): void {
+    const party = this.partySession;
+    if (!party || party.watching || party.split || party.sharedOutput || this.tutorial || this.autoplay) return;
+    const keyboard = party.input === "keyboard" || (party.input === "auto" && performance.now() - this.keyboardAt < PAD_JOIN_KEYBOARD_MS);
+    const pad = this.padJoin.step(Array.from(navigator.getGamepads?.() ?? []), keyboard);
+    if (pad === null || party.input === "touch") return;
+    const split = new OnlineSplit(party, keyboard);
+    split.openQrOnEntry = false;
+    // CouchControls: with the keyboard as device 0, pad i is device i + 1; otherwise pad i is device i
+    split.device(keyboard ? pad + 1 : pad, true, true);
+    party.split = split;
+    Log.info("yeet", `PAD_JOIN pad=${pad} keyboard=${keyboard}`);
+    party.reloadWorld(true);
+  }
+  private readonly padJoin = new PadJoinWatch();
+  private keyboardAt = -Infinity;
+  private readonly noteKeyboard = (e: Event) => {
+    if (e.type === "keydown" || document.pointerLockElement) this.keyboardAt = performance.now();
+  };
 
   private syncRoomControls(): void {
     const input = this.partySession?.input ?? "auto";
@@ -765,6 +794,7 @@ export class YeetWorld implements World {
 
   update(realDt: number, menuOpen = false): void {
     this.syncRoomControls();
+    if (!menuOpen) this.watchPadJoin();
     if (this.partySession?.display === "shared" && this.cinema.killcam) this.cinema.stop();
     this.announceQueue(); // the announcer talks over the replay too ("Yeet of the match!")
     if (this.cinema.playing && !this.cinema.killcam) {
@@ -1117,8 +1147,8 @@ export class YeetWorld implements World {
     this.nextKillFrame = now + .05;
     const frame = captureReplayFrame(now, this.sim.players, this.link?.active ?? this.sim.players.map(() => true));
     frame.actors.forEach((actor, slot) => {
-      if (actor) actor.aiming = slot === this.sim.localIndex ? this.aim > .5
-        : this.link?.predictor.heldBy(slot)?.aiming ?? this.botAiming;
+      if (actor) actor.aiming = actor.aiming || (slot === this.sim.localIndex ? this.aim > .5
+        : this.link?.predictor.heldBy(slot)?.aiming ?? this.botAiming);
     });
     for (const dummy of this.sim.dummies) {
       frame.actors.push({ ...dummy.pos, yaw: dummy.face, pitch: 0, speed: len(dummy.vel), weapon: "pistol",
@@ -2515,8 +2545,7 @@ export class YeetWorld implements World {
     if (!fig || !st) return;
     const kneel = this.sim.kneelDepth(st);
     fig.root.position.set(st.pos.x, st.pos.y + PIVOT - heroLandingBodyDrop(kneel), st.pos.z);
-    this.otherRoll[1] = st.tumbling > 0 || st.dead > 0 ? this.otherRoll[1] + (st.tumbleRoll || 8) * dt
-      : (st.getUp ?? 0) > 0 ? settleRoll(this.otherRoll[1], dt) : 0;
+    this.otherRoll[1] = koRoll(this.otherRoll[1], st, dt);
     facing(st.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[1]));
     fig.setPose(this.otherPose(1, st, this.botAiming, kneel, dt, fig.root.quaternion));
     fig.setHp(st.hp / TUNING.player.hp);
@@ -2667,8 +2696,7 @@ export class YeetWorld implements World {
       if (!v) return;
       const st = v.state;
       fig.root.position.set(v.pos.x, v.pos.y + PIVOT - heroLandingBodyDrop(this.sim.kneelDepth(st)), v.pos.z);
-      this.otherRoll[j] = st.tumbling > 0 || st.dead > 0 ? this.otherRoll[j] + (st.tumbleRoll || 8) * dt
-        : (st.getUp ?? 0) > 0 ? settleRoll(this.otherRoll[j], dt) : 0;
+      this.otherRoll[j] = koRoll(this.otherRoll[j], st, dt);
       facing(v.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[j]));
       const aiming = link.predictor.heldBy(j)?.aiming ?? false;
       fig.setPose(this.otherPose(j, st, aiming, this.sim.kneelDepth(st), dt, fig.root.quaternion));
@@ -2849,13 +2877,4 @@ export class YeetWorld implements World {
       if (m.visible) m.position.set(balls[i].pos.x, balls[i].pos.y, balls[i].pos.z);
     });
   }
-}
-
-/**
- * A tumble's head-over-heels roll settling as the body lands in a get-up: the nearest upright turn (whole turns
- * dropped, so it never unwinds) in about a tenth of a second. The get-up clip lies the body down itself.
- */
-export function settleRoll(roll: number, dt: number): number {
-  const r = Math.atan2(Math.sin(roll), Math.cos(roll));
-  return Math.abs(r) < 1e-3 ? 0 : r * Math.exp(-25 * dt);
 }

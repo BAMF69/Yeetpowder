@@ -567,6 +567,13 @@ export class Shell {
     this.replace(screens.loading(this, key));
   }
 
+  /** Restarts the play world in place: no loading screen where the host can swap (Add local player). */
+  swapGame(key: GameKey): void {
+    if (!this.host?.swap || this.scene !== key) { this.startGame(key); return; }
+    this.resumeGame();
+    this.host.swap(key, () => this.enterGame(key));
+  }
+
   /** Called by the loading screen once the world is up. */
   enterGame(key: GameKey): void {
     this.loadingGame = null;

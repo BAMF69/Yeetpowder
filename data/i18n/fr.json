@@ -160,6 +160,8 @@
  "action.interact": "Interagir et se protéger",
  "room.addLocal": "Ajouter un joueur local",
  "room.removeLocal": "Retirer le joueur local",
+ "room.hideLocalQr": "Masquer le code local",
+ "room.showLocalQr": "Afficher le code local",
  "room.localSplit": "Écran partagé local",
  "action.pause": "Pause",
  "access.text_scale": "Taille du texte",

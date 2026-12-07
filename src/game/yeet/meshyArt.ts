@@ -16,7 +16,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
-import { modelLoader } from "../modelLoader";
+import { sharedModelLoader as modelLoader } from "../modelLoader";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { WeaponId } from "../../core/yeet/tuning";
 import { Log } from "../../core/log";
@@ -290,7 +290,7 @@ async function loadOperative(): Promise<void> {
   }
 }
 
-async function loadWeapon(loader: GLTFLoader, id: WeaponId, art: WeaponArt): Promise<void> {
+async function loadWeapon(loader: Pick<GLTFLoader, "loadAsync">, id: WeaponId, art: WeaponArt): Promise<void> {
   try {
     const scene = (await loader.loadAsync(art.url)).scene;
     if (art.rocketRig && !RocketAnimation.canBind(scene)) throw new Error("Rocket preview is missing a panel or attachment point");

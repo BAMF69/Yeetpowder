@@ -133,6 +133,7 @@ export class ThreeHost implements GameHost {
 
   // ---- GameHost ----------------------------------------------------------------
   start(key: GameKey, progress: (v: number) => void, ready: () => void): void {
+    this.holdFrame = false;
     if (this.key) this.stop(this.key);
     const world = this.factories[key](this.aspect);
     this.world = world;
@@ -150,6 +151,21 @@ export class ThreeHost implements GameHost {
       if (this.world === world) this.onError(err);
     });
   }
+
+  /**
+   * Replaces the running world without a loading screen (Quick Play -> Add local player, playtest 2026-12-06: the
+   * full loading screen felt like leaving the match). The old world stops first (its dispose frees page caches
+   * such as painted textures, so it cannot outlive the new one's build), then nothing is drawn until the new one is
+   * loaded: the canvas keeps showing the old world's last frame. Shared art is page-cached, so the gap is short.
+   */
+  swap(key: GameKey, ready: () => void): void {
+    if (!this.key || !this.world || !this.loaded) { this.start(key, () => {}, ready); return; }
+    this.start(key, () => {}, () => { this.holdFrame = false; ready(); });
+    this.holdFrame = true;
+    Log.info("core", `WORLD_SWAP ${key}`);
+  }
+  /** True while a swapped-in world loads: draw nothing, so the last frame stays on screen. */
+  private holdFrame = false;
 
   pause(key: GameKey): void {
     if (this.key !== key) return;
@@ -275,6 +291,7 @@ export class ThreeHost implements GameHost {
       }
     }
     const view = this.world && this.loaded ? this.world : this.showBackdrop ? this.backdropWorld : null;
+    if (this.holdFrame && view !== this.world) return; // a swap is loading: keep the old frame on screen
     if (this.perf) this.renderer.info.reset();
     if (view?.render) view.render(this.renderer);
     else if (view) this.renderer.render(view.scene, view.camera);

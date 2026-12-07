@@ -3,6 +3,28 @@
 > One entry per session. Newest on top. Use `/playtest-report` to add entries and turn them into tasks.
 > Playtest = anyone who is not you playing, or you playing with a specific question.
 
+## Quick Play split-screen playtest
+### 2026-12-06  Build fed67e2 (main after PR #60)  Tester: self (BAMF69), PC with gamepads  Duration: not provided
+Question being tested: does adding local players to a Quick Play match work?
+What happened (observations, not opinions):
+- Adding a second player to a solo Quick Play match opened a new loading screen.
+- No gun models showed after that (in hand or as pickups).
+- A second gamepad had to be added from the menu.
+- A gamepad could not close the "Scan for local split-screen" card.
+- Split-screen had no kill cams and KO'd operators did not spin in the air.
+- Kill cams and Yeet of the match sometimes used the old grips.
+Outcomes (branch claude/playtest-couch-fixes):
+- Cause of the missing guns: `retainSharedArt` (PR #60) was never called, so the old world's cleanup freed the shared
+  gun materials. Weapon, equipment and operator art now load through `sharedModelLoader` (retained). Likely also
+  why split kill cams looked empty: the replay figures share that art.
+- Add local player swaps the world in place (`ThreeHost.swap`): the last frame holds while the split world loads.
+- Press A on a controller to join: solo Quick Play (`core/yeet/padJoin.ts`), online split and local couch. START
+  stays pause.
+- SELECT / BACK on any pad, or the menu item "Hide / Show local join code", toggles the join card.
+- Split-screen figures spin head over heels when knocked out (`core/yeet/koRoll.ts`, shared with YeetWorld).
+- Replay frames record aim, stance, slash, hook, healing and tumbling, so replays pick the live third-person grip.
+- Not verified: real gamepads (tested with fake ones in Chromium), online (non-offline) rooms.
+
 ## Phone and tablet playtest 2
 ### 2026-11-29  Build ce27fc2 (main after PR #16)  Tester: self (BAMF69), iPhone and old tablet  Duration: not provided
 Question being tested: Is it fun yet, and do the phone fixes from PR #16 hold up?
