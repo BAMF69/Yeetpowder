@@ -24,6 +24,8 @@ export const HD_OPERATOR_FILES: Partial<Record<OperatorId, string>> = {
   "tactical-operator": "tactical-operator.glb",
   "tactical-shadow-4000": "tactical-shadow-4000.glb",
 };
+/** Modelled with straight fingers and no finger bones: first person curls their support hand (fingerCurl.ts). */
+export const FLAT_HANDS: ReadonlySet<OperatorId> = new Set<OperatorId>(["alien-t-pose", "ninja", "samurai-titan", "tactical-shadow-4000"]);
 export function hasHdOperator(id: OperatorId): boolean { return HD_OPERATOR_FILES[id] !== undefined; }
 
 function fileFor(id: OperatorId, hd: boolean): string {

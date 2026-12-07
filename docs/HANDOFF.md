@@ -10,9 +10,12 @@
 ## 2026-12-07: new Viking operator, branch feature/viking-operator (from main 182f990)
 - The "Tattooed Viking Warrior" replaces the removed Viking (id `samurai-titan`, so saved profiles carry over), low and
   HD, back in the picker with a new icon. Rig details: HD_OPERATOR_HANDOFF "new Viking"; asset log A-0048.
-- Verified: check, 920 tests, smoke quick&offline; screenshots of picker, third-person poses and first person.
-- Open: BAMF69 confirms the model is their own paid-plan Meshy generation (A-0048 assumes it). First person, the open
-  left hand rests beside the Boomstick (the Ninja does the same). Not checked with real players.
+- Flat-handed operators (Viking, Ninja, Alien, Black Widow: `FLAT_HANDS`) now curl the first-person left hand round
+  the gun (`fingerCurl.ts`) and sit it closer (`FLAT_HAND_SHIFT`).
+- Verified: check, tests, smoke quick&offline; screenshots of picker, third-person poses and first person.
+- Open: BAMF69 confirms the model is their own paid-plan Meshy generation (A-0048 assumes it). The rocket launcher's
+  left hand floats beside it for every operator (saved grip, `data/yeet/first-person-grips.json`). The Reaper grip
+  pinches the left wrist on bare-armed models. Not checked with real players.
 
 ## 2026-12-06: Quick Play split-screen fixes, branch claude/playtest-couch-fixes (from main fed67e2)
 - Six playtest notes fixed. Details and causes are in PLAYTEST_LOG "Quick Play split-screen playtest". Guns stayed
