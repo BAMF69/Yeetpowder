@@ -13,7 +13,7 @@ import { icon } from "./icons";
 
 export const COLOR_VARIANTS: OperatorId[] = ["navy", "ember", "mint", "violet"];
 export const OPERATOR_IDS = (Object.keys(OPERATORS) as OperatorId[]).filter(
-  (id) => !["ember", "mint", "violet", "camo-soldier", "field-survivor-4000", "samurai-titan"].includes(id),
+  (id) => !["ember", "mint", "violet", "camo-soldier", "field-survivor-4000"].includes(id),
 );
 export function operatorGroup(id: OperatorId): OperatorId {
   return COLOR_VARIANTS.includes(id) ? "navy" : OPERATOR_IDS.includes(id) ? id : "navy";

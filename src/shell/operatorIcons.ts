@@ -65,14 +65,16 @@ const ICONS: Record<OperatorId, string> = {
     neck("#111216") + face("#16171c", 16, 19) + `<path d="M36 38h28v8H36z" fill="#c69a7a"/>` + eyes("#120d0a", 40) +
     `<path d="M34 38c0-11 7-18 16-18s16 7 16 18z" fill="#1c1d23"/>` + SHADE,
 
-  // Viking: huge fur-mantled shoulders, long dark beard, topknot
-  "samurai-titan": BG + shoulders("#3a2c22", 10) +
-    `<path d="M4 88c4-10 10-14 18-14 5-6 12-6 16-2M96 88c-4-10-10-14-18-14-5-6-12-6-16-2" stroke="#2a1f17" stroke-width="9" stroke-linecap="round" fill="none"/>` +
-    `<path d="M22 80c4-3 8-2 10 1M66 81c3-3 8-3 11 0" stroke="#4d3b2d" stroke-width="3" fill="none"/>` +
-    neck("#6e4a33") + face("#8a5e41", 15, 17, 40) +
-    `<path d="M35 44c2 18 9 30 15 30s13-12 15-30c-4 5-26 5-30 0z" fill="#2b211c"/>` +
-    `<path d="M36 34c0-10 6-15 14-15s14 5 14 15c-4-4-24-4-28 0z" fill="#241b16"/><ellipse cx="50" cy="16" rx="5" ry="4" fill="#241b16"/>` +
-    eyes("#1a110b", 39) + brows("#1a120d", 35) + SHADE,
+  // Viking: broad bare shoulders with dark knotwork, shaved tattooed sides, swept-back braids, long ash-brown beard
+  "samurai-titan": BG + shoulders("#a8795c", 8) +
+    `<path d="M10 92c8-12 18-14 26-9 4 3 9 6 14 11 5-5 10-8 14-11 8-5 18-3 26 9M18 96c6-7 12-8 18-4M82 96c-6-7-12-8-18-4" stroke="#37302e" stroke-width="2.6" fill="none"/>` +
+    `<path d="M62 30c9 8 12 28 9 46l-5-2c0-12-2-22-6-30z" fill="#5c4a36"/>` +
+    neck("#9a6c50") + face("#b98a6a", 14, 17, 39) +
+    `<path d="M37 45c1 12 5 22 8 32 2 6 8 6 10 0 3-10 7-20 8-32-5 6-21 6-26 0z" fill="#7b6a55"/><path d="M47 56l3 22 3-22" stroke="#5c4d3c" stroke-width="1.6" fill="none"/>` +
+    `<path d="M43 51c4-3 10-3 14 0l-3 2c-2-1.4-6-1.4-8 0z" fill="#5c4a36"/>` +
+    `<path d="M42 27c1-9 15-9 16 0l-2 3c-3-3-9-3-12 0z" fill="#6a553c"/><path d="M45 26l2-6M50 25v-7M55 26l-2-6" stroke="#4a3a29" stroke-width="1.4"/>` +
+    `<path d="M37 36c1-6 3-9 6-10M63 36c-1-6-3-9-6-10M37 32l4 2M63 32l-4 2" stroke="#4b4140" stroke-width="1.8" fill="none"/>` +
+    eyes("#1f2730", 38) + brows("#4a3826", 34) + SHADE,
 
   // Samurai: dark kabuto helmet with a gold crest and a flaring neck guard, blue lamellar armour, gold band
   "samurai-warrior": BG + shoulders("#3b4f86") +

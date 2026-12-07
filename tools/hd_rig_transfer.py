@@ -6,6 +6,10 @@
 #           the donor's joint names, hierarchy, bind pose and clips (the runtime retargets from the bind pose,
 #           operativeSkin.ts, so the skeleton must be unchanged).
 # Usage   : blender -b -P tools/hd_rig_transfer.py -- <donor.glb> <hd.glb> <out.glb> [tex=2048] [report.json]
+#           [transfer|auto] [joints.json]
+#           joints.json moves donor joints onto the new mesh ({bone: [x, y, z]} in Blender space, +Z up) when the new
+#           body's proportions differ: guns are held from the joints, so arms off the mesh miss them. The donor's
+#           clips are dropped then (their translation keys would put the old joints back).
 # Notes   : Source files are only read. The report lists fit error (HD verts -> donor surface) so a poor match
 #           is held for review rather than shipped.
 # Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
@@ -21,6 +25,7 @@ report_path = argv[4] if len(argv) > 4 else None
 # "transfer" (copy the donor's weights) or "auto" (Blender bone-heat weights on the donor skeleton: for a donor whose
 # own weights are broken, Black Ops 2026-12-06)
 mode = argv[5] if len(argv) > 5 else "transfer"
+joints_path = argv[6] if len(argv) > 6 else None
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -144,6 +149,28 @@ for img in bpy.data.images:
     if img.size[0] > tex: img.scale(tex, tex)
     img.file_format = "JPEG"
 arm.data.pose_position = "POSE"
+
+if joints_path:
+    with open(joints_path) as f: joints = json.load(f)
+    arm.animation_data_clear()
+    for a in list(bpy.data.actions): bpy.data.actions.remove(a)
+    for pb in arm.pose.bones: pb.matrix_basis.identity()
+    bpy.ops.object.select_all(action="DESELECT"); arm.select_set(True); bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    bones = arm.data.edit_bones
+    for b in bones: b.use_connect = False
+    inv = arm.matrix_world.inverted()
+    # parents first; a bone not listed rides along with its parent
+    moved = {}
+    def walk(b, carry):
+        delta = inv @ Vector(joints[b.name]) - b.head if b.name in joints else carry
+        moved[b.name] = delta
+        for c in b.children: walk(c, delta)
+    for b in bones:
+        if not b.parent: walk(b, Vector((0, 0, 0)))
+    for b in bones:
+        b.head += moved[b.name]; b.tail += moved[b.name]
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 bpy.ops.object.select_all(action="SELECT")
 os.makedirs(os.path.dirname(out_path), exist_ok=True)

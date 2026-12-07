@@ -1,0 +1,12 @@
+{
+ "donor": "public/assets/models/operators/soldier.glb + samurai-titan-joints.json",
+ "hd": "assets_src/hd-operators/Meshy_AI_Tattooed_Viking_Warrior_20261207_texture.glb",
+ "out": "public/assets/models/operators-hd/samurai-titan.glb",
+ "scale": 1.7381916779484075,
+ "fitMean": 0.032963770519953854,
+ "fitP95": 0.07488885521888733,
+ "crossSideRemoved": 1783,
+ "unweighted": 0,
+ "verts": 10138,
+ "bytes": 943000
+}
