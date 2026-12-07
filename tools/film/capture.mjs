@@ -3,6 +3,7 @@
 // Purpose : Frame-exact capture of the sizzle reel's takes (tools/film/shots.mjs, hook: src/game/yeet/filmHook.ts).
 // Usage   : node tools/film/capture.mjs <id,id|all> [--dry] [--every N] [--out captures/film/v3] [--size 1920x1080]
 //           Each take writes <out>/<id>/f_00000.jpg ... (stamp-only takes: .png) and sounds.json ([frame, event, dB]).
+//           First-person takes also write h_00000.png: the HUD alone on transparency, for edit.py to lay on top.
 //           --dry steps without screenshots and prints events; --every N saves one frame in N (for a quick look).
 // Notes   : Starts its own Vite dev server (the hook exists only in dev). Headed Chromium on the real GPU; the game
 //           clock is stepped by this script. A take whose move never fired is shot again; one whose sim did not
@@ -35,6 +36,15 @@ const css = (shot) => `
   .yh-stamp b { transform: scale(2.1); }
   .yh-stamp.land { animation: none !important; } .yh-stamp.gone { transition: none !important; }
   ${shot.stampOnly ? "html, body, body div { background: transparent !important; } canvas, .yh-scope { visibility: hidden !important; }" : ""}`;
+
+/** The HUD of a first-person take, alone on transparency and a size up so it reads in a video. A layer of its own, so
+ *  the edit's punch-ins and shake move the world under it and never crop it. */
+const HUD = [".yh-hp", ".yh-wp", ".yh-strip", ".yh-cross", ".yh-hit", ".yh-heat", ".yh-extra", ".yh-speed", ".yh-feed"];
+const hudCss = `
+  html, body { background: transparent !important; }
+  html:root { --ui-scale: 1.6 !important; }
+  body *, body canvas, .yh .yh-stamps, .yh .yh-stamps *, .yh .yh-scope, .yh .yh-scope * { visibility: hidden !important; }
+  ${HUD.map((c) => `.yh ${c}, .yh ${c} *`).join(", ")} { visibility: visible !important; transition: none !important; animation: none !important; }`;
 
 async function take(id, shot) {
   const dir = `${outRoot}/${id}`;
@@ -76,7 +86,10 @@ async function take(id, shot) {
       if (all.some((e) => e.textContent.includes(when))) for (const e of all) if (e.textContent.includes(hide)) e.style.display = "none";
     }, shot.under);
     const name = `${dir}/f_${String(i).padStart(5, "0")}`;
-    if (!DRY && i % EVERY === 0) await page.screenshot(shot.stampOnly ? { path: `${name}.png`, omitBackground: true } : { path: `${name}.jpg`, type: "jpeg", quality: 95 });
+    if (!DRY && i % EVERY === 0) {
+      await page.screenshot(shot.stampOnly ? { path: `${name}.png`, omitBackground: true } : { path: `${name}.jpg`, type: "jpeg", quality: 95 });
+      if (!shot.stampOnly && shot.view !== "third") await page.screenshot({ path: `${dir}/h_${String(i).padStart(5, "0")}.png`, omitBackground: true, style: hudCss });
+    }
   }
   const { sounds, events } = await page.evaluate(() => ({ sounds: window.__film.sounds, events: window.__film.events }));
   if (!DRY) writeFileSync(`${dir}/sounds.json`, JSON.stringify({ fps: FPS, sounds, events }));

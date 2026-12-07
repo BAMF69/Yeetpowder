@@ -7,8 +7,10 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
-## 2026-12-07: sizzle reel version 3, branch marketing/sizzle-reel (not in main)
-- Takes: `node tools/film/capture.mjs <ids|all>` (tools/film/shots.mjs, staged fights), cut: `python tools/film/edit.py`.
+## 2026-12-07: sizzle reel version 4, branch marketing/sizzle-reel (not in main)
+- Takes: `node tools/film/capture.mjs <ids|all>` (tools/film/shots.mjs, staged fights), blast: `node
+  tools/film/blast.mjs` (the title card's fire), cut: `python tools/film/edit.py`. First-person takes carry their HUD
+  as a separate layer (h_*.png).
   Output in captures/film/out/ (gitignored). Needs captures/film/locked (approved ultraslash, local only) and the title
   video in `Documents/Yeetpowder backups/`.
 - The reel's "stutter" was applyFov() resetting the director camera's lens when the far plane moved (fixed).

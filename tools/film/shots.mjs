@@ -9,6 +9,8 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5); restaged with Claude (Sonnet 5.5, claude-sonnet-5-5)
 // ---------------------------------------------------------------------------
 
+import { TUNING } from "../../src/core/yeet/tuning.ts";
+
 const WEST = Math.PI / 2, EAST = -Math.PI / 2;
 const v = (x, y, z) => ({ x, y, z });
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -22,7 +24,8 @@ function arm(f, j, weapon) {
   const p = f.sim.players[j];
   if (!p.owned.includes(weapon)) p.owned.push(weapon);
   p.weapon = weapon;
-  p.mag[weapon] = Math.max(p.mag[weapon] ?? 0, weapon === "copter" ? 200 : 6);
+  // your ammo is on screen in first person, so it is a real full magazine
+  p.mag[weapon] = j === 0 ? TUNING.weapons[weapon].mag : Math.max(p.mag[weapon] ?? 0, 6);
   if (j === 0) f.world.give(weapon);
 }
 /** Puts the cast on their marks: [x, z, yaw, hp] per opponent seat. */

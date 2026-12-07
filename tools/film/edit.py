@@ -1,17 +1,17 @@
 # ---------------------------------------------------------------------------
 # edit.py
-# Purpose : Cut the sizzle reel (version 3) from the takes tools/film/capture.mjs wrote: picture cut on the music's
-#           beat grid with punch-ins, shake and flashes on the hits, audio rebuilt from each take's sound log with
-#           the game's own files, and BAMF69's animated title as the ending.
-# Usage   : python tools/film/edit.py [--outro "<title video>"]
-#           reads captures/film/v3 and captures/film/locked, writes captures/film/out/yeetpowder_sizzle_v3.mp4
-#           (1920x1080 60 fps) and yeetpowder_sizzle_v3_vertical.mp4 (1080x1920).
+# Purpose : Cut the sizzle reel (version 4) from the takes tools/film/capture.mjs wrote: a pink blast that opens on the
+#           first shot, picture cut on the music's beat grid with punch-ins, shake and flashes on the hits, the HUD over
+#           the first-person shots, audio rebuilt from each take's sound log, and BAMF69's animated title as the ending.
+# Usage   : node tools/film/blast.mjs (once), then python tools/film/edit.py [--outro "<title video>"]
+#           reads captures/film/v3 and captures/film/locked, writes captures/film/out/yeetpowder_sizzle_v4.mp4
+#           (1920x1080 60 fps) and yeetpowder_sizzle_v4_vertical.mp4 (1080x1920).
 # Notes   : Needs ffmpeg (PATH or the winget link) and Pillow. Music: theme.mp3, 168 bpm, beat 1 at 0 s. The
 #           ultraslash is the footage BAMF69 approved (captures/film/locked: read only).
 # Authored: Written with Claude (Opus 5.5, claude-opus-5-5); version 3 with Claude (Sonnet 5.5)
 # ---------------------------------------------------------------------------
 import argparse, json, math, os, re, shutil, subprocess, sys
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 FPS = 60
 BEAT = FPS * 60 / 168  # 21.43 frames
@@ -21,9 +21,12 @@ AUDIO = os.path.join(ROOT, "public", "assets", "audio")
 TAKES = os.path.join(ROOT, "captures", "film", "v3")
 LOCKED = os.path.join(ROOT, "captures", "film", "locked")
 OUT = os.path.join(ROOT, "captures", "film", "out")
-WORK = os.path.join(OUT, "work_v3")
+WORK = os.path.join(OUT, "work_v4")
 FFMPEG = shutil.which("ffmpeg") or os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\WinGet\Links\ffmpeg.exe")
 FFPROBE = os.path.join(os.path.dirname(FFMPEG), "ffprobe.exe")
+BLAST = os.path.join(TAKES, "blast")  # tools/film/blast.mjs
+LEAD = round(BEAT)   # one beat of explosion on black; the first shot starts on beat 2, inside the fire
+TALL_W = 1500        # the window of the wide picture the vertical version shows
 OUTRO = r"C:\Users\Shane\Documents\Yeetpowder backups\yeetpowder title 1.5s.mp4"
 
 # The cut: (take, first take frame, length in beats). "ultra" is cut by frames (see ULTRA).
@@ -76,7 +79,7 @@ def sounds_of(take):
 
 def plan():
     """[(take, [take frames])], each boundary rounded from the running beat count so cuts stay on the grid."""
-    pieces, beats, frame = [], 0.0, 0
+    pieces, beats, frame = [], 1.0, LEAD  # beat 1 belongs to the blast
     for i, (take, first, length) in enumerate(CUT):
         if take == "ultra":
             pieces.append((take, ULTRA))
@@ -137,15 +140,76 @@ def finish(im, take, n, i, count):
     return Image.blend(out, Image.new("RGB", (W, H), (255, 255, 255)), flash) if flash else out
 
 
-def picture(pieces, outro, path):
-    udir = ultra_frames()
-    enc = subprocess.Popen([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
+def blast_over(im, k):
+    """The explosion on output frame k: it grows until it engulfs the lens, then a hole opens in its middle onto the shot."""
+    if k >= LEAD + 27:
+        return im
+    fire = Image.open(os.path.join(BLAST, f"b_{k:05d}.png")).convert("RGBA")
+    zoom = 1.0 + 1.5 * min(k / LEAD, 1.0) + 0.02 * max(k - LEAD, 0)
+    cx, cy = W / 2, H * 0.55  # the burst's centre
+    fire = fire.resize((W, H), Image.BILINEAR, box=(cx - cx / zoom, cy - cy / zoom, cx + (W - cx) / zoom, cy + (H - cy) / zoom))
+    alpha = fire.getchannel("A")
+    if k >= LEAD - 1:
+        r = 90 + (k - LEAD + 1) * 62
+        hole = Image.new("L", (W // 8, H // 8), 255)
+        ImageDraw.Draw(hole).ellipse([(cx - r * 1.35) / 8, (cy - r) / 8, (cx + r * 1.35) / 8, (cy + r) / 8], fill=0)
+        hole = hole.filter(ImageFilter.GaussianBlur(11)).resize((W, H), Image.BILINEAR)
+        fade = min(max((LEAD + 27 - k) / 14, 0.0), 1.0)
+        alpha = Image.composite(alpha, Image.new("L", (W, H), 0), hole).point(lambda a: int(a * fade))
+    out = Image.composite(fire.convert("RGB"), im, alpha)
+    flash = {LEAD - 2: 0.35, LEAD - 1: 0.75, LEAD: 0.45, LEAD + 1: 0.2}.get(k, 0)
+    return Image.blend(out, Image.new("RGB", (W, H), (255, 214, 240)), flash) if flash else out
+
+
+def hud_of(take, n):
+    """The HUD layer of a first-person take, or None."""
+    path = os.path.join(TAKES, take, f"h_{n:05d}.png")
+    return Image.open(path).convert("RGBA") if take.endswith("_fp") and os.path.exists(path) else None
+
+
+def tall_window(im, hud):
+    """The vertical version's window, with the HUD's corners moved in so none of it is cut off."""
+    side = (W - TALL_W) // 2
+    out = im.crop((side, 0, side + TALL_W, H)).convert("RGBA")
+    if hud:
+        third = W // 3
+        for x0, to in ((0, 0), (third, third - side), (2 * third, TALL_W - third)):
+            out.alpha_composite(hud.crop((x0, 0, x0 + third, H)), (to, 0))
+    return out.convert("RGB")
+
+
+def encoder(width, path):
+    return subprocess.Popen([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{H}", "-r", str(FPS),
                             "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264",
                             "-preset", "slow", "-crf", "17", "-colorspace", "bt709", "-color_primaries", "bt709",
                             "-color_trc", "bt709", path], stdin=subprocess.PIPE, cwd=ROOT)
+
+
+def picture(pieces, outro, path, tall_path):
+    """The wide picture, and the body of the vertical one (same frames, its own HUD placement)."""
+    if not os.path.exists(os.path.join(BLAST, "b_00000.png")):
+        sys.exit("no blast frames: run node tools/film/blast.mjs")
+    udir = ultra_frames()
+    enc, tall = encoder(W, path), encoder(TALL_W, tall_path)
+    k = 0
+
+    def put(im, hud):
+        wide = im if hud is None else Image.alpha_composite(im.convert("RGBA"), hud).convert("RGB")
+        enc.stdin.write(blast_over(wide, k).tobytes())
+        # the blast covers the vertical window too, so it goes on before the window is cut
+        tall.stdin.write(tall_window(blast_over(im, k), hud).tobytes())
+
+    black = Image.new("RGB", (W, H))
+    for k in range(LEAD):
+        put(black, None)
+    k = LEAD
     for take, frames in pieces:
         for i, n in enumerate(frames):
-            enc.stdin.write(finish(source(take, n, udir), take, n, i, len(frames)).tobytes())
+            put(finish(source(take, n, udir), take, n, i, len(frames)), hud_of(take, n))
+            k += 1
+    tall.stdin.close()
+    if tall.wait():
+        sys.exit("encoding the vertical picture failed")
     # the title, scaled to the reel (1672x940 is 16:9 within a pixel)
     odir = os.path.join(WORK, "outro")
     os.makedirs(odir)
@@ -162,7 +226,7 @@ def picture(pieces, outro, path):
 
 def cues(pieces):
     """(seconds, event, dB) for the effects, and for the announcer lines."""
-    fx, voice, t = [], [], 0
+    fx, voice, t = [(0.0, "kaboom", 0), (0.0, "boom", -2)], [], LEAD
     for take, frames in pieces:
         where = {n: t + i for i, n in enumerate(frames)}
         for n, name, off in sounds_of(take):
@@ -260,22 +324,23 @@ def main():
     shutil.rmtree(WORK, ignore_errors=True)
     os.makedirs(WORK)
     pieces = plan()
-    body = sum(len(f) for _, f in pieces)
+    body = LEAD + sum(len(f) for _, f in pieces)
     silent, wav = os.path.join(WORK, "picture.mp4"), os.path.join(WORK, "mix.wav")
-    tail = picture(pieces, a.outro, silent)
+    window = os.path.join(WORK, "tall_body.mp4")
+    tail = picture(pieces, a.outro, silent, window)
     n_fx, n_vo = mix(pieces, body, tail, a.outro, wav)
-    wide = os.path.join(OUT, "yeetpowder_sizzle_v3.mp4")
+    wide = os.path.join(OUT, "yeetpowder_sizzle_v4.mp4")
     run([FFMPEG, "-v", "error", "-y", "-i", silent, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", wide])
-    # vertical: a 4:3 window of the same cut (wide enough for every stamp) over a blurred fill; the title is shown whole, full width
-    tall = os.path.join(OUT, "yeetpowder_sizzle_v3_vertical.mp4")
-    run([FFMPEG, "-v", "error", "-y", "-i", wide, "-filter_complex",
-         f"[0:v]split=3[a][b][c];[a]crop=608:1080,scale=270:480,boxblur=8:2,eq=brightness=-0.25,scale=1080:1920[bg];"
-         f"[b]crop=1500:1080,scale=1080:-2[fg];[c]scale=1080:-2[logo];[bg][fg]overlay=0:(H-h)/2:enable='lt(n,{body})'[g];"
+    # vertical: a window of the same cut (wide enough for every stamp) over a blurred fill; the title is shown whole, full width
+    tall = os.path.join(OUT, "yeetpowder_sizzle_v4_vertical.mp4")
+    run([FFMPEG, "-v", "error", "-y", "-i", wide, "-i", window, "-filter_complex",
+         f"[0:v]split=2[a][c];[a]crop=608:1080,scale=270:480,boxblur=8:2,eq=brightness=-0.25,scale=1080:1920[bg];"
+         f"[1:v]scale=1080:-2[fg];[c]scale=1080:-2[logo];[bg][fg]overlay=0:(H-h)/2:enable='lt(n,{body})'[g];"
          f"[g][logo]overlay=0:(H-h)/2:enable='gte(n,{body})',format=yuv420p[v]",
          "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-c:a", "copy",
          "-movflags", "+faststart", tall])
-    t = 0
+    t = LEAD
     for take, frames in pieces:
         print(f"  {t / FPS:5.2f}s  {take:10s} frames {frames[0]}-{frames[-1]}")
         t += len(frames)
