@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { COLS, FPS, ROWS, simulate } from "../src/shell/titleIntro/ragdoll";
-import { cueSheet } from "../src/shell/titleIntro/sound";
+import { cueSheet, WELCOME } from "../src/shell/titleIntro/sound";
 import { CARD, PHYS, T } from "../src/shell/titleIntro/timeline";
 
 const atlas = JSON.parse(readFileSync("public/assets/ui/intro/atlas.json", "utf8")) as Record<string, { x: number; y: number; w: number; h: number }>;
@@ -55,7 +55,16 @@ describe("title intro", () => {
 
   it("only asks for sound files the game ships", () => {
     const cues = cueSheet(run.impacts);
-    for (const cue of cues) expect(existsSync("public/assets/audio/sfx/" + cue.file), cue.file).toBe(true);
+    for (const cue of cues) expect(existsSync("public/assets/audio/" + cue.file), cue.file).toBe(true);
     expect(cues.every((c) => c.at >= 0 && c.at < T.end)).toBe(true);
+  });
+
+  it("leaves Rex's welcome room to be heard", () => {
+    const cues = cueSheet(run.impacts);
+    expect(cues.filter((c) => c.file === WELCOME.file)).toHaveLength(1);
+    const under = cues.filter((c) => c.at > WELCOME.at && c.at < T.shot);
+    expect(under.every((c) => c.gain <= 0.4)).toBe(true);
+    expect(under.length).toBeLessThanOrEqual(1);
+    expect(cues.length).toBeLessThanOrEqual(10);
   });
 });

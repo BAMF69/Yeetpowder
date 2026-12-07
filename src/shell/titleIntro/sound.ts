@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // sound.ts
-// Purpose : The intro's soundtrack, built from the game's own sound effects (already in public/assets/audio,
-//           see docs/ASSET_LOG.md) plus a synthesized fire roar. cueSheet() is the list of what plays when;
+// Purpose : The intro's soundtrack, built from the game's own sound effects and Rex's welcome line (already in
+//           public/assets/audio, see docs/ASSET_LOG.md) plus a synthesized fire roar. cueSheet() is the list of what plays when;
 //           schedule() puts it on any audio context, live or offline (the video export).
 // ---------------------------------------------------------------------------
 import type { Impact } from "./ragdoll";
@@ -9,39 +9,29 @@ import { rng, T } from "./timeline";
 
 export interface Cue { at: number; file: string; gain: number; rate: number }
 
-const ROOT = "assets/audio/sfx/";
+const ROOT = "assets/audio/";
 
+/** Rex's 2.1 s "Welcome to YEETPOWDER!" (A-0030) ends as the gun fires. Nothing else plays loud under it. */
+export const WELCOME = { at: 2.12, file: "vo/announcer_welcome.mp3" };
+
+/** Kept sparse on purpose (playtest note: the first mix was chaotic): fuse, blast, a few flops, Rex, click, bang. */
 export function cueSheet(impacts: readonly Impact[]): Cue[] {
   const cues: Cue[] = [];
   const add = (at: number, file: string, gain: number, rate = 1) => cues.push({ at, file, gain, rate });
-  add(0, "fizz_1.wav", 0.7, 0.8);
-  add(0.04, "whistle_1.wav", 0.35, 1.5);
-  add(T.boom, "vinish/explosion_grenade.ogg", 1, 0.85);
-  add(T.boom, "kaboom.wav", 0.9, 0.8);
-  add(T.boom + 0.03, "vinish/explosion_cartoon.ogg", 0.7);
-  add(T.boom + 0.12, "swish_1.wav", 0.6, 0.7);
-  add(T.boom + 0.3, "ouch_1.wav", 0.5, 1.1);
-  add(T.boom + 0.55, "ouch_2.wav", 0.4, 0.9);
-  const thuds = ["thud_1.wav", "bonk_1.wav", "thud_2.wav", "vinish/body_fall.ogg", "bonk_2.wav"];
+  add(0, "sfx/fizz_1.wav", 0.5, 0.8);
+  add(T.boom, "sfx/vinish/explosion_grenade.ogg", 1, 0.85);
   let last = -1;
-  let n = 0;
-  for (const hit of impacts) {
-    if (hit.kind === "thud" && hit.t - last > 0.07 && hit.t < T.getUp + 0.2) {
-      add(hit.t, thuds[n % thuds.length]!, 0.25 + 0.45 * hit.power, 0.9 + (n % 3) * 0.12);
-      last = hit.t;
-      n++;
-    } else if (hit.kind === "takeoff") {
-      add(hit.t, hit.letter % 2 ? "wup_1.wav" : "wup_2.wav", 0.3, 0.85 + hit.letter * 0.05);
-    } else if (hit.kind === "land") {
-      add(hit.t, "popin.wav", 0.4, 0.8 + hit.letter * 0.07); // climbs like a scale as the word fills in
-      add(hit.t, "thud_1.wav", 0.35, 1.2);
-    }
+  let flops = 0;
+  for (const hit of impacts) { // the first few letters hitting the floor, well apart
+    if (flops === 3 || hit.kind !== "thud" || hit.t < T.boom + 0.6 || hit.t > WELCOME.at - 0.15 || hit.t - last < 0.22) continue;
+    add(hit.t, "sfx/thud_1.wav", 0.45 - flops * 0.08, 0.9);
+    last = hit.t;
+    flops++;
   }
-  add(T.barrel, "shotgun_break_close.wav", 0.9, 0.9);
-  add(T.barrel + 0.17, "loaded.wav", 0.8);
-  add(T.shot, "snake/shotgun_20g.ogg", 1);
-  add(T.shot, "snake/sniper_308.ogg", 0.7, 0.85);
-  add(T.shot, "boom_1.wav", 0.7, 0.9);
+  add(WELCOME.at, WELCOME.file, 1);
+  add(T.barrel + 0.1, "sfx/loaded.wav", 0.35);
+  add(T.shot, "sfx/snake/shotgun_20g.ogg", 1);
+  add(T.shot, "sfx/boom_1.wav", 0.55, 0.9);
   return cues;
 }
 
@@ -62,7 +52,7 @@ export async function loadSounds(ctx: BaseAudioContext, cues: readonly Cue[]): P
 
 /** Filtered noise: the rolling roar behind the fireball. */
 function roar(ctx: BaseAudioContext, out: AudioNode, start: number): AudioBufferSourceNode {
-  const length = 2.2;
+  const length = 1.6; // gone before Rex speaks
   const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
   const data = buffer.getChannelData(0);
   const rand = rng(23);
@@ -79,7 +69,7 @@ function roar(ctx: BaseAudioContext, out: AudioNode, start: number): AudioBuffer
   filter.frequency.exponentialRampToValueAtTime(180, start + length);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(0.9, start + 0.06);
+  gain.gain.exponentialRampToValueAtTime(0.6, start + 0.06);
   gain.gain.exponentialRampToValueAtTime(0.001, start + length);
   src.connect(filter).connect(gain).connect(out);
   src.start(start);
