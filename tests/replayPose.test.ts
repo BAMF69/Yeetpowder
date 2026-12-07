@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureReplayFrame, KillcamRecorder } from "../src/net/highlight";
+import { captureReplayFrame, KillcamRecorder, replayGripState } from "../src/net/highlight";
 import { duelLevel } from "../src/core/yeet/levels";
 import { YeetSim } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
@@ -31,5 +31,13 @@ describe("replay frames keep the pose state that picks a grip", () => {
     const clip = rec.take(1);
     expect(clip).toBeTruthy();
     expect(clip!.frames.some((f) => f.actors[0]?.aiming)).toBe(true);
+  });
+
+  it("records the Sakura ultra and dash grip states", () => {
+    const base = { weapon: "sakura", ultraLeft: 0, stance: false, stanceDashed: false, onGround: true };
+    expect(replayGripState({ ...base, ultraLeft: 1 })).toBe("ultra");
+    expect(replayGripState({ ...base, stance: true, stanceDashed: true, onGround: false })).toBe("dash");
+    expect(replayGripState(base)).toBeUndefined();
+    expect(replayGripState({ ...base, weapon: "pistol", ultraLeft: 1 })).toBeUndefined();
   });
 });

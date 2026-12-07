@@ -9,7 +9,9 @@ import type { WeaponId } from "../core/yeet/tuning";
  * without them every kill cam and Yeet of the match drew the hip-ready grip (playtest 2026-12-06).
  */
 export interface ReplayActor { x: number; y: number; z: number; yaw: number; pitch: number; speed: number; weapon: WeaponId; dead: boolean; ground: boolean; hidden?: boolean; shotAt?: number; aiming?: boolean;
-  stance?: boolean; slashAt?: number; hook?: boolean; healing?: boolean; tumbling?: boolean }
+  stance?: boolean; slashAt?: number; hook?: boolean; healing?: boolean; tumbling?: boolean;
+  /** The move grip state (Sakura ultra / dash), as live play passes to blendGrip. */
+  grip?: string }
 /** What a seat holds down, as far as replays care (YeetInput fits). */
 export type HeldAim = { aiming: boolean } | undefined;
 export interface ReplayFrame { time: number; actors: (ReplayActor | null)[] }
@@ -40,7 +42,7 @@ export function captureReplayFrame(time: number, players: PlayerState[], active:
     x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch,
     speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon, dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed, shotAt: p.lastShotAt,
     aiming: !!held?.[s]?.aiming || !!p.shielding, stance: p.stance, slashAt: p.lastSlashAt, hook: p.hook >= 0,
-    healing: p.healing > 0, tumbling: p.tumbling > 0,
+    healing: p.healing > 0, tumbling: p.tumbling > 0, grip: replayGripState(p),
   } : null) };
 }
 
@@ -201,4 +203,12 @@ export function replayFrame(clip: ReplayClip, time: number): ReplayFrame {
     return { ...p, x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, z: p.z + (q.z - p.z) * k,
       yaw: p.yaw + angle * k, pitch: p.pitch + (q.pitch - p.pitch) * k, speed: p.speed + (q.speed - p.speed) * k };
   }) };
+}
+
+/** The move grip state recorded for replays: the part of YeetWorld.moveGrip the sim alone knows. */
+export function replayGripState(p: { weapon: string; ultraLeft: number; stance: boolean; stanceDashed: boolean; onGround: boolean }): string | undefined {
+  if (p.weapon !== "sakura") return undefined;
+  if (p.ultraLeft > 0) return "ultra";
+  if (p.stance && p.stanceDashed && !p.onGround) return "dash";
+  return undefined;
 }

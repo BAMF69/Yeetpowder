@@ -1,5 +1,9 @@
 // Presentation-only highlight playback; recorded transforms never feed the live simulation.
-import { slashProgress } from "./operativePose";
+import { slashProgress, type PoseInput } from "./operativePose";
+import { blendGrip, THIRD_PERSON_GRIPS } from "./thirdPersonGrips";
+import { FIRST_PERSON_GRIPS } from "./firstPersonGrips";
+import { hasWeaponArt } from "./gunModels";
+import type { ReplayActor } from "../../net/highlight";
 import * as THREE from "three";
 import { HIGHLIGHT, KILLCAM, replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
 import { makeOperative, type Operative } from "./operative";
@@ -42,6 +46,14 @@ export function spectatorCamera(camera: THREE.PerspectiveCamera, arena: Arena, v
   followCamera(camera, arena, look, offset);
 }
 const SPECTATOR = { maxSep: 45, towardShooter: 0.35, minDist: 7, perMetre: 0.55, maxDist: 24 };
+
+/** A recorded figure as the pose input live play builds (aim, stance, slash, hook, healing, tumbling). */
+export function replayPose(p: ReplayActor, time: number): PoseInput {
+  return { weapon: p.weapon, speed: p.speed, onGround: p.ground, aim: p.aiming ? 1 : 0, pitch: p.pitch, fling: p.ground ? 0 : 1,
+    tumbling: !!p.tumbling, dead: p.dead, kneel: 0, stance: p.weapon === "sakura" && !!p.stance,
+    slash: p.slashAt === undefined ? 0 : slashProgress(p.weapon, time - p.slashAt),
+    hook: p.weapon === "reaper" && !!p.hook, healing: !!p.healing };
+}
 
 export class MatchReplay {
   readonly root = new THREE.Group();
@@ -289,6 +301,8 @@ export class MatchReplay {
         if (this.killGun) {
           if (this.killGun.weapon !== killer.weapon) this.killGun.show(killer.weapon);
           this.killGun.setAim(Number(!!killer.aiming));
+          // first-person grips JSON, as YeetWorld / ArenaWorld apply it to the live gun
+          if (!shell.params.has("noart")) this.killGun.setEditorGrip(blendGrip(FIRST_PERSON_GRIPS, replayPose(killer, frame.time), killer.grip), false);
           if (killer.shotAt !== undefined && killer.shotAt > this.recordedShot) {
             this.recordedShot = killer.shotAt;
             this.killGun.fired(killer.weapon, TUNING.weapons[killer.weapon].trauma, !!killer.aiming);
@@ -308,10 +322,10 @@ export class MatchReplay {
       if (!p) return;
       op.root.position.set(p.x, p.y + PIVOT, p.z); op.root.rotation.set(0, p.yaw + Math.PI, 0);
       // the recorded aim and move state pick the same third-person grip as live play (thirdPersonGrips.ts)
-      op.setPose({ weapon: p.weapon, speed: p.speed, onGround: p.ground, aim: p.aiming ? 1 : 0, pitch: p.pitch, fling: p.ground ? 0 : 1,
-        tumbling: !!p.tumbling, dead: p.dead, kneel: 0, stance: p.weapon === "sakura" && !!p.stance,
-        slash: p.slashAt === undefined ? 0 : slashProgress(p.weapon, frame.time - p.slashAt),
-        hook: p.weapon === "reaper" && !!p.hook, healing: !!p.healing });
+      const pose = replayPose(p, frame.time);
+      op.setPose(pose);
+      // shipped third-person grips JSON with the recorded move state, as live play applies it
+      op.setGripAdjustment(p.weapon && hasWeaponArt(p.weapon) ? blendGrip(THIRD_PERSON_GRIPS, pose, p.grip) : null);
       op.update(dt, this.camera, intro);
     });
   }
