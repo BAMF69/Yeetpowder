@@ -23,6 +23,7 @@ LOCKED = os.path.join(ROOT, "captures", "film", "locked")
 OUT = os.path.join(ROOT, "captures", "film", "out")
 WORK = os.path.join(OUT, "work_v3")
 FFMPEG = shutil.which("ffmpeg") or os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\WinGet\Links\ffmpeg.exe")
+FFPROBE = os.path.join(os.path.dirname(FFMPEG), "ffprobe.exe")
 OUTRO = r"C:\Users\Shane\Documents\Yeetpowder backups\yeetpowder title 1.5s.mp4"
 
 # The cut: (take, first take frame, length in beats). "ultra" is cut by frames (see ULTRA).
@@ -31,7 +32,7 @@ CUT = [
     ("bash_fp", 5, 1), ("bash_tp", 24, 3.5),
     ("head_fp", 21, 1), ("head_tp", 42, 3.5),
     ("air_fp", 18, 1), ("air_tp", 36, 3),
-    ("reap_fp", 8, 1.86), ("reap_tp", 48, 2.5),
+    ("reap_fp", 8, 1.86), ("reap_tp", 48, 3),
     ("ultra", None, None),
     ("copter_tp", 12, 3), ("copter_fp", 40, 1.5), ("copter_tp", 135, 2),
 ]
@@ -56,6 +57,7 @@ LINES = [
 # Extra weight under impacts whose own sound is thin: (take, take frame, event, dB)
 BOOSTS = [("bash_tp", 26, "kaboom", -5), ("head_tp", 42, "kaboom", -7), ("ultra", 32, "kaboom", -8),
           ("gslash_tp", 70, "boom", -4), ("copter_tp", 156, "kaboom", -7)]
+VOICE_TEMPO = 1.18  # seven lines in eleven seconds: said a little faster, whole, one after another
 DROP = ("vo_", "crowd_", "pickup", "heal", "switch")
 
 
@@ -196,20 +198,28 @@ def mix(pieces, body, tail, outro, path):
     fx, voice = cues(pieces)
     graph, groups = [], {"fx": [], "vo": []}
 
-    def add(group, sec, name, db, until=None):
+    def add(group, sec, name, db, tempo=1.0):
         e = events.get(name)
         if not e:
             return
         lo, hi = e.get("volume_db") or [0, 0]
         ms, label = int(sec * 1000), f"{group}{len(groups[group])}"
-        trim = f",atrim=0:{until - sec:.3f},afade=t=out:st={max(until - sec - 0.12, 0):.3f}:d=0.12" if until else ""
-        graph.append(f"amovie={rel(os.path.join(AUDIO, e['files'][0]))},{fmt}{trim},volume={(lo + hi) / 2 + db:.1f}dB,adelay={ms}|{ms}[{label}]")
+        speed = f",atempo={tempo}" if tempo != 1.0 else ""
+        graph.append(f"amovie={rel(os.path.join(AUDIO, e['files'][0]))},{fmt}{speed},volume={(lo + hi) / 2 + db:.1f}dB,adelay={ms}|{ms}[{label}]")
         groups[group].append(f"[{label}]")
 
     for sec, name, db in fx:
         add("fx", sec, name, db)
-    for i, (sec, name, db) in enumerate(voice):  # a line gives way to the next one
-        add("vo", sec, name, db, voice[i + 1][0] if i + 1 < len(voice) else None)
+    free = 0.0
+    for sec, name, db in voice:  # on its moment, or as soon as the line before has been said
+        at = max(sec, free)
+        length = float(subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                       os.path.join(AUDIO, events[name]["files"][0])], capture_output=True, text=True).stdout)
+        free = at + (length - 0.2) / VOICE_TEMPO  # the files end in about 0.2 s of silence
+        add("vo", at, name, db, VOICE_TEMPO)
+        print(f"  line {name:20s} moment {sec:5.2f}s  said {at:5.2f}-{free:5.2f}s")
+    if free > total:
+        sys.exit("the last line runs past the end")
     # music runs unbroken through the title (a little lower under its own sound); only the effects are compressed
     graph.append(f"amovie=public/assets/audio/music/theme.mp3,atrim=0:{total},{fmt},volume=-9dB,"
                  f"volume='if(gte(t,{start}),0.7,1)':eval=frame,afade=t=out:st={total - 0.35}:d=0.35[music]")
