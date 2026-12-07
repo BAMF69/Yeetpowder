@@ -69,7 +69,7 @@ Do **not** reuse `docs/media/04-couch.png`: older HUD and a real name on the sco
 Still needed from BAMF69's staging agent and promo videos: see `docs/marketing/STAGING_REQUESTS.md`.
 When the promo videos arrive, check frames for personal names and un-cleared assets before they go in a post.
 
-## 7. Calendar (starts Mon 2026-12-14; local time, change to your timezone)
+## 7. Calendar (starts Mon 2026-12-14; times are Phoenix, AZ time = MST, UTC-7, no daylight saving)
 **Week 0 (this week):** profile setup, banners, link shortener, staging stills, record the first clips, test the live link.
 **Launch week and beyond (X posts are the ones Claude can schedule; the rest are by hand until Windsor works):**
 | Date | Channel | Post |
@@ -79,7 +79,7 @@ When the promo videos arrive, check frames for personal names and un-cleared ass
 | Wed 12/16 12 pm | X | X2 instant-play, "close the launcher" |
 | Thu 12/17 6 pm | TikTok, Reel, Short | Wall-bonk fail, "side effects" caption |
 | Fri 12/18 7 pm | X + TikTok + Reel | X3 / couch clip, "tag the friend" |
-| Sat 12/19 11 am | X | X4 #screenshotsaturday carousel |
+| Sat 12/19 11 am | X | X4 open slot (teaser from the animated intros, if approved) |
 | Sun 12/20 5 pm | TikTok / Reel | Yeeters-per-second challenge clip |
 | Mon 12/21 | X | X5 challenge announcement + pinned leaderboard thread |
 | 12/22 to 12/31 | X (reserve of 5), TikTok, Reels, Shorts | Best-performing concept, community clips, year-end "Yeet of the Match" |
@@ -105,24 +105,22 @@ and be upfront.
 ## 9. First X posts (ready to schedule after approval; swap `LINK` for the short link)
 **X1, Mon 12/14, video: title intro**
 > WARNING: Yeetpowder is a cheap pink propellant that kicks harder than guns were built for.
-> Side effects include flight, walls, and regret.
-> It's a game. Play free in your browser: LINK
+> Side effects include flight, wall bonks, and regret.
+> It's a boomer shooter physics game. Play free in your browser: LINK
 > #indiegame #webgame
 
 **X2, Wed 12/16, screen recording of link to match with a clock**
 > Install instructions for Yeetpowder:
-> 1. Click link
-> 2. Press any key
-> That's it. That's the install. LINK #indiegame
+> Press any key. That's it. That's the install.
+> LINK #indiegame
 
 **X3, Fri 12/18, couch clip**
 > Ask your doctor if yeetpowder is right for you. (It is not.)
 > Up to 4 players on one couch, or scan a QR code and your phone is the controller. LINK
 > #couchcoop #indiegame
 
-**X4, Sat 12/19, carousel of screenshots**
-> Saturday screenshots. Everything pink is yeetpowder. Not tested on walls.
-> #screenshotsaturday #indiedev
+**X4:** dropped (BAMF69 did not like the screenshot-Saturday post). The slot is open: candidate is a teaser post from the
+animated intros BAMF69 has made, once those files reach this session.
 
 **X5, Mon 12/21, clip with the readout**
 > 17.4 yeters per second. Beat it. Reply with your clip.
