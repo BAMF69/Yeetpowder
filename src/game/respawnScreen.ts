@@ -21,7 +21,7 @@ import { TUNING } from "../core/yeet/tuning";
 import { respawnView } from "../core/yeet/respawnView";
 import { OPERATORS, playerProfile, type OperatorId, type PlayerProfile } from "../net/profile";
 import { icon } from "../shell/icons";
-import { OPERATOR_IDS } from "../shell/portrait";
+import { COLOR_VARIANTS, OPERATOR_IDS, operatorGroup } from "../shell/portrait";
 import { operatorIcon } from "../shell/operatorIcons";
 import { menuType } from "../shell/menuType";
 import { shell } from "../shell/app";
@@ -258,10 +258,23 @@ export class RespawnScreen {
     const grid = div("rs-pickgrid", veil);
     for (const id of OPERATOR_IDS) {
       const b = document.createElement("button");
-      b.type = "button"; b.className = id === this.profile.operator ? "rs-pick on" : "rs-pick"; b.dataset.op = id;
+      b.type = "button"; b.className = id === operatorGroup(this.profile.operator) ? "rs-pick on" : "rs-pick"; b.dataset.op = id;
       b.append(operatorIcon(id), Object.assign(div("rs-pickname"), { textContent: OPERATORS[id].name }));
-      b.addEventListener("click", (e) => { e.stopPropagation(); this.setProfile({ ...this.profile, operator: id }, true); this.closePicker(); });
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.setProfile({ ...this.profile, operator: id }, true);
+        if (id === "navy") this.openPicker(); else this.closePicker();
+      });
       grid.append(b);
+    }
+    if (operatorGroup(this.profile.operator) === "navy") {
+      for (const id of COLOR_VARIANTS) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = id === this.profile.operator ? "rs-pick on" : "rs-pick";
+        b.dataset.op = id; b.append(operatorIcon(id), Object.assign(div("rs-pickname"), { textContent: OPERATORS[id].name }));
+        b.addEventListener("click", (e) => { e.stopPropagation(); this.setProfile({ ...this.profile, operator: id }, true); this.closePicker(); });
+        grid.append(b);
+      }
     }
     veil.addEventListener("click", () => this.closePicker());
     this.root.append(veil);
@@ -273,7 +286,7 @@ export class RespawnScreen {
 
   private stepOperator(d: number): void {
     this.o.onOperatorStep?.();
-    const k = (OPERATOR_IDS.indexOf(this.profile.operator) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;
+    const k = (OPERATOR_IDS.indexOf(operatorGroup(this.profile.operator)) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;
     this.setProfile({ ...this.profile, operator: OPERATOR_IDS[k] }, true);
   }
 
