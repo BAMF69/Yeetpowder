@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { COLS, FPS, ROWS, simulate } from "../src/shell/titleIntro/ragdoll";
+import { introWanted } from "../src/shell/titleIntro/onTitle";
 import { cueSheet, WELCOME } from "../src/shell/titleIntro/sound";
 import { CARD, PHYS, T } from "../src/shell/titleIntro/timeline";
 
@@ -66,5 +67,12 @@ describe("title intro", () => {
     expect(under.every((c) => c.gain <= 0.4)).toBe(true);
     expect(under.length).toBeLessThanOrEqual(1);
     expect(cues.length).toBeLessThanOrEqual(10);
+  });
+
+  it("stays off the title screen in scripted runs and for reduced motion", () => {
+    expect(introWanted(null, false, false)).toBe(true);
+    expect(introWanted("menus", false, false)).toBe(false);
+    expect(introWanted(null, true, false)).toBe(false);
+    expect(introWanted(null, false, true)).toBe(false);
   });
 });

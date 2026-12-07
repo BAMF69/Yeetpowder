@@ -296,9 +296,10 @@ export class Shell {
     requestAnimationFrame(this.frame);
     const ready = document.fonts?.ready ?? Promise.resolve();
     ready.then(() => {
-      this.reset(screens.title(this));
+      // the warm start waits for the title intro: loading a match at the same time turned the intro into a slideshow
+      // (deep links and drives are refused inside: warmStart.ts warmWanted)
+      this.reset(screens.title(this, { intro: true, settled: () => { if (!this.drive) this.warm?.start(); } }));
       Log.info("core", `BOOT_OK ${GAME_NAME}`);
-      if (!this.drive) this.warm?.start(); // deep links and drives are refused inside (warmStart.ts warmWanted)
       if (this.drive) {
         runDrive(this, this.drive).catch((err: unknown) => Log.error("drive", `DRIVE_ABORT ${this.drive}: ${err instanceof Error ? err.message : String(err)}`));
       } else if (this.params.has("quick")) {

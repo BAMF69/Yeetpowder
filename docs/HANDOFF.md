@@ -7,6 +7,14 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-07: animated title card, branch feature/title-intro (from main 182f990)
+- `src/shell/titleIntro/`: 5 s pink blast, ragdoll letters, barrel and muzzle flash. On the title screen it plays
+  silently once per boot; a press or click finishes it; reduced motion and drives skip it. The warm start now begins
+  after it (together they made it a slideshow). Loading shows the bare metal (index.html, boot screen).
+- Promo video with sound and Rex's welcome: `node tools/render_title_intro.mjs`. Preview page: `intro.html`.
+  Art pieces: `python tools/art/make_title_intro.py` (rerun if title_metal.webp changes).
+- Verified: check, 928 tests, boot smoke, ~57 fps in headless Chromium on an RTX 3060 Ti. Not verified: phones, TVs.
+
 ## 2026-12-06: Quick Play split-screen fixes, branch claude/playtest-couch-fixes (from main fed67e2)
 - Six playtest notes fixed. Details and causes are in PLAYTEST_LOG "Quick Play split-screen playtest". Guns stayed
   invisible after a world change (`retainSharedArt` was never called), add-player now swaps in place, A joins on any
