@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { MaterialBank } from "../src/game/yeet/materials";
 import { bodyTriangles, FOREARM, makeOperative, solveArm, UPPER_ARM, type Arm } from "../src/game/yeet/operative";
-import { inputFromPlayer, targetPose, type PoseInput } from "../src/game/yeet/operativePose";
+import { blownHold, inputFromPlayer, targetPose, type PoseInput } from "../src/game/yeet/operativePose";
 import { sandboxLevel } from "../src/core/yeet/levels";
 import { YeetSim } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
@@ -55,6 +55,23 @@ describe("operative poses", () => {
     const free = targetPose({ ...base, weapon: "reaper" }, 0, 0).gun!.rot[2];
     expect(targetPose({ ...base, weapon: "reaper", hook: true }, 0, 0).gun!.rot[2]).toBeCloseTo(free - Math.PI / 2);
     expect(targetPose({ ...base, weapon: "sakura", hook: true }, 0, 0).gun!.rot[2]).toBe(targetPose({ ...base, weapon: "sakura" }, 0, 0).gun!.rot[2]);
+  });
+
+  it("a shot that throws you backwards puts hands and feet out in front, in the air and sliding", () => {
+    const sim = new YeetSim(structuredClone(TUNING), sandboxLevel());
+    const pl = sim.player;
+    pl.yaw = 0; // facing -z, so +z velocity is backwards
+    const at = (vz: number) => { pl.vel.x = 0; pl.vel.z = vz; return inputFromPlayer(pl, sim.time, 0, 0); };
+    expect(at(18).blown).toBe(1);
+    expect(at(7).blown).toBe(0); // walking back
+    expect(at(-18).blown).toBe(0); // flying forwards
+    expect(blownHold(1, at(3), 1 / 60)).toBeGreaterThan(0.9); // skidding to a stop keeps the pose a moment
+    expect(blownHold(1, at(3), 1)).toBe(0);
+    expect(blownHold(1, at(-18), 1 / 60)).toBe(0); // launched the other way
+    const t = targetPose({ ...base, blown: 1, onGround: false, speed: 18 }, 0, 1.2);
+    for (const leg of t.legs) expect(leg.hip[0]).toBeLessThan(-1.2); // swung forward
+    expect(t.gun!.pos[2]).toBeGreaterThan(targetPose(base, 0, 0).gun!.pos[2]); // arms out ahead
+    expect(t.lean).toBeGreaterThan(0);
   });
 
   it("the Boomstick fling swings both legs up in front", () => {
