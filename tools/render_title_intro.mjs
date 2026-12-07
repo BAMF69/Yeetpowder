@@ -1,8 +1,9 @@
 // ---------------------------------------------------------------------------
 // render_title_intro.mjs
 // Purpose : Export the animated title card as a video with sound (trailers, posts, review).
-// Usage   : node tools/render_title_intro.mjs [--sting] [out.mp4]   (needs ffmpeg; --sting is the 1.5 s cut)
-//             default captures/progress/title-intro.mp4, or title-sting.mp4
+// Usage   : node tools/render_title_intro.mjs [--sting | --site] [out.mp4]   (needs ffmpeg)
+//             --sting is the 1.5 s cut, --site is it with yeetpowder.com shot into the screen.
+//             Default captures/progress/title-intro.mp4, title-sting.mp4 or title-site.mp4
 // Pseudocode: start Vite; open intro.html headless; draw 60 frames a second with seek(); render the soundtrack
 //             offline; ffmpeg joins them.
 // ---------------------------------------------------------------------------
@@ -14,9 +15,9 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 const FPS = 60;
-const sting = process.argv.includes("--sting");
-const name = sting ? "title-sting" : "title-intro";
-const out = resolve(process.argv.slice(2).find((a) => a !== "--sting") ?? `captures/progress/${name}.mp4`);
+const cut = ["sting", "site"].find((c) => process.argv.includes("--" + c)) ?? "full";
+const name = cut === "full" ? "title-intro" : "title-" + cut;
+const out = resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) ?? `captures/progress/${name}.mp4`);
 const work = mkdtempSync(join(tmpdir(), "title-intro-"));
 const server = await createServer({ server: { port: 5190, hmr: false }, logLevel: "error" });
 await server.listen();
@@ -26,7 +27,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") errors.push(m.text()); });
-  await page.goto(server.resolvedUrls.local[0] + "intro.html" + (sting ? "?sting" : ""));
+  await page.goto(server.resolvedUrls.local[0] + "intro.html?cut=" + cut);
   await page.waitForFunction(() => window.intro, null, { timeout: 60000 });
   const seconds = await page.evaluate(() => window.intro.end);
   for (let i = 0; i <= seconds * FPS; i++) {

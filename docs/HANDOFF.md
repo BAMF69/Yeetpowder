@@ -14,7 +14,8 @@
 - Promo video with sound and Rex's welcome: `node tools/render_title_intro.mjs`. Preview page: `intro.html`.
   Art pieces: `python tools/art/make_title_intro.py` (rerun if title_metal.webp changes).
 - 1.5 s promo cut (branch feature/title-sting): barrel, gunshot, Rex's "Yeetpowder!" cut from the welcome line.
-  `node tools/render_title_intro.mjs --sting`; preview `intro.html?sting`. Not in the game.
+  `node tools/render_title_intro.mjs --sting`; preview `intro.html?cut=sting`. Not in the game.
+- `--site` (`?cut=site`): the same with YEETPOWDER.COM slammed into the screen under the title (`stamp.ts`).
 - Verified: check, 928 tests, boot smoke, ~57 fps in headless Chromium on an RTX 3060 Ti. Not verified: phones, TVs.
 
 ## 2026-12-07: new Viking operator, branch feature/viking-operator (from main 182f990)

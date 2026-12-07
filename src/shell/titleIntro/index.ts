@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 import { loadScene } from "./render";
 import { cueSheet, loadSounds, schedule, stingCues } from "./sound";
+import { createStamp } from "./stamp";
 import { CARD, STING, T } from "./timeline";
 
 export interface TitleIntro {
@@ -23,11 +24,18 @@ export interface TitleIntro {
   remove(): void;
 }
 
-/** sting: the 1.5 s promo cut instead of the full 5 s. */
-export async function createTitleIntro(host: HTMLElement, { sting = false } = {}): Promise<TitleIntro> {
+/** full: the 5 s card. sting: the 1.5 s promo cut. site: the sting with the web address shot into the screen. */
+export type Cut = "full" | "sting" | "site";
+
+export async function createTitleIntro(host: HTMLElement, { cut = "full" as Cut } = {}): Promise<TitleIntro> {
   const scene = await loadScene();
+  const sting = cut !== "full";
+  const stamp = cut === "site" ? await createStamp() : undefined;
   const end = sting ? STING.end : T.end;
-  const draw = sting ? scene.drawSting : scene.draw;
+  const draw = !sting ? scene.draw : (c: CanvasRenderingContext2D, t: number) => {
+    scene.drawSting(c, t);
+    stamp?.(c, t - STING.shot);
+  };
   const canvas = document.createElement("canvas");
   canvas.width = CARD.w;
   canvas.height = CARD.h;
