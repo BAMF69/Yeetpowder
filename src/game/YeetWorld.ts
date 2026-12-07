@@ -28,6 +28,7 @@
 // Updated : 2026-11-21 with Claude (Opus 5.5, claude-opus-5-5): playtest 3: levels, pickups, AI, tumbles, zoom
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
+import { film } from "./yeet/filmHook";
 import { cycleWeapon, weaponInputSlot } from "../core/yeet/tuning";
 import { roomInvite, roomPreferences } from "./net/roomPresentation";
 import { Log } from "../core/log";
@@ -643,6 +644,35 @@ export class YeetWorld implements World {
     this.link?.markLoaded();
     progress(1);
     Log.info("yeet", `YEET_LEVEL_READY ${this.sim.level.id}`);
+    if (film) {
+      film.sim = this.sim;
+      film.world = {
+        // equip a weapon the way a pickup does, viewmodel included
+        give: ((w: string) => { const pl = this.sim.player; if (!pl.owned.includes(w as never)) pl.owned.push(w as never); pl.weapon = w as never; this.vm.show(w as never); }) as never,
+        announce: ((id: string) => this.announce(id)) as never,
+        stamp: ((text: string) => this.hud.pop(text, true)) as never,
+        // clean set: no pickup beams (and nothing to walk over mid-take), no health bars
+        quiet: (() => {
+          // one headline per shot: the first big (red) stamp holds the middle; later ones would push it aside
+          const pop = this.hud.pop.bind(this.hud);
+          let headline = false;
+          this.hud.pop = (text: string, red = false, impact = false) => { if (!headline) pop(text, red, impact); headline ||= red; };
+          for (const p of this.sim.pickups) { p.taken = true; p.respawn = 1e9; }
+          for (const fig of this.others) fig.root.traverse((o) => { if (o.renderOrder === 10) o.visible = false; });
+        }) as never,
+        // distance to the first drawn scenery between two points (foliage has no collider), or -1 for clear
+        ray: ((from: THREE.Vector3Like, to: THREE.Vector3Like) => {
+          const a = new THREE.Vector3().copy(from), d = new THREE.Vector3().copy(to).sub(a);
+          const caster = new THREE.Raycaster(a, d.clone().normalize(), 0.05, d.length());
+          caster.camera = this.camera;
+          const skip = new Set<THREE.Object3D>([this.vm.root, this.body.root, ...this.others.map((o) => o.root)]);
+          const drawn = (o: THREE.Object3D | null): boolean => !o || (o.visible && !skip.has(o) && drawn(o.parent));
+          const hit = caster.intersectObjects(this.scene.children, true).find((h) => (h.object as THREE.Mesh).isMesh && drawn(h.object));
+          return hit ? hit.distance : -1;
+        }) as never,
+      };
+      film.ready = true;
+    }
   }
 
   /** Swaps the loaded weapon and operative art in for the code-built stand-ins (at load, or later when streamed). */
@@ -925,6 +955,11 @@ export class YeetWorld implements World {
         }
         input = { ...s.input, aiming };
       }
+      const fs = film?.script?.(this.sim, this.sim.time);
+      if (fs) {
+        if (fs.aim) { pl.yaw = fs.aim.yaw; pl.pitch = fs.aim.pitch; }
+        input = { ...NO_INPUT, ...fs.input };
+      }
       if (!this.training && this.debugHero && !this.heroFired && this.sim.time >= 1) {
         this.heroFired = true;
         pl.weapon = "reaper";
@@ -949,6 +984,7 @@ export class YeetWorld implements World {
         const events = this.sim.step([input, out.input]);
         this.killSounds.push(...captureReplaySounds(this.sim.time, events));
         for (const e of events) this.routeBotMatch(e);
+        if (film) for (const e of events) film.events.push([film.frame, e.type, (e as { who?: string }).who ?? ""]);
       } else if (this.tutorial) {
         if (this.tutorial.takeRecoveryDemo()) {
           const demo: YeetEvent[] = [];
@@ -1026,7 +1062,10 @@ export class YeetWorld implements World {
       show();
     }
     this.editorReload = this.reloadEditor?.update(realDt, pl.weapon) ?? null;
+    if (film) this.showcase = film.view === "third"; // the body posed and drawn; the director camera places the lens
     this.placeCamera(dt);
+    if (film?.camera) { film.camera(this.camera, this.sim, this.sim.time); this.camera.updateMatrixWorld(); }
+    if (film) this.hud.setVisible(!film.clean);
     this.grenadeGuide.update(this.sim, pl, aiming, dt);
     this.drawDummies(dt);
     this.drawOthers(dt);

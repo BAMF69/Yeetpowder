@@ -14,6 +14,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { inBatches, withRetry } from "./assetFetch";
+import { film } from "./filmHook";
 import eventsJson from "../../../data/audio_events.json";
 import type { AudioSliders } from "../../core/audioAccess";
 import { pickVariant } from "../../core/announcerCues";
@@ -258,6 +259,7 @@ export class YeetSound {
 
   /** offsetDb: extra gain (e.g. falloffDb(distance) for a sound far from the listener); -Infinity skips it. */
   play(name: string, offsetDb = 0): void {
+    film?.sounds.push([film.frame, name, offsetDb]); // capture: the edit rebuilds the mix from this log
     if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return;
     if (!this.openingSpectator && !name.startsWith("vo_")) offsetDb += this.fadeDb(); // the match fades in; the announcer never does
     this.player.play(name, undefined, offsetDb);
