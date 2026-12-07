@@ -1,0 +1,61 @@
+// The animated title card: the letters must end exactly on the card, stay on screen, and every sound must exist.
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { COLS, FPS, ROWS, simulate } from "../src/shell/titleIntro/ragdoll";
+import { cueSheet } from "../src/shell/titleIntro/sound";
+import { CARD, PHYS, T } from "../src/shell/titleIntro/timeline";
+
+const atlas = JSON.parse(readFileSync("public/assets/ui/intro/atlas.json", "utf8")) as Record<string, { x: number; y: number; w: number; h: number }>;
+const homes = Array.from({ length: 10 }, (_, i) => atlas["letter" + i]!);
+const run = simulate(homes);
+
+describe("title intro", () => {
+  it("lasts 5 seconds", () => {
+    expect(T.end).toBe(5);
+    expect(run.frames).toHaveLength(T.end * FPS + 1);
+  });
+
+  it("ends with every letter in its place on the title art", () => {
+    const last = run.frames.at(-1)!;
+    homes.forEach((home, i) => {
+      expect(last[i]![0]).toBeCloseTo(home.x, 2);
+      expect(last[i]![1]).toBeCloseTo(home.y, 2);
+      expect(last[i]![COLS * ROWS * 2 - 2]).toBeCloseTo(home.x + home.w, 2);
+      expect(last[i]![COLS * ROWS * 2 - 1]).toBeCloseTo(home.y + home.h, 2);
+    });
+  });
+
+  it("keeps the flying letters on the card", () => {
+    let left = Infinity, right = -Infinity, low = -Infinity;
+    for (const frame of run.frames.slice(Math.ceil(T.boom * FPS) + 1)) {
+      for (const letter of frame) {
+        for (let k = 0; k < letter.length; k += 2) {
+          left = Math.min(left, letter[k]!);
+          right = Math.max(right, letter[k]!);
+          low = Math.max(low, letter[k + 1]!);
+        }
+      }
+    }
+    expect(left).toBeGreaterThan(0);
+    expect(right).toBeLessThan(CARD.w);
+    expect(low).toBeLessThan(PHYS.floor + 25);
+  });
+
+  it("flops, then gets up: one takeoff and one landing per letter, before the barrel", () => {
+    expect(run.impacts.filter((h) => h.kind === "thud").length).toBeGreaterThan(5);
+    for (const kind of ["takeoff", "land"] as const) {
+      expect(run.impacts.filter((h) => h.kind === kind).map((h) => h.letter).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    }
+    expect(Math.max(...run.impacts.map((h) => h.t))).toBeLessThan(T.barrel);
+  });
+
+  it("plays the same way every time", () => {
+    expect(simulate(homes).impacts).toEqual(run.impacts);
+  });
+
+  it("only asks for sound files the game ships", () => {
+    const cues = cueSheet(run.impacts);
+    for (const cue of cues) expect(existsSync("public/assets/audio/sfx/" + cue.file), cue.file).toBe(true);
+    expect(cues.every((c) => c.at >= 0 && c.at < T.end)).toBe(true);
+  });
+});
