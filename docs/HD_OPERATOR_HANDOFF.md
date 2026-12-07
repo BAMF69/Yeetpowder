@@ -31,12 +31,12 @@ are. Afterwards, `tools/hd_child_order.mjs` restores the donor's child order: Bl
 
 | HD source | Donor | Fit mean / p95 (mm) | Bytes | Status |
 | --- | --- | ---: | ---: | --- |
-| Alien | alien-t-pose | 1.2 / 2.7 | 1,524,164 | Ships: `public/assets/models/operators-hd/alien-t-pose.glb` |
-| Tactical Character | meshy/operative (navy, ember, mint, violet) | 1.9 / 5.4 | 2,212,988 | Ships: `operators-hd/operative.glb` |
+| Alien | alien-t-pose | 1.2 / 2.7 | 1,015,288 | Ships: `public/assets/models/operators-hd/alien-t-pose.glb` |
+| Tactical Character | meshy/operative (navy, ember, mint, violet) | 1.9 / 5.4 | 1,627,192 | Ships: `operators-hd/operative.glb` |
 | Ninja | ninja | 2.6 / 6.6 | 1,535,272 | Ships |
 | Tactical Operator | tactical-operator | 5.1 / 14.3 | 2,397,896 | Ships |
-| Tactical Shadow | tactical-shadow-4000 (Black Widow) | 2.1 / 5.7 | 2,149,824 | Ships |
-| Shadow Vanguard | shadow-vanguard (Black Ops) | 4.5 / 12.4 | 3.3 MB | Ships. The donor's own weights tear into spikes, so this one uses `auto` mode: Blender bone-heat weights on a welded proxy, copied to the HD mesh. The low-res Black Ops still has the spikes. |
+| Tactical Shadow | tactical-shadow-4000 (Black Widow) | 2.1 / 5.7 | 1,447,436 | Ships |
+| Shadow Vanguard | shadow-vanguard (Black Ops) | 4.5 / 12.4 | 2.3 MB | Ships. The donor's own weights tear into spikes, so this one uses `auto` mode: Blender bone-heat weights on a welded proxy, copied to the HD mesh. The low-res Black Ops still has the spikes. |
 | Samurai | samurai-warrior | 17.4 / 40.2 | 2.0 MB | Ships (BAMF69 approved 2026-12-06): a different design from the donor |
 
 Fit is the distance from HD vertices to the donor surface. The JSON reports are in `assets_src/hd-operators/rig-reports/`.

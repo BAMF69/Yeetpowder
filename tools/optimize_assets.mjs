@@ -17,7 +17,7 @@
 //           already installs (canvas WebP), like tools/slim_glb.mjs. Packages: ADR 0012.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
-import { readdirSync, readFileSync, statSync, unlinkSync, writeFileSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, existsSync } from "node:fs";
 import { join, relative, extname, basename } from "node:path";
 import { Logger, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTTextureWebP, EXTMeshoptCompression } from "@gltf-transform/extensions";
@@ -36,6 +36,8 @@ const DEBUG = args.includes("--debug");
 const NO_QUANTIZE = args.includes("--no-quantize");
 /** Audio masters shipped in public/ that nothing plays (theme.wav was replaced by theme.mp3, 2026-12-01). */
 const DROP_AUDIO = ["audio/music/theme.wav"];
+/** Dev-only model folders: the Quaternius SWAT preview (?operative, Animation Lab) loads only on the dev server. */
+const DROP_DEV_MODELS = ["models/quaternius"];
 /** Normals, UVs, tangents and colours only (see Notes). */
 const QUANTIZE_PATTERN = /^(NORMAL|TANGENT|TEXCOORD_\d+|COLOR_\d+)$/;
 
@@ -133,6 +135,12 @@ function pruneAudio() {
     const p = join(root, rel);
     if (!existsSync(p)) { debug(`drop list: ${rel} already absent`); continue; }
     dropped += statSync(p).size; unlinkSync(p);
+  }
+  for (const rel of DROP_DEV_MODELS) {
+    const p = join(root, rel);
+    if (!existsSync(p)) continue;
+    rmSync(p, { recursive: true, force: true });
+    log(`dev-only: removed ${rel}`);
   }
   const text = bundleText();
   const audio = files.filter((f) => existsSync(f) && f.includes(join("assets", "audio")) && /\.(wav|mp3|ogg)$/.test(f));

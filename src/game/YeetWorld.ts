@@ -636,7 +636,8 @@ export class YeetWorld implements World {
       });
     }
     progress(0.8);
-    if (shell.params.has("operative")) {
+    if (shell.params.has("operative") && import.meta.env.DEV) {
+      // dev server only: production builds leave the SWAT preview out (tools/optimize_assets.mjs DROP_DEV_MODELS)
       // the dummies only: your body is the code-built operative (operative.ts) since art pass 3
       await Promise.all(this.views.map((view) => view.fig.loadOperative?.()));
     }
