@@ -6,12 +6,14 @@
 // Notes   : Browsers only allow sound after a click or key press: call play() from one.
 // ---------------------------------------------------------------------------
 import { loadScene } from "./render";
-import { cueSheet, loadSounds, schedule } from "./sound";
-import { CARD, T } from "./timeline";
+import { cueSheet, loadSounds, schedule, stingCues } from "./sound";
+import { CARD, STING, T } from "./timeline";
 
 export interface TitleIntro {
   canvas: HTMLCanvasElement;
-  /** Resolves when the 5 s have played, or when skip() ends it early. */
+  /** Length in seconds. */
+  end: number;
+  /** Resolves when it has played, or when skip() ends it early. */
   play(opts?: { volume?: number }): Promise<void>;
   /** Jump to the finished title card. */
   skip(): void;
@@ -21,8 +23,11 @@ export interface TitleIntro {
   remove(): void;
 }
 
-export async function createTitleIntro(host: HTMLElement): Promise<TitleIntro> {
+/** sting: the 1.5 s promo cut instead of the full 5 s. */
+export async function createTitleIntro(host: HTMLElement, { sting = false } = {}): Promise<TitleIntro> {
   const scene = await loadScene();
+  const end = sting ? STING.end : T.end;
+  const draw = sting ? scene.drawSting : scene.draw;
   const canvas = document.createElement("canvas");
   canvas.width = CARD.w;
   canvas.height = CARD.h;
@@ -30,14 +35,14 @@ export async function createTitleIntro(host: HTMLElement): Promise<TitleIntro> {
   canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0e0c0a";
   host.append(canvas);
   const ctx = canvas.getContext("2d")!;
-  const cues = cueSheet(scene.run.impacts);
+  const cues = sting ? stingCues() : cueSheet(scene.run.impacts);
   let audio: AudioContext | undefined;
   let sounds: Map<string, AudioBuffer> | undefined;
   let stopSound = () => {};
   let frame = 0;
   let finish = () => {};
   let turn = 0; // a newer play() or skip() cancels one still waiting for its sounds
-  scene.draw(ctx, 0);
+  draw(ctx, 0);
 
   const halt = () => {
     turn++;
@@ -50,6 +55,7 @@ export async function createTitleIntro(host: HTMLElement): Promise<TitleIntro> {
 
   return {
     canvas,
+    end,
     async play(opts = {}) {
       halt();
       const mine = turn;
@@ -60,15 +66,15 @@ export async function createTitleIntro(host: HTMLElement): Promise<TitleIntro> {
         sounds ??= await loadSounds(audio, cues);
         await resumed;
         if (mine !== turn) return;
-        stopSound = schedule(audio, cues, sounds, volume);
+        stopSound = schedule(audio, cues, sounds, volume, !sting);
       }
       const began = performance.now();
       await new Promise<void>((resolve) => {
         finish = resolve;
         const tick = () => {
           const t = (performance.now() - began) / 1000;
-          scene.draw(ctx, t);
-          if (t < T.end) frame = requestAnimationFrame(tick);
+          draw(ctx, t);
+          if (t < end) frame = requestAnimationFrame(tick);
           else resolve(); // the sound's tail rings on
         };
         tick();
@@ -76,14 +82,14 @@ export async function createTitleIntro(host: HTMLElement): Promise<TitleIntro> {
     },
     skip() {
       halt();
-      scene.draw(ctx, T.end);
+      draw(ctx, end);
     },
     seek(t) {
-      scene.draw(ctx, t);
+      draw(ctx, t);
     },
     async renderAudio() {
-      const offline = new OfflineAudioContext(2, Math.ceil(48000 * T.end), 48000);
-      schedule(offline, cues, await loadSounds(offline, cues), 1);
+      const offline = new OfflineAudioContext(2, Math.ceil(48000 * end), 48000);
+      schedule(offline, cues, await loadSounds(offline, cues), 1, !sting);
       return offline.startRendering();
     },
     remove() {

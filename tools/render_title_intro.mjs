@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
 // render_title_intro.mjs
 // Purpose : Export the animated title card as a video with sound (trailers, posts, review).
-// Usage   : node tools/render_title_intro.mjs [out.mp4]   (default captures/progress/title-intro.mp4; needs ffmpeg)
+// Usage   : node tools/render_title_intro.mjs [--sting] [out.mp4]   (needs ffmpeg; --sting is the 1.5 s cut)
+//             default captures/progress/title-intro.mp4, or title-sting.mp4
 // Pseudocode: start Vite; open intro.html headless; draw 60 frames a second with seek(); render the soundtrack
 //             offline; ffmpeg joins them.
 // ---------------------------------------------------------------------------
@@ -13,8 +14,9 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 const FPS = 60;
-const SECONDS = 5;
-const out = resolve(process.argv[2] ?? "captures/progress/title-intro.mp4");
+const sting = process.argv.includes("--sting");
+const name = sting ? "title-sting" : "title-intro";
+const out = resolve(process.argv.slice(2).find((a) => a !== "--sting") ?? `captures/progress/${name}.mp4`);
 const work = mkdtempSync(join(tmpdir(), "title-intro-"));
 const server = await createServer({ server: { port: 5190, hmr: false }, logLevel: "error" });
 await server.listen();
@@ -24,9 +26,10 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") errors.push(m.text()); });
-  await page.goto(server.resolvedUrls.local[0] + "intro.html");
+  await page.goto(server.resolvedUrls.local[0] + "intro.html" + (sting ? "?sting" : ""));
   await page.waitForFunction(() => window.intro, null, { timeout: 60000 });
-  for (let i = 0; i <= SECONDS * FPS; i++) {
+  const seconds = await page.evaluate(() => window.intro.end);
+  for (let i = 0; i <= seconds * FPS; i++) {
     const url = await page.evaluate((t) => { window.intro.seek(t); return window.intro.canvas.toDataURL("image/jpeg", 0.94); }, i / FPS);
     writeFileSync(join(work, String(i).padStart(4, "0") + ".jpg"), Buffer.from(url.split(",")[1], "base64"));
   }
@@ -48,7 +51,7 @@ try {
   mkdirSync(dirname(out), { recursive: true });
   const ffmpeg = spawnSync("ffmpeg", ["-y", "-v", "error", "-framerate", String(FPS), "-i", join(work, "%04d.jpg"),
     "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", join(work, "sound.pcm"), "-vf", "scale=1672:940",
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-t", String(SECONDS), out],
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-t", String(seconds), out],
     { stdio: "inherit" });
   if (ffmpeg.status !== 0) throw new Error("ffmpeg failed");
   console.log("wrote " + out);

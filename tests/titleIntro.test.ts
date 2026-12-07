@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { COLS, FPS, ROWS, simulate } from "../src/shell/titleIntro/ragdoll";
 import { introWanted } from "../src/shell/titleIntro/onTitle";
-import { cueSheet, WELCOME } from "../src/shell/titleIntro/sound";
-import { CARD, PHYS, T } from "../src/shell/titleIntro/timeline";
+import { cueSheet, NAME, stingCues, WELCOME } from "../src/shell/titleIntro/sound";
+import { CARD, PHYS, STING, T } from "../src/shell/titleIntro/timeline";
 
 const atlas = JSON.parse(readFileSync("public/assets/ui/intro/atlas.json", "utf8")) as Record<string, { x: number; y: number; w: number; h: number }>;
 const homes = Array.from({ length: 10 }, (_, i) => atlas["letter" + i]!);
@@ -74,5 +74,17 @@ describe("title intro", () => {
     expect(introWanted("menus", false, false)).toBe(false);
     expect(introWanted(null, true, false)).toBe(false);
     expect(introWanted(null, false, true)).toBe(false);
+  });
+});
+
+describe("title sting", () => {
+  it("is 1.5 s: barrel, gunshot, then the whole name before the end", () => {
+    const cues = stingCues();
+    const voice = cues.find((c) => c.file === WELCOME.file)!;
+    expect(STING.end).toBe(1.5);
+    expect(STING.barrel).toBeLessThan(STING.shot);
+    expect(voice.at).toBeGreaterThan(STING.shot);
+    expect(voice.at + NAME.length).toBeLessThanOrEqual(STING.end);
+    for (const cue of cues) expect(existsSync("public/assets/audio/" + cue.file), cue.file).toBe(true);
   });
 });

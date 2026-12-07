@@ -5,9 +5,18 @@
 //           schedule() puts it on any audio context, live or offline (the video export).
 // ---------------------------------------------------------------------------
 import type { Impact } from "./ragdoll";
-import { rng, T } from "./timeline";
+import { rng, STING, T } from "./timeline";
 
-export interface Cue { at: number; file: string; gain: number; rate: number }
+export interface Cue {
+  at: number;
+  file: string;
+  gain: number;
+  rate: number;
+  /** Seconds into the file to start from. */
+  from?: number;
+  /** Drop to this share of gain from this time on, so a voice can be heard over the tail. */
+  duck?: { at: number; to: number };
+}
 
 const ROOT = "assets/audio/";
 
@@ -34,6 +43,21 @@ export function cueSheet(impacts: readonly Impact[]): Cue[] {
   add(T.shot, "sfx/boom_1.wav", 0.55, 0.9);
   return cues;
 }
+
+/** "Yeetpowder!" alone: where the word starts inside the welcome line, and how long it lasts. */
+export const NAME = { from: 1.03, length: 1.05 };
+
+/** The 1.5 s cut: the gunshot, then Rex says the name over its tail. */
+export function stingCues(): Cue[] {
+  const duck = { at: NAME_AT, to: 0.3 };
+  return [
+    { at: STING.shot, file: "sfx/snake/shotgun_20g.ogg", gain: 1, rate: 1, duck },
+    { at: STING.shot, file: "sfx/boom_1.wav", gain: 0.55, rate: 0.9, duck },
+    { at: NAME_AT, file: WELCOME.file, gain: 1, rate: 1, from: NAME.from },
+  ];
+}
+
+const NAME_AT = STING.shot + 0.12;
 
 export async function loadSounds(ctx: BaseAudioContext, cues: readonly Cue[]): Promise<Map<string, AudioBuffer>> {
   const files = [...new Set(cues.map((c) => c.file))];
@@ -77,7 +101,8 @@ function roar(ctx: BaseAudioContext, out: AudioNode, start: number): AudioBuffer
 }
 
 /** Schedule the whole soundtrack from now; returns a stop function. */
-export function schedule(ctx: BaseAudioContext, cues: readonly Cue[], sounds: Map<string, AudioBuffer>, volume: number): () => void {
+export function schedule(ctx: BaseAudioContext, cues: readonly Cue[], sounds: Map<string, AudioBuffer>, volume: number,
+  fire = true): () => void {
   const start = ctx.currentTime;
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -8;
@@ -97,11 +122,19 @@ export function schedule(ctx: BaseAudioContext, cues: readonly Cue[], sounds: Ma
     src.playbackRate.value = cue.rate;
     const gain = ctx.createGain();
     gain.gain.value = cue.gain;
+    if (cue.from) { // cutting into a file mid-sound: a 15 ms fade-in hides the edge
+      gain.gain.setValueAtTime(0, start + cue.at);
+      gain.gain.linearRampToValueAtTime(cue.gain, start + cue.at + 0.015);
+    }
+    if (cue.duck) {
+      gain.gain.setValueAtTime(cue.gain, start + cue.duck.at);
+      gain.gain.linearRampToValueAtTime(cue.gain * cue.duck.to, start + cue.duck.at + 0.08);
+    }
     src.connect(gain).connect(limiter);
-    src.start(start + cue.at);
+    src.start(start + cue.at, cue.from ?? 0);
     sources.push(src);
   }
-  sources.push(roar(ctx, limiter, start + T.boom));
+  if (fire) sources.push(roar(ctx, limiter, start + T.boom));
   return () => {
     for (const s of sources) s.stop();
     master.disconnect();

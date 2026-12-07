@@ -21,6 +21,9 @@ export const T = {
   finalFade: [4.72, 4.98] as const,
 };
 
+/** The 1.5 s promo cut: the word already standing, the barrel pops out, bang, "Yeetpowder!". */
+export const STING = { end: 1.5, barrel: 0.04, shot: 0.28 };
+
 export const PHYS = {
   gravity: 3000,
   floor: 872,

@@ -6,13 +6,15 @@
 // ---------------------------------------------------------------------------
 import { createFire } from "./fire";
 import { COLS, FPS, ROWS, simulate, type RagdollRun } from "./ragdoll";
-import { CARD, clamp01, PHYS, ramp, smooth, T } from "./timeline";
+import { CARD, clamp01, PHYS, ramp, smooth, STING, T } from "./timeline";
 
 interface Piece { sx: number; sy: number; w: number; h: number; x: number; y: number }
 
 export interface IntroScene {
   run: RagdollRun;
   draw(ctx: CanvasRenderingContext2D, t: number): void;
+  /** The same moment in the 1.5 s cut (STING). */
+  drawSting(ctx: CanvasRenderingContext2D, t: number): void;
 }
 
 const LETTERS = 10;
@@ -154,8 +156,8 @@ export async function loadScene(): Promise<IntroScene> {
   }
 
   /** The barrel shoots out from behind the R with an overshoot, then recoils on the shot. */
-  function drawBarrel(ctx: CanvasRenderingContext2D, t: number): void {
-    const u = ramp(t, T.barrel, T.barrel + 0.24);
+  function drawBarrel(ctx: CanvasRenderingContext2D, t: number, out = T.barrel): void {
+    const u = ramp(t, out, out + 0.24);
     if (u <= 0) return;
     const back = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2);
     const recoil = t < T.shot ? 0 : Math.exp(-(t - T.shot) * 12) * 30;
@@ -171,8 +173,8 @@ export async function loadScene(): Promise<IntroScene> {
       MOUTH.x - (MOUTH.x - flash.x) * size, MOUTH.y - (MOUTH.y - flash.y) * size, flash.w * size, flash.h * size);
   }
 
-  function draw(ctx: CanvasRenderingContext2D, time: number): void {
-    const t = Math.max(0, Math.min(T.end, time));
+  /** Blank canvas, then the metal plate under the camera shake of moment t. */
+  function backdrop(ctx: CanvasRenderingContext2D, t: number): void {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
@@ -181,7 +183,21 @@ export async function loadScene(): Promise<IntroScene> {
     const [sx, sy, z] = shake(t);
     ctx.setTransform(z, 0, 0, z, (CARD.w / 2) * (1 - z) + sx, (CARD.h / 2) * (1 - z) + sy);
     ctx.drawImage(plate, 0, 0, CARD.w, CARD.h);
+  }
 
+  /** Cross-fade to the untouched title art. */
+  function fadeToCard(ctx: CanvasRenderingContext2D, t: number): void {
+    const done = smooth(ramp(t, ...T.finalFade));
+    if (done <= 0) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = done;
+    ctx.drawImage(card, 0, 0, CARD.w, CARD.h);
+    ctx.globalAlpha = 1;
+  }
+
+  function draw(ctx: CanvasRenderingContext2D, time: number): void {
+    const t = Math.max(0, Math.min(T.end, time));
+    backdrop(ctx, t);
     if (t < T.boom) charge(ctx, t / T.boom);
     glow(ctx, t);
     fire.draw(ctx, t, true);
@@ -199,14 +215,19 @@ export async function loadScene(): Promise<IntroScene> {
       ctx.fillRect(-60, -60, CARD.w + 120, CARD.h + 120);
       ctx.globalAlpha = 1;
     }
-    const done = smooth(ramp(t, ...T.finalFade));
-    if (done > 0) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalAlpha = done;
-      ctx.drawImage(card, 0, 0, CARD.w, CARD.h);
-      ctx.globalAlpha = 1;
-    }
+    fadeToCard(ctx, t);
   }
 
-  return { run, draw };
+  /** Borrows the long intro's gunshot: s is the sting's time moved so both shots line up. */
+  function drawSting(ctx: CanvasRenderingContext2D, time: number): void {
+    const s = Math.max(0, Math.min(STING.end, time)) + T.shot - STING.shot;
+    backdrop(ctx, s);
+    drawBarrel(ctx, s, T.shot - (STING.shot - STING.barrel));
+    drawLetters(ctx, Math.max(s, T.settle[1])); // standing from the first frame
+    drawFlashArt(ctx, s);
+    fire.muzzle(ctx, s, MOUTH.x, MOUTH.y);
+    fadeToCard(ctx, s);
+  }
+
+  return { run, draw, drawSting };
 }
