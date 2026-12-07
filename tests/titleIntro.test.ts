@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { COLS, FPS, ROWS, simulate } from "../src/shell/titleIntro/ragdoll";
 import { introWanted } from "../src/shell/titleIntro/onTitle";
 import { cueSheet, NAME, stingCues, WELCOME } from "../src/shell/titleIntro/sound";
-import { CARD, PHYS, STING, T } from "../src/shell/titleIntro/timeline";
+import { TALL, WIDE } from "../src/shell/titleIntro/layout";
+import { STING, T } from "../src/shell/titleIntro/timeline";
 
 const atlas = JSON.parse(readFileSync("public/assets/ui/intro/atlas.json", "utf8")) as Record<string, { x: number; y: number; w: number; h: number }>;
 const homes = Array.from({ length: 10 }, (_, i) => atlas["letter" + i]!);
@@ -38,8 +39,8 @@ describe("title intro", () => {
       }
     }
     expect(left).toBeGreaterThan(0);
-    expect(right).toBeLessThan(CARD.w);
-    expect(low).toBeLessThan(PHYS.floor + 25);
+    expect(right).toBeLessThan(WIDE.w);
+    expect(low).toBeLessThan(WIDE.floor + 25);
   });
 
   it("flops, then gets up: one takeoff and one landing per letter, before the barrel", () => {
@@ -86,5 +87,32 @@ describe("title sting", () => {
     expect(voice.at).toBeGreaterThan(STING.shot);
     expect(voice.at + NAME.length).toBeLessThanOrEqual(STING.end);
     for (const cue of cues) expect(existsSync("public/assets/audio/" + cue.file), cue.file).toBe(true);
+  });
+});
+
+describe("9:16 layout", () => {
+  const tall = homes.map((h, i) => ({ ...h, x: h.x + TALL.shift(i).x, y: h.y + TALL.shift(i).y }));
+  const flop = simulate(tall, TALL);
+
+  it("stacks YEET over POWDER with the barrel's flash still inside the frame", () => {
+    for (const home of tall) {
+      expect(home.x).toBeGreaterThan(0);
+      expect(home.x + home.w).toBeLessThan(TALL.w);
+    }
+    expect(tall[3]!.y + tall[3]!.h).toBeLessThan(tall[4]!.y + 20);
+    const flash = atlas.flash!;
+    expect(flash.x + TALL.shift(9).x + flash.w).toBeLessThanOrEqual(TALL.w);
+  });
+
+  it("lands the letters in place without leaving the frame on the way", () => {
+    for (const frame of flop.frames.slice(Math.ceil(T.boom * FPS) + 1)) {
+      for (const letter of frame) {
+        for (let k = 0; k < letter.length; k += 2) {
+          expect(letter[k]!).toBeGreaterThanOrEqual(0);
+          expect(letter[k]!).toBeLessThanOrEqual(TALL.w);
+        }
+      }
+    }
+    tall.forEach((home, i) => expect(flop.frames.at(-1)![i]![0]).toBeCloseTo(home.x, 2));
   });
 });

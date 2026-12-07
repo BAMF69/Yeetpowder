@@ -5,10 +5,11 @@
 //           seek(t) draws one moment without sound (previews, tests, the video export).
 // Notes   : Browsers only allow sound after a click or key press: call play() from one.
 // ---------------------------------------------------------------------------
+import { TALL, WIDE } from "./layout";
 import { loadScene } from "./render";
 import { cueSheet, loadSounds, schedule, stingCues } from "./sound";
 import { createStamp } from "./stamp";
-import { CARD, STING, T } from "./timeline";
+import { STING, T } from "./timeline";
 
 export interface TitleIntro {
   canvas: HTMLCanvasElement;
@@ -27,20 +28,22 @@ export interface TitleIntro {
 /** full: the 5 s card. sting: the 1.5 s promo cut. site: the sting with the web address shot into the screen. */
 export type Cut = "full" | "sting" | "site";
 
-export async function createTitleIntro(host: HTMLElement, { cut = "full" as Cut } = {}): Promise<TitleIntro> {
-  const scene = await loadScene();
+/** tall: the 9:16 layout for phone-shaped promo videos. */
+export async function createTitleIntro(host: HTMLElement, { cut = "full" as Cut, tall = false } = {}): Promise<TitleIntro> {
+  const stage = tall ? TALL : WIDE;
+  const scene = await loadScene(stage);
   const sting = cut !== "full";
-  const stamp = cut === "site" ? await createStamp() : undefined;
+  const stamp = cut === "site" ? await createStamp(stage.site) : undefined;
   const end = sting ? STING.end : T.end;
   const draw = !sting ? scene.draw : (c: CanvasRenderingContext2D, t: number) => {
     scene.drawSting(c, t);
     stamp?.(c, t - STING.shot);
   };
   const canvas = document.createElement("canvas");
-  canvas.width = CARD.w;
-  canvas.height = CARD.h;
+  canvas.width = stage.w;
+  canvas.height = stage.h;
   canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0e0c0a";
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:" + (tall ? "contain" : "cover") + ";background:#0e0c0a";
   host.append(canvas);
   const ctx = canvas.getContext("2d")!;
   const cues = sting ? stingCues() : cueSheet(scene.run.impacts);

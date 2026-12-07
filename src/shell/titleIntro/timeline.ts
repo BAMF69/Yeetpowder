@@ -1,10 +1,8 @@
 // ---------------------------------------------------------------------------
 // timeline.ts
 // Purpose : Every time and tuning number of the 5 s animated title card, in one place.
-//           Times are seconds from the start; distances are pixels on the 1672x941 title art.
+//           Times are seconds from the start; frame sizes and places are in layout.ts.
 // ---------------------------------------------------------------------------
-export const CARD = { w: 1672, h: 941 };
-
 export const T = {
   end: 5,
   boom: 0.45,
@@ -24,14 +22,7 @@ export const T = {
 /** The 1.5 s promo cut: the word already standing, the barrel pops out, bang, "Yeetpowder!". */
 export const STING = { end: 1.5, barrel: 0.04, shot: 0.28 };
 
-export const PHYS = {
-  gravity: 3000,
-  floor: 872,
-  walls: [30, 1642] as const,
-  ceiling: 24,
-  burst: { x: 836, y: 520 },
-  step: 1 / 240,
-};
+export const PHYS = { gravity: 3000, step: 1 / 240 };
 
 export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const ramp = (t: number, a: number, b: number): number => clamp01((t - a) / (b - a));

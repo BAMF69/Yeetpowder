@@ -5,15 +5,15 @@
 // Notes   : Drawn without the camera shake: the cracks are in the viewer's screen, not in the scene.
 //           Lettering is the menus' stencil (Saira Stencil One, OFL) in their pink.
 // ---------------------------------------------------------------------------
+import type { Layout } from "./layout";
 import { ramp, rng } from "./timeline";
 
 export const SITE = "YEETPOWDER.COM";
 /** Seconds from the shot until the address hits the screen. */
 export const SLAM = 0.09;
 
-const FONT = '100px "Saira Stencil One"';
+const font = (size: number) => `${size}px "Saira Stencil One"`;
 const PINK = "#ff2e88";
-const AT = { x: 828, y: 668 };
 const RAYS = 17;
 const SHARDS = 70;
 
@@ -22,21 +22,21 @@ interface Crack { points: Point[]; width: number }
 interface Shard { x: number; y: number; vx: number; vy: number; size: number; spin: number; life: number; colour: string }
 
 /** A point on the oval round the lettering, pushed `out` pixels beyond it. */
-function around(angle: number, rx: number, ry: number, out: number): Point {
-  return [AT.x + Math.cos(angle) * (rx + out), AT.y + Math.sin(angle) * (ry + out)];
+function around(at: Layout["site"], angle: number, rx: number, ry: number, out: number): Point {
+  return [at.x + Math.cos(angle) * (rx + out), at.y + Math.sin(angle) * (ry + out)];
 }
 
 /** Jagged rays from under the letters, each with a fork, joined here and there like a spider web. */
-function cracks(rx: number, ry: number, rand: () => number): Crack[] {
+function cracks(at: Layout["site"], rx: number, ry: number, rand: () => number): Crack[] {
   const lines: Crack[] = [];
   const mids: Point[] = [];
   for (let i = 0; i < RAYS; i++) {
     const angle = ((i + rand() * 0.7) / RAYS) * Math.PI * 2;
     const reach = (40 + rand() * rand() * 170) * (Math.sin(angle) < 0 ? 0.35 : 1); // short upward: spare the title
-    const points: Point[] = [around(angle, rx * 0.55, ry * 0.4, 0)];
+    const points: Point[] = [around(at, angle, rx * 0.55, ry * 0.4, 0)];
     for (let s = 1; s <= 4; s++) {
       const bend = angle + (rand() - 0.5) * 0.16;
-      points.push(around(bend, rx * (0.55 + 0.45 * s / 4), ry * (0.4 + 0.6 * s / 4), reach * (s / 4)));
+      points.push(around(at, bend, rx * (0.55 + 0.45 * s / 4), ry * (0.4 + 0.6 * s / 4), reach * (s / 4)));
     }
     lines.push({ points, width: 5 + rand() * 4 });
     mids.push(points[3]!);
@@ -52,10 +52,10 @@ function cracks(rx: number, ry: number, rand: () => number): Crack[] {
   return lines;
 }
 
-function shards(rx: number, ry: number, rand: () => number): Shard[] {
+function shards(at: Layout["site"], rx: number, ry: number, rand: () => number): Shard[] {
   return Array.from({ length: SHARDS }, () => {
     const angle = rand() * Math.PI * 2;
-    const [x, y] = around(angle, rx * 0.9, ry * 0.8, 0);
+    const [x, y] = around(at, angle, rx * 0.9, ry * 0.8, 0);
     const speed = 150 + rand() * 700;
     return {
       x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 120,
@@ -109,12 +109,12 @@ function drawShards(ctx: CanvasRenderingContext2D, all: readonly Shard[], age: n
 }
 
 /** The address, `scale` times its resting size (it arrives huge, from the viewer's side). */
-function drawName(ctx: CanvasRenderingContext2D, scale: number, alpha: number): void {
+function drawName(ctx: CanvasRenderingContext2D, at: Layout["site"], scale: number, alpha: number): void {
   ctx.save();
-  ctx.translate(AT.x, AT.y);
+  ctx.translate(at.x, at.y);
   ctx.scale(scale, scale);
   ctx.globalAlpha = alpha;
-  ctx.font = FONT;
+  ctx.font = font(at.size);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
@@ -131,15 +131,15 @@ function drawName(ctx: CanvasRenderingContext2D, scale: number, alpha: number): 
 }
 
 /** Loads the font and lays out the damage. Returns draw(ctx, seconds since the shot). */
-export async function createStamp(): Promise<(ctx: CanvasRenderingContext2D, sinceShot: number) => void> {
+export async function createStamp(at: Layout["site"]): Promise<(ctx: CanvasRenderingContext2D, sinceShot: number) => void> {
   const face = new FontFace("Saira Stencil One", `url(${new URL("../fonts/SairaStencilOne-Regular.ttf", import.meta.url).href})`);
   document.fonts.add(await face.load());
   const measure = document.createElement("canvas").getContext("2d")!;
-  measure.font = FONT;
+  measure.font = font(at.size);
   const rx = measure.measureText(SITE).width / 2;
-  const ry = 52;
-  const lines = cracks(rx, ry, rng(41));
-  const debris = shards(rx, ry, rng(57));
+  const ry = at.size * 0.52;
+  const lines = cracks(at, rx, ry, rng(41));
+  const debris = shards(at, rx, ry, rng(57));
 
   return (ctx, sinceShot) => {
     if (sinceShot < 0) return;
@@ -148,18 +148,18 @@ export async function createStamp(): Promise<(ctx: CanvasRenderingContext2D, sin
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (hit < 0) {
       const away = 1 - sinceShot / SLAM;
-      drawName(ctx, 1 + 2.4 * away * away, 1 - away * 0.7);
+      drawName(ctx, at, 1 + 2.4 * away * away, 1 - away * 0.7);
     } else {
       drawCracks(ctx, lines, ramp(hit, 0, 0.07));
       const flare = Math.exp(-hit * 14);
-      const g = ctx.createRadialGradient(AT.x, AT.y, 0, AT.x, AT.y, rx * 1.2);
+      const g = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, rx * 1.2);
       g.addColorStop(0, `rgba(255,170,215,${0.7 * flare})`);
       g.addColorStop(1, "rgba(255,46,136,0)");
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = g;
-      ctx.fillRect(AT.x - rx * 1.2, AT.y - rx * 1.2, rx * 2.4, rx * 2.4);
+      ctx.fillRect(at.x - rx * 1.2, at.y - rx * 1.2, rx * 2.4, rx * 2.4);
       ctx.globalCompositeOperation = "source-over";
-      drawName(ctx, 1 - 0.09 * Math.exp(-hit * 16) * Math.cos(hit * 34), 1);
+      drawName(ctx, at, 1 - 0.09 * Math.exp(-hit * 16) * Math.cos(hit * 34), 1);
       drawShards(ctx, debris, hit);
     }
     ctx.restore();

@@ -4,7 +4,8 @@
 //           gunshot's burst. Every particle's position is a formula of its age (no per-frame state), so any
 //           frame draws the same way, in the game and in the video export.
 // ---------------------------------------------------------------------------
-import { CARD, clamp01, PHYS, rng, T } from "./timeline";
+import type { Layout } from "./layout";
+import { clamp01, rng, T } from "./timeline";
 
 interface Puff {
   born: number; life: number; x: number; y: number; vx: number; vy: number; drag: number; rise: number;
@@ -75,32 +76,32 @@ function flameArt(seed: number): HTMLCanvasElement[] {
   });
 }
 
-function makePuffs(): Puff[] {
+function makePuffs(stage: Layout): Puff[] {
   const rand = rng(41);
   const out: Puff[] = [];
   const add = (p: Partial<Puff>) => out.push({
-    born: T.boom, life: 1, x: PHYS.burst.x, y: PHYS.burst.y, vx: 0, vy: 0, drag: 4, rise: 90, r0: 60, r1: 200,
+    born: T.boom, life: 1, x: stage.burst.x, y: stage.burst.y, vx: 0, vy: 0, drag: 4, rise: 90, r0: 60, r1: 200,
     spin: (rand() - 0.5) * 5, roll: 14 + rand() * 40, phase: rand() * 7, art: Math.floor(rand() * VARIANTS), heat: 0, ...p,
   });
   for (let i = 0; i < 115; i++) { // the fireball
     const a = rand() * Math.PI * 2;
     const v = 250 + Math.pow(rand(), 0.7) * 2900;
-    add({ born: T.boom + rand() * 0.16, life: 0.5 + rand() * 0.85, vx: Math.cos(a) * v * 1.25, vy: Math.sin(a) * v * 0.72,
+    add({ born: T.boom + rand() * 0.16, life: 0.5 + rand() * 0.85, vx: Math.cos(a) * v * stage.spread.x, vy: Math.sin(a) * v * stage.spread.y,
       drag: 3.6 + rand() * 1.8, rise: 60 + rand() * 230, r0: 60 + rand() * 75, r1: 130 + rand() * 170, heat: Math.pow(rand(), 1.6) * 0.5 });
   }
   for (let i = 0; i < 70; i++) { // flame rolling along the floor
     const side = i % 2 ? 1 : -1;
     const v = 500 + rand() * 2500;
-    add({ born: T.boom + 0.05 + rand() * 0.2, life: 0.65 + rand() * 0.8, y: 760 + rand() * 150, vx: side * v, vy: rand() * 60,
+    add({ born: T.boom + 0.05 + rand() * 0.2, life: 0.65 + rand() * 0.8, y: stage.floor - 112 + rand() * 150, vx: side * v, vy: rand() * 60,
       drag: 2.6, rise: 40 + rand() * 130, r0: 40, r1: 120 + rand() * 120, spin: side * (3 + rand() * 4), roll: 30 + rand() * 50, heat: 0.08 });
   }
   return out;
 }
 
-export function createFire(): Fire {
+export function createFire(stage: Layout): Fire {
   const variants = Array.from({ length: VARIANTS }, (_, v) => flameArt(100 + v));
   const art = STAGES.map((_, stage) => variants.map((v) => v[stage]!));
-  const puffs = makePuffs();
+  const puffs = makePuffs(stage);
   const rand = rng(97);
   const embers: Ember[] = Array.from({ length: 190 }, () => {
     const a = rand() * Math.PI * 2;
@@ -123,8 +124,8 @@ export function createFire(): Fire {
 
   // flame is soft, so it is painted at half size and scaled up: a quarter of the pixels to fill
   const half = document.createElement("canvas");
-  half.width = CARD.w / 2;
-  half.height = Math.ceil(CARD.h / 2);
+  half.width = Math.ceil(stage.w / 2);
+  half.height = Math.ceil(stage.h / 2);
   const buffer = half.getContext("2d")!;
 
   function draw(ctx: CanvasRenderingContext2D, t: number, back: boolean): void {
@@ -172,7 +173,7 @@ export function createFire(): Fire {
     ctx.strokeStyle = `rgba(255,200,235,${(1 - u) * 0.85})`;
     ctx.lineWidth = 46 * (1 - u) + 3;
     ctx.beginPath();
-    ctx.ellipse(PHYS.burst.x, PHYS.burst.y, 80 + u * 1150, 55 + u * 720, 0, 0, Math.PI * 2);
+    ctx.ellipse(stage.burst.x, stage.burst.y, 80 + u * 1150, 55 + u * 720, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -186,7 +187,7 @@ export function createFire(): Fire {
       if (age < 0 || age > e.life) continue;
       const at = (a: number): [number, number] => {
         const go = (1 - Math.exp(-2.4 * a)) / 2.4;
-        return [PHYS.burst.x + e.vx * go, PHYS.burst.y + e.vy * go + 330 * a * a];
+        return [stage.burst.x + e.vx * go, stage.burst.y + e.vy * go + 330 * a * a];
       };
       const [x, y] = at(age);
       const [px, py] = at(Math.max(0, age - 0.035));
@@ -242,7 +243,7 @@ export function createFire(): Fire {
       }
       ctx.globalAlpha = fade * 0.16; // one soft pink wash over the card (SOP-20: a single flash)
       ctx.fillStyle = "#ff2f98";
-      ctx.fillRect(0, 0, CARD.w, CARD.h);
+      ctx.fillRect(0, 0, stage.w, stage.h);
     }
     ctx.restore();
   }
