@@ -18,11 +18,17 @@
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { Log } from "../../core/log";
+import { curlFingers } from "./fingerCurl";
 
 /** Every model is sized to this height (m), so a stylised short-armed rig keeps its proportions and hand size. */
 const BODY_HEIGHT = 1.75;
 /** The wrist sits this far behind the glove's centre, in glove space (the glove is centred on the fist). */
 const WRIST_IN_GLOVE = new THREE.Vector3(0, 0, -0.075);
+/**
+ * A curled flat hand is slimmer than the code fist, so its wrist also moves this far in glove space (-Y is the palm
+ * side, where the gun is) to bring the palm onto it.
+ */
+const FLAT_HAND_SHIFT = new THREE.Vector3(0.03, -0.03, 0.02);
 /** Elbow hints in the viewmodel's space: out to the side and down. */
 /**
  * A pose that reaches past the model's arm stretches the upper arm and forearm (joint offsets lengthened, so the skin
@@ -88,6 +94,9 @@ function subsetGeometry(mesh: THREE.SkinnedMesh, kind: PartKind, keep: Set<numbe
   return out;
 }
 
+/** Curled copies of the left-arm subsets, shared like the subsets themselves. */
+const curled = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
 /** One clone of the model showing only one part's triangles. */
 class Part {
   readonly root: THREE.Object3D;
@@ -119,6 +128,19 @@ class Part {
   }
 
   bone(name: string): THREE.Bone | undefined { return this.bones.get(name); }
+
+  /** Closes this arm's flat hand (fingerCurl.ts). Call in the bind pose, after the root is turned and scaled. */
+  curlHand(side: "right" | "left"): void {
+    const hand = this.bone(`${side}hand`), fore = this.bone(`${side}forearm`);
+    if (!hand || !fore) return;
+    this.root.updateMatrixWorld(true);
+    this.root.traverse((o) => {
+      if (!(o instanceof THREE.SkinnedMesh) || !o.visible) return;
+      let geo = curled.get(o.geometry);
+      if (!geo) curled.set(o.geometry, geo = curlFingers(o, o.geometry, hand, fore, this.root));
+      o.geometry = geo;
+    });
+  }
 
   /** Back to the bind pose (the IK starts from it every frame, so nothing drifts). */
   /** Bind positions too: Arm.update lengthens joint offsets when it stretches an arm. */
@@ -167,6 +189,8 @@ class Arm {
   private readonly pole = new THREE.Vector3();
   private readonly axis = new THREE.Vector3();
   private readonly goal = new THREE.Vector3();
+  /** Where the wrist goes in glove space. */
+  readonly wristInGlove = WRIST_IN_GLOVE.clone();
 
   constructor(readonly part: Part, side: "right" | "left") {
     const name = side === "right" ? "right" : "left";
@@ -208,7 +232,7 @@ class Arm {
     root.position.copy(shoulder).sub(at);
     root.updateMatrixWorld(true);
 
-    const wrist = t.glove.localToWorld(this.w.copy(WRIST_IN_GLOVE));
+    const wrist = t.glove.localToWorld(this.w.copy(this.wristInGlove));
     this.upper.getWorldPosition(this.s);
     let a = this.upper.getWorldPosition(tv).distanceTo(this.fore.getWorldPosition(tv2));
     let b = this.fore.getWorldPosition(tv).distanceTo(this.hand.getWorldPosition(tv2));
@@ -284,8 +308,11 @@ export class FirstPersonSkin {
   private readonly left: Arm | null;
   private readonly legs: Legs;
 
-  /** tint: multiplies the model's colours (the colour operators wear the default model tinted, as in third person). */
-  constructor(source: THREE.Object3D, tint: THREE.Color | null) {
+  /**
+   * tint: multiplies the model's colours (the colour operators wear the default model tinted, as in third person).
+   * curlLeft: the model's hands are flat, so close the support hand round the gun (operatorArt.ts FLAT_HANDS).
+   */
+  constructor(source: THREE.Object3D, tint: THREE.Color | null, curlLeft = false) {
     const swap = new Map<THREE.Material, THREE.Material>();
     source.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -313,8 +340,10 @@ export class FirstPersonSkin {
     const r = make("right");
     const l = make("left");
     const g = make("legs");
+    if (curlLeft) l.curlHand("left");
     this.right = Arm.valid(r, "right") ? new Arm(r, "right") : null;
     this.left = Arm.valid(l, "left") ? new Arm(l, "left") : null;
+    if (curlLeft) this.left?.wristInGlove.add(FLAT_HAND_SHIFT);
     this.legs = new Legs(g);
     if (!this.right || !this.left) Log.warn("art", "first-person skin: the model has no arm bones; the code arms stay");
   }

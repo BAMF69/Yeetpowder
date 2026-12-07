@@ -35,7 +35,7 @@ import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { buildHealthPack, healthPackGrip } from "./healthPack";
 import { FirstPersonSkin } from "./firstPersonSkin";
-import { hasHdOperator, loadOperatorArt, operatorArtEnabled, operatorHdAllowed } from "./operatorArt";
+import { FLAT_HANDS, hasHdOperator, loadOperatorArt, operatorArtEnabled, operatorHdAllowed } from "./operatorArt";
 import { OPERATOR_MODELS, OPERATORS, type OperatorId } from "../../net/profile";
 
 // ---- Tunables (presentation) --------------------------------------------------
@@ -443,7 +443,7 @@ export class Viewmodel {
     void loadOperatorArt(id, hd).then((source) => source ?? (hd ? loadOperatorArt(id) : null)).then((source) => {
       if (this.disposed || this.operator !== id || this.requestedKey !== key) return;
       const tint = OPERATOR_MODELS[id] ? null : new THREE.Color(OPERATORS[id].color);
-      const skin = source ? new FirstPersonSkin(source, tint) : null;
+      const skin = source ? new FirstPersonSkin(source, tint, FLAT_HANDS.has(id)) : null;
       this.useSkin(skin?.ok ? skin : null);
       if (skin && !skin.ok) skin.dispose();
     });

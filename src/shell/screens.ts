@@ -25,6 +25,7 @@ import type { GameKey } from "./host";
 import { GAME_NAME, GAME_VERSION } from "./meta";
 import { settingsScreen } from "./settingsScreen";
 import { Menu, buttonItem, el, glyph, glyphText, tl, val } from "./ui";
+import { introWanted, PLATE_ART, titleIntroRun } from "./titleIntro/onTitle";
 
 // ---- Tunables ----------------------------------------------------------------
 const LOADING_MIN_S = 0.6;
@@ -63,13 +64,19 @@ function built(id: string, cls: string, build: (root: HTMLElement, menu: Menu) =
 
 export function boot(shell: Shell): Screen {
   return built("boot", "dim", (root) => {
-    // the title art behind "Loading" too: the first screens never show the 3D backdrop's blue (playtest 2026-11-29)
-    root.style.background = "#0e0c0a url(assets/ui/title_metal.webp) center / cover no-repeat";
+    // metal art behind "Loading" too: the first screens never show the 3D backdrop's blue (playtest 2026-11-29)
+    root.style.background = `#0e0c0a url(${PLATE_ART}) center / cover no-repeat`; // the bare metal: the intro brings the logo
     root.append(tl(shell.i18n, "boot.loading", "press muted", {}, "div"));
   });
 }
 
-export function title(shell: Shell): Screen {
+/** intro: play the animated title card; settled: called once the finished card is up (at once without an intro). */
+export function title(shell: Shell, opts: { intro?: boolean; settled?: () => void } = {}): Screen {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let showCard = () => {};
+  const playIntro = !!opts.intro && introWanted(shell.drive, shell.settings.access.reduce_motion, reduced);
+  const intro = titleIntroRun(playIntro, { visible: () => shell.topId === "title", done: () => { showCard(); opts.settled?.(); } });
+  if (!playIntro) queueMicrotask(() => opts.settled?.());
   let welcome: HTMLAudioElement | undefined;
   let voiceStarted = false;
   let startingVoice = false;
@@ -91,22 +98,28 @@ export function title(shell: Shell): Screen {
     // Yeetpowder: the logo art is the title screen, full bleed (the logo sits in the middle, so a crop at the edges
     // only loses riveted metal); the game's name is the screen's aria-label for screen readers.
     // Art: public/assets/ui/title_metal.webp (docs/ASSET_LOG.md A-0023, chosen by BAMF69 2026-11-27).
-    root.style.background = "#0e0c0a url(assets/ui/title_metal.webp) center / cover no-repeat";
+    const art = (url: string) => { root.style.background = `#0e0c0a url(${url}) center / cover no-repeat`; };
+    art(intro.running ? PLATE_ART : "assets/ui/title_metal.webp");
     root.classList.add("yp-title");
     root.style.alignItems = "flex-end";
     const col = el("div", "");
     col.style.textAlign = "center";
     col.style.marginBottom = "12vh";
+    col.style.position = "relative"; // above the intro's layer
     root.setAttribute("role", "img"); // the logo picture carries the name for screen readers
     root.setAttribute("aria-label", shell.i18n.t("game.title", { name: GAME_NAME }));
     const press = tl(shell.i18n, "title.press", "press blink", {}, "div");
     col.append(press);
+    col.style.visibility = intro.running ? "hidden" : ""; // no prompt over the explosion
+    showCard = () => { art("assets/ui/title_metal.webp"); col.style.visibility = ""; };
+    intro.mount(root);
     root.append(col, tl(shell.i18n, "version", "corner", { v: GAME_VERSION }, "div"));
     // the first press or tap drops into the Quick Play match the warm start is watching (warmStart.ts); after that,
     // or with no warm start, the title opens the menu
     go = () => {
       if (shell.topId !== "title" || joining) return;
       greet(true);
+      if (intro.skip()) return; // the first press only finishes the intro; the next one starts
       const warm = shell.warm;
       warm?.start(true);
       if (!warm?.canDropIn()) { warm?.cancel(); shell.replace(menu(shell)); return; }
@@ -117,6 +130,7 @@ export function title(shell: Shell): Screen {
     root.addEventListener("click", () => go());
   }, {
     enter: () => greet(),
+    leave: () => intro.stop(),
     onAnyPress: () => {
       go();
       return true;
