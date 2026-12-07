@@ -512,7 +512,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     body.updateMatrixWorld(true);
     // arms: onto the gun (two-bone solve) or posed freely
     const right = !equipment && t.rightArm === "grip" ? adjustedGrip?.right : undefined;
-    const left = !equipment && (t.leftArm === "fore" || t.rightArm === "grip") ? adjustedGrip?.left : undefined;
+    const left = !equipment && !t.loose && (t.leftArm === "fore" || t.rightArm === "grip") ? adjustedGrip?.left : undefined;
     const rightElbow = !equipment ? adjustedGrip?.rightElbow : undefined;
     const leftElbow = !equipment ? adjustedGrip?.leftElbow : undefined;
     rightAdjusted = Boolean(held && !equipment && t.rightArm === "grip" && adjustedGrip);
@@ -785,7 +785,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       first = false;
       // a get-up clip owns the whole body, so the flop stands aside for it; a knockout goes back to the stiff spin
       // (BAMF69, 2026-12-06) so being knocked out reads differently from being launched
-      const flop = input.getUp ? 0 : input.dead ? TUNING.ragdoll.koWeight : input.tumbling ? TUNING.ragdoll.tumbleWeight : input.onGround ? 0 : TUNING.ragdoll.airWeight * (1 - 0.8 * thrown); // the springs would drag the thrown legs back
+      const flop = input.getUp ? 0 : input.dead ? TUNING.ragdoll.koWeight : input.tumbling ? TUNING.ragdoll.tumbleWeight : input.onGround ? 0 : TUNING.ragdoll.airWeight * (1 - 0.5 * thrown); // at full weight the springs drag the thrown legs back
       if (!frozen) ragdoll.apply(dt, flop);
       worn?.update();
       // Reset wrist translation before the get-up takes over. Pinning after the blend stretches the

@@ -74,6 +74,8 @@ export interface PoseTargets {
   leftArm: "fore" | { shoulder: V3; elbow: number };
   /** The right arm: on the gun's grip, or posed freely (when the gun is hidden). */
   rightArm: "grip" | { shoulder: V3; elbow: number };
+  /** The left hand has let go of the gun (thrown): ignore any saved grip for it. */
+  loose?: boolean;
 }
 
 /** Pose numbers (presentation only: gameplay never reads them). */
@@ -92,7 +94,9 @@ export const POSE = {
   // blown backwards: folded at the hips, both legs and both arms left behind out in front. from: backward speed (m/s)
   // where it starts (above a run, and sprinting is forward only, so walking back stays a walk); full: ramp above
   // that; release: seconds the pose takes to leave, so the skid to a stop never turns into a backpedal
-  blown: { from: 7.5, full: 2.5, release: 0.35, pos: [-0.1, 0.4, 0.55] as V3, pitch: 0.35, lean: 0.4, thigh: -1.45, knee: 0.2, spread: 0.2, head: 0.15 },
+  blown: { from: 7.5, full: 2.5, release: 0.35,
+    // the flail, as first person does it: legs kick out of step, the gun hand waves, the free arm windmills
+    flail: { rate: 15, leg: 0.55, knee: 0.55, spread: 0.22, arm: 1.0, gun: 0.13, gunPitch: 0.4, lean: 0.14 }, pos: [-0.1, 0.4, 0.55] as V3, pitch: 0.35, lean: 0.4, thigh: -1.45, knee: 0.2, spread: 0.2, head: 0.15 },
   kneel: { lean: 1.26, back: 0.5, backKnee: 1.55, front: -1.73, frontKnee: 1.73 },
   flail: { rate: 9, arm: 0.9, leg: 0.7 },
   look: { head: 0.7, headMax: 0.75, lean: 0.18 }, // share of the look pitch the head and torso follow
@@ -192,6 +196,7 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
 
   // thrown backwards: this takes over from the run, the airborne tuck and the fling (not the Gatling's flight)
   const blown = p.weapon === "copter" ? 0 : p.blown ?? 0;
+  let loose = false;
   if (blown > 0) {
     const w = POSE.blown;
     gunPos = lerp3(gunPos, w.pos, blown);
@@ -201,8 +206,21 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
       knee: lerp(l.knee, w.knee, blown),
     })) as PoseTargets["legs"];
     lean = lerp(lean, w.lean, blown);
-    // a free left hand (one-handed guns) flies out in front too
-    if (leftArm !== "fore") leftArm = { shoulder: [lerp(leftArm.shoulder[0], -1.5, blown), 0, lerp(leftArm.shoulder[2], 0.3, blown)], elbow: lerp(leftArm.elbow, -0.15, blown) };
+    // nothing holds still while you fly: each limb on its own beat
+    const f = w.flail;
+    const wave = (mult: number, phase: number) => Math.sin(t * f.rate * mult + phase) * blown;
+    legs = legs.map((l, i) => ({
+      hip: [l.hip[0] + wave(1, i * Math.PI) * f.leg, l.hip[1], l.hip[2] + wave(0.7, i * 2.1) * f.spread] as V3,
+      knee: Math.max(0, l.knee + (0.5 * blown + wave(1.25, 1.3 + i * Math.PI)) * f.knee),
+    })) as PoseTargets["legs"];
+    gunPos = [gunPos[0] + wave(0.8, 0.6) * f.gun * 0.5, gunPos[1] + wave(1.15, 0) * f.gun, gunPos[2] + wave(0.9, 2) * f.gun * 0.6];
+    pitch += wave(1.05, 1) * f.gunPitch;
+    lean += wave(0.55, 0.4) * f.lean;
+    // the left hand lets go and windmills
+    if (blown > 0.5) {
+      leftArm = { shoulder: [-1.5 + wave(1.1, 2.4) * f.arm, 0, 0.55 + wave(0.85, 0.9) * f.arm * 0.6], elbow: -0.45 + wave(1.3, 0) * 0.45 };
+      loose = true;
+    }
   }
 
   // a Reaper's Kick flip: knees to the chest and back out again
@@ -252,7 +270,7 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
 
   if (p.healing) return { lean, twist, head, legs, gun: null,
     leftArm: { shoulder: [-1.1, 0, 0.15], elbow: -1.1 }, rightArm: { shoulder: [-1.1, 0, -0.15], elbow: -1.1 } };
-  return { lean, twist, head, legs, gun: { pos: gunPos, rot: [pitch, gunYaw, gunRoll] }, leftArm, rightArm: "grip" };
+  return { lean, twist, head, legs, gun: { pos: gunPos, rot: [pitch, gunYaw, gunRoll] }, leftArm, rightArm: "grip", loose };
 }
 
 /** Seconds a Boomstick fling pose lasts after the shot (rise, hold, fall). */

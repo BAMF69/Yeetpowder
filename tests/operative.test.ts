@@ -69,9 +69,14 @@ describe("operative poses", () => {
     expect(blownHold(1, at(3), 1)).toBe(0);
     expect(blownHold(1, at(-18), 1 / 60)).toBe(0); // launched the other way
     const t = targetPose({ ...base, blown: 1, onGround: false, speed: 18 }, 0, 1.2);
-    for (const leg of t.legs) expect(leg.hip[0]).toBeLessThan(-1.2); // swung forward
+    for (const leg of t.legs) expect(leg.hip[0]).toBeLessThan(-0.8); // swung forward, kicking
     expect(t.gun!.pos[2]).toBeGreaterThan(targetPose(base, 0, 0).gun!.pos[2]); // arms out ahead
     expect(t.lean).toBeGreaterThan(0);
+    // and nothing holds still: the legs and the free arm move from one moment to the next
+    const later = targetPose({ ...base, blown: 1, onGround: false, speed: 18 }, 0.12, 1.2);
+    expect(Math.abs(later.legs[0].hip[0] - t.legs[0].hip[0])).toBeGreaterThan(0.2);
+    expect(later.leftArm).not.toBe("fore");
+    expect(later.leftArm).not.toEqual(t.leftArm);
   });
 
   it("the Boomstick fling swings both legs up in front", () => {
