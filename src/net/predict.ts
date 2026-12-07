@@ -35,7 +35,8 @@ export class Predictor {
 
   slot: number;
 
-  constructor(slot: number, config?: RoomOptions) {
+  constructor(slot: number, config?: RoomOptions, seq = 0) {
+    this.seq = seq;
     const options = config ?? roomOptions({ level: "duel", capacity: 2, botFill: false });
     this.sim = new YeetSim(TUNING, roomLevel(options), options.capacity);
     this.others = Array(options.capacity).fill(NO_INPUT);
@@ -80,6 +81,7 @@ export class Predictor {
     // Eliminated players and completed rounds cannot accumulate unacknowledged controls indefinitely.
     if (snap.match?.phase === "finished" || snap.active?.[this.slot] === false) this.pending.length = 0;
     const ack = snap.acks[this.slot] ?? 0;
+    this.seq = Math.max(this.seq, ack);
     while (this.pending.length && this.pending[0].seq <= ack) this.pending.shift();
     for (const p of this.pending) {
       this.sim.look(p.dYaw, p.dPitch, this.slot);

@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { sandboxLevel } from "../src/core/yeet/levels";
 import { deviceToScreen, planShakeMove, ShakeDetector, ShakeRunner, type ShakeMove } from "../src/core/yeet/shake";
 import { NO_INPUT, YeetSim, type YeetEvent } from "../src/core/yeet/sim";
-import { TUNING, type WeaponId } from "../src/core/yeet/tuning";
+import { INPUT_WEAPONS, TUNING, type WeaponId } from "../src/core/yeet/tuning";
 import { aimDir, vec } from "../src/core/yeet/vec";
 
 const S = TUNING.touch.shake;
@@ -22,7 +22,7 @@ const parkDummies = (sim: YeetSim) => sim.dummies.forEach((d, i) => {
 });
 const arm = (sim: YeetSim, w: WeaponId) => {
   if (!sim.player.owned.includes(w)) sim.player.owned.push(w);
-  sim.step({ ...NO_INPUT, select: TUNING.weaponOrder.indexOf(w) });
+  sim.step({ ...NO_INPUT, select: INPUT_WEAPONS.indexOf(w) });
   for (let i = 0; i < 30; i++) sim.step(NO_INPUT); // settle on the floor, finish the switch
 };
 

@@ -142,6 +142,10 @@
 
 - none required (license: Same voice and service terms as A-0030; source: ElevenLabs Eleven v4, Rex Thunder; delivery prompts in assets_src/voice/rex-stamp-pilot/rex-lines.json; made with AI assistance (pre-generated); modified)
 
+## Rex Thunder headshot, bonk, and shield bash reactions (9 clips)
+
+- none required (license: Same voice and service terms as A-0030; source: ElevenLabs Eleven v4, Rex Thunder - Deep N Tough. Prompts in tools/audio/announcer_tts.py; made with AI assistance (pre-generated); modified)
+
 ## Rex Thunder tutorial narration (38 clips)
 
 - none required (license: Same voice and service terms as A-0030; source: ElevenLabs text-to-speech (eleven_v4), Rex Thunder - Deep N Tough, generated on the Starter plan; made with AI assistance (pre-generated); modified)
@@ -165,6 +169,10 @@
 ## Rocket Launcher reload rig and low-poly test round
 
 - — (license: Local development preview; source: Launcher archive and loose ammo GLB from BAMF69's low-poly Meshy exports; modified)
+
+## Scenic additions (11 optimized GLBs)
+
+- Scenery from the Meshy community (CC0), remeshed and optimized for Yeetpowder. (license: CC0 1.0 (docs/licenses/CC0-1.0.txt), stated by BAMF69 2026-12-06; source: Meshy community listings (CC0 1.0): A stone brazier, Ruined Roman Aqueduct, Six Door Metal Locker, stylized large pile of scrap vehicles, Low Poly Seagull In Flight, Tall Brick Chimney Factory, Old Brick Factory, WSPWPM polished mixed bed tank, Samovar, Ironwatch Lighthouse, Harbor Lantern (a fishing boat). Download names and hashes: docs/licenses/scenery-sources.json; made with AI assistance (pre-generated); modified)
 
 ## SFX (51 WAVs, 27 events)
 

@@ -3,7 +3,7 @@ import { sandboxLevel } from "../src/core/yeet/levels";
 import { NO_INPUT, YeetSim, type YeetInput } from "../src/core/yeet/sim";
 import { QuickTutorial, tutorialLevel, TUTORIAL_PAD } from "../src/core/yeet/tutorial";
 import { TUTORIAL_BOARDS, TUTORIAL_DUMMY, TUTORIAL_HEALTH_PICKUP } from "../src/core/yeet/tutorialLayout";
-import { TUNING, type WeaponId } from "../src/core/yeet/tuning";
+import { INPUT_WEAPONS, TUNING, type WeaponId } from "../src/core/yeet/tuning";
 import type { Vec3 } from "../src/core/yeet/vec";
 
 function run() {
@@ -26,7 +26,7 @@ function run() {
     Object.assign(sim.player, { pos: { ...pos }, vel: { x: 0, y: 0, z: 0 }, spin: 0, yaw, pitch, onGround: true, stun: 0 });
   }
   function equip(weapon: WeaponId) {
-    tick({ select: TUNING.weaponOrder.indexOf(weapon) });
+    tick({ select: INPUT_WEAPONS.indexOf(weapon) });
     wait(180);
     expect(sim.player.weapon).toBe(weapon);
   }

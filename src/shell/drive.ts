@@ -140,7 +140,8 @@ class Driver {
 
   /** Home -> Solo -> Fight Back (the old menu's Play). */
   async playFightBack(): Promise<void> {
-    await this.choose("menu", "solo");
+    await this.choose("menu", "make");
+    await this.choose("make", "solo");
     await this.choose("solo", "fight");
   }
 

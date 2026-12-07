@@ -30,7 +30,7 @@ import { peekParty, takeParty } from "./game/net/partySession";
 import { roomOptions } from "./net/roomOptions";
 import { cleanDetail, hdAllowed } from "./core/operatorDetail";
 import { setOperatorHdSource } from "./game/yeet/operatorArt";
-import { AdaptiveScale, isTvAgent, pickQuality, QUALITY, renderBudget } from "./core/quality";
+import { isTvAgent, pickQuality, renderBudget } from "./core/quality";
 import { useCheapShading } from "./core/cheapShading";
 import { Log } from "./core/log";
 import { mountFullscreenButton } from "./game/fullscreen";
@@ -42,14 +42,16 @@ if (new URLSearchParams(location.search).has("shadercheck")) {
 }
 
 const host = document.getElementById("game")!;
-// How hard to work the GPU (core/quality.ts): tablets and small machines start Low; ?quality=high|low overrides
-// (tablet playtest 2026-11-28: "slow and choppy" on an old tablet).
+const plateArt = new URL("assets/ui/dark_metal.webp", document.baseURI);
+document.documentElement.style.setProperty("--bz-metal", `url("${plateArt.href}")`);
+// The saved preset chooses the startup renderer. Auto uses the device defaults or the ?quality override.
 const nav = navigator as Navigator & { deviceMemory?: number };
-const quality = pickQuality({ dpr: window.devicePixelRatio || 1, cores: nav.hardwareConcurrency || 4, memoryGb: nav.deviceMemory,
-  touch: matchMedia("(pointer: coarse)").matches, tv: isTvAgent(navigator.userAgent), cssHeight: host.clientHeight },
-  new URLSearchParams(location.search).get("quality"));
+const device = { dpr: window.devicePixelRatio || 1, cores: nav.hardwareConcurrency || 4, memoryGb: nav.deviceMemory,
+  touch: matchMedia("(pointer: coarse)").matches, tv: isTvAgent(navigator.userAgent), cssHeight: host.clientHeight };
+const qualityOverride = shell.params.get("quality");
+const quality = pickQuality(device, shell.settings.display.preset === "auto" ? qualityOverride : shell.settings.display.preset);
 // HD operators (core/operatorDetail.ts): Auto = HD only on the high tier; ?operator-detail=hd|standard overrides the setting
-setOperatorHdSource(() => hdAllowed(cleanDetail(new URLSearchParams(location.search).get("operator-detail") ?? shell.settings.display.operator_detail), renderBudget.tier));
+setOperatorHdSource(() => hdAllowed(cleanDetail(shell.params.get("operator-detail") ?? shell.settings.display.operator_detail), renderBudget.tier));
 renderBudget.tier = quality.tier; renderBudget.lowDetail = quality.tier !== "high";
 if (quality.tier === "tv") useCheapShading(); // Fire TV and similar: Lambert everywhere (core/cheapShading.ts)
 Log.info("render", `QUALITY ${quality.tier} ratio=${quality.pixelRatio} antialias=${quality.antialias} shadows=${quality.shadows}`);
@@ -77,6 +79,8 @@ export const game = new ThreeHost(
     if (hasPad()) return new PadWorld(takePad()); // a phone as a TV controller (?pad=CODE, ADR 0010)
     if (shell.params.has("tv") && shell.params.has("o")) return new ArenaWorld(a, { tv: true, options: decodeTvOptions(shell.params.get("o")) });
     if (peekParty()?.slot === -1 || peekParty()?.split) return new ArenaWorld(a, takeParty()!);
+    const party = peekParty();
+    if (party && (party.watching || party.sharedOutput)) return new ArenaWorld(a, takeParty()!);
     if (shell.params.has("couch")) return new ArenaWorld(a, { options: roomOptions({ level: "coliseum" }),
       players: Math.max(2, Math.min(4, Number(shell.params.get("couch")) || 2)), keyboard: true });
     return new YeetWorld(a);
@@ -84,8 +88,6 @@ export const game = new ThreeHost(
   (err) => shell.crash(err),
 );
 // adaptive resolution while playing; never under Playwright (smoke screenshots compare at fixed sizes)
-if (!navigator.webdriver) game.scaler = new AdaptiveScale(quality.pixelRatio,
-  quality.tier === "tv" ? quality.pixelRatio * QUALITY.tvFloorFraction : undefined);
 const viewport = window.visualViewport;
 const touchViewport = matchMedia("(any-pointer: coarse)").matches || shell.params.has("touch")
   || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -113,13 +115,20 @@ viewport?.addEventListener("resize", scheduleViewportSync);
 viewport?.addEventListener("scroll", scheduleViewportSync);
 new ResizeObserver(scheduleViewportSync).observe(host);
 syncViewport();
+game.videoPreset = (preset) => {
+  const requested = preset === "auto" ? qualityOverride : preset;
+  const next = pickQuality(device, requested);
+  game.setQuality(next, preset === "auto" && !qualityOverride && !navigator.webdriver);
+};
+game.videoPreset(shell.settings.display.preset);
+if (shell.params.has("fps")) game.showPerformance();
 // smoke (an automated browser) loads every Dotwork manifest first: a missing image or broken asset fails the boot
 // the landing page's warm start: load and watch a Quick Play match behind the title (src/game/warmStart.ts)
 // the Blast Zone plates' metal (public/assets/ui/dark_metal.webp, a crop of title_metal, A-0023): set from code as an
 // absolute URL, since a url() in a custom property resolves against the stylesheet, not the page
 document.documentElement.style.setProperty("--bz-metal", `url("${new URL("assets/ui/dark_metal.webp", document.baseURI).href}")`);
 mountFullscreenButton(() => !!shell.top?.gameplay, shell.params.has("touch"));
-shell.warm = { start: () => startWarm(shell), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
+shell.warm = { start: (explicit) => startWarm(shell, explicit), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
 shell.voice = (cue) => menuVoice.say(cue); // the announcer on the title, Play and loading screens
 shell.updateMenuAudio = () => menuVoice.update();
 game.onFirstFrame = () => void dotworkCheck().finally(() => { shell.start(game); document.body.classList.add("yp-started"); });

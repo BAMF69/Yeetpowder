@@ -11,6 +11,7 @@ import { trackLocalWeaponKos } from "../weaponKos";
 import { localProfile } from "../playerProfile";
 import { Log } from "../../core/log";
 import type { OnlineSplit } from "./onlineSplit";
+import { seatDisplay, type SeatDisplay, type SeatInput } from "../../net/roomSeats";
 import type { PlayerProfile } from "../../net/profile";
 
 export class PartySession {
@@ -18,6 +19,29 @@ export class PartySession {
   inputSeq = 0;
   split: OnlineSplit | null = null;
   auxiliary = false;
+  input: SeatInput = "auto";
+  sharedOutput = false;
+  lan = false;
+  displayError = "";
+  queue(input: NetInput): void {
+    this.inputSeq = Math.max(this.inputSeq, input.seq);
+    this.transport.queue(input);
+  }
+  useSharedOutput(shared: boolean): void {
+    if (this.sharedOutput === shared) return;
+    this.sharedOutput = shared;
+    this.reloadWorld(true);
+  }
+  initialDisplay: SeatDisplay = "device";
+  get display(): SeatDisplay { return this.latest?.displays?.[this.slot] ?? this.initialDisplay; }
+  addOfflineSeat(profile: PlayerProfile): PartySession | null {
+    return this.transport instanceof LocalParty ? this.transport.addSeat(profile) : null;
+  }
+  setDisplay(display: SeatDisplay): void {
+    if (this.watching) return;
+    this.displayError = "";
+    this.transport.send({ t: "display", display });
+  }
   /** Opened by the landing page's warm start: the spectator world shows the join screen (respawnScreen.ts). */
   dropIn = false;
   get waitingForSeat(): boolean { return this.claiming !== null; }
@@ -51,12 +75,14 @@ export class PartySession {
     this.claiming = null;
   }
 
-  reloadWorld(): void {
+  /** Rebuilds the world for this session; inPlace swaps it without a loading screen (same match, new layout). */
+  reloadWorld(inPlace = false): void {
     this.keepForReload = true;
     this.listener = null;
     prepareParty(this);
     shell.worldOption = this.options.level;
-    shell.startGame("main");
+    if (inPlace) shell.swapGame("main");
+    else shell.startGame("main");
   }
 
   receive(message: ServerMsg): void {
@@ -66,10 +92,10 @@ export class PartySession {
       this.claiming = null;
       if (message.t === "error" || message.slot < 0) { done?.(false, message.t === "error" ? message.reason : "No seat"); return; }
       this.slot = message.slot;
-      if (message.options) this.options = { ...message.options };
+      this.initialDisplay = seatDisplay(message.display);
       Log.info("net", `CLAIMED ${this.code} slot=${this.slot}`);
       done?.(true, "");
-      if (this.listener && !this.auxiliary && !this.split) this.reloadWorld();
+      if (this.listener && !this.auxiliary && !this.split) this.reloadWorld(true);
       return;
     }
     if (message.t === "round") {
@@ -80,6 +106,7 @@ export class PartySession {
       if (this.listener && !this.auxiliary) this.reloadWorld();
       return;
     }
+    if (message.t === "error") this.displayError = message.reason;
     if (message.t === "snap") {
       this.round = message.round ?? this.round;
       this.latest = message.match?.phase === "finished" ? { ...message, replay: message.replay === undefined ? this.latest?.replay : message.replay } : message;
@@ -108,6 +135,7 @@ class LocalParty implements Transport {
   private last = performance.now();
   private accumulator = 0;
   private announcedRound = 1;
+  private readonly guests = new Set<PartySession>();
   onMessage: (message: ServerMsg) => void = () => {};
   slot: number;
   constructor(options = quickOptions(), spectate = false) {
@@ -120,15 +148,45 @@ class LocalParty implements Transport {
       while (this.accumulator >= TUNING.step) {
         this.accumulator -= TUNING.step;
         this.room.step();
-        if (this.room.round !== this.announcedRound) { this.announcedRound = this.room.round; this.onMessage({ t: "round", options: { ...this.room.options }, round: this.room.round }); }
-        if (this.room.tick % SNAP_EVERY === 0) this.onMessage(this.room.snapshot());
+        if (this.room.round !== this.announcedRound) { this.announcedRound = this.room.round; this.broadcast({ t: "round", options: { ...this.room.options }, round: this.room.round }); }
+        if (this.room.tick % SNAP_EVERY === 0) this.broadcast(this.room.snapshot());
       }
     }, 8);
   }
+  private broadcast(message: ServerMsg): void {
+    this.onMessage(message);
+    for (const guest of this.guests) guest.receive(message);
+  }
+
+  addSeat(profile: PlayerProfile): PartySession | null {
+    const slot = this.room.join(profile, true, "shared");
+    if (slot < 0) return null;
+    const guest: PartySession = new PartySession({
+      status: "open", rtt: 0, failReason: "",
+      send: (msg) => {
+        if (msg.t === "profile") this.room.setProfile(slot, msg.profile);
+        if (msg.t === "display") this.room.setDisplay(slot, msg.display);
+      },
+      queue: (input) => this.room.push(slot, [input]),
+      flush: () => {},
+      close: () => { if (this.guests.delete(guest)) this.room.leave(slot); },
+    }, slot, this.room.code, this.room.options, true);
+    guest.receive(this.room.snapshot(false));
+    this.guests.add(guest);
+    return guest;
+  }
+
   send(msg: ClientMsg): void {
     if (msg.t === "rematch") this.room.restart(this.slot);
     if (msg.t === "next") this.room.nextRound(this.slot);
+    if (msg.t === "display") this.room.setDisplay(this.slot, msg.display);
+    if (msg.t === "start") this.room.start(this.slot);
     if (msg.t === "profile") this.room.setProfile(this.slot, msg.profile);
+    if (msg.t === "releaseSeat" && this.slot >= 0) {
+      this.room.leave(this.slot);
+      this.slot = -1;
+      this.onMessage({ t: "joined", code: "LOCAL", slot: -1, level: this.room.options.level, options: this.room.options });
+    }
     if (msg.t === "cancelClaim") this.room.cancelJoin(this);
     if (msg.t === "claim" && this.slot < 0) {
       if (msg.wait) {
@@ -177,9 +235,15 @@ function connect(factory: (receive: (message: ServerMsg) => void) => Transport,
       if (session) { session.receive(message); return; }
       if (done) return;
       if (message.t === "error") { fail(message.reason, true); return; }
-      if (message.t !== "joined" || !message.options) return;
+      if (message.t !== "joined") return;
+      if (!message.options) return;
+      const options = message.options;
       done = true; window.clearInterval(timer); signal.removeEventListener("abort", aborted);
-      session = new PartySession(transport, message.slot, message.code, message.options);
+      session = new PartySession(transport, message.slot, message.code, options);
+      session.initialDisplay = seatDisplay(message.display);
+      if (message.display === "device" && "display" in request && request.display && request.display !== "device") {
+        session.displayError = "All four shared views are in use. You can play on this device.";
+      }
       resolve(session);
     });
     const fail = (reason: string, response = false) => {
@@ -215,10 +279,10 @@ export function quickHostRequest(profile?: PlayerProfile, spectate = false): Cli
  * Play when one answers, else a Quick Play room this browser hosts and watches (friends can still join it by code),
  * else an offline one. claim() seats you later.
  */
-export async function watchQuick(signal: AbortSignal, offline = false): Promise<PartySession> {
+export async function watchQuick(signal: AbortSignal, offline = false, lan = false): Promise<PartySession> {
   if (offline) return localParty(quickOptions(), true);
   try {
-    if (!MATCH_SERVER) throw new Error("no match server in this build");
+    if (!MATCH_SERVER && !lan) throw new Error("no match server in this build");
     return await connect((receive) => new NetClient(partySocketUrl(), 0, receive), { t: "quick", spectate: true }, signal, 5000);
   } catch (error) {
     if (signal.aborted) throw error;
@@ -232,8 +296,13 @@ export async function watchQuick(signal: AbortSignal, offline = false): Promise<
   }
 }
 
-export async function connectParty(request: ClientMsg, signal: AbortSignal, offline = false): Promise<PartySession> {
+export async function connectParty(request: ClientMsg, signal: AbortSignal, offline = false, lan = false): Promise<PartySession> {
   if (request.t === "create" || request.t === "quick" || request.t === "join") request = { ...request, profile: request.profile ?? localProfile() };
+  if (lan) {
+    const session = await connect((receive) => new NetClient(partySocketUrl(), 0, receive), request, signal, 5000);
+    session.lan = true;
+    return session;
+  }
   if (offline && request.t === "quick") return localParty();
   try {
     if (!MATCH_SERVER) throw new Error("no match server in this build");

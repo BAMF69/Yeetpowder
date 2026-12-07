@@ -16,14 +16,16 @@
 import type { BotSkill } from "../../core/yeet/bot";
 import type { MatchStatus } from "../../net/roomOptions";
 import { OnlineSplit } from "./onlineSplit";
+import { roomInvite, roomPreferences } from "./roomPresentation";
 import type { PartySession } from "./partySession";
 import { shell } from "../../shell/app";
-import type { TaggedEvent, YeetInput } from "../../core/yeet/sim";
+import { NO_INPUT, type TaggedEvent, type YeetInput } from "../../core/yeet/sim";
 import { cleanCode, DUEL_PORT, type ClientMsg, type ServerMsg, type Snapshot } from "../../net/protocol";
 import { PeerGuest, PeerHost } from "./peerLink";
 import type { Transport } from "./transport";
 import { Predictor } from "../../net/predict";
 import { NetClient } from "./netClient";
+import { KillcamRecorder } from "../../net/highlight";
 import { RemoteBuffer } from "./remote";
 import { requireFreshClick } from "../freshClick";
 import { roomQrSvg } from "./roomQr";
@@ -147,6 +149,8 @@ export class DuelLink {
   private readonly scoreDown = (e: KeyboardEvent) => { if (e.code === "Tab" && shell.top?.gameplay) { e.preventDefault(); this.detailsOpen = true; this.showParty(true); } };
   private readonly scoreUp = (e: KeyboardEvent) => { if (e.code === "Tab") { this.detailsOpen = false; this.showParty(true); } };
   readonly remote = new RemoteBuffer();
+  readonly killcams = new KillcamRecorder();
+  private killcamRound: number | undefined;
   slot = -1;
   code = "";
   present = [false, false];
@@ -173,7 +177,7 @@ export class DuelLink {
   constructor(params: URLSearchParams, party: PartySession | null = null) {
     window.addEventListener("keydown", this.scoreDown); window.addEventListener("keyup", this.scoreUp);
     this.party = party;
-    this.predictor = new Predictor(0, party?.options);
+    this.predictor = new Predictor(0, party?.options, party?.inputSeq);
     this.serverMode = params.get("net") === "server";
     this.lagMs = Number(params.get("lag")) || 0;
     if (this.serverMode && !party) this.net = new NetClient(duelSocketUrl(), this.lagMs, (m) => this.onMsg(m));
@@ -225,10 +229,14 @@ export class DuelLink {
     if (!this.ready || this.net?.status !== "open" || this.party && (this.match?.phase === "finished" || this.match?.launching || !this.active[this.slot])) return [];
     const { msg, events } = this.predictor.local(input, dYaw, dPitch);
     msg.round = this.party?.round ?? 1;
-    if (this.party) this.party.inputSeq = msg.seq;
-    this.net?.queue(msg);
+    if (this.party) this.party.queue(msg);
+    else this.net?.queue(msg);
     // only your own moves: the other player's (their landing, pickups, bonks) come from the server, and hits are its call
-    return events.filter((e) => e.p === this.slot && e.type !== "pvpHit" && e.type !== "pvpDown");
+    return events.filter((e) => e.p === this.slot && e.type !== "pvpHit" && e.type !== "pvpDown" && e.type !== "environmentDown");
+  }
+
+  suspend(): void {
+    if (this.party) { this.stepLocal(NO_INPUT, 0, 0); this.net?.flush(); }
   }
 
   /** Sends this frame's inputs and refreshes the debug line. */
@@ -266,7 +274,8 @@ export class DuelLink {
   // ---- messages -----------------------------------------------------------------
   private onMsg(m: ServerMsg): void {
     if (m.t === "error") {
-      this.showLobby(m.reason);
+      if (this.party) this.showParty(true);
+      else this.showLobby(m.reason);
     } else if (m.t === "joined") {
       this.slot = m.slot;
       this.code = m.code;
@@ -283,6 +292,11 @@ export class DuelLink {
     this.snapTimes.push(now);
     this.corrections.push(this.predictor.onSnapshot(s));
     this.remote.push(now, s.state.players);
+    if (s.round !== this.killcamRound) {
+      this.killcams.reset();
+      this.killcamRound = s.round;
+    }
+    this.killcams.record(s.state.time, s.state.players, s.active ?? s.present, s.events, [this.slot], s.held);
     this.serverEvents.push(...s.events);
     const wasFull = this.full;
     this.present = s.present;
@@ -297,7 +311,7 @@ export class DuelLink {
     if (this.party) {
       this.showParty();
       if (!wasFinished && this.match?.phase === "finished") this.onReplay?.();
-      if (wasFinished && this.match?.phase !== "finished") this.onMatchReset?.();
+      if (wasFinished && this.match?.phase !== "finished") { this.killcams.reset(); this.onMatchReset?.(); }
       return;
     }
     if (this.full !== wasFull) {
@@ -424,14 +438,14 @@ export class DuelLink {
     const humans = this.present.filter(Boolean).length;
     const bots = this.bots.filter(Boolean).length;
     const finished = this.match?.phase === "finished";
-    const mode = { kills: "Deathmatch", lives: "Last player standing", timed: "Timed", ringout: "Ring Out · unlimited HP" }[party.options.mode];
-    const modeText = `${mode} · ${this.match?.launching ? "Waiting for everyone to load" : this.match?.phase === "waiting" ? "Waiting for players" : party.options.mode === "timed" ? Math.ceil(this.match?.remaining ?? party.options.minutes * 60) + "s left" : party.options.mode === "lives" ? party.options.lives + " lives" : "First to " + party.options.scoreLimit}`;
+    const mode = party.options.practice ?? { kills: "Deathmatch", lives: "Last player standing", timed: "Timed", ringout: "Ring Out · unlimited HP" }[party.options.mode];
+    const modeText = party.options.practice ? "Practice room" : `${mode} · ${this.match?.phase === "waiting" ? "Waiting for players" : party.options.mode === "timed" ? Math.ceil(this.match?.remaining ?? party.options.minutes * 60) + "s left" : party.options.mode === "lives" ? party.options.lives + " lives" : "First to " + party.options.scoreLimit}`;
     const countdownText = `Next match on a new map in ${Math.ceil(this.match?.nextRoundIn ?? 0)}s`;
     if (this.modeLine) this.modeLine.textContent = modeText;
     if (this.countdownLine) this.countdownLine.textContent = countdownText;
     // Clock ticks must preserve the buttons and keyboard focus, even on a slow renderer.
     const state = JSON.stringify([humans, bots, this.bots, this.match?.phase,
-      this.predictor.sim.kos, this.match?.lives, this.detailsOpen, this.inviteOpen, this.roomOpen, this.owner, this.profiles]);
+      this.predictor.sim.kos, this.match?.lives, this.detailsOpen, this.inviteOpen, this.roomOpen, this.owner, this.profiles, party.display, party.displayError]);
     if (!force && state === this.rosterStamp) return;
     this.rosterStamp = state;
     this.root.style.display = "flex";
@@ -474,8 +488,18 @@ export class DuelLink {
     };
     if (!finished && this.roomOpen && !party.offline) button("Local split-screen", () => {
       party.split = new OnlineSplit(party);
-      party.reloadWorld();
+      party.reloadWorld(true);
     });
+    if (!finished && this.roomOpen && !party.offline) {
+      this.panel.append(roomPreferences(party));
+      button("Use this as shared screen", () => {
+        party.split ??= new OnlineSplit(party);
+        if (party.display === "device") party.setDisplay("both");
+        party.useSharedOutput(true);
+      });
+      button("Open shared screen in a new window", () => { window.open(roomInvite(this.code, party.lan, "display"), "_blank", "noopener"); });
+      if (this.owner === this.slot && this.match?.phase === "waiting") button("Start match", () => this.net?.send({ t: "start" }));
+    }
     if (finished && this.replay) button("Yeet of the match", () => { shell.resumeGame(); this.onReplay?.(); });
     if (finished && party.options.visibility === "public") button("Next match · new map", () => { this.onVoice?.("new_map"); this.net?.send({ t: "next" }); shell.resumeGame(); });
     if (!finished) button("Players", () => { this.detailsOpen = !this.detailsOpen; this.showParty(true); }, true).classList.toggle("on", this.detailsOpen);
@@ -488,7 +512,7 @@ export class DuelLink {
       });
     }
     if (!party.offline && !finished) {
-      const url = new URL(onlineInvite(this.code));
+      const url = new URL(roomInvite(this.code, party.lan));
       button("Invite", () => {
         this.inviteOpen = !this.inviteOpen; this.showParty(true);
         void navigator.clipboard?.writeText(url.href).catch(() => {});
@@ -505,6 +529,10 @@ export class DuelLink {
         const done = document.createElement("button"); done.textContent = "Done";
         done.onclick = () => { this.inviteOpen = false; this.showParty(true); };
         box.append(head, qr, code, link, done); veil.append(box); veil.classList.add("yd"); document.body.append(veil); this.inviteEl = veil;
+        veil.onclick = (e) => { if (e.target === veil) done.click(); };
+        const controller = document.createElement("a");
+        controller.href = roomInvite(this.code, party.lan, "controller"); controller.textContent = "Join as phone controller";
+        box.append(head, qr, code, link, controller, done); veil.append(box); veil.classList.add("yd"); document.body.append(veil); this.inviteEl = veil;
       }
     }
     if (finished && this.slot === this.owner) button("Rematch", () => { this.onVoice?.("rematch"); this.net?.send({ t: "rematch" }); shell.resumeGame(); });

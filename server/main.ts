@@ -109,7 +109,7 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 };
 
-function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfile): void {
+function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfile, display?: import("../src/net/roomSeats").SeatDisplay): void {
   trackWeaponKos(room);
   watchRoom(room);
   if (spectate) {
@@ -119,7 +119,7 @@ function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfi
     send(ws, { t: "joined", code: room.code, slot: -1, level: room.options.level, options: room.options });
     send(ws, { ...room.snapshot(false), events: [] }); return;
   }
-  const slot = room.join(profile);
+  const slot = room.join(profile, false, display);
   if (slot < 0) {
     send(ws, { t: "error", reason: room.match.phase === "finished" ? "That match has ended. Join after the host starts a rematch."
       : !room.full && room.options.mode === "lives" ? "That elimination round has started. Join after the rematch." : "That room is full." });
@@ -133,7 +133,7 @@ function attachPlayer(ws: WebSocket, room: Room, slot: number): void {
   list[slot] = ws;
   sockets.set(room, list);
   seats.set(ws, { room, slot });
-  send(ws, { t: "joined", code: room.code, slot, level: room.options.level, options: room.options });
+  send(ws, { t: "joined", code: room.code, slot, level: room.options.level, options: room.options, display: room.displays[slot] });
   send(ws, { ...room.snapshot(false), events: [] });
   if (debug) console.log(`[duel] ${room.code}: player ${slot + 1} joined`);
 }
@@ -186,6 +186,7 @@ function onMessage(ws: WebSocket, raw: string): void {
     return;
   }
   if (msg.t === "rematch") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.restart(s.slot); return; }
+  if (msg.t === "display") { const s = seats.get(ws); if (s && s.slot >= 0 && !s.room.setDisplay(s.slot, msg.display)) send(ws, { t: "error", reason: "All four shared views are in use." }); return; }
   if (msg.t === "profile") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.setProfile(s.slot, msg.profile); return; }
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
   if (msg.t === "releaseSeat") {
@@ -214,7 +215,7 @@ function onMessage(ws: WebSocket, raw: string): void {
     }
     if (s.room.full || s.room.match.phase === "finished") { send(ws, { t: "error", reason: "That room is full." }); return; }
     spectators.get(s.room)?.delete(ws); seats.delete(ws);
-    seat(ws, s.room, false, msg.profile);
+    seat(ws, s.room, false, msg.profile, msg.display);
     if (!seats.has(ws)) seat(ws, s.room, true); // the room refused the seat: back to watching
     return;
   }
@@ -244,7 +245,7 @@ function onMessage(ws: WebSocket, raw: string): void {
     }
     const room = rooms.get(cleanCode(String(msg.code ?? "")));
     if (!room) { guard.joinFailed(ip); send(ws, { t: "error", reason: "No room with that code." }); }
-    else seat(ws, room, msg.spectate === true, msg.profile);
+    else seat(ws, room, msg.spectate === true, msg.profile, msg.display);
   }
 }
 

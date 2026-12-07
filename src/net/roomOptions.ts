@@ -7,6 +7,8 @@ export interface RoomOptions {
   waitForHost?: boolean;
   botSkill?: "mixed" | "easy" | "medium" | "hard";
   level: LevelId;
+  practice?: "sandbox" | "tutorial";
+  invincible?: boolean;
   capacity: number;
   visibility: "public" | "private";
   botFill: boolean;
@@ -28,6 +30,11 @@ const integer = (v: unknown, fallback: number, lo: number, hi: number) =>
 
 export function roomOptions(raw: Partial<RoomOptions> = {}): RoomOptions {
   const p = raw && typeof raw === "object" ? raw : {};
+  const practice = p.practice === "sandbox" || p.practice === "tutorial" ? p.practice : undefined;
+  if (practice) return {
+    ...DEFAULT_ROOM, visibility: "private", capacity: integer(p.capacity, 4, 2, 8), level: "sandbox", botFill: false,
+    practice, invincible: practice === "tutorial" || p.invincible === true,
+  };
   const capacity = integer(p.capacity, DEFAULT_ROOM.capacity, 2, 8);
   let level = LEVELS.includes(p.level as LevelId) ? p.level! : DEFAULT_ROOM.level;
   if (capacity > 2 && level !== "coliseum" && !PARTY_LEVELS.includes(level as typeof PARTY_LEVELS[number])) {
@@ -51,6 +58,12 @@ export function quickOptions(level: LevelId = "industrial-party"): RoomOptions {
 
 export function roomLevel(options: RoomOptions) {
   const level = levelById(options.level);
+  if (options.practice) {
+    level.name = options.practice === "tutorial" ? "Tutorial" : "Sandbox";
+    level.invincible = !!options.invincible;
+    level.spawns = Array.from({ length: options.capacity }, (_, i) => ({ x: (i % 4 - 1.5) * 2, y: 0, z: 14 + Math.floor(i / 4) * 2 }));
+    return level;
+  }
   level.arena.dummySpawns = [];
   level.dummiesFight = false;
   level.infiniteHp = options.mode === "ringout";

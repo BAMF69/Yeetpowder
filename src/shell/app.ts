@@ -184,6 +184,9 @@ export class Shell {
   scene: GameKey | null = null;
   consentAsked = false;
   settingsTab = 0;
+  keepRenderingOnBlur = false;
+  enableLocalPlayers: (() => void) | null = null;
+  localSeatOptions: (() => { id: string; label: string; run: () => void }[]) | null = null;
   plantedCrash = false;
   /** Set by a game with touch controls: opens its touch options (Settings > Controls shows a row for it). */
   touchSettings: (() => void) | null = null;
@@ -194,7 +197,7 @@ export class Shell {
    * The landing page's warm start (src/game/warmStart.ts, set by main.ts: the shell imports no three): loads and
    * watches a Quick Play match behind the title; the title's first press drops in. Null: the title opens the menu.
    */
-  warm: { start(): void; canDropIn(): boolean; dropIn(waiting: () => void, fallback: () => void): void; cancel(): void } | null = null;
+  warm: { start(explicit?: boolean): void; canDropIn(): boolean; dropIn(waiting: () => void, fallback: () => void): void; cancel(): void } | null = null;
   readonly checks = { screens: 0, labels: 0, failures: [] as string[] };
   /** The open settings screen's Display staging (#308): pending changes and the keep-or-revert confirm. */
   staging: DisplayStaging | null = null;
@@ -477,6 +480,7 @@ export class Shell {
     }
     const host = this.host;
     if (!host) return;
+    host.videoPreset?.(s.display.preset);
     if (s.display.frame_cap !== this.frameCap) {
       this.frameCap = s.display.frame_cap;
       host.frameCap(s.display.frame_cap);
@@ -563,6 +567,13 @@ export class Shell {
     this.replace(screens.loading(this, key));
   }
 
+  /** Restarts the play world in place: no loading screen where the host can swap (Add local player). */
+  swapGame(key: GameKey): void {
+    if (!this.host?.swap || this.scene !== key) { this.startGame(key); return; }
+    this.resumeGame();
+    this.host.swap(key, () => this.enterGame(key));
+  }
+
   /** Called by the loading screen once the world is up. */
   enterGame(key: GameKey): void {
     this.loadingGame = null;
@@ -578,6 +589,12 @@ export class Shell {
     this.host.pause(this.scene);
     this.tutorial?.unlock();
     this.platform.flush(); // a checkpoint (PLATFORM.md section 3)
+  }
+
+  manageLocalPlayers(): void {
+    if (!this.localSeatOptions) { this.enableLocalPlayers?.(); return; }
+    this.pauseGame();
+    this.push(screens.localPlayers(this));
   }
 
   /** A store overlay opened (active) or closed: over gameplay it opens the pause menu; closing never resumes. */

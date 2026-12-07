@@ -22,7 +22,7 @@
 //   screenshots asked for -> canvas.toDataURL right after the draw (no preserveDrawingBuffer needed)
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
-import { QUALITY, renderBudget, type AdaptiveScale } from "../core/quality";
+import { AdaptiveScale, QUALITY, renderBudget, type Quality, type VideoPreset } from "../core/quality";
 import * as THREE from "three";
 import { Log } from "../core/log";
 import type { GameHost, GameKey } from "../shell/host";
@@ -44,20 +44,38 @@ export interface World {
   render?(renderer: THREE.WebGLRenderer): void;
   /** Optional: fetch what the world needs; progress(0..1) feeds the loading screen. */
   load?(progress: (v: number) => void): Promise<void>;
+  /** Release local input when the shell pauses a networked world. */
+  suspend?(): void;
   /** Optional: free what the world made beyond its scene's meshes (disposeScene does those). */
   dispose?(): void;
 }
 
 export type WorldFactory = (aspect: number) => World;
 
-/** Frees every geometry, material and texture under scene (GPU memory is not garbage collected). */
+const retainedArt = new WeakSet<object>();
+
+/** Cached models share resources across worlds, including weapon art used for hands and pickups. */
+export function retainSharedArt(root: THREE.Object3D): void {
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    retainedArt.add(object.geometry);
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      retainedArt.add(material);
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) retainedArt.add(value);
+    }
+  });
+}
+
+/** Frees world-owned geometry, materials and textures. */
 export function disposeScene(scene: THREE.Object3D): void {
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    mesh.geometry?.dispose();
+    if (mesh.geometry && !retainedArt.has(mesh.geometry)) mesh.geometry.dispose();
     const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
     for (const m of mats) {
-      for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose();
+      if (retainedArt.has(m)) continue;
+      for (const v of Object.values(m)) if (v instanceof THREE.Texture && !retainedArt.has(v)) v.dispose();
       m.dispose();
     }
   });
@@ -115,6 +133,7 @@ export class ThreeHost implements GameHost {
 
   // ---- GameHost ----------------------------------------------------------------
   start(key: GameKey, progress: (v: number) => void, ready: () => void): void {
+    this.holdFrame = false;
     if (this.key) this.stop(this.key);
     const world = this.factories[key](this.aspect);
     this.world = world;
@@ -132,6 +151,21 @@ export class ThreeHost implements GameHost {
       if (this.world === world) this.onError(err);
     });
   }
+
+  /**
+   * Replaces the running world without a loading screen (Quick Play -> Add local player, playtest 2026-12-06: the
+   * full loading screen felt like leaving the match). The old world stops first (its dispose frees page caches
+   * such as painted textures, so it cannot outlive the new one's build), then nothing is drawn until the new one is
+   * loaded: the canvas keeps showing the old world's last frame. Shared art is page-cached, so the gap is short.
+   */
+  swap(key: GameKey, ready: () => void): void {
+    if (!this.key || !this.world || !this.loaded) { this.start(key, () => {}, ready); return; }
+    this.start(key, () => {}, () => { this.holdFrame = false; ready(); });
+    this.holdFrame = true;
+    Log.info("core", `WORLD_SWAP ${key}`);
+  }
+  /** True while a swapped-in world loads: draw nothing, so the last frame stays on screen. */
+  private holdFrame = false;
 
   pause(key: GameKey): void {
     if (this.key !== key) return;
@@ -197,8 +231,36 @@ export class ThreeHost implements GameHost {
   }
 
   // ---- the frame loop --------------------------------------------------------------
-  /** Adaptive resolution while playing (set by main.ts; core/quality.ts). */
-  scaler: AdaptiveScale | null = null;
+  /** Adaptive resolution while playing in Auto (core/quality.ts). */
+  private scaler: AdaptiveScale | null = null;
+  private qualityKey = "";
+  videoPreset?: (preset: VideoPreset) => void;
+  private perf: HTMLDivElement | null = null;
+  private perfTime = 0;
+  private perfFrames = 0;
+
+  setQuality(quality: Quality, adaptive: boolean): void {
+    const key = `${quality.tier}/${quality.pixelRatio}/${adaptive}`;
+    if (this.qualityKey === key) return;
+    this.qualityKey = key;
+    renderBudget.tier = quality.tier;
+    renderBudget.lowDetail = quality.tier === "low";
+    this.baseRatio = quality.pixelRatio;
+    this.scaler = adaptive ? new AdaptiveScale(quality.pixelRatio, quality.tier === "tv" ? quality.pixelRatio * QUALITY.tvFloorFraction : undefined) : null;
+    this.renderer.shadowMap.enabled = quality.shadows;
+    this.renderer.shadowMap.needsUpdate = true;
+    Log.info("render", `QUALITY_APPLIED ${quality.tier} ratio=${quality.pixelRatio} shadows=${quality.shadows}`);
+  }
+
+  showPerformance(): void {
+    if (this.perf) return;
+    this.perf = document.createElement("div");
+    this.perf.dataset.performance = "";
+    this.perf.style.cssText = "position:fixed;right:8px;top:8px;z-index:1000;padding:4px 8px;background:#111d;color:white;font:12px monospace;pointer-events:none";
+    this.perf.textContent = "Measuring FPS…";
+    document.body.append(this.perf);
+    this.renderer.info.autoReset = false;
+  }
   /** The pixel ratio the renderer started with (used when there is no adaptive scaler: automation). */
   private baseRatio: number | null = null;
 
@@ -206,7 +268,8 @@ export class ThreeHost implements GameHost {
     this.timer.update(timestamp);
     this.pending += this.timer.getDelta();
     if (this.cap > 0 && this.drawn && this.pending < 1 / this.cap - CAP_SLACK_S) return;
-    const dt = Math.min(this.pending, MAX_DT);
+    const realDt = this.pending;
+    const dt = Math.min(realDt, MAX_DT);
     this.pending = 0;
 
     const world = this.world && this.loaded ? this.world : null;
@@ -228,9 +291,22 @@ export class ThreeHost implements GameHost {
       }
     }
     const view = this.world && this.loaded ? this.world : this.showBackdrop ? this.backdropWorld : null;
+    if (this.holdFrame && view !== this.world) return; // a swap is loading: keep the old frame on screen
+    if (this.perf) this.renderer.info.reset();
     if (view?.render) view.render(this.renderer);
     else if (view) this.renderer.render(view.scene, view.camera);
     else this.renderer.clear();
+
+    if (this.perf && realDt > 0) {
+      this.perfTime += realDt;
+      this.perfFrames++;
+      if (this.perfTime >= 0.5) {
+        const fps = Math.round(this.perfFrames / this.perfTime);
+        const tris = (this.renderer.info.render.triangles / 1e6).toFixed(2);
+        this.perf.textContent = `${fps} FPS · ${tris}M tris · ×${this.renderer.getPixelRatio()}`;
+        this.perfTime = this.perfFrames = 0;
+      }
+    }
 
     if (this.shots.length) {
       const png = this.renderer.domElement.toDataURL("image/png");

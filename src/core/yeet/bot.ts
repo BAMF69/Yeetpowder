@@ -29,7 +29,7 @@ import { rayArena } from "./arena";
 import { nextWaypoint } from "./botNav";
 import { bodyLanding, shotLanding, solidGround } from "./botFooting";
 import { NO_INPUT, type PlayerState, type YeetInput, type YeetSim } from "./sim";
-import type { Tuning, WeaponId } from "./tuning";
+import { INPUT_WEAPONS, type Tuning, type WeaponId } from "./tuning";
 import type { Vec3 } from "./vec";
 
 export type BotSkill = "easy" | "medium" | "hard";
@@ -194,7 +194,7 @@ export class BotBrain {
     this.debug.launching = !!this.launch || input.firePressed;
 
     // weapon switch (a key press, like a player's 1-4)
-    if (pl.weapon !== gun && pl.owned.includes(gun)) input.select = this.t.weaponOrder.indexOf(gun);
+    if (pl.weapon !== gun && pl.owned.includes(gun)) input.select = INPUT_WEAPONS.indexOf(gun);
 
     // aim: turn toward the look target with this difficulty's hands
     const k = this.k;

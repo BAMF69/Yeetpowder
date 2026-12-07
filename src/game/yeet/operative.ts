@@ -62,6 +62,7 @@ const ROCKET_RELOAD_PITCH = 0.06;
 
 export interface Operative extends DummyFigure {
   setOperator(operator: OperatorId): void;
+  setTargetGlow(on: boolean): void;
   /** What the operative is doing (operativePose.ts): applied, eased, on the next update. */
   setPose(input: PoseInput): void;
   /** Ragdoll-lite spring limbs on or off for this figure (on by default; ragdollRig.ts). */
@@ -299,7 +300,14 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   let leftAdjusted = false;
   let time = 0;
   let stride = 0;
+  const updateEmission = () => {
+    const e = flashT > 0 ? 0.9 : 0;
+    const red = alert > 0 ? (0.45 + 0.35 * Math.sin(pulse)) * alert : 0;
+    cloth.emissive.setRGB(Math.max(e, red, targetGlow ? 0.68 : 0), Math.max(e, targetGlow ? 0.15 : 0), Math.max(e, targetGlow ? 0.38 : 0));
+    if (worn) for (const m of worn.materials) m.emissive.copy(cloth.emissive);
+  };
   let flashT = 0;
+  let targetGlow = false;
   let alert = 0;
   let pulse = 0;
   let first = true;
@@ -743,6 +751,11 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     flash() {
       flashT = 0.08;
     },
+    setTargetGlow(on) {
+      if (targetGlow === on) return;
+      targetGlow = on;
+      updateEmission();
+    },
     setAlert(v) {
       alert = Math.max(0, Math.min(1, v));
     },
@@ -794,10 +807,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       muzzle.update(FLASH_TIME - muzzleT);
       muzzleT = Math.max(0, muzzleT - dt); // a shot always gets at least one drawn frame
       pulse += dt * 14;
-      const e = flashT > 0 ? 0.9 : 0;
-      const red = alert > 0 ? (0.45 + 0.35 * Math.sin(pulse)) * alert : 0;
-      cloth.emissive.setRGB(Math.max(e, red), e, e);
-      if (worn) for (const m of worn.materials) m.emissive.copy(cloth.emissive);
+      updateEmission();
       barRoot.quaternion.copy(root.quaternion).invert().multiply(camera.quaternion);
     },
     dispose() {

@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { modelLoader } from "../modelLoader";
+import { sharedModelLoader as modelLoader } from "../modelLoader";
 import { OPERATOR_MODELS, type OperatorId } from "../../net/profile";
 import { Log } from "../../core/log";
 

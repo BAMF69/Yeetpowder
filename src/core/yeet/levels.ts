@@ -19,6 +19,7 @@ import { sceneryBoxes, type SceneryPlacement } from "./scenery";
 import { industrialScenery } from "./sceneryIndustrial";
 import { junkyardScenery } from "./sceneryJunkyard";
 import { islandScenery } from "./sceneryIsland";
+import { coliseumScenery, roomScenery } from "./sceneryLandmarks";
 import { industrialLevel, islandLevel, junkyardLevel } from "./levelsOutdoor";
 import { industrialPartyLevel, islandPartyLevel, junkyardPartyLevel, PARTY_LEVELS } from "./levelsParty";
 import { coliseumLevel } from "./levelColiseum";
@@ -42,6 +43,8 @@ export interface Level {
   /** Ring Out: hits and blasts still push players, but only leaving the arena knocks them out. */
   infiniteHp?: boolean;
   healthRespawn?: number;
+  /** Practice rooms can turn off HP damage without changing knockback scaling. */
+  invincible?: boolean;
   arena: Arena;
   spawn: Vec3;
   spawnYaw: number;
@@ -86,7 +89,7 @@ export interface Decor {
 export function sandboxLevel(): Level {
   return {
     id: "sandbox", name: "Sandbox", arena: testRoom(), spawn: { x: 0, y: 0, z: 14 }, spawnYaw: 0,
-    startWeapons: ["pistol", "shotgun", "sniper", "copter", "reaper", "sakura", "rocket", "grenade", "axe", "shield"], // every weapon, for testing
+    startWeapons: ["pistol", "shotgun", "sniper", "copter", "reaper", "sakura", "rocket", "axe", "grenade", "shield"], // every weapon, for testing
     pickups: [], dummiesFight: false, dummyRespawn: 2.5,
     seed: 1,
   };
@@ -186,28 +189,34 @@ function baseLevelById(id: string | null | undefined): Level {
   }
 }
 
-/** The reviewed scenery for a level (sceneryIndustrial/Junkyard/Island.ts); none for indoor maps or the Coliseum. */
+/** The reviewed scenery for a level (sceneryIndustrial/Junkyard/Island.ts; sceneryLandmarks.ts for the rooms and the Coliseum). */
 export function sceneryFor(id: string): SceneryPlacement[] {
   const party = id.endsWith("-party");
   if (id.startsWith("industrial")) return industrialScenery(party);
   if (id.startsWith("junkyard")) return junkyardScenery(party);
   if (id.startsWith("island")) return islandScenery(party);
-  return [];
+  if (id === "coliseum") return coliseumScenery();
+  return roomScenery(id);
 }
 
 /** Rare supplies stay more than this far (m, on the ground plane) from every spawn. */
 export const RARE_SPAWN_CLEARANCE = 6;
 
+export function isClearSupplyGround(arena: Arena, p: Vec3): boolean {
+  return arena.boxes.some((b) => b.max.y <= p.y + 0.05 && Math.abs(b.max.y - p.y) < 0.1 && p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z)
+    && !arena.boxes.some((b) => b.max.y > p.y + 0.1 && b.min.y < p.y + 1.7 && b.min.x < p.x + 0.5 && b.max.x > p.x - 0.5 && b.min.z < p.z + 0.5 && b.max.z > p.z - 0.5);
+}
+
 export function levelById(id: string | null | undefined): Level {
   const level = baseLevelById(id);
-  if (level.outdoor) {
-    level.scenery = sceneryFor(level.id);
+  const scenery = sceneryFor(level.id);
+  if (scenery.length) {
+    level.scenery = scenery;
     level.arena.boxes.push(...level.scenery.flatMap(sceneryBoxes));
   }
   if (level.id === "sandbox") return level;
   const spawns = level.spawns ?? [level.spawn];
-  const clear = (p: Vec3) => level.arena.boxes.some((b) => b.max.y <= p.y + 0.05 && Math.abs(b.max.y - p.y) < 0.1 && p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z)
-    && !level.arena.boxes.some((b) => b.max.y > p.y + 0.1 && b.min.y < p.y + 1.7 && b.min.x < p.x + 0.5 && b.max.x > p.x - 0.5 && b.min.z < p.z + 0.5 && b.max.z > p.z - 0.5);
+  const clear = (p: Vec3) => isClearSupplyGround(level.arena, p);
   const farFromSpawns = (p: Vec3) => spawns.every((s) => Math.hypot(p.x - s.x, p.z - s.z) > RARE_SPAWN_CLEARANCE);
   // Shotguns remain starter gear. Exactly one grenade and one health pack: the first declared of each is kept.
   const firstOf = (w: Pickup["weapon"]) => level.pickups.find((p) => p.weapon === w);

@@ -20,7 +20,8 @@ import type { CheatWatch } from "./cheatWatch";
 
 /** Seconds between accepted renames per seat (anti-spam; docs/SECURITY_AUDIT.md finding 7). */
 const RENAME_GAP = 1;
-import { HighlightRecorder } from "./highlight";
+import { seatDisplay, displayedSeats, type SeatDisplay } from "./roomSeats";
+import { HighlightRecorder, KILLCAM } from "./highlight";
 import { playerProfile, type PlayerProfile } from "./profile";
 
 export const SLOTS = 2;
@@ -65,6 +66,8 @@ export class Room {
   readonly profiles: PlayerProfile[];
   round = 1;
   private finishedTick = 0;
+  readonly displays: SeatDisplay[];
+  private finishTail: YeetSim | null = null;
   readonly present: boolean[];
   readonly bots: (BotSkill | null)[];
   readonly acks: number[];
@@ -111,6 +114,7 @@ export class Room {
     this.pendingProfiles = Array(n).fill(null);
     this.queues = Array.from({ length: n }, () => []);
     this.last = Array.from({ length: n }, () => ({ ...NO_INPUT, seq: 0, dYaw: 0, dPitch: 0 }));
+    this.displays = Array(n).fill("device");
     this.match = { phase: "waiting", elapsed: 0, remaining: this.options.minutes * 60,
       lives: Array(n).fill(this.options.lives), winners: [] };
     for (let s = 0; s < n; s++) this.fill(s);
@@ -166,14 +170,15 @@ export class Room {
     }
   }
 
-  join(profile?: PlayerProfile): number {
+  join(profile?: PlayerProfile, localSeat = false, display?: SeatDisplay): number {
     if (!this.legacy && this.match.phase === "finished") return -1;
-    if (!this.legacy && this.options.mode === "lives" && !this.options.botFill && this.match.phase === "playing" && !this.soloLivesWaiting && !this.mixedCouch) return -1;
+    if (!localSeat && !this.legacy && this.options.mode === "lives" && !this.options.botFill && this.match.phase === "playing" && !this.soloLivesWaiting && !this.mixedCouch) return -1;
     const liveSeat = this.present.findIndex((human, s) => !human && (this.options.mode !== "lives" || this.match.lives[s] > 0));
     const slot = !this.mixedCouch && liveSeat >= 0 ? liveSeat : this.present.indexOf(false);
     if (slot < 0) return -1;
     this.present[slot] = true;
-    if (this.mixedCouch && this.options.mode === "lives") this.match.lives[slot] = this.options.lives;
+    this.setDisplay(slot, display);
+    if ((localSeat || this.mixedCouch) && this.options.mode === "lives") this.match.lives[slot] = this.options.lives;
     this.profiles[slot] = playerProfile(profile?.name === "Player" ? { ...profile, name: `Player ${slot + 1}` } : profile, `Player ${slot + 1}`);
     this.bots[slot] = null; this.brains[slot] = null;
     this.queues[slot].length = 0; this.queuedSeq[slot] = this.acks[slot] = 0; this.looks[slot].reset();
@@ -190,7 +195,7 @@ export class Room {
    */
   begin(slot: number): void {
     if (slot !== this.owner || this.match.phase !== "waiting") return;
-    if (this.present.filter(Boolean).length < 2 && !this.options.botFill && !this.mixedCouch) return;
+    if (!this.options.practice && this.present.filter(Boolean).length < 2 && !this.options.botFill && !this.mixedCouch) return;
     this.startAsked = true;
     if (this.mixedCouch) for (const queue of this.queues) queue.length = 0;
   }
@@ -216,11 +221,21 @@ export class Room {
     });
   }
 
+  /** Shared output has four tiles. Existing assignments keep their place until a seat releases one. */
+  setDisplay(slot: number, value: unknown): boolean {
+    if (!this.present[slot]) return false;
+    const requested = seatDisplay(value);
+    if (requested !== "device" && this.displays[slot] === "device" && displayedSeats(this.present, this.displays).length >= 4) return false;
+    this.displays[slot] = requested;
+    return true;
+  }
+
   leave(slot: number): void {
     if (slot < 0 || slot >= this.present.length || !this.present[slot]) return;
     this.watch?.seatLeft(slot);
     this.present[slot] = false;
     this.readySeats.delete(slot);
+    this.displays[slot] = "device";
     this.queues[slot].length = 0;
     this.last[slot] = { ...NO_INPUT, seq: 0, dYaw: 0, dPitch: 0 };
     this.sim.resetSlot(slot); this.sim.kos[slot] = 0;
@@ -260,6 +275,9 @@ export class Room {
     this.tick++;
     this.applyRenames();
     if (this.match.phase === "finished") {
+      if ((this.tick - this.finishedTick - 1) * TUNING.step < KILLCAM.after) {
+        this.finishTail?.step(this.sim.players.map(() => NO_INPUT));
+      }
       if (this.options.visibility === "public") {
         this.match.nextRoundIn = Math.max(0, 30 - (this.tick - this.finishedTick) * TUNING.step);
         if (this.match.nextRoundIn === 0) this.nextRound(this.owner);
@@ -278,6 +296,10 @@ export class Room {
       this.startedAt = this.sim.time;
     }
     const active = this.active;
+    if (this.options.practice && !this.empty && this.match.phase === "waiting") {
+      this.match.phase = "playing";
+      this.startedAt ??= this.sim.time;
+    }
     if (this.match.phase === "waiting" && !this.empty &&
         (active.filter(Boolean).length >= 2 || (this.startAsked && (this.options.waitForHost || this.mixedCouch))) &&
         (this.options.botFill || this.full || this.startAsked)) {
@@ -322,8 +344,9 @@ export class Room {
     }
     if (this.legacy) return; // Keep the original unbounded duel flow; configured rooms own match rules.
     if (this.match.phase !== "playing") return;
-    this.recorder.record(this.sim.time, this.sim.players, active, stepEvents);
+    this.recorder.record(this.sim.time, this.sim.players, active, stepEvents, this.sim.players.map((_, slot) => this.heldInput(slot)));
     this.match.elapsed = this.sim.time - this.startedAt!;
+    if (this.options.practice) return;
     this.match.remaining = Math.max(0, this.options.minutes * 60 - this.match.elapsed);
     if (this.options.mode === "lives") {
       this.sim.players.forEach((p, s) => { if (alive[s] && p.dead > 0) this.match.lives[s] = Math.max(0, this.match.lives[s] - 1); });
@@ -342,6 +365,8 @@ export class Room {
 
   private finish(winners: number[]): void {
     this.match.phase = "finished"; this.match.winners = winners; this.finishedTick = this.tick;
+    this.finishTail = new YeetSim(TUNING, { ...this.sim.level, arena: structuredClone(this.sim.arena) }, this.sim.players.length);
+    this.finishTail.importState(this.sim.exportState());
     this.watch?.summary(); // one evidence row per combatant (bots are the honest baseline)
     if (this.recorder.awaitingTail) {
       const tail = new YeetSim(TUNING, this.sim.level, this.options.capacity);
@@ -386,6 +411,7 @@ export class Room {
     this.match.phase = "waiting"; this.match.elapsed = 0; this.match.remaining = this.options.minutes * 60;
     this.match.winners = []; this.match.lives.fill(this.options.lives); this.startedAt = null; this.events = [];
     delete this.match.nextRoundIn;
+    this.finishTail = null;
     this.recorder = new HighlightRecorder(); this.replaySent = false; this.startAsked = this.options.waitForHost === true || this.mixedCouch; this.soloLivesWaiting = false;
     for (let s = 0; s < this.present.length; s++) {
       this.queues[s].length = 0;
@@ -400,6 +426,11 @@ export class Room {
       events: [...this.events], present: [...this.present], bots: [...this.bots], active: this.active,
       held: this.last.map((l, s) => this.active[s] ? heldOf(l) : NO_INPUT),
       match: structuredClone(this.match), owner: this.owner };
+    if (this.finishTail) {
+      const tail = this.finishTail.exportState();
+      snap.state = { ...tail, kos: snap.state.kos };
+    }
+    snap.displays = [...this.displays];
     snap.round = this.round; snap.profiles = structuredClone(this.profiles);
     if (this.match.phase === "finished" && (!this.replaySent || !clearEvents)) {
       snap.replay = this.recorder.clip();

@@ -70,7 +70,8 @@ describe("sea stacks", () => {
   for (const id of ["island", "island-party"]) {
     it(`${id}: every sea stack is solid with a top you can stand on, well above the water`, () => {
       const level = levelById(id);
-      const stacks = (level.scenery ?? []).filter((p) => p.art === "seaStack");
+      // the lighthouse headland (sceneryLandmarks.ts) is a distant decorative rock, far beyond any launch
+      const stacks = (level.scenery ?? []).filter((p) => p.art === "seaStack" && Math.hypot(p.pos.x, p.pos.z) < 90);
       expect(stacks.length).toBeGreaterThanOrEqual(4);
       for (const p of stacks) {
         expect(p.solid).toBe(true);
