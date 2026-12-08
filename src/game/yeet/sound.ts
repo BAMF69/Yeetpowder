@@ -14,15 +14,19 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { inBatches, withRetry } from "./assetFetch";
+import { barkEvents, BARKS } from "./barkData";
 import eventsJson from "../../../data/audio_events.json";
 import type { AudioSliders } from "../../core/audioAccess";
 import { pickVariant } from "../../core/announcerCues";
+import { AnnouncerDesk } from "../../core/announcerDesk";
+import priorityJson from "../../../data/announcer_priority.json";
 import { Log } from "../../core/log";
 import layersJson from "../../../data/audio_layers.json";
 import musicJson from "../../../data/music.json";
 import tutorialVoice from "../../../data/tutorial_voice.json";
 import type { MusicFile } from "../../core/musicDirector";
 import { AudioPlayer, type EventsFile } from "../../shell/audioPlayer";
+import type { PlayResult } from "../../core/audioDirector";
 import { MusicPlayer } from "../../shell/musicPlayer";
 import { shell } from "../../shell/app";
 
@@ -41,6 +45,8 @@ const introEvents = Object.fromEntries(Object.entries(EVENTS.events).filter(([na
 const menuEvents = Object.fromEntries(Object.entries(EVENTS.events).filter(([name]) =>
   /^vo_(menu_play|loading)(_[a-h])?$/.test(name)));
 const eventFiles = (events: EventsFile["events"]) => [...new Set(Object.values(events).flatMap((event) => event.files))];
+/** The operator picker needs only the spawn lines. */
+const greetingEvents: EventsFile["events"] = Object.fromEntries(Object.entries(barkEvents).filter(([name]) => name.endsWith("_spawn")));
 const menuFiles = eventFiles(menuEvents);
 const frontEndFiles = new Set([...eventFiles(introEvents), ...menuFiles]);
 const matchFiles = eventFiles(EVENTS.events).filter((file) => !frontEndFiles.has(file));
@@ -147,13 +153,18 @@ export class YeetSound {
     const k = (performance.now() - this.fadeFrom) / (FADE_IN * 1000);
     return k >= 1 ? 0 : -40 * (1 - Math.max(0, k));
   }
-  private readonly rexAt = new Map<string, number>();
+  /** Rex's one voice: what he says next (core/announcerDesk.ts), and the clip he is on. */
+  private readonly desk = new AnnouncerDesk(priorityJson);
+  private readonly deskPicks = new Map<string, string>();
+  private rexVoice: number | null = null;
+  private greetingVoice: number | null = null;
   /** When each event last showed its caption (performance.now ms). */
   private readonly captionAt = new Map<string, number>();
 
   /** Load shared effects and the selected arena cue. */
   async load(progress: (v: number) => void = () => {}, level = "", tutorial = false): Promise<void> {
-    const shared = preloadSounds(tutorial ? (v) => progress(v * 0.85) : progress);
+    const shared = Promise.all([preloadSounds(tutorial ? (v) => progress(v * 0.85) : progress),
+      loadSounds("barks", eventFiles(barkEvents))]).then(([base, barks]) => ({ ...base, ...barks }));
     const ready = tutorial ? shared.then(async (buffers) => ({
       ...buffers,
       ...await loadSounds("tutorial-voices", eventFiles(tutorialEvents), (v) => progress(0.85 + v * 0.15)),
@@ -161,7 +172,7 @@ export class YeetSound {
     this.track = trackForLevel(level);
     this.musicWanted = true;
     const soundtrack = shell.params.has("nomusic") ? undefined : preloadTitleAudio().then(() => loadMusic(this.track));
-    await this.loadPlayer(tutorial ? { ...EVENTS.events, ...tutorialEvents } : EVENTS.events, ready, soundtrack);
+    await this.loadPlayer({ ...EVENTS.events, ...barkEvents, ...(tutorial ? tutorialEvents : {}) }, ready, soundtrack);
   }
 
   async loadMenu(title: boolean): Promise<void> {
@@ -173,6 +184,18 @@ export class YeetSound {
       const cues = (shell.params.has("nomusic") ? loadIntro() : preloadTitleAudio()).then(loadMenuCues);
       await this.loadPlayer(menuEvents, cues);
     }
+  }
+
+  async loadGreetings(): Promise<void> {
+    await this.loadPlayer(greetingEvents, loadSounds("greetings", eventFiles(greetingEvents)));
+  }
+
+  /** Plays an operator's greeting, cutting the one before it. */
+  greet(name: string, rate: number): void {
+    if (!this.player || this.ctx?.state !== "running") return;
+    if (this.greetingVoice !== null) this.player.stop(this.greetingVoice);
+    const played = this.player.play(name, undefined, 0, rate);
+    this.greetingVoice = played.result === "played" ? played.voice : null;
   }
 
   private async loadPlayer(
@@ -200,7 +223,8 @@ export class YeetSound {
       this.openingGain.gain.value = 0;
       this.openingGain.connect(ctx.destination);
     }
-    this.player = new AudioPlayer(ctx, { ...EVENTS, events }, buffers, this.openingGain ?? ctx.destination);
+    const buses = { ...EVENTS.buses, voice: { parent: "master", volume_db: BARKS.playback.bus_db } };
+    this.player = new AudioPlayer(ctx, { ...EVENTS, buses, events }, buffers, this.openingGain ?? ctx.destination);
     this.update(shell.settings.audio);
     if (soundtrack) {
       const setup = soundtrack.then((musicBuffers) => {
@@ -257,10 +281,11 @@ export class YeetSound {
   }
 
   /** offsetDb: extra gain (e.g. falloffDb(distance) for a sound far from the listener); -Infinity skips it. */
-  play(name: string, offsetDb = 0): void {
+  play(name: string, offsetDb = 0): PlayResult | undefined {
     if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return;
     if (!this.openingSpectator && !name.startsWith("vo_")) offsetDb += this.fadeDb(); // the match fades in; the announcer never does
-    this.player.play(name, undefined, offsetDb);
+    const played = this.player.play(name, undefined, offsetDb);
+    if (name.startsWith("vo_tutorial_")) this.desk.occupy(performance.now() / 1000, this.duration(name));
     for (const layer of LAYERS[name] ?? []) this.player.play(layer, undefined, offsetDb); // no caption: the key's covers it
     // sound captions (Settings: access.captions_sfx, off by default; SOP-20), throttled per sound
     const now = performance.now();
@@ -268,6 +293,49 @@ export class YeetSound {
       this.captionAt.set(name, now);
       shell.subtitles.caption(name);
     }
+    return played;
+  }
+
+  /**
+   * Offers Rex a line ("knockout"; a recorded variant is picked). He says it when the pecking order lets him, which
+   * may be never. Returns its length in seconds, or 0 if there is no such line or he said it too recently.
+   */
+  say(id: string): number {
+    const pick = pickVariant(id, (variant) => this.has(`vo_${variant}`), Math.random());
+    if (!pick || !this.desk.offer(id, performance.now() / 1000)) return 0;
+    this.deskPicks.set(id, pick);
+    return this.duration(`vo_${pick}`);
+  }
+
+  /** Starts the line that is due. update() does this; screens that skip update() (replays) call it themselves. */
+  pumpAnnouncer(): void {
+    const now = performance.now() / 1000;
+    const next = this.desk.next(now);
+    const pick = next && this.deskPicks.get(next.id);
+    if (!next || !pick) return;
+    if (next.cut && this.rexVoice !== null) this.player?.stop(this.rexVoice);
+    const played = this.play(`vo_${pick}`);
+    this.rexVoice = played?.result === "played" ? played.voice : null;
+    this.desk.started(next.id, now, this.duration(`vo_${pick}`)); // timed even when muted: captions keep the order
+    shell.subtitles.say(`announcer.${pick}`, { typewriter: false });
+  }
+
+  /** Takes back lines still waiting that no longer apply. */
+  dropLines(match?: (id: string) => boolean): void {
+    this.desk.drop(match);
+  }
+
+  /** Rex is talking or about to: barks wait for him. */
+  announcing(): boolean {
+    return this.desk.busy(performance.now() / 1000);
+  }
+
+  /** Plays an operator bark at the operator's pitch; returns its length in seconds (0: nothing played). */
+  bark(name: string, offsetDb: number, rate: number): number {
+    if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return 0;
+    const played = this.player.play(name, undefined, offsetDb, rate);
+    if (played.result !== "played") return 0;
+    return (this.buffers[barkEvents[name].files[played.variant]]?.duration ?? 0) / rate;
   }
 
   /** Seconds the event's first file lasts (0 if unknown): voice lines said in a row wait for each other. */
@@ -281,16 +349,11 @@ export class YeetSound {
     return this.ctx?.state === "running";
   }
 
+  /** A personal stamp's line. Headshot and Bashed fall back to the browser's speech if they were never recorded. */
   rex(id: "headshot" | "bashed" | "bonked"): void {
-    const now = performance.now();
-    if (now - (this.rexAt.get(id) ?? -Infinity) < (id === "bonked" ? 4000 : 1200)) return;
-    const pick = pickVariant(id, (variant) => this.has(`vo_${variant}`), Math.random());
-    if (!pick && id === "bonked") return;
-    this.rexAt.set(id, now);
-    shell.subtitles.say(`announcer.${pick ?? id}`, { typewriter: false });
-    if (pick) {
-      this.play(`vo_${pick}`);
-    } else if (typeof speechSynthesis !== "undefined" && !speechSynthesis.speaking && shell.volume("voice") > 0) {
+    if (this.say(id) > 0 || id === "bonked" || pickVariant(id, (variant) => this.has(`vo_${variant}`), 0)) return;
+    shell.subtitles.say(`announcer.${id}`, { typewriter: false });
+    if (typeof speechSynthesis !== "undefined" && !speechSynthesis.speaking && shell.volume("voice") > 0) {
       const line = new SpeechSynthesisUtterance(id === "headshot" ? "Headshot!" : "Bashed!");
       line.lang = "en";
       line.pitch = 0.8;
@@ -379,6 +442,7 @@ export class YeetSound {
   update(sliders: AudioSliders): void {
     if (!this.player) return;
     this.player.applySettings(sliders);
+    this.pumpAnnouncer();
     this.player.update();
   }
 

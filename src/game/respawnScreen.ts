@@ -19,7 +19,7 @@ import type { I18n } from "../core/i18n";
 import { Log } from "../core/log";
 import { TUNING } from "../core/yeet/tuning";
 import { respawnView } from "../core/yeet/respawnView";
-import { KITS, kitOf, OPERATORS, playerProfile, withKit, type OperatorId, type PlayerProfile } from "../net/profile";
+import { baseOf, KITS, kitOf, OPERATORS, playerProfile, withKit, type OperatorId, type PlayerProfile } from "../net/profile";
 import { icon } from "../shell/icons";
 import { kitChoices, OPERATOR_IDS, operatorGroup } from "../shell/portrait";
 import { operatorIcon } from "../shell/operatorIcons";
@@ -291,8 +291,10 @@ export class RespawnScreen {
   }
 
   private setProfile(p: PlayerProfile, redrawName: boolean): void {
+    const was = baseOf(this.profile.operator);
     this.profile = playerProfile(p);
     saveProfile(this.profile);
+    if (baseOf(this.profile.operator) !== was) shell.voice(`operator:${this.profile.operator}`);
     this.opName.textContent = OPERATORS[this.profile.operator].name;
     if (redrawName) this.name.value = this.profile.name;
     this.pic.replaceChildren(operatorIcon(this.profile.operator));
