@@ -12,13 +12,16 @@ Similar operators share one recording set. `pitch` in the data file is the playb
 
 | Voice | Operators | Voice design brief |
 |---|---|---|
-| `tactical` | Vanguard, Ember, Riptide, Spectre, Tactical Operator | Adult, 30s, neutral American, crisp and composed, clipped radio-trained delivery |
-| `gruff` | Soldier, Camo Soldier, Field Survivor, Black Ops | Man, 40s to 50s, gravelly, tired sergeant, dry and grumbling, big chesty grunts |
+| `tactical` | Vanguard, Ember, Riptide, Spectre | Adult, 30s, neutral American, crisp and composed, clipped radio-trained delivery |
+| `gruff` | Soldier, Camo Soldier, Field Survivor | Man, 40s to 50s, gravelly, tired sergeant, dry and grumbling, big chesty grunts |
 | `widow` | Black Widow | Woman, 30s, low and cool, unhurried, dry amusement, sharp effort sounds |
 | `viking` | Viking | Man, huge booming chest voice, Nordic colour, laughs mid-fight |
-| `martial` | Ninja, Samurai | Quiet, controlled, short breathy efforts (Ninja pitched up, Samurai down) |
+| `martial` | Samurai | Quiet, controlled, short breathy efforts, pitched up a little |
 | `alien` | Alien | Neutral, precise, oddly polite; raised pitch with a gentle warble |
 | `robot` | Robot | The Alien's takes with a metallic, slightly crushed filter (no generation of its own) |
+| `tactical-masked` | Tactical Operator | The tactical takes, lower and boxy, as through a mask |
+| `gruff-muffled` | Black Ops | The gruff takes, muffled and bassy |
+| `martial-hollow` | Ninja | The martial takes with a hollow echo |
 
 ## Bark types
 
@@ -33,7 +36,7 @@ Similar operators share one recording set. `pitch` in the data file is the playb
 | `jump` | Jump take-off (`grunt_jump` in the animation grid) | Shared grunt |
 | `standup` | Getting up (`grunt_standup`) | Shared groan |
 
-Two takes each (`_a`, `_b`): 16 clips per voice, 96 generated for the six voices that record (Robot reuses the Alien's). A voice may override a shared line with its own.
+Two takes each (`_a`, `_b`): 16 clips per voice, 96 generated for the six voices that record (Robot, Tactical Operator, Black Ops and Ninja filter another voice's takes). A voice may override a shared line with its own.
 
 ## Playback rules
 How often they play is `playback` in `data/operator_barks.json`. `?barks=off` mutes them; `?barks=all` lifts every
