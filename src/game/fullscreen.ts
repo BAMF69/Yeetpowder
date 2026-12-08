@@ -10,16 +10,17 @@
 //           The installed app (Add to Home screen / Install app) opens fullscreen through the manifest.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { pageFullscreen } from "../core/buildTarget";
 import { Log } from "../core/log";
 
 type WebkitDoc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
 type WebkitEl = HTMLElement & { webkitRequestFullscreen?: () => void };
 type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
 
-/** True where a page may go fullscreen (Android, iPad, desktop; not iPhone). */
+/** True where a page may go fullscreen (Android, iPad, desktop; not iPhone) and the host has no button of its own (OpenGame). */
 export function canFullscreen(): boolean {
   const d = document as WebkitDoc;
-  return Boolean(d.fullscreenEnabled || d.webkitFullscreenEnabled);
+  return pageFullscreen(Boolean(d.fullscreenEnabled || d.webkitFullscreenEnabled));
 }
 
 /** Already fullscreen: in the page (the API) or as an installed app (the manifest's display mode). */
