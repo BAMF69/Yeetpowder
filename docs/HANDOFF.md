@@ -17,8 +17,9 @@
 - Local session 2026-12-07: pack reviewed, post ideas and avatar in `docs/marketing/POST_IDEAS.md`. X1 is saved in
   Typefully as draft 12494611 (video attached, AI flag on, link https://yeetpowder.com, no date; 10 posts left until
   2027-01-01). BAMF69 has not approved it. Proposed time Mon 12/14 7 pm MST.
-- Yeetos parody ad: flat vector versions in `docs/marketing/assets/yeetos-ad-*.png` (original design, not Cheetos trade
-  dress). Prompt to remake it cel-shaded with ammo puffs: `docs/marketing/YEETOS_REMAKE_PROMPT.md`.
+- BAMF69 chose style C and “Crunchy Ammo Puffs” for Yeetos. The 4:5, square and vertical PNGs are in
+  `docs/marketing/assets/yeetos-ad-cel-*.png`, alongside the original flat versions. See `yeetos-ad-cel.md` for the prompt
+  and AI labels. Platform previews remain open. No posts were created or scheduled during the remake.
 - Windsor needs sign-in (`/mcp`), so nothing was checked on Instagram. TikTok and YouTube stay manual.
 - Open: Vinish credit (CC BY 4.0) before X1 goes out; A-0008 and A-0009; couch, phone and link-to-match clips; X account
   display name reads "Yeetpower"; clip-save button asked about, not scoped.
