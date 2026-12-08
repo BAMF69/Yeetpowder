@@ -17,6 +17,7 @@
 import * as THREE from "three";
 import type { Arena, Box } from "../../core/yeet/arena";
 import { disposePaint, paintedTexture, type PaintKind } from "./paint";
+import { disposeSurfaces, highSurfaces, loadSurface } from "./surfaceTextures";
 import { TERRAIN, terrainMaterial, disposeTerrainTextures, type TerrainKind } from "./terrainMaterials";
 import { batchStaticMeshes } from "./staticBatch";
 type SurfaceKind = PaintKind | TerrainKind;
@@ -109,10 +110,18 @@ function worldUVs(geo: THREE.BufferGeometry, center: THREE.Vector3, tile: number
 
 export function buildRoom(arena: Arena, opts: { cutaway?: boolean; replaceBoxes?: boolean } = {}): {
   group: THREE.Group; hideBox(box: Box): void; dispose(): void;
+  /** Call every frame with the split-screen view count: shows High or painted textures as the setting says. */
+  textures(views: number): void;
 } {
   const group = new THREE.Group();
   const geos: THREE.BufferGeometry[] = [];
   const mats = new Map<string, THREE.Material>();
+  // surfaces that may have a High image: the painted texture shows until it arrives, and again when High is off
+  const surfaces: {
+    material: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial; kind: PaintKind;
+    painted: THREE.Texture | null; high?: THREE.Texture; asked?: boolean;
+  }[] = [];
+  let disposed = false;
   const mat = (kind: SurfaceKind, tint = "#ffffff"): THREE.Material => {
     let m = mats.get(kind + tint);
     if (!m) {
@@ -122,6 +131,10 @@ export function buildRoom(arena: Arena, opts: { cutaway?: boolean; replaceBoxes?
         ? new THREE.MeshBasicMaterial({ map: paintedTexture(kind as PaintKind), color: tint })
         : new THREE.MeshStandardMaterial({ map: paintedTexture(kind as PaintKind), color: tint, roughness: 0.92, metalness: kind === "steel" ? 0.15 : 0 });
       mats.set(kind + tint, m);
+      if (!(terrain in TERRAIN)) {
+        const material = m as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
+        surfaces.push({ material, kind: kind as PaintKind, painted: material.map });
+      }
     }
     return m;
   };
@@ -179,8 +192,20 @@ export function buildRoom(arena: Arena, opts: { cutaway?: boolean; replaceBoxes?
     boxMeshes.set(b, group.children.slice(first));
   }
   if (!opts.replaceBoxes) geos.push(...batchStaticMeshes(group));
+  const textures = (views: number) => {
+    const high = highSurfaces(views);
+    for (const s of surfaces) {
+      if (high && !s.asked) {
+        s.asked = true;
+        void loadSurface(s.kind)?.then((t) => { if (t && !disposed) s.high = t; });
+      }
+      s.material.map = high && s.high ? s.high : s.painted;
+    }
+  };
+  textures(1);
   return {
     group,
+    textures,
     hideBox(box) {
       for (const mesh of boxMeshes.get(box) ?? []) mesh.visible = false;
     },
@@ -189,6 +214,8 @@ export function buildRoom(arena: Arena, opts: { cutaway?: boolean; replaceBoxes?
       for (const m of mats.values()) m.dispose();
       disposePaint();
       disposeTerrainTextures();
+      disposed = true;
+      disposeSurfaces();
     },
   };
 }

@@ -7,6 +7,12 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-08: High room textures, branch art/textures
+- Settings > Display > Textures (Auto / High / Performance; `?textures=` overrides). High steel and crate are in (A-0051).
+- Next: BAMF69 makes `ceiling`, `light`, `band`, `hazard` (docs/BRIEFS.md); add each to `assets_src/textures/`, run
+  `python tools/art/prepare_surfaces.py`, add it to FILES in `surfaceTextures.ts`. Fix seams on the tiling three.
+- Not done: 1024 px outdoor terrain for High. Not verified: phones, TVs, split screen by eye.
+
 ## 2026-12-07: Viking cel repaint, branch feature/viking-cel (from main 24039b6)
 - The photo-real Viking is repainted as flat cel paint (`tools/art/cel_texture.mjs`): three hard tones per material,
   ink lines, blue-black tattoos, drawn eyes and brows, no normal or metal maps. Low and HD.
