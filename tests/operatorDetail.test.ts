@@ -6,6 +6,7 @@ import { OPERATOR_IDS, operatorGroup } from "../src/shell/portrait";
 describe("operator detail", () => {
   it("auto loads HD only on the high tier; standard never does", () => {
     expect(hdAllowed("auto", "high")).toBe(true);
+    expect(hdAllowed("auto", "ultra")).toBe(true);
     expect(hdAllowed("auto", "low")).toBe(false);
     expect(hdAllowed("auto", "tv")).toBe(false);
     expect(hdAllowed("hd", "low")).toBe(true);

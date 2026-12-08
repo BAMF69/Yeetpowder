@@ -19,6 +19,10 @@ describe("texture detail", () => {
     expect(highTextures("auto", "high", 4)).toBe(false);
   });
 
+  it("Ultra (a dedicated card) keeps High in 4-way split screen", () => {
+    expect(highTextures("auto", "ultra", 4)).toBe(true);
+  });
+
   it("the player's own pick wins on any device", () => {
     expect(highTextures("high", "low", 4)).toBe(true);
     expect(highTextures("performance", "ultra", 1)).toBe(false);

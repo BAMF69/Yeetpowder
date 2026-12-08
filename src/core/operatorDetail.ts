@@ -2,7 +2,7 @@
 // operatorDetail.ts
 // Purpose : Which operator model a figure wears: the classic low-res rig or the HD remesh on the same skeleton
 //           (docs/HD_OPERATOR_HANDOFF.md). The player picks Auto / HD / Standard (display.operator_detail, an
-//           extra settings key the loader keeps); Auto means HD only on the "high" render tier, so phones, weak
+//           extra settings key the loader keeps); Auto means HD only on the high and ultra render tiers, so phones, weak
 //           laptops and TV sticks never download HD files. With HD on, a figure wears HD only up close, with a
 //           hysteresis band and a minimum dwell so it never flickers between the two at the boundary.
 // Usage   : hdAllowed(cleanDetail(settings.display.operator_detail), renderBudget.tier)
@@ -32,7 +32,7 @@ export function cleanDetail(v: unknown): DetailChoice {
 
 /** True when HD models may load at all. */
 export function hdAllowed(choice: DetailChoice, tier: QualityTier): boolean {
-  return choice === "hd" || (choice === "auto" && tier === "high");
+  return choice === "hd" || (choice === "auto" && (tier === "high" || tier === "ultra"));
 }
 
 /** Per-figure distance switch. Starts on whatever the first distance says, without waiting for dwell. */
