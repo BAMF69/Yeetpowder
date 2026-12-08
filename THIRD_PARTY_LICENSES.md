@@ -399,10 +399,10 @@ express Statement of Purpose.
     "id": "samurai-titan",
     "source": "assets_src/approved-art/operators/rigged/samurai-titan.glb",
     "runtime": "public/assets/models/operators/samurai-titan.glb",
-    "sourceSha256": "82159f39b70b70d3caef37070e834d725590e6e23af5c005d25ad30a46ab2755",
-    "runtimeSha256": "17524a95bf9ec511b90201c42ce1a93201d4a3ba27c93f3b1d2431ed81e63286",
-    "sourceBytes": 463368,
-    "runtimeBytes": 406528,
+    "sourceSha256": "6f0ed2f669a0406718dda7c752a3d54950307de0070e8f787ea2b4f3f9e3dc57",
+    "runtimeSha256": "027d01405bef39549057a4c51d38b1fc5ab31e765cd55c6cc7d1a1cbcd950dcf",
+    "sourceBytes": 790048,
+    "runtimeBytes": 564740,
     "joints": 24,
     "sourceCommit": "2026-12-07 replacement",
     "license": "Meshy generation terms (user's own output)",
@@ -410,7 +410,7 @@ express Statement of Purpose.
     "provenance": "BAMF69's Meshy 'Tattooed Viking Warrior' 2,500-triangle remesh, supplied 2026-12-07; replaces the 2026-11-25 community model under the same id.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use",
     "aiAssisted": "pre-generated",
-    "modifications": "Rigged onto the Soldier's skeleton with arm joints fitted to this body (tools/hd_rig_transfer.py + assets_src/hd-operators/rig-reports/samurai-titan-joints.json, tools/hd_child_order.mjs); textures 1024 JPEG; base colour repainted as flat cel paint and normal/metal-roughness maps removed (tools/art/cel_texture.mjs, 2026-12-07); arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs)."
+    "modifications": "Rigged onto the Soldier's skeleton with arm joints fitted to this body (tools/hd_rig_transfer.py + assets_src/hd-operators/rig-reports/samurai-titan-joints.json, tools/hd_child_order.mjs); textures 1024 JPEG; base colour repainted from the photo-real original and a cartoon retexture, kit-colour mask added and normal/metal-roughness maps removed (tools/art/viking_paint.mjs, 2026-12-08); arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs)."
   },
   {
     "id": "samurai-warrior",

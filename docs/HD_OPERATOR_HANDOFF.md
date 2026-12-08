@@ -64,6 +64,8 @@ Soldier's skeleton with the arm joints moved onto the mesh (`rig-reports/samurai
 `blender -b -P tools/hd_rig_transfer.py -- public/assets/models/operators/soldier.glb <mesh> <out> 1024 <report> transfer <joints.json>`,
 then `node tools/hd_child_order.mjs public/assets/models/operators/soldier.glb <out>`.
 
-**Cel repaint (2026-12-07):** after rigging, both Viking meshes go through `node tools/art/cel_texture.mjs <realistic.glb> <out.glb>`
-(the rigged source and the HD runtime file), then `tools/prepare_operators.py` makes the low runtime copy. A re-rigged mesh needs
-this step again. The tool's palette and face coordinates are this Viking's own.
+**Paint (2026-12-08):** after rigging, both Viking meshes go through `node tools/art/viking_paint.mjs <original-hd.glb>
+<cartoon.glb> <original-low.glb> <out-hd.glb> <out-low.glb>` (outputs: the HD runtime file and the rigged source), then
+`tools/prepare_operators.py` makes the low runtime copy. The photo-real originals are in git at 24039b6, the cartoon in
+`assets_src/approved-art/operators/viking-paint/`. A re-rigged mesh needs this step again; its face and tattoo
+coordinates are this Viking's own.

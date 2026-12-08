@@ -7,6 +7,12 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-08: Viking repaint B, branch feature/viking-cel-2
+- The flat cel Viking was too simple. BAMF69 picked option B: face and skin from their Meshy cartoon retexture, original
+  shoes, wraps, trousers, tattoos and hair repainted bolder (`tools/art/viking_paint.mjs`). Kit colours now read a mask
+  in the model instead of the old paint's colours.
+- Open: a tiny dark fleck under the nose comes from the mesh (also in the cartoon file). Not verified: phones.
+
 ## 2026-12-08: killstreaks, branch feature/killstreaks (from main a097fe6)
 - Playtest note: counter, stamp and voice line. Rules and tiers (2, 3, 4, 5, 7, 10, then every 5; two alternates
   each) in `src/core/killStreak.ts`. Player and bot knockouts count; tutorial and Fight Back dummies do not.

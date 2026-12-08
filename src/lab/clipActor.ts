@@ -96,7 +96,7 @@ export class ClipActor {
       o.castShadow = true;
       o.frustumCulled = false; // bounds are the bind pose: a flip or a fall would cull it wrongly
       const m = (o.material as THREE.MeshStandardMaterial).clone();
-      applyKit(m, id, o.geometry); // its kit colour, as operative.ts does
+      applyKit(m, id); // its kit colour, as operative.ts does
       o.material = m;
       this.materials.push(m);
     });
