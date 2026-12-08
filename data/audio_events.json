@@ -209,6 +209,19 @@
   "vo_bashed_a": {"bus": "dialogue", "files": ["vo/announcer_bashed_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
   "vo_headshot": {"bus": "dialogue", "files": ["vo/announcer_headshot.mp3"], "max_voices": 1, "cooldown_ms": 1200},
   "vo_headshot_a": {"bus": "dialogue", "files": ["vo/announcer_headshot_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
-  "vo_headshot_b": {"bus": "dialogue", "files": ["vo/announcer_headshot_b.mp3"], "max_voices": 1, "cooldown_ms": 1200}
+  "vo_headshot_b": {"bus": "dialogue", "files": ["vo/announcer_headshot_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_2_a": {"bus": "dialogue", "files": ["vo/announcer_streak_2_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_2_b": {"bus": "dialogue", "files": ["vo/announcer_streak_2_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_3_a": {"bus": "dialogue", "files": ["vo/announcer_streak_3_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_3_b": {"bus": "dialogue", "files": ["vo/announcer_streak_3_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_4_a": {"bus": "dialogue", "files": ["vo/announcer_streak_4_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_4_b": {"bus": "dialogue", "files": ["vo/announcer_streak_4_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_5_a": {"bus": "dialogue", "files": ["vo/announcer_streak_5_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_5_b": {"bus": "dialogue", "files": ["vo/announcer_streak_5_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_7_b": {"bus": "dialogue", "files": ["vo/announcer_streak_7_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_10_a": {"bus": "dialogue", "files": ["vo/announcer_streak_10_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_10_b": {"bus": "dialogue", "files": ["vo/announcer_streak_10_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_7_a": {"bus": "dialogue", "files": ["vo/announcer_streak_7_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_7_a_b": {"bus": "dialogue", "files": ["vo/announcer_streak_7_a_b.mp3"], "max_voices": 1, "cooldown_ms": 1200}
  }
 }

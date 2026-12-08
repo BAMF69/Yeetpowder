@@ -15,6 +15,7 @@
 // Updated : 2026-11-13 with Claude (Opus 5.5, claude-opus-5-5): the HUD note: HTML follows ui_scale and text_scale through
 //           the CSS, text the renderer draws uses core/hud.ts (#309)
 // ---------------------------------------------------------------------------
+import { canFullscreen } from "../game/fullscreen";
 import * as iconMenus from "./iconMenus";
 import { menuType } from "./menuType";
 import { glyphName, glyphSet, promptBinding } from "../core/bindings";
@@ -25,10 +26,10 @@ import type { GameKey } from "./host";
 import { GAME_NAME, GAME_VERSION } from "./meta";
 import { settingsScreen } from "./settingsScreen";
 import { Menu, buttonItem, el, glyph, glyphText, tl, val } from "./ui";
+import { LOADING_BAR, loadingShown } from "./loadingBar";
 import { introWanted, PLATE_ART, titleIntroRun } from "./titleIntro/onTitle";
 
 // ---- Tunables ----------------------------------------------------------------
-const LOADING_MIN_S = 0.6;
 const LOADING_ART = ["load_flames.webp", "title_burst.webp", "load_barrel.webp"]; // public/assets/ui/, shown in turn (ASSET_LOG A-0023)
 let loadingTurn = 0; // the bar is visible at least this long (no flash of a loading screen)
 const CREDITS_SPEED = 24; // pixels per second of auto-scroll (0 with reduce motion)
@@ -210,6 +211,7 @@ export function loading(shell: Shell, key: GameKey): Screen {
   let pct: HTMLElement | null = null;
   let t = 0;
   let loaded = 0;
+  let shown = 0;
   let started = false;
   let created = false;
   // gameplay tips, a random one every LOADING_TIPS.every s, never the same twice in a row (BAMF69, 2026-11-29)
@@ -230,7 +232,8 @@ export function loading(shell: Shell, key: GameKey): Screen {
     const bar = el("div", "bar");
     fill = el("div", "fill");
     bar.append(fill);
-    pct = val("0 %", "muted");
+    pct = val(`${Math.round(LOADING_BAR.start * 100)} %`, "muted");
+    fill.style.width = `${Math.round(LOADING_BAR.start * 100)}%`;
     p.append(tl(shell.i18n, "loading.title", "heading", {}, "div"), bar, pct);
     const tipBox = el("div", "yp-tip");
     tipBox.append(tl(shell.i18n, "loading.tip_label", "yp-tiplabel", {}, "span"));
@@ -252,7 +255,7 @@ export function loading(shell: Shell, key: GameKey): Screen {
       t += dt;
       tipT += dt;
       if (tipT >= LOADING_TIPS.every) { tipT = 0; nextTip(); }
-      const shown = Math.min(loaded, t / LOADING_MIN_S, 1);
+      shown = loadingShown(shown, loaded, t);
       if (fill) fill.style.width = `${Math.round(shown * 100)}%`;
       if (pct) pct.textContent = `${Math.round(shown * 100)} %`;
       if (created && shown >= 1) shell.enterGame(key);
@@ -282,7 +285,7 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
       hud.append(pr);
     }
     // a PC has no touch bar: this chip is its way into fullscreen during play (hidden on touch with the bar itself)
-    if (key !== "juice" && document.fullscreenEnabled) {
+    if (key !== "juice" && canFullscreen()) {
       const fs = el("button", "hud-fs") as HTMLButtonElement;
       fs.type = "button";
       const label = () => shell.i18n.t(document.fullscreenElement ? "hud.fullscreen_exit" : "hud.fullscreen");
@@ -344,7 +347,7 @@ export function pause(shell: Shell): Screen {
       for (const action of tutorial.actions()) list.append(m.add(buttonItem(shell.i18n, action.label, action.run)).el);
       if (!tutorial.complete()) {
         list.append(m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el);
-        if (document.fullscreenEnabled) list.append(m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el);
+        if (canFullscreen()) list.append(m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el);
       }
       p.append(list);
       root.append(p);
@@ -360,7 +363,7 @@ export function pause(shell: Shell): Screen {
     list.append(
       m.add(buttonItem(shell.i18n, "pause.resume", () => shell.resumeGame())).el,
       m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el,
-      ...(document.fullscreenEnabled ? [m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el] : []),
+      ...(canFullscreen() ? [m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el] : []),
       m.add(buttonItem(shell.i18n, "pause.quit", () => shell.quitToMenu())).el,
     );
     if (online?.addLocal) {

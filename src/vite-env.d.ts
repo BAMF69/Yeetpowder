@@ -7,6 +7,11 @@
 // ---------------------------------------------------------------------------
 /// <reference types="vite/client" />
 
+interface ImportMetaEnv {
+  /** "opengame" in the OpenGame upload (tools/dev.py build --target opengame); unset elsewhere. src/core/buildTarget.ts */
+  readonly VITE_TARGET?: "opengame";
+}
+
 declare module "virtual:lan-hosts" {
   /** The dev server's private IPv4 addresses (vite.config.ts lanHosts); empty in a production build. */
   const hosts: string[];

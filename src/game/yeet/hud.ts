@@ -23,6 +23,7 @@
 // ---------------------------------------------------------------------------
 
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
+import { STREAK } from "../../core/killStreak";
 import { HUD_TUNING, stampSlot, wedgeAt } from "./hudLayout";
 import { weaponIconSvg } from "./weaponIcons";
 import { TOUCH_HP_WIDTH, TOUCH_STRIP_RIGHT } from "../touchControls";
@@ -95,6 +96,10 @@ export const HUD_CSS = `
 .yh { z-index: 5; }
 .yh-duel-score { position:absolute; top:calc(10px + var(--st)); left:50%; transform:translateX(-50%);
   padding:.3em .8em; background:#18151dd9; font:700 1em var(--num); white-space:nowrap; }
+/* knockouts in a row, under the score; hidden below STREAK.showFrom */
+.yh-streak { position:absolute; top:calc(48px + var(--st)); left:50%; transform:translateX(-50%) rotate(-2deg);
+  padding:.2em .7em .05em; background:#18151dd9; border:2px solid var(--pink); color:var(--cream);
+  font:400 calc(20px * var(--tk))/1.2 var(--stamp); letter-spacing:.06em; white-space:nowrap; }
 /* the shell's subtitle bar (announcer, sound captions) sits above the bottom plates while playing */
 #subtitles { bottom: calc(6vh + 64px); }
 .yhT { z-index: 7; }
@@ -379,6 +384,7 @@ export class YeetHud {
   private readonly speedNum: HTMLDivElement;
   private readonly feed: HTMLDivElement;
   private readonly stampBox: HTMLDivElement;
+  private readonly streakChip: HTMLDivElement;
   private readonly stamps: Stamp[] = [];
   private readonly notices: HTMLDivElement;
   private noticeT = 0;
@@ -460,6 +466,8 @@ export class YeetHud {
     }
     this.duelScore = el("yh-duel-score", this.root);
     this.duelScore.hidden = true;
+    this.streakChip = el("yh-streak", this.root);
+    this.streakChip.hidden = true;
     this.stampBox = el("yh-stamps", this.root);
     this.notices = el("yh-notice", this.root);
     this.speed = el("yh-speed", this.root);
@@ -635,6 +643,13 @@ export class YeetHud {
     this.stamps.unshift({ el: d, side, t: 0, jitter });
     while (this.stamps.length > HUD_TUNING.stamp.max) this.stamps.pop()?.el.remove();
     this.placeStamps();
+  }
+
+  /** The knockout streak counter; safe to call every frame. */
+  streak(count: number): void {
+    this.streakChip.hidden = count < STREAK.showFrom;
+    const text = `STREAK ×${count}`;
+    if (this.streakChip.textContent !== text) this.streakChip.textContent = text;
   }
 
   private placeStamps(): void {
@@ -856,7 +871,7 @@ export class YeetHud {
    */
   demo(): void {
     this.holdStamps = true;
-    for (const [t, red, hit] of [["YEET!", false, false], ["KABOOM!", true, false], ["BONK!", false, true]] as const) this.pop(t, red, hit);
+    for (const [t, red, hit] of [["YEET!", false, false], ["KABOOM!", true, false], ["BONK!", false, true], ["RAMPAGE!", false, true]] as const) this.pop(t, red, hit);
     this.feedLine("KNOCKED OUT", "Spectre");
     this.feedNote("PICKED UP · Spin Doctor");
     this.notice("LAUNCH CAMERA ON");

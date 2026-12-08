@@ -78,6 +78,7 @@ import { localProfile, saveProfile } from "./playerProfile";
 import { CouchRespawnBadge, RespawnScreen, readAuto, writeAuto, type ScoreRow } from "./respawnScreen";
 import { ArenaOverlay, BAR_ICONS, type BarButton } from "./arenaOverlay";
 import { pickVariant, sharedCues, worstGaps, type SharedMatch } from "../core/announcerCues";
+import { KillStreaks } from "../core/killStreak";
 import { replaySoundNames } from "./yeet/replaySounds";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
 
@@ -146,6 +147,7 @@ export class ArenaWorld implements World {
   }
   private couchLobby = false;
   private lobbyTime = 0;
+  private readonly streaks = new KillStreaks();
   private lobbyStamp = "";
   private readonly padMoves: ShakeRunner[] = [];
   private readonly views: View[] = [];
@@ -567,7 +569,8 @@ export class ArenaWorld implements World {
       const slot = guest.session?.slot ?? -1;
       return slot >= 0 && primary.latest?.present[slot] && this.active[slot] ? slot : -1 - i;
     })];
-    if (primary.sharedOutput && primary.latest) {
+    // a split screen is a shared screen: players elsewhere who chose it get a view, and lose it on "My device"
+    if (primary.latest) {
       for (const slot of displayedSeats(primary.latest.present, primary.latest.displays)) {
         if (slots.length < TV_SEATS && !slots.includes(slot)) slots.push(slot);
       }
@@ -763,6 +766,8 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       auto: this.mode === "couch" && (!this.mixed || this.localSeats.includes(slot)) ? this.autoSpawn[slot] : undefined } : null);
     view.hud.setVisible(!down);
     view.hud.seatTag(this.profile(slot).name, SEAT_COLORS[slot % SEAT_COLORS.length], `${this.sim.kos[slot]} KO${this.room?.options.mode === "lives" ? ` · ${this.match.lives[slot]} ♥` : ""}`);
+    this.streaks.observe(slot, p.dead);
+    view.hud.streak(this.streaks.count(slot));
     view.hud.update(dt, this.hudState(slot, view));
     if (this.mode === "couch" && !this.mixed && !this.connected[slot]) view.hud.notice(`Connect controller ${slot + 1 - Number(this.controls!.keyboard)}`);
   }
@@ -864,6 +869,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       const by = this.profile(e.by).name, target = this.profile(e.target).name;
       this.lastKiller[e.target] = by;
       if (e.by >= 0 && e.by !== e.target) this.barks.ko(e.by);
+      const tier = this.streaks.down(e.by, e.target, (this.sim.players[e.by]?.dead ?? 0) > 0);
       this.slots.forEach((slot, v) => {
         const hud = this.views[v].hud;
         if (slot === e.by) { hud.pop("KNOCKOUT!", true); hud.feedLine("KNOCKED OUT", target); }
@@ -871,6 +877,11 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
         else hud.feedNote(`${by} KNOCKED OUT ${target}`);
       });
       this.sound.play("ko");
+      const killer = this.viewOf(e.by);
+      if (tier && killer) { // bots' streaks stay quiet: one speaker, and no view to say whose it is
+        killer.hud.pop(tier.stamp, false, true);
+        this.voiceQueue.push({ id: tier.line, at: performance.now() });
+      }
     }
     if (e.type === "explode" && e.kind === "door") { // a doorway leaf only breaks (door.ts)
       this.props.smashDoor(e.index, e.push ?? { x: 0, y: 0, z: 0 });
@@ -990,6 +1001,8 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       const offset = new THREE.Vector3(Math.sin(this.spectatorYaw) * r, Math.sin(this.spectatorPitch) * this.spectatorDistance, Math.cos(this.spectatorYaw) * r);
       followCamera(this.camera, this.sim.arena, p, offset);
       view.hud.seatTag(this.profile(this.target).name, SEAT_COLORS[this.target % SEAT_COLORS.length], "");
+      this.streaks.observe(this.target, this.sim.players[this.target].dead);
+      view.hud.streak(this.streaks.count(this.target));
       view.hud.update(dt, this.hudState(this.target, view));
     } else if (this.overview) {
       this.camera.rotation.set(-this.spectatorPitch, this.spectatorYaw, 0);
@@ -1075,7 +1088,10 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     const o = this.room?.options ?? this.session?.options;
     if (!o) return;
     const m = this.match, kos = [...this.sim.kos], active = [...this.active];
-    if (m.phase === "playing" && this.cueMatch?.phase !== "playing") this.cueGaps = [];
+    if (m.phase === "playing" && this.cueMatch?.phase !== "playing") {
+      this.cueGaps = [];
+      if (this.cueMatch) this.streaks.reset();
+    }
     this.cueGaps = worstGaps(this.cueGaps, kos, active);
     const next: SharedMatch = { phase: m.phase, remaining: m.remaining, lives: [...m.lives], winners: [...m.winners], kos, active };
     const now = performance.now();

@@ -166,6 +166,10 @@
 
 - none required (license: Same voice and service terms as A-0030; source: ElevenLabs Eleven v4, Rex Thunder - Deep N Tough. Prompts in tools/audio/announcer_tts.py; made with AI assistance (pre-generated); modified)
 
+## Rex Thunder killstreak calls (13 clips)
+
+- none required (license: Same voice and service terms as A-0030; source: ElevenLabs Eleven v4, Rex Thunder - Deep N Tough, `[shouting] [excited]` + the line (tools/audio/announcer_tts.py); made with AI assistance (pre-generated); modified)
+
 ## Rex Thunder tutorial narration (38 clips)
 
 - none required (license: Same voice and service terms as A-0030; source: ElevenLabs text-to-speech (eleven_v4), Rex Thunder - Deep N Tough, generated on the Starter plan; made with AI assistance (pre-generated); modified)

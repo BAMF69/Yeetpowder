@@ -476,7 +476,7 @@ export const TUNING = {
     tank: { hp: 220, radius: 9, force: 28, lift: 13, damage: 90, wreck: 1.6 },
     // a doorway's leaf (Industrial Yard): breaks, never explodes. smash: m/s into it that goes straight through
     // (just under a run); keep: share of that speed left; shove: hp/s lost to a body just pushing on it, so
-    // nobody, bot or player, is ever shut out
+    // nobody, bot or player, is ever shut out. A broken leaf never comes back (`respawn` does not apply)
     door: { hp: 40, radius: 0, force: 0, lift: 0, damage: 0, wreck: 0, smash: 6, keep: 0.85, shove: 60 },
     respawn: 25,
   },

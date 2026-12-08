@@ -103,6 +103,7 @@ import { ScoreOverlay } from "./yeet/scoreOverlay";
 import { falloffDb } from "../core/soundFalloff";
 import { replaySoundNames } from "./yeet/replaySounds";
 import { matchCues, pickVariant, type CueMatch } from "../core/announcerCues";
+import { KillStreaks } from "../core/killStreak";
 
 // ---- Tunables (presentation only; gameplay numbers are in tuning.ts) ----------
 const SUITS: Array<[string, string]> = [
@@ -396,6 +397,7 @@ export class YeetWorld implements World {
   private readonly narratedTutorialCues = new Set<string>();
   private matchPointAt = 0;
   private lastMatch: CueMatch | null = null;
+  private readonly streaks = new KillStreaks();
   private lastKos = 0;
   /** SPAWN was locked last frame (for "Back in!" the moment it unlocks). */
   private spawnLocked = false;
@@ -984,6 +986,9 @@ export class YeetWorld implements World {
     if (endLock) this.shakeRun.cancelLock();
     this.crowdAirtime(pl, dt);
     this.downVoice(pl);
+    const mySlot = this.link?.slot ?? 0;
+    this.streaks.observe(mySlot, pl.dead);
+    this.hud.streak(this.hudDemo ? 5 : this.streaks.count(mySlot));
     // ?tumble: trip a tumble 1 s in and mark it 0.4 s later (stills of the third-person camera)
     if (!this.training && this.debugTumble && this.sim.time >= 1 && !this.tumbled) {
       this.tumbled = true;
@@ -2412,7 +2417,7 @@ export class YeetWorld implements World {
     const pick = pickVariant(id, (v) => this.sound.has(`vo_${v}`), Math.random()); // "fight" -> fight_a / fight_b
     if (!pick) return 0;
     const duration = this.sound.duration(`vo_${pick}`);
-    if (id === "knockout" || id === "yeetreap") {
+    if (id === "knockout" || id === "yeetreap" || id.startsWith("streak_")) {
       this.matchPointAt = Math.max(this.matchPointAt, performance.now() + (duration + .35) * 1000);
     }
     this.sound.play(`vo_${pick}`);
@@ -2469,6 +2474,7 @@ export class YeetWorld implements World {
     const kos = this.sim.kos[link.slot] ?? 0;
     const cues = matchCues(this.lastMatch, next, { me: link.slot, mode: party.mode, scoreLimit: party.scoreLimit,
       startLives: party.lives, minutes: party.minutes, kosBefore: this.lastKos, kosNow: kos });
+    if (next.phase === "playing" && this.lastMatch && this.lastMatch.phase !== "playing") this.streaks.reset();
     this.lastMatch = next; this.lastKos = kos;
     if (m.phase === "finished") this.voiceQueue = this.voiceQueue.filter((cue) => cue !== "match_point");
     if (cues.includes("match_point")) this.matchPointAt = Math.max(this.matchPointAt, performance.now() + 350);
@@ -2792,6 +2798,7 @@ export class YeetWorld implements World {
     if (e.type === "pvpDown") {
       // the whole lobby's knockouts show, each with the move that did it (playtest 2026-11-29)
       const verb = killVerb(e.how);
+      const tier = this.streaks.down(e.by, e.target, (this.sim.players[e.by]?.dead ?? 0) > 0);
       if (e.target === me) {
         this.killer = this.playerName(e.by);
         if (!this.link && e.by >= 0) this.killView = { slot: e.by, name: this.killer, at: e.time, how: e.how,
@@ -2806,7 +2813,13 @@ export class YeetWorld implements World {
         // the authoritative YEETREAP (the predicted hook can miss online): its own stamp
         this.hud.pop(e.how === "yeetreap" ? "YEETREAP!" : "KNOCKOUT!", true);
         // bots and players: the announcer only knew dummy knockouts (playtest 2026-11-30); YEETREAP has its own line
-        if (e.how !== "yeetreap" && e.how !== "shark" && !(e.how === "blast" && this.announceStamp("kaboom"))) {
+        const ownLine = e.how === "yeetreap" || e.how === "shark";
+        if (tier) {
+          this.hud.pop(tier.stamp, false, true);
+          // the streak line replaces "Knockout!"; after a move with its own line it waits its turn
+          if (ownLine) this.announceSeq([tier.line]);
+          else if (!this.announce(tier.line)) this.announce("knockout"); // a line with no audio
+        } else if (!ownLine && !(e.how === "blast" && this.announceStamp("kaboom"))) {
           this.announce("knockout");
         }
         this.sound.play("ko");

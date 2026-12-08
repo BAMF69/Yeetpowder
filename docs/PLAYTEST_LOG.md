@@ -357,3 +357,14 @@ Decisions / tuning changes:
 Tasks created (ROADMAP):
 - Replay after these changes; next notes decide the following tweak
 
+
+## Split screen phones and loading (BAMF69, 2026-12-08)
+| Note | Cause | Fix |
+|---|---|---|
+| Loading bar sits at 0 % then jumps | loaders report few stages, none when sounds are cached | the bar creeps to 90 % and takes real progress when ahead |
+| Phone dropped at match end, rejoined on the old map | a full client had joined the split screen's controller host, which sends no map change | such a phone becomes a controller |
+| Phone's view on both screens | the same | the same |
+| "Show my view on" did nothing | that host ignores it, and a split screen showed remote players only when set as shared output | Apply button; any split screen shows players who chose it |
+
+## Doors came back (BAMF69, 2026-12-08)
+Industrial Yard doors returned after 25 s, like other wrecks. Broken doors now stay broken until the next match (hazards.ts tickWrecks).

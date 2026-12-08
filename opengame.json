@@ -6,7 +6,7 @@
   "genre": "party-social-sandbox",
   "kind": "game",
   "build": {
-    "command": "python tools/dev.py build",
+    "command": "python tools/dev.py build --target opengame",
     "output": "dist"
   },
   "controls": [
