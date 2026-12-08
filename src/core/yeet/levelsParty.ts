@@ -2,7 +2,7 @@
 // Each arena has multiple cross-routes, protected edge spawns and contested elevated pickups.
 import { box, type Box } from "./arena";
 import type { Level } from "./levels";
-import { bounds, fence, yardFence, stair, ISLAND_WATER } from "./levelsOutdoor";
+import { bounds, fence, yardFence, stair, ISLAND_WATER, PARAPET_TOP } from "./levelsOutdoor";
 import { carStack, stackTop } from "./sceneryJunkyard";
 import { CONTAINER_TOP, STACK_TOP } from "./sceneryIndustrial";
 import type { Vec3 } from "./vec";
@@ -49,11 +49,11 @@ export function islandPartyLevel(): Level {
 export function industrialPartyLevel(): Level {
   const spawns = [v(-56, 0, -30), v(-56, 0, 30), v(-22, 0, -34), v(-22, 0, 34),
     v(22, 0, -34), v(22, 0, 34), v(56, 0, -30), v(56, 0, 30)];
-  const wall = (b: Box): Box => ({ ...b, kind: "wall", drawTop: 12 });
+  const wall = (b: Box): Box => ({ ...b, kind: "wall", drawTop: PARAPET_TOP });
   const structure: Box[] = [];
   // Three warehouse doors avoid funnelling eight people through the duel map's one entrance. The end segments run
   // all the way to the outer walls (the first Party build left 1 m slots at z = +-39.5).
-  for (const [z0, z1] of [[-40, -27], [-17, -5], [5, 17], [27, 40]]) structure.push(wall(box(-0.5, 0, z0, 0.5, 400, z1)));
+  for (const [z0, z1] of [[-40, -27], [-17, -5], [5, 17], [27, 40]]) structure.push({ ...box(-0.5, 0, z0, 0.5, 12, z1), kind: "wall", drawTop: 12 });
   for (const z of [-22, 0, 22]) {
     structure.push(box(-0.5, 6, z - 5, 0.5, 12, z + 5));
     // two breakable leaves per doorway, as on the duel map (hazards.ts; they swing back later)
@@ -68,7 +68,7 @@ export function industrialPartyLevel(): Level {
       painted(box(0, -1, -41, 65, 0, 41, "floor"), "asphalt"),
       ...yardFence(64, -40, 40),
       wall(box(-65, 0, -41, -64, 400, 41)), wall(box(-64, 0, -41, 0, 400, -40)),
-      wall(box(-64, 0, 40, 0, 400, 41)), box(-65, 12, -41, 0, 13, 41, "ceiling"),
+      wall(box(-64, 0, 40, 0, 400, 41)), box(-65, 12, -41, 0.5, 13, 41, "ceiling"),
       ...structure,
       // Two catwalks joined by a crosswalk; each catwalk has a concrete stair down toward its door.
       box(-60, 4, -38, -8, 4.4, -35), box(-60, 4, 35, -8, 4.4, 38),
@@ -84,6 +84,7 @@ export function industrialPartyLevel(): Level {
       { weapon: "reaper", pos: v(-52, 0, 14) }, { weapon: "sakura", pos: v(50, 0, -2) },
       { weapon: "axe", pos: v(22, STACK_TOP, -2.4) }, { weapon: "shield", pos: v(-30, 0, -11) },
       { weapon: "grenade", pos: v(-12, 0, 0) }, { weapon: "health", pos: v(31, 0, 6) },
+      { weapon: "health", pos: v(-32, 13, 0), extra: true }, // on the warehouse roof
     ], dummiesFight: true, dummyRespawn: 6, seed: 113, outdoor: true, designedSupplies: true,
     // bots: both sides of each warehouse door, hall lanes and yard lanes
     nav: [...[-22, 0, 22].flatMap((z) => [v(-3, 0, z), v(3, 0, z), v(-30, 0, z), v(-50, 0, z)]), v(-15, 0, -11), v(-15, 0, 11),
