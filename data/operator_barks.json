@@ -1,0 +1,81 @@
+{
+  "_about": "Operator barks: who shares which voice and what each line says. Read by tools/audio/barks_tts.py; briefs and playback rules are in docs/audio/BARK_SCRIPT.md. A line is the text sent to ElevenLabs, audio tags in [brackets] included. pitch is the playback rate for that operator (1.0 = as recorded).",
+  "model": "eleven_v4",
+  "shared": {
+    "launched_a": "[screaming] Whoaaaaa!",
+    "launched_b": "[screaming] Aaaaaah!",
+    "landing_a": "[grunts in pain] Oof!",
+    "landing_b": "[winded grunt] Hngh!",
+    "ko_out_a": "[cries out in pain] Aaagh!",
+    "ko_out_b": "[dying groan] Uuugh...",
+    "jump_a": "[short effort grunt] Hup!",
+    "jump_b": "[short effort grunt] Hng!",
+    "standup_a": "[straining groan] Hrrrngh...",
+    "standup_b": "[tired groan] Ugh... okay."
+  },
+  "voices": {
+    "tactical": {
+      "voice_id": "",
+      "operators": { "navy": 1.0, "ember": 1.06, "mint": 0.95, "violet": 1.03, "tactical-operator": 0.98 },
+      "lines": {
+        "ko_a": "[confident] Target down.",
+        "ko_b": "[smug] Nothing personal.",
+        "spawn_a": "[confident] Back in it.",
+        "spawn_b": "[focused] Moving up."
+      }
+    },
+    "gruff": {
+      "voice_id": "",
+      "operators": { "soldier": 1.0, "camo-soldier": 1.05, "field-survivor-4000": 0.95, "shadow-vanguard": 0.91 },
+      "lines": {
+        "ko_a": "[gruff] Stay down.",
+        "ko_b": "[chuckles] Too easy.",
+        "spawn_a": "[gruff] Back for more.",
+        "spawn_b": "[gruff, annoyed] Let's get this over with.",
+        "landing_b": "[groans] Ugh... my knees.",
+        "ko_out_b": "[weakly] Medic...",
+        "standup_b": "[tired groan] Ugh... my back."
+      }
+    },
+    "widow": {
+      "voice_id": "",
+      "operators": { "tactical-shadow-4000": 1.0 },
+      "lines": {
+        "ko_a": "[cool] Did that hurt?",
+        "ko_b": "[amused chuckle] Bye now.",
+        "spawn_a": "[cool] Miss me?",
+        "spawn_b": "[dry] Let's try that again."
+      }
+    },
+    "viking": {
+      "voice_id": "",
+      "operators": { "samurai-titan": 1.0 },
+      "lines": {
+        "ko_a": "[booming laugh] Ha ha haaa!",
+        "ko_b": "[shouting] To the mead hall with you!",
+        "spawn_a": "[booming] Again!",
+        "spawn_b": "[roaring] RAAAAGH!"
+      }
+    },
+    "martial": {
+      "voice_id": "",
+      "operators": { "ninja": 1.08, "samurai-warrior": 0.94 },
+      "lines": {
+        "ko_a": "[calm] Too slow.",
+        "ko_b": "[calm, quiet] Rest now.",
+        "spawn_a": "[focused] Once more.",
+        "spawn_b": "[sharp shout] Hai!"
+      }
+    },
+    "oddball": {
+      "voice_id": "",
+      "operators": { "alien-t-pose": 1.1, "t-pose-robot": 0.92 },
+      "lines": {
+        "ko_a": "[flat] Opponent removed.",
+        "ko_b": "[curious] Fascinating.",
+        "spawn_a": "[flat] Rebooting.",
+        "spawn_b": "[cheerful] Greetings!"
+      }
+    }
+  }
+}
