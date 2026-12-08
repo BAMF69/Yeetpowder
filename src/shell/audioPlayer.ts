@@ -103,6 +103,12 @@ export class AudioPlayer {
     return d;
   }
 
+  /** Stops one voice play() started (the announcer being cut off). */
+  stop(voice: number): void {
+    this.sources.get(voice)?.stop();
+    this.sources.delete(voice);
+  }
+
   /** Applies bus volumes and ducking at atMs (call every frame, or at a fine step when scheduling ahead). */
   update(atMs = this.nowMs()): void {
     const duck = this.director.duck(atMs);

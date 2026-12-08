@@ -167,9 +167,9 @@ Questions for BAMF69: the wording; "fresh meat" tone; whether bots leaving shoul
 | bots_in | "Bots deployed." | DEADPAN |
 
 ## Notes for wiring (later)
-- Priority, high to low: results > multi-kill/streak > knockout-class stamps > other stamps > pickups. One voice line
-  at a time; a higher one cuts a lower one, same priority queues for at most 0.5 s or is dropped.
-- Rate limit: at most one non-result line every ~1.2 s per player, or `bonk`/`yeet` spam wins every fight.
+- Priority (built 2026-12-08; ranks and timings in `data/announcer_priority.json`): match flow and results >
+  killstreaks > signature moves > headshot and bashed > knockouts > flavour and couch commentary. One line at a time;
+  events of the same moment get only the highest. A higher line cuts a lower one (match lines wait instead).
 - Captions: every line needs a caption entry (SOP-20); the IDs above are the caption keys (`ann.<id>`).
 - Settings: an "Announcer" volume slider and an on/off toggle (SOP-19).
 - Split views (couch/TV): only results, match-flow and seat lines (section 4b) are spoken; personal stamps are skipped.

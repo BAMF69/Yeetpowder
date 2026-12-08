@@ -1,0 +1,16 @@
+{
+  "_about": "Rex's pecking order (src/core/announcerDesk.ts). Higher rank wins. hold_s: how long a line is held so events of the same moment can be compared. gap_s: breath between lines. For a tier: cuts = may cut off a lower line; wait_s = how long it waits for him to be free before it is dropped (0: said now or never); quiet_after_s = silence he needs first; repeat_s = least time before the same line again. ids: line ids; a trailing * matches the rest.",
+  "hold_s": 0.1,
+  "gap_s": 0.25,
+  "ids_hold_s": { "match_point": 0.35 },
+  "ids_repeat_s": { "bonked": 4, "headshot": 1.2, "bashed": 1.2, "kaboom": 6, "shark": 6, "grenade_slash": 6, "ultraslash": 6, "yeet_slam": 6 },
+  "tiers": [
+    { "name": "match", "rank": 6, "wait_s": 12, "ids": ["fight", "one_minute", "ten_seconds", "last_life*", "match_point", "time", "you_win", "you_lose", "draw", "flawless", "player_wins*", "yotm", "yotm_outro", "rematch", "new_map"] },
+    { "name": "streak", "rank": 5, "cuts": true, "wait_s": 3, "ids": ["streak_*"] },
+    { "name": "signature", "rank": 4, "cuts": true, "ids": ["grenade_slash", "ultraslash", "yeetreap", "finisher", "yeet_slam", "shark"] },
+    { "name": "skill", "rank": 3, "cuts": true, "ids": ["headshot", "bashed"] },
+    { "name": "knockout", "rank": 2, "cuts": true, "ids": ["knockout", "kaboom", "got_ko"] },
+    { "name": "flavour", "rank": 1, "quiet_after_s": 2, "ids": ["bonked", "big_air", "hero_landing", "overyeated", "gatling_copter", "spawn_in", "respawn_ready"] },
+    { "name": "couch", "rank": 1, "wait_s": 3, "ids": ["lead*", "comeback", "bot_lead", "player_joined", "player_left"] }
+  ]
+}

@@ -11,6 +11,7 @@
 - The tactical voice only (A-0053) plays in solo, rooms and couch; script docs/audio/BARK_SCRIPT.md, limits in
   data/operator_barks.json "playback". `?barks=off` / `?barks=all`.
 - Next: BAMF69 listens (too much? too quiet? yeets light enough?) before any other voice is generated. Not heard by a person in game yet.
+- Rex now has one voice with priorities (`src/core/announcerDesk.ts`). Not yet judged by ear.
 
 ## 2026-12-08: killstreaks, branch feature/killstreaks (from main a097fe6)
 - Playtest note: counter, stamp and voice line. Rules and tiers (2, 3, 4, 5, 7, 10, then every 5; two alternates
