@@ -16,14 +16,15 @@ const BASES = {
 export type BaseOperatorId = keyof typeof BASES;
 
 /**
- * The kit colours every operator can wear (team modes can assign them). `color` dyes the darker cloth, `light` the
- * brighter parts (game/yeet/kitColor.ts). No kit means the model's own colours.
+ * The kit colours every operator can wear (team modes can assign them), tinted over the model's texture
+ * (game/yeet/kitColor.ts). Navy, orange and green are the old Vanguard colourways' own values, which BAMF69 liked.
+ * No kit means the model's own colours.
  */
 export const KITS = {
-  navy: { name: "Navy", color: "#3c548f", light: "#aab3c4" },
-  orange: { name: "Orange", color: "#e46f14", light: "#ffb45e" },
-  green: { name: "Green", color: "#2f9446", light: "#8ede84" },
-  pink: { name: "Pink", color: "#e04590", light: "#ffa6d2" },
+  navy: { name: "Navy", color: "#6286d9" },
+  orange: { name: "Orange", color: "#f3a36c" },
+  green: { name: "Green", color: "#64d6b1" },
+  pink: { name: "Pink", color: "#f28dc4" },
 } as const;
 export type KitId = keyof typeof KITS;
 export const KIT_IDS = Object.keys(KITS) as KitId[];

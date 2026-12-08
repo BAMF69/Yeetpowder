@@ -5,8 +5,10 @@
 // Usage   : applyKit(material, "ninja~orange")  // on a figure's own material copy; "ninja" restores its colours
 // Notes   : One shader patch on the colour map, switched by uniforms, so changing kit recompiles nothing and the
 //           hit flash (which tints material.color) still works. A model has one texture and no skin mask, so skin
-//           is picked out by hue and brightness; operators with no bare skin are dyed all over. The dye follows the
-//           texel's brightness, with a floor so black suits (Ninja, Black Ops) still show their colour.
+//           is picked out by hue and brightness; operators with no bare skin are tinted all over. The kit colour is
+//           multiplied over the texture, as the old Vanguard colourways were, so darks stay dark and each piece
+//           keeps its own tone (BAMF69: "more tonality, not just an all-over color"). The others' own hues are
+//           mostly greyed first, or green camo under orange turns to mud, and black suits are lifted to show it.
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5), 2026-12-08
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
@@ -17,24 +19,27 @@ export const BARE_SKIN: ReadonlySet<BaseOperatorId> = new Set<BaseOperatorId>([
   "navy", "camo-soldier", "field-survivor-4000", "ninja", "samurai-titan", "samurai-warrior", "soldier", "tactical-shadow-4000",
 ]);
 
+/**
+ * How much of a model's own hue is greyed before the tint, and how much it is brightened. Vanguard takes neither:
+ * it looks as its old colourways did.
+ */
+const GREY = 0.75;
+const LIFT: Partial<Record<BaseOperatorId, number>> = { ninja: 2.2, "shadow-vanguard": 2.4, "tactical-shadow-4000": 2.2 };
+
 interface KitUniforms {
   kitOn: { value: number };
   kitSkin: { value: number };
-  /** sRGB values, not three's linear ones: the shader dyes in sRGB. */
-  kitDark: { value: THREE.Vector3 };
-  kitLight: { value: THREE.Vector3 };
+  kitGrey: { value: number };
+  kitLift: { value: number };
+  kitTint: { value: THREE.Color };
 }
-
-const srgb = (hex: string, out: THREE.Vector3) => {
-  const n = parseInt(hex.slice(1), 16);
-  return out.set((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
-};
 
 const DECLARE = `
 uniform float kitOn;
 uniform float kitSkin;
-uniform vec3 kitDark;
-uniform vec3 kitLight;
+uniform float kitGrey;
+uniform float kitLift;
+uniform vec3 kitTint;
 vec3 kitDye(vec3 linearColor) {
   if (kitOn < 0.5) return linearColor;
   vec3 c = pow(max(linearColor, vec3(0.0)), vec3(1.0 / 2.2));
@@ -44,9 +49,9 @@ vec3 kitDye(vec3 linearColor) {
   float hue = (c.r >= c.g && c.g >= c.b && hi > lo) ? 60.0 * (c.g - c.b) / (hi - lo) : -1.0;
   float skin = step(7.0, hue) * step(hue, 34.0) * smoothstep(0.42, 0.54, hi) * step(0.14, sat) * step(sat, 0.7);
   float hair = step(7.0, hue) * step(hue, 42.0) * step(0.45, sat) * step(hi, 0.36);
-  float light = dot(c, vec3(0.299, 0.587, 0.114));
-  vec3 dyed = mix(kitDark, kitLight, smoothstep(0.3, 0.75, light)) * (0.42 + light * 0.95);
-  return mix(pow(clamp(dyed, 0.0, 1.0), vec3(2.2)), linearColor, kitSkin * max(skin, hair));
+  float luma = dot(linearColor, vec3(0.2126, 0.7152, 0.0722));
+  vec3 dyed = mix(linearColor, vec3(luma), kitGrey) * kitTint * kitLift;
+  return mix(min(dyed, vec3(1.0)), linearColor, kitSkin * max(skin, hair));
 }
 `;
 
@@ -68,7 +73,7 @@ export function applyKit(material: THREE.Material, id: OperatorId): void {
   if (!u) {
     if (!kit) return; // its own colours: leave the material untouched
     const uniforms: KitUniforms = u = {
-      kitOn: { value: 0 }, kitSkin: { value: 0 }, kitDark: { value: new THREE.Vector3() }, kitLight: { value: new THREE.Vector3() },
+      kitOn: { value: 0 }, kitSkin: { value: 0 }, kitGrey: { value: 0 }, kitLift: { value: 1 }, kitTint: { value: new THREE.Color() },
     };
     patched.set(material, uniforms);
     material.onBeforeCompile = (shader) => {
@@ -81,11 +86,11 @@ export function applyKit(material: THREE.Material, id: OperatorId): void {
     material.needsUpdate = true;
   }
   u.kitOn.value = kit ? 1 : 0;
-  u.kitSkin.value = BARE_SKIN.has(baseOf(id)) ? 1 : 0;
-  if (kit) {
-    srgb(KITS[kit].color, u.kitDark.value);
-    srgb(KITS[kit].light, u.kitLight.value);
-  }
+  const base = baseOf(id);
+  u.kitSkin.value = BARE_SKIN.has(base) ? 1 : 0;
+  u.kitGrey.value = base === "navy" ? 0 : GREY;
+  u.kitLift.value = LIFT[base] ?? 1;
+  if (kit) u.kitTint.value.set(KITS[kit].color); // three converts the hex to linear, as the texture is
 }
 
 /** Whether the material is dyed now (tests). */
