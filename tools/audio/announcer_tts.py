@@ -94,6 +94,8 @@ SPOKEN = {
     "yeetreap": "YEET... REAP!",   # BAMF69 2026-11-30: "yeet-reap", not "yee-treep"
     "overyeated": "OVER-YEETED!",   # BAMF69 2026-11-30: no pause, loud, "yeet" not "yate"
     "title_alt": "Yeet-POWDER!",
+    # two takes of one call (BAMF69 2026-12-08): in capitals the voice read the U as "you"
+    "streak_7_a": "Unstoppable!", "streak_7_a_b": "Un-STOPPABLE!",
     "yotm_alt": "And now... [shouting] [excited] the YEET of the MATCH!",
 }
 

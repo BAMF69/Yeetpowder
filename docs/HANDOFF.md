@@ -7,6 +7,12 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-08: killstreaks, branch feature/killstreaks (from main a097fe6)
+- Playtest note: counter, stamp and voice line. Rules and tiers (2, 3, 4, 5, 7, 10, then every 5; two alternates
+  each) in `src/core/killStreak.ts`. Player and bot knockouts count; tutorial and Fight Back dummies do not.
+- Rex's 12 lines are voiced (A-0052). Next: BAMF69 listens and says which takes to redo.
+- Not verified: split screen by eye, a streak earned by real play, phones.
+
 ## 2026-12-08: High room textures, branch art/textures
 - Settings > Display > Textures (Auto / High / Performance; `?textures=` overrides). All six High surfaces are in (A-0051).
 - Next: BAMF69 looks at them in play; the High ceiling and wall band are nearly plain colour.
