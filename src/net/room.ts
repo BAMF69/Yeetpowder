@@ -22,7 +22,7 @@ import type { CheatWatch } from "./cheatWatch";
 const RENAME_GAP = 1;
 import { seatDisplay, displayedSeats, type SeatDisplay } from "./roomSeats";
 import { HighlightRecorder, KILLCAM } from "./highlight";
-import { playerProfile, type PlayerProfile } from "./profile";
+import { playerProfile, type PlayerProfile, KIT_IDS, withKit } from "./profile";
 
 export const SLOTS = 2;
 
@@ -124,7 +124,7 @@ export class Room {
   private fill(slot: number, bot = this.options.botFill): void {
     const was = !!this.bots[slot];
     const skill: BotSkill = !this.options.botSkill || this.options.botSkill === "mixed" ? (slot % 2 ? "medium" : "easy") : this.options.botSkill;
-    this.profiles[slot] = playerProfile({ name: `${skill[0].toUpperCase() + skill.slice(1)} bot ${slot + 1}`, operator: ["navy", "ember", "mint", "violet"][slot % 4] as PlayerProfile["operator"] });
+    this.profiles[slot] = playerProfile({ name: `${skill[0].toUpperCase() + skill.slice(1)} bot ${slot + 1}`, operator: withKit("navy", KIT_IDS[slot % KIT_IDS.length]) });
     this.bots[slot] = bot ? skill : null;
     this.brains[slot] = bot ? new BotBrain(TUNING, slot, skill, this.sim.level.seed * 101 + slot) : null;
     if (!bot) { this.sim.players[slot].hp = 0; this.sim.players[slot].dead = 1e9; }

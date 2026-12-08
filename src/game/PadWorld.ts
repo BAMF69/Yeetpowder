@@ -23,7 +23,7 @@ import { respawnView } from "../core/yeet/respawnView";
 import { roomLevel, roomOptions, type RoomOptions } from "../net/roomOptions";
 import { cleanCode, type NetInput, type ServerMsg, type Snapshot } from "../net/protocol";
 import { seatName, tvViewSlots } from "../net/tvCouch";
-import { OPERATORS, type PlayerProfile } from "../net/profile";
+import { OPERATORS, stepOperator as nextOperator, type PlayerProfile } from "../net/profile";
 import { PeerGuest } from "./net/peerLink";
 import { ownViewLink, viewChoice } from "./net/roomPresentation";
 import { LocalGuest } from "./net/localLink";
@@ -428,8 +428,7 @@ export class PadWorld implements World {
 
   /** Knocked out: the arrows step your operator; the TV shows it on your next spawn (and it is saved here). */
   private stepOperator(cur: PlayerProfile, d: number): void {
-    const ids = Object.keys(OPERATORS) as PlayerProfile["operator"][];
-    const next = { ...cur, operator: ids[(ids.indexOf(cur.operator) + d + ids.length) % ids.length] };
+    const next = { ...cur, operator: nextOperator(cur.operator, d) };
     saveProfile(next);
     this.transport.send({ t: "profile", profile: next });
   }

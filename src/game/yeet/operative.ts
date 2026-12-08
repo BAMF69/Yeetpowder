@@ -1,5 +1,4 @@
 import { calibratedGrip } from "./thirdPersonGrips";
-import { OPERATOR_MODELS } from "../../net/profile";
 import { hasHdOperator, loadOperatorArt, operatorArtEnabled, operatorHdAllowed } from "./operatorArt";
 import { DetailLod, type Detail } from "../../core/operatorDetail";
 // ---------------------------------------------------------------------------
@@ -37,6 +36,7 @@ import { buildMuzzleFlash } from "./muzzleFlash";
 import { POSE, blownHold, heroLandingBodyDrop, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
 import { ClipLayer } from "./clipLayer";
 import { attachSkin, type Skin } from "./operativeSkin";
+import { applyKit } from "./kitColor";
 import { RagdollRig } from "./ragdollRig";
 
 // ---- Proportions (metres before BODY_SCALE) ------------------------------------
@@ -143,11 +143,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   let disposed = false;
   const tintSkin = () => {
     if (!worn || !selectedOperator) return;
-    for (const m of worn.materials) {
-      const base = (m.userData.operatorBase ??= m.color.clone()) as THREE.Color;
-      m.color.copy(base);
-      if (!OPERATOR_MODELS[selectedOperator]) m.color.multiply(new THREE.Color(OPERATORS[selectedOperator].color));
-    }
+    for (const m of worn.materials) applyKit(m, selectedOperator);
   };
   const extraMats: THREE.Material[] = [];
   const root = new THREE.Group();

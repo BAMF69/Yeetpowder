@@ -1,8 +1,6 @@
-export const OPERATORS = {
+/** The operators. "navy" is Vanguard's id, from when it was always dyed blue; its own colours are the default now. */
+const BASES = {
   navy: { name: "Vanguard", color: "#6286d9" },
-  ember: { name: "Ember", color: "#f3a36c" },
-  mint: { name: "Riptide", color: "#64d6b1" },
-  violet: { name: "Spectre", color: "#c18df2" },
   "alien-t-pose": { name: "Alien", color: "#d0dae6" },
   "camo-soldier": { name: "Camo Soldier", color: "#d0dae6" },
   "field-survivor-4000": { name: "Field Survivor", color: "#d0dae6" },
@@ -15,7 +13,45 @@ export const OPERATORS = {
   "tactical-operator": { name: "Tactical Operator", color: "#d0dae6" },
   "tactical-shadow-4000": { name: "Black Widow", color: "#d0dae6" },
 } as const;
-export type OperatorId = keyof typeof OPERATORS;
+export type BaseOperatorId = keyof typeof BASES;
+
+/**
+ * The kit colours every operator can wear (team modes can assign them). `color` dyes the darker cloth, `light` the
+ * brighter parts (game/yeet/kitColor.ts). No kit means the model's own colours.
+ */
+export const KITS = {
+  navy: { name: "Navy", color: "#3c548f", light: "#aab3c4" },
+  orange: { name: "Orange", color: "#e46f14", light: "#ffb45e" },
+  green: { name: "Green", color: "#2f9446", light: "#8ede84" },
+  pink: { name: "Pink", color: "#e04590", light: "#ffa6d2" },
+} as const;
+export type KitId = keyof typeof KITS;
+export const KIT_IDS = Object.keys(KITS) as KitId[];
+
+/** An operator, alone or in a kit: "ninja", "ninja~orange". One string, so saves, the network and replays carry both. */
+export type OperatorId = BaseOperatorId | `${BaseOperatorId}~${KitId}`;
+export const baseOf = (id: OperatorId): BaseOperatorId => id.split("~")[0] as BaseOperatorId;
+export const kitOf = (id: OperatorId): KitId | null => (id.split("~")[1] as KitId | undefined) ?? null;
+export const withKit = (id: OperatorId, kit: KitId | null): OperatorId => kit ? `${baseOf(id)}~${kit}` : baseOf(id);
+
+/** Every operator in every kit: its name, and the colour of the code-built figure when there is no art. */
+export const OPERATORS = Object.fromEntries((Object.keys(BASES) as BaseOperatorId[]).flatMap((base) => [
+  [base, BASES[base]],
+  ...KIT_IDS.map((kit) => [`${base}~${kit}`, { name: `${BASES[base].name} · ${KITS[kit].name}`, color: KITS[kit].color }]),
+])) as Record<OperatorId, { name: string; color: string }>;
+
+/** The picker's lineup, in order (Camo Soldier and Field Survivor were retired but still load from old saves). */
+export const OPERATOR_IDS: BaseOperatorId[] = (Object.keys(BASES) as BaseOperatorId[]).filter(
+  (id) => id !== "camo-soldier" && id !== "field-survivor-4000",
+);
+/** The next or previous operator in the lineup, still wearing the same kit. */
+export function stepOperator(id: OperatorId, d: number): OperatorId {
+  const k = Math.max(0, OPERATOR_IDS.indexOf(baseOf(id)));
+  return withKit(OPERATOR_IDS[(k + d + OPERATOR_IDS.length) % OPERATOR_IDS.length], kitOf(id));
+}
+/** Vanguard's old colour operators, which are kits now. */
+const LEGACY: Record<string, OperatorId> = { ember: "navy~orange", mint: "navy~green", violet: "navy~pink" };
+
 export interface PlayerProfile { name: string; operator: OperatorId }
 /**
  * Names nobody may take, compared case-blind after NFKC and lookalike folding (SECURITY_AUDIT.md finding 7): staff
@@ -46,11 +82,12 @@ export function nameAllowed(name: string): boolean {
 export function playerProfile(raw?: Partial<PlayerProfile>, fallback = "Player"): PlayerProfile {
   const cleaned = typeof raw?.name === "string" ? raw.name.normalize("NFKC").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 20) : "";
   const name = cleaned && nameAllowed(cleaned) ? cleaned : "";
-  return { name: name || fallback, operator: raw?.operator && Object.hasOwn(OPERATORS, raw.operator) ? raw.operator : "navy" };
+  const wanted = typeof raw?.operator === "string" ? (Object.hasOwn(LEGACY, raw.operator) ? LEGACY[raw.operator] : raw.operator) : "navy";
+  return { name: name || fallback, operator: Object.hasOwn(OPERATORS, wanted) ? wanted : "navy" };
 }
 
-/** Stable model whitelist shared by the picker and renderer; legacy colors use the original Tactical. */
-export const OPERATOR_MODELS: Partial<Record<OperatorId, string>> = {
+/** Stable model whitelist shared by the picker and renderer, by base operator; Vanguard uses the original Tactical. */
+export const OPERATOR_MODELS: Partial<Record<BaseOperatorId, string>> = {
   "alien-t-pose": "alien-t-pose.glb",
   "camo-soldier": "camo-soldier.glb",
   "field-survivor-4000": "field-survivor-4000.glb",

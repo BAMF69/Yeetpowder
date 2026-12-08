@@ -15,7 +15,8 @@
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import type { WeaponId } from "../core/yeet/tuning";
-import { OPERATORS, OPERATOR_MODELS, type OperatorId } from "../net/profile";
+import type { OperatorId } from "../net/profile";
+import { applyKit } from "../game/yeet/kitColor";
 import { buildWeapon, type WeaponModel } from "../game/yeet/gunModels";
 import { MaterialBank } from "../game/yeet/materials";
 import { loadOperatorArt } from "../game/yeet/operatorArt";
@@ -95,8 +96,7 @@ export class ClipActor {
       o.castShadow = true;
       o.frustumCulled = false; // bounds are the bind pose: a flip or a fall would cull it wrongly
       const m = (o.material as THREE.MeshStandardMaterial).clone();
-      // the four colour variants share the Tactical model, tinted (as operative.ts does)
-      if (!OPERATOR_MODELS[id]) m.color.multiply(new THREE.Color(OPERATORS[id].color));
+      applyKit(m, id); // its kit colour, as operative.ts does
       o.material = m;
       this.materials.push(m);
     });
