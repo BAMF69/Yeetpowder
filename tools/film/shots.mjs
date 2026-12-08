@@ -194,14 +194,18 @@ export const SHOTS = {
   ultra_stamp: { ...ULTRA, frames: 140 },
 };
 
+/** What other take files (socialShots.mjs) stage their sets with. */
+export { place, arm, cast, aimAt, watch, cam, follow, ease, lerp, v, ALL, AIR, COPTER };
+
 /** Page side: wires a take to the capture hook. */
-export function install(f, id) {
-  const shot = SHOTS[id];
+export function install(f, id, shots = SHOTS) {
+  const shot = shots[id];
   const ctx = { t0: null, done: new Set(), f };
   /** True on the first step at or after `at` seconds into the take. */
   ctx.once = (key, k, at) => { if (k < at || ctx.done.has(key)) return false; ctx.done.add(key); return true; };
   const k = (t) => (ctx.t0 === null ? -1 : t - ctx.t0);
   f.operators = shot.operators ?? [];
+  f.names = shot.names ?? [];
   f.view = shot.view ?? "first";
   f.clean = false; // the HUD is on for its stamps; capture.mjs hides everything else
   return {

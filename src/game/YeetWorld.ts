@@ -2575,6 +2575,7 @@ export class YeetWorld implements World {
   /** "Player 2", or "Hard bot" for the bot. */
   private playerName(j: number): string {
     if (this.link?.party) return this.link.name(j);
+    if (film?.names[j]) return film.names[j];
     if (this.botSkill && j === 1) return `${this.botSkill[0].toUpperCase()}${this.botSkill.slice(1)} bot`;
     return `Player ${j + 1}`;
   }

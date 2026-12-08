@@ -43,6 +43,8 @@ export interface FilmControl {
   others: ((sim: YeetSim, t: number, j: number) => FilmScriptStep | null) | null;
   /** Operator id per seat. */
   operators: string[];
+  /** Name per seat, for the kill feed and score lines of a staged fight (empty: "Player N"). */
+  names: string[];
   /** Set by the host: advance one output frame of dt seconds and draw it. */
   step: (dt: number) => void;
   /** Set by the world: the live sim, for setup from the capture script. */
@@ -56,7 +58,7 @@ const wanted = !!params?.has("film");
 
 export const film: FilmControl | null = wanted
   ? {
-    players: Number(params!.get("players") ?? 1), noDummies: params!.has("nodummies"), others: null, operators: [],
+    players: Number(params!.get("players") ?? 1), noDummies: params!.has("nodummies"), others: null, operators: [], names: [],
     ready: false, manual: false, frame: 0, script: null, view: "first", camera: null, clean: true, sounds: [], events: [],
     step: () => { throw new Error("film: host not running yet"); }, sim: null, world: {},
   }

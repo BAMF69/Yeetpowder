@@ -7,6 +7,13 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-07: social media pack
+
+- **Output:** `captures/social/pack/` (24 stills at 1280x720, 7 clips as MP4 and GIF) and `captures/social/yeetpowder_social_pack.zip`.
+- **Rebuild:** `MSYS_NO_PATHCONV=1 node tools/film/capture.mjs all --shots /tools/film/socialShots.mjs --out captures/social/takes --size 1280x720 --scale 1.5`, then `node tools/film/screens.mjs all`, `node tools/film/menus.mjs`, `python tools/film/social_pack.py` (also needs the reel's `copter_tp` take). Still frame numbers were picked by eye: look again after re-filming.
+- **Staged, not played:** gamertags (dev-only `film.names`, or profiles set on the local room), positions, the match-ending hit. Phone beside the TV is a composite of two real screens.
+- **Seen while capturing, not fixed:** (1) the kill feed reads "YOU FED TO THE SHARK the other player" for any other player eaten (`YeetWorld.onWorldEvent`). (2) With the forced match-ending hit, the couch winner card often came up without its replay (a "Continue" button), although the room held a clip; not reproduced in normal play, cause not found.
+
 ## 2026-12-07: sizzle reel version 4, branch marketing/sizzle-reel (not in main)
 - Takes: `node tools/film/capture.mjs <ids|all>` (tools/film/shots.mjs, staged fights), blast: `node
   tools/film/blast.mjs` (the title card's fire), cut: `python tools/film/edit.py`. First-person takes carry their HUD

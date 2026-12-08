@@ -4,6 +4,7 @@
 // Usage   : node tools/film/capture.mjs <id,id|all> [--dry] [--every N] [--out captures/film/v3] [--size 1920x1080]
 //           Each take writes <out>/<id>/f_00000.jpg ... (stamp-only takes: .png) and sounds.json ([frame, event, dB]).
 //           First-person takes also write h_00000.png: the HUD alone on transparency, for edit.py to lay on top.
+//           --shots FILE films another take list (tools/film/socialShots.mjs); --scale 2 renders supersampled.
 //           --dry steps without screenshots and prints events; --every N saves one frame in N (for a quick look).
 // Notes   : Starts its own Vite dev server (the hook exists only in dev). Headed Chromium on the real GPU; the game
 //           clock is stepped by this script. A take whose move never fired is shot again; one whose sim did not
@@ -18,12 +19,14 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const outRoot = opt("--out", "captures/film/v3");
 const [W, H] = opt("--size", "1920x1080").split("x").map(Number);
+const SHOT_FILE = opt("--shots", "/tools/film/shots.mjs");
+const SCALE = Number(opt("--scale", "1")); // device scale: 2 renders supersampled stills
 const FPS = 60, DRY = args.includes("--dry"), EVERY = Number(opt("--every", "1"));
 
 const server = await createServer({ root: process.cwd(), server: { port: 5233, strictPort: false, hmr: false, watch: null }, logLevel: "error" });
 await server.listen();
 const base = `http://localhost:${server.config.server.port}/`;
-const { SHOTS } = await server.ssrLoadModule("/tools/film/shots.mjs");
+const { SHOTS } = await server.ssrLoadModule(SHOT_FILE);
 const ids = !args[0] || args[0] === "all" ? Object.keys(SHOTS) : args[0].split(",");
 const browser = await chromium.launch({ headless: false, args: ["--use-angle=d3d11", "--enable-gpu", "--autoplay-policy=no-user-gesture-required",
   "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"] });
@@ -49,16 +52,24 @@ const hudCss = `
 async function take(id, shot) {
   const dir = `${outRoot}/${id}`;
   if (!DRY) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); }
-  const page = await browser.newPage({ viewport: { width: W, height: H } });
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-  await page.addInitScript(() => { try { localStorage.setItem("telemetry_consent", "no"); } catch { /* blocked */ } });
+  await page.addInitScript((name) => {
+    try {
+      localStorage.setItem("telemetry_consent", "no");
+      if (name) localStorage.setItem("yeetpowder.playerProfile", JSON.stringify({ name, operator: "navy" }));
+    } catch { /* blocked */ }
+  }, shot.names?.[0]);
   await page.goto(`${base}?play&film&nomusic&quality=ultra&operator-detail=hd&${shot.query}${shot.aim ? "&aim" : ""}`);
   await page.waitForFunction(() => window.__film?.ready === true, null, { timeout: 120000 });
-  await page.evaluate(async (id) => { const m = await import("/tools/film/shots.mjs"); window.__take = m.install(window.__film, id); }, id);
+  await page.evaluate(async ([id, file]) => {
+    const m = await import(file), base = await import("/tools/film/shots.mjs");
+    window.__take = base.install(window.__film, id, m.SHOTS);
+  }, [id, SHOT_FILE]);
   await page.waitForTimeout(shot.warm ?? 6000); // operator and weapon art streams in on the real clock
-  await page.addStyleTag({ content: css(shot) });
+  await page.addStyleTag({ content: shot.fullHud ? shot.fullHud : css(shot) });
   await page.evaluate(() => window.__take.start());
   for (let i = 0; i < (shot.preroll ?? 30); i++) await page.evaluate(() => window.__film.step(1 / 60));
   await page.evaluate(() => window.__take.roll());
@@ -88,7 +99,7 @@ async function take(id, shot) {
     const name = `${dir}/f_${String(i).padStart(5, "0")}`;
     if (!DRY && i % EVERY === 0) {
       await page.screenshot(shot.stampOnly ? { path: `${name}.png`, omitBackground: true } : { path: `${name}.jpg`, type: "jpeg", quality: 95 });
-      if (!shot.stampOnly && shot.view !== "third") await page.screenshot({ path: `${dir}/h_${String(i).padStart(5, "0")}.png`, omitBackground: true, style: hudCss });
+      if (!shot.stampOnly && !shot.fullHud && shot.view !== "third") await page.screenshot({ path: `${dir}/h_${String(i).padStart(5, "0")}.png`, omitBackground: true, style: hudCss });
     }
   }
   const { sounds, events } = await page.evaluate(() => ({ sounds: window.__film.sounds, events: window.__film.events }));
