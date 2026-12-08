@@ -82,7 +82,8 @@ export function restoreExplosive(ex: ExplosiveState, arena: Arena, t: Tuning): v
 export function tickWrecks(list: ExplosiveState[], arena: Arena, dt: number, occupied: (box: number, top: number) => boolean, t: Tuning): ExplosiveState[] {
   const back: ExplosiveState[] = [];
   for (const ex of list) {
-    if (ex.wreckT <= 0) continue;
+    // a broken door stays broken until the next match builds a fresh arena (playtest 2026-12-08)
+    if (ex.wreckT <= 0 || ex.kind === "door") continue;
     ex.wreckT = Math.max(0, ex.wreckT - dt);
     if (ex.wreckT > 0) continue;
     if (occupied(ex.box, ex.top)) {

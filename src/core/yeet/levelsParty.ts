@@ -56,7 +56,7 @@ export function industrialPartyLevel(): Level {
   for (const [z0, z1] of [[-40, -27], [-17, -5], [5, 17], [27, 40]]) structure.push({ ...box(-0.5, 0, z0, 0.5, 12, z1), kind: "wall", drawTop: 12 });
   for (const z of [-22, 0, 22]) {
     structure.push(box(-0.5, 6, z - 5, 0.5, 12, z + 5));
-    // two breakable leaves per doorway, as on the duel map (hazards.ts; they swing back later)
+    // two breakable leaves per doorway, as on the duel map (hazards.ts; broken ones stay broken)
     for (const z0 of [z - 5, z]) structure.push({ ...box(-0.15, 0, z0, 0.15, 6, z0 + 5), prop: "door" });
   }
   // Low concrete barriers along the east lane: 1 m, hoppable (machinery and containers: sceneryIndustrial.ts).

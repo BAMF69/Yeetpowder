@@ -134,7 +134,7 @@ export function industrialLevel(): Level {
         divider(box(-0.5, 0, -20, 0.5, HALL_H, -4)), // the wall between hall and yard, with an 8 m doorway
         divider(box(-0.5, 0, 4, 0.5, HALL_H, 20)),
         box(-0.5, 6, -4, 0.5, HALL_H, 4), // over the doorway
-        // its two doors: shoot them, blow them or run through them (hazards.ts; they swing back later)
+        // its two doors: shoot them, blow them or run through them (hazards.ts; broken ones stay broken)
         { ...box(-0.15, 0, -4, 0.15, 6, 0), prop: "door" },
         { ...box(-0.15, 0, 0, 0.15, 6, 4), prop: "door" },
         box(-33, HALL_H, -21, 0.5, HALL_H + 1, 21, "ceiling"), // the hall's roof (the yard is open sky)

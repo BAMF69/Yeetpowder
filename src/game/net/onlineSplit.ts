@@ -1,4 +1,4 @@
-import { OPERATORS, type PlayerProfile } from "../../net/profile";
+import { stepOperator, type PlayerProfile } from "../../net/profile";
 import type { Snapshot } from "../../net/protocol";
 import { Room } from "../../net/room";
 import { TV_SEATS } from "../../net/tvCouch";
@@ -106,8 +106,7 @@ export class OnlineSplit {
   }
 
   cycle(guest: SplitGuest, direction: number): void {
-    const ids = Object.keys(OPERATORS) as PlayerProfile["operator"][];
-    this.setProfile(guest, { ...guest.profile, operator: ids[(ids.indexOf(guest.profile.operator) + direction + ids.length) % ids.length] });
+    this.setProfile(guest, { ...guest.profile, operator: stepOperator(guest.profile.operator, direction) });
   }
 
   private setProfile(guest: SplitGuest, profile: PlayerProfile): void {

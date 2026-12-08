@@ -11,7 +11,7 @@
 //           operator's name for screen readers; it is aria-hidden where a word label sits next to it.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-27
 // ---------------------------------------------------------------------------
-import { OPERATORS, type OperatorId } from "../net/profile";
+import { baseOf, KITS, kitOf, OPERATORS, type BaseOperatorId, type OperatorId } from "../net/profile";
 
 const BG = `<circle cx="50" cy="50" r="48" fill="#0b1426"/>`;
 /** The right-hand shadow over everything drawn before it (one shape, so every icon is lit the same way). */
@@ -25,18 +25,15 @@ const brows = (fill = "#2a1d14", y = 38) => `<path d="M41 ${y}l7 1v1.6l-7-.6zM59
 /** The classic tactical vest: two dark panels over the suit. */
 const vest = (fill = "#1c2230") => `<path d="M28 100l4-24 10-5 8 8 8-8 10 5 4 24z" fill="${fill}"/><path d="M42 71l8 8 8-8" stroke="#0e121b" stroke-width="2" fill="none"/>`;
 
-/** The four classic colourways share one model: slick dark hair, pale face, a suit in their colour, a black vest. */
-function classic(suit: string): string {
-  return BG + shoulders(suit) + vest() + neck("#b9c3d6") + face("#c9d2e2") +
-    `<path d="M36 38c0-14 8-19 15-19 9 0 14 6 14 16l-3-6c-5 2-14 2-21-1z" fill="#1d2027"/>` + eyes("#2b3445") + brows("#1d2027") +
-    `<path d="M46 52h8" stroke="#8d97ab" stroke-width="1.6"/>` + SHADE;
+/** Vanguard: slick dark hair, a suit (its own, or a kit's colour), a black vest. */
+function vanguard(suit: string): string {
+  return BG + shoulders(suit) + vest() + neck("#d8996c") + face("#eeab7c") +
+    `<path d="M36 38c0-14 8-19 15-19 9 0 14 6 14 16l-3-6c-5 2-14 2-21-1z" fill="#2e1c0e"/>` + eyes("#2b2018") + brows("#2e1c0e") +
+    `<path d="M46 52h8" stroke="#b9765a" stroke-width="1.6"/>` + SHADE;
 }
 
-const ICONS: Record<OperatorId, string> = {
-  navy: classic("#2c3d7c"),
-  ember: classic("#b5602f"),
-  mint: classic("#2a8a6c"),
-  violet: classic("#6f45a8"),
+const ICONS: Record<BaseOperatorId, string> = {
+  navy: vanguard("#3a3358"),
 
   // big round lime head, narrow chin, huge black almond eyes with a highlight, thin body
   "alien-t-pose": BG + `<path d="M30 100c2-14 9-22 20-22s18 8 20 22z" fill="#8fd61f"/>` + `<path d="M46 62h8v18h-8z" fill="#7cc219"/>` +
@@ -121,21 +118,24 @@ const ICONS: Record<OperatorId, string> = {
 
 let clipCount = 0;
 
-/** The operator's icon as an inline <svg>. */
+/** The operator's icon as an inline <svg>. A kit adds a ring in its colour (and Vanguard's suit takes it). */
 export function operatorIcon(id: OperatorId | string, cls = "op-icon"): SVGSVGElement {
-  const key = (Object.hasOwn(ICONS, id) ? id : "navy") as OperatorId;
+  const key = (Object.hasOwn(OPERATORS, id) ? id : "navy") as OperatorId;
+  const base = baseOf(key), kit = kitOf(key);
+  const art = base === "navy" && kit ? vanguard(KITS[kit].color) : ICONS[base];
+  const ring = kit ? `<circle cx="50" cy="50" r="45" fill="none" stroke="${KITS[kit].color}" stroke-width="7"/>` : "";
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 100 100");
   svg.setAttribute("class", cls);
   svg.setAttribute("role", "img");
   // clipped to the disc, so the right-hand shadow never shows past the circle; ids are per icon (many share a page)
   const clip = `opclip${++clipCount}`;
-  svg.innerHTML = `<title>${OPERATORS[key].name}</title><clipPath id="${clip}"><circle cx="50" cy="50" r="48"/></clipPath><g clip-path="url(#${clip})">${ICONS[key]}</g>`;
+  svg.innerHTML = `<title>${OPERATORS[key].name}</title><clipPath id="${clip}"><circle cx="50" cy="50" r="48"/></clipPath><g clip-path="url(#${clip})">${art}</g>${ring}`;
   return svg;
 }
 
 /** Every operator has an icon (tests/operatorIcons.test.ts). */
-export function hasOperatorIcon(id: string): boolean { return Object.hasOwn(ICONS, id); }
+export function hasOperatorIcon(id: string): boolean { return Object.hasOwn(OPERATORS, id) && Object.hasOwn(ICONS, baseOf(id as OperatorId)); }
 
 // ---------------------------------------------------------------------------
 // End of operatorIcons.ts
