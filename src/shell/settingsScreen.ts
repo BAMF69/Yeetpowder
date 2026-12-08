@@ -30,15 +30,15 @@
 //           #171, #207), each hidden by its SHOW_ constant for a game without blood or strong language
 // ---------------------------------------------------------------------------
 import { canFullscreen } from "../game/fullscreen";
-import { DETAIL_CHOICES, cleanDetail } from "../core/operatorDetail";
-import { TEXTURE_CHOICES, cleanTextures } from "../core/textureDetail";
+import { DETAIL_CHOICES, cleanDetail, hdAllowed } from "../core/operatorDetail";
+import { TEXTURE_CHOICES, cleanTextures, highTextures } from "../core/textureDetail";
 import presetData from "../../data/input/presets.json";
 import { DEFAULT_BINDINGS, GLYPH_SETS, findConflicts, glyphName, glyphSet, rebind } from "../core/bindings";
 import { DisplayStaging, RealClock } from "../core/displayStaging";
 import { PSEUDO_LOCALE } from "../core/i18n";
 import { COMBAT_PAD_BUTTONS } from "../core/yeet/couch";
 import { padButtonName } from "./input";
-import { VIDEO_PRESETS, type VideoPreset } from "../core/quality";
+import { VIDEO_PRESETS, renderBudget, type VideoPreset } from "../core/quality";
 import { Log } from "../core/log";
 import { COLORBLIND, CONSENT, DIFFICULTIES, DISPLAY_MODES, FRAME_CAPS, SUB_SIZES, type Settings } from "../core/settings";
 import type { Screen, Shell } from "./app";
@@ -68,6 +68,11 @@ function numRow(c: Ctx, key: string, get: (s: Settings) => number, set: (s: Sett
   const draw = () => row.set(fmt(get(c.shell.settings)), false);
   draw();
   c.list.append(c.menu.add(row.item).el);
+}
+
+/** "Auto (Ultra)": what Auto chose on this device, so a player can see it without the console (2026-12-08). */
+function autoIs(c: Ctx, chosen: string): Label {
+  return ["opt.auto_is", { value: c.shell.i18n.t(chosen) }];
 }
 
 function choiceRow<T extends string | number>(c: Ctx, key: string, values: readonly T[], get: (s: Settings) => T, set: (s: Settings, v: T) => void, label: (v: T) => Label, after?: () => void, role = "choice"): void {
@@ -203,10 +208,10 @@ function section(c: Ctx, tab: (typeof TABS)[number]): void {
       choiceRow(c, "display.frame_cap", FRAME_CAPS, () => st.value("frame_cap") as (typeof FRAME_CAPS)[number], (_s, v) => st.stage("frame_cap", v),
         (v) => (v === 0 ? "opt.frame_cap.0" : ["opt.fps", { n: v }]), c.refresh);
       choiceRow(c, "display.preset", VIDEO_PRESETS, () => st.value("preset") as VideoPreset, (_s, v) => st.stage("preset", v),
-        (v) => `opt.quality.${v}`, c.refresh);
+        (v) => (v === "auto" ? autoIs(c, `opt.quality.${renderBudget.autoTier}`) : `opt.quality.${v}`), c.refresh);
       // not staged: swapping operator models needs no confirm; an extra display key the settings loader keeps
-      choiceRow(c, "display.operator_detail", DETAIL_CHOICES, (s) => cleanDetail(s.display.operator_detail), (s, v) => (s.display.operator_detail = v), (v) => `opt.opdetail.${v}`);
-      choiceRow(c, "display.textures", TEXTURE_CHOICES, (s) => cleanTextures(s.display.textures), (s, v) => (s.display.textures = v), (v) => `opt.textures.${v}`);
+      choiceRow(c, "display.operator_detail", DETAIL_CHOICES, (s) => cleanDetail(s.display.operator_detail), (s, v) => (s.display.operator_detail = v), (v) => (v === "auto" ? autoIs(c, hdAllowed("auto", renderBudget.tier) ? "opt.opdetail.hd_short" : "opt.opdetail.standard") : `opt.opdetail.${v}`));
+      choiceRow(c, "display.textures", TEXTURE_CHOICES, (s) => cleanTextures(s.display.textures), (s, v) => (s.display.textures = v), (v) => (v === "auto" ? autoIs(c, highTextures("auto", renderBudget.tier, 1) ? "opt.textures.high" : "opt.textures.performance") : `opt.textures.${v}`));
       numRow(c, "display.ui_scale", () => st.value("ui_scale") as number, (_s, v) => st.stage("ui_scale", v), 0.75, 2.0, 0.25, times, c.refresh);
       if (st.left !== null) c.menu.items.slice(first).forEach((it) => it.el.classList.add("disabled")); // the confirm is open
       break;

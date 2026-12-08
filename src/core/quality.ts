@@ -2,7 +2,7 @@
 // quality.ts
 // Purpose : How hard the renderer works (tablet playtest 2026-11-28: "slow and choppy" on an old tablet). Picks a
 //           starting quality from the device, then adapts the render resolution to the frame time while playing.
-// Usage   : const q = pickQuality({ dpr, cores, memoryGb, touch }, params.get("quality"))
+// Usage   : const q = pickQuality({ dpr, cores, memoryGb, touch, gpu: gpuClass(rendererString) }, params.get("quality"))
 //           new WebGLRenderer({ antialias: q.antialias }); renderer.shadowMap.enabled = q.shadows
 //           const scaler = new AdaptiveScale(q.pixelRatio); each frame: const r = scaler.frame(dt); if (r) setPixelRatio(r)
 // Notes   : No DOM, no three (tests/quality.test.ts). Antialias is fixed when the renderer is made, so it is decided
@@ -10,7 +10,9 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-28
 // ---------------------------------------------------------------------------
 
-export interface DeviceInfo { dpr: number; cores: number; memoryGb?: number; touch: boolean; /** A streaming stick or TV box (Fire TV): starts on the TV tier. */ tv?: boolean; /** Viewport height in CSS pixels (TV tier sizes its render target from it). */ cssHeight?: number }
+/** What kind of graphics chip the browser names (gpuClass): a dedicated card starts Auto on Ultra. */
+export type GpuClass = "discrete" | "integrated" | "software" | "unknown";
+export interface DeviceInfo { dpr: number; cores: number; memoryGb?: number; touch: boolean; gpu?: GpuClass; /** A streaming stick or TV box (Fire TV): starts on the TV tier. */ tv?: boolean; /** Viewport height in CSS pixels (TV tier sizes its render target from it). */ cssHeight?: number }
 export const VIDEO_PRESETS = ["auto", "ultra", "high", "medium", "low"] as const;
 export type VideoPreset = (typeof VIDEO_PRESETS)[number];
 export type QualityTier = Exclude<VideoPreset, "auto"> | "tv";
@@ -21,8 +23,10 @@ export const QUALITY = {
   highMaxRatio: 2,
   /** Low: one render pixel per CSS pixel, no antialiasing, no shadow map. */
   lowRatio: 1,
-  /** Devices this small start Low: touch screens, or at most this many cores / this much memory (GB). */
-  weakCores: 4,
+  /** Devices this small start Low: touch screens, or at most this much memory (GB), or at most this many CPU threads.
+   *  Threads alone only count this low: Firefox's fingerprinting protection reports 2 and Brave randomizes them, so a
+   *  higher bar dropped strong desktops to Low (2026-12-08). A dedicated graphics card overrides all three. */
+  weakCores: 2,
   weakMemoryGb: 4,
   /** Adaptive resolution: average frame time (s) above `slow` steps down, below `fast` steps back up. */
   slow: 1 / 25,
@@ -44,10 +48,25 @@ export function isTvAgent(ua: string): boolean {
 }
 
 /** The starting quality. `override` is the ?quality= address flag ("high" or "low"); anything else means auto. */
+/**
+ * The graphics chip from the WebGL renderer string (UNMASKED_RENDERER_WEBGL, or RENDERER where the browser already
+ * unmasks it). Software renderers come first (SwiftShader runs on the CPU), then the dedicated-card names. Browsers
+ * that hide the chip return a generic string: "unknown", and Auto falls back to the CPU and memory signals.
+ */
+export function gpuClass(renderer: string): GpuClass {
+  const r = renderer.toLowerCase();
+  if (!r) return "unknown";
+  if (/swiftshader|llvmpipe|softpipe|software|microsoft basic render/.test(r)) return "software";
+  if (/nvidia|geforce|quadro|rtx|gtx|radeon (rx|pro|vii)|radeon\(tm\) (rx|pro)|\brx \d{3,4}|arc\(tm\) a\d|apple m\d (pro|max|ultra)/.test(r)) return "discrete";
+  if (/intel|uhd|iris|radeon|vega|mali|adreno|powervr|apple|videocore|tegra/.test(r)) return "integrated";
+  return "unknown";
+}
+
 export function pickQuality(d: DeviceInfo, override?: string | null): Quality {
-  const weak = d.touch || d.cores <= QUALITY.weakCores || (d.memoryGb !== undefined && d.memoryGb <= QUALITY.weakMemoryGb);
+  const discrete = d.gpu === "discrete";
+  const weak = d.gpu === "software" || (!discrete && (d.touch || d.cores <= QUALITY.weakCores || (d.memoryGb !== undefined && d.memoryGb <= QUALITY.weakMemoryGb)));
   const preset = VIDEO_PRESETS.find((value) => value === override);
-  const tier: QualityTier = override === "tv" ? "tv" : preset && preset !== "auto" ? preset : d.tv ? "tv" : weak ? "low" : "high";
+  const tier: QualityTier = override === "tv" ? "tv" : preset && preset !== "auto" ? preset : d.tv ? "tv" : weak ? "low" : discrete ? "ultra" : "high";
   if (tier === "tv") return { tier, pixelRatio: Math.min(d.dpr, QUALITY.tvLines / Math.max(1, d.cssHeight ?? 720)), antialias: false, shadows: false };
   const pixelRatio = {
     ultra: Math.min(d.dpr * 1.25, 2.5),
@@ -76,7 +95,8 @@ export function splitScale(views: number, tier: QualityTier): number {
  * `split` (splitScale); the frame loop multiplies the adaptive ratio by `split`. lowDetail: terrain draws with its
  * colour map only (no normal or roughness maps, a cheaper lit material): weak GPUs pay per pixel for those.
  */
-export const renderBudget: { tier: QualityTier; split: number; lowDetail: boolean } = { tier: "high", split: 1, lowDetail: false };
+export const renderBudget: { tier: QualityTier; split: number; lowDetail: boolean; /** What Auto picks on this device (the settings show "Auto (Ultra)"). */ autoTier: QualityTier } =
+  { tier: "high", split: 1, lowDetail: false, autoTier: "high" };
 
 /**
  * Adaptive resolution: averages frame times over QUALITY.window seconds, then steps the pixel ratio down when frames

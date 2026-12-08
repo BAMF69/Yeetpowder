@@ -32,7 +32,7 @@ import { cleanDetail, hdAllowed } from "./core/operatorDetail";
 import { setOperatorHdSource } from "./game/yeet/operatorArt";
 import { cleanTextures, highTextures } from "./core/textureDetail";
 import { setSurfaceSource } from "./game/yeet/surfaceTextures";
-import { isTvAgent, pickQuality, renderBudget } from "./core/quality";
+import { gpuClass, isTvAgent, pickQuality, renderBudget } from "./core/quality";
 import { useCheapShading } from "./core/cheapShading";
 import { Log } from "./core/log";
 import { mountFullscreenButton } from "./game/fullscreen";
@@ -47,18 +47,31 @@ const host = document.getElementById("game")!;
 const plateArt = new URL("assets/ui/dark_metal.webp", document.baseURI);
 document.documentElement.style.setProperty("--bz-metal", `url("${plateArt.href}")`);
 // The saved preset chooses the startup renderer. Auto uses the device defaults or the ?quality override.
+/** The graphics chip's name from a throwaway WebGL context (released at once); "" where WebGL or the name is hidden. */
+function gpuRenderer(): string {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    if (!gl) return "";
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return name;
+  } catch { return ""; }
+}
 const nav = navigator as Navigator & { deviceMemory?: number };
 const device = { dpr: window.devicePixelRatio || 1, cores: nav.hardwareConcurrency || 4, memoryGb: nav.deviceMemory,
-  touch: matchMedia("(pointer: coarse)").matches, tv: isTvAgent(navigator.userAgent), cssHeight: host.clientHeight };
+  touch: matchMedia("(pointer: coarse)").matches, tv: isTvAgent(navigator.userAgent), cssHeight: host.clientHeight,
+  gpu: gpuClass(gpuRenderer()) };
 const qualityOverride = shell.params.get("quality");
 const quality = pickQuality(device, shell.settings.display.preset === "auto" ? qualityOverride : shell.settings.display.preset);
-// room textures (core/textureDetail.ts): Auto = High on the high and ultra tiers; ?textures=high|performance overrides
+// room textures (core/textureDetail.ts): Auto = High on ultra, and on high below 3 split views; ?textures=high|performance overrides
 setSurfaceSource((views) => highTextures(cleanTextures(shell.params.get("textures") ?? shell.settings.display.textures), renderBudget.tier, views));
-// HD operators (core/operatorDetail.ts): Auto = HD only on the high tier; ?operator-detail=hd|standard overrides the setting
+// HD operators (core/operatorDetail.ts): Auto = HD on the high and ultra tiers; ?operator-detail=hd|standard overrides the setting
 setOperatorHdSource(() => hdAllowed(cleanDetail(shell.params.get("operator-detail") ?? shell.settings.display.operator_detail), renderBudget.tier));
-renderBudget.tier = quality.tier; renderBudget.lowDetail = quality.tier !== "high";
+renderBudget.autoTier = pickQuality(device, qualityOverride).tier;
+renderBudget.tier = quality.tier; renderBudget.lowDetail = quality.tier === "low"; // as ThreeHost.setQuality
 if (quality.tier === "tv") useCheapShading(); // Fire TV and similar: Lambert everywhere (core/cheapShading.ts)
-Log.info("render", `QUALITY ${quality.tier} ratio=${quality.pixelRatio} antialias=${quality.antialias} shadows=${quality.shadows}`);
+Log.info("render", `QUALITY ${quality.tier} gpu=${device.gpu} cores=${device.cores} memory=${device.memoryGb ?? "?"} touch=${device.touch} ratio=${quality.pixelRatio} antialias=${quality.antialias} shadows=${quality.shadows}`);
 let renderer: THREE.WebGLRenderer;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: quality.antialias, powerPreference: quality.tier === "high" ? "default" : "high-performance" });
