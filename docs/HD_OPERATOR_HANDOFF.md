@@ -63,3 +63,7 @@ rejected: its hands rest 15 cm below this mesh's arms, so guns floated clear of 
 Soldier's skeleton with the arm joints moved onto the mesh (`rig-reports/samurai-titan-joints.json`):
 `blender -b -P tools/hd_rig_transfer.py -- public/assets/models/operators/soldier.glb <mesh> <out> 1024 <report> transfer <joints.json>`,
 then `node tools/hd_child_order.mjs public/assets/models/operators/soldier.glb <out>`.
+
+**Cel repaint (2026-12-07):** after rigging, both Viking meshes go through `node tools/art/cel_texture.mjs <realistic.glb> <out.glb>`
+(the rigged source and the HD runtime file), then `tools/prepare_operators.py` makes the low runtime copy. A re-rigged mesh needs
+this step again. The tool's palette and face coordinates are this Viking's own.

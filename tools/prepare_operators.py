@@ -7,7 +7,7 @@ OVERRIDES = {"samurai-titan": {
     "sourceCommit": "2026-12-07 replacement", "license": "Meshy generation terms (user's own output)",
     "provenance": "BAMF69's Meshy 'Tattooed Viking Warrior' 2,500-triangle remesh, supplied 2026-12-07; replaces the 2026-11-25 community model under the same id.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use",
-    "modifications": "Rigged onto the Soldier's skeleton with arm joints fitted to this body (tools/hd_rig_transfer.py + assets_src/hd-operators/rig-reports/samurai-titan-joints.json, tools/hd_child_order.mjs); textures 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs)."}}
+    "modifications": "Rigged onto the Soldier's skeleton with arm joints fitted to this body (tools/hd_rig_transfer.py + assets_src/hd-operators/rig-reports/samurai-titan-joints.json, tools/hd_child_order.mjs); textures 1024 JPEG; base colour repainted as flat cel paint and normal/metal-roughness maps removed (tools/art/cel_texture.mjs, 2026-12-07); arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs)."}}
 def main():
     rows = []
     for source in sorted((ROOT / "assets_src/approved-art/operators/rigged").glob("*.glb")):
