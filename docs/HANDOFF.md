@@ -7,6 +7,10 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-07: YouTube channel art mock-ups, branch marketing/channel-art
+- `node tools/film/channelart.mjs` renders the layers, `python tools/film/channelart.py` lays out 3 banners (+1 all-human
+  variant) and 5 profile pictures into `captures/channel/` (gitignored). Waiting on BAMF69 to pick.
+
 ## 2026-12-07: greenlight to MVP / Release
 - Scope now comes from `docs/PRODUCTION.md`. ROADMAP Now: animations, level design and polish, sound.
 - BAMF69 confirmed the Viking (A-0048) is their own generation.
