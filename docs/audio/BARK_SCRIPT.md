@@ -8,7 +8,7 @@
 ## Voices
 
 Similar operators share one recording set. `pitch` in the data file is the playback rate that tells them apart
-(keep it within about 10%: it changes the length too). A `filter` is baked into the clips on import.
+(keep it within about 10%: it changes the length too). A `filter` is baked into the clips on import. The Vanguard colours sound identical, as do the operators no longer in the picker (Camo Soldier, Field Survivor).
 
 | Voice | Operators | Voice design brief |
 |---|---|---|
