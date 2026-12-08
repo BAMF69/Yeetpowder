@@ -2,8 +2,8 @@
 
 > Short voice reactions for the playable operators. The line text lives in `data/operator_barks.json`;
 > `tools/audio/barks_tts.py` voices it with ElevenLabs. The announcer has his own script (`ANNOUNCER_SCRIPT.md`).
-> Status 2026-12-08: tactical (voice "Vane") is complete (16 takes) and in the game for a listening trial; no other
-> voice has its full set yet. BAMF69 has picked the other voices and filters (ids in the data file). Estimate the credits and ask BAMF69 before generating anything.
+> Status 2026-12-08: every voice is generated, picked by BAMF69 and in the game; picking an operator in the menu plays
+> a spawn line. Not yet judged by ear in play. Estimate the credits and ask BAMF69 before generating anything.
 
 ## Voices
 

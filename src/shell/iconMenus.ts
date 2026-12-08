@@ -784,6 +784,7 @@ export function operatorScreen(shell: Shell): Screen {
       profile = { ...profile, operator: id }; save();
       name.textContent = OPERATORS[profile.operator].name; drawDots();
       portrait?.get()?.select(profile.operator);
+      shell.voice(`operator:${profile.operator}`);
     };
     const step = (d: number) => {
       const k = (OPERATOR_IDS.indexOf(operatorGroup(profile.operator)) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;

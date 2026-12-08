@@ -969,6 +969,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     const cur = this.profile(i);
     const next = { ...cur, operator: ids[(ids.indexOf(cur.operator) + d + ids.length) % ids.length] };
     this.room?.setProfile(i, next);
+    shell.voice(`operator:${next.operator}`);
     if (i === 0 && this.controls?.keyboard) saveProfile(next);
   }
 

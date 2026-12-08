@@ -291,8 +291,10 @@ export class RespawnScreen {
   }
 
   private setProfile(p: PlayerProfile, redrawName: boolean): void {
+    const was = this.profile.operator;
     this.profile = playerProfile(p);
     saveProfile(this.profile);
+    if (this.profile.operator !== was) shell.voice(`operator:${this.profile.operator}`);
     this.opName.textContent = OPERATORS[this.profile.operator].name;
     if (redrawName) this.name.value = this.profile.name;
     this.pic.replaceChildren(operatorIcon(this.profile.operator));

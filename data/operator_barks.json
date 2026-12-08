@@ -48,6 +48,7 @@
       }
     },
     "gruff": {
+      "recorded": true,
       "voice_id": "N2lVS1w4EtoT3dr4eOWO",
       "operators": { "soldier": 1.0, "camo-soldier": 1.05, "field-survivor-4000": 0.95, "shadow-vanguard": 0.91 },
       "lines": {
@@ -61,6 +62,7 @@
       }
     },
     "widow": {
+      "recorded": true,
       "voice_id": "pFZP5JQG7iQjIQuC4Bku",
       "operators": { "tactical-shadow-4000": 1.0 },
       "lines": {
@@ -71,6 +73,7 @@
       }
     },
     "viking": {
+      "recorded": true,
       "voice_id": "SOYHLrjzK2X1ezoPC6cr",
       "filter": { "pitch": 0.9, "chain": "bass=g=7:f=160,lowpass=f=7000" },
       "operators": { "samurai-titan": 1.0 },
@@ -82,6 +85,7 @@
       }
     },
     "martial": {
+      "recorded": true,
       "voice_id": "JBFqnCBsd6RMkjVDRZzb",
       "operators": { "ninja": 1.08, "samurai-warrior": 0.94 },
       "lines": {
@@ -92,6 +96,7 @@
       }
     },
     "alien": {
+      "recorded": true,
       "voice_id": "Qnp3tqhQHIbPOCt45v0T",
       "filter": { "pitch": 1.14, "chain": "vibrato=f=9:d=0.28,chorus=0.8:0.9:25:0.3:1.0:1.5" },
       "operators": { "alien-t-pose": 1.0 },
@@ -103,6 +108,7 @@
       }
     },
     "robot": {
+      "recorded": true,
       "takes_from": "alien",
       "filter": { "pitch": 0.94, "chain": "highpass=f=220,lowpass=f=5000,aecho=0.8:0.88:6|12:0.6|0.35,acrusher=bits=9:mix=0.35" },
       "operators": { "t-pose-robot": 1.0 }

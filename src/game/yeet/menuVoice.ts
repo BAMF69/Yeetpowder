@@ -3,7 +3,8 @@
 // Purpose : The announcer on the front end (docs/audio/ANNOUNCER_SCRIPT.md section 1): "Welcome to YEETPOWDER!"
 //           on the title card, "Let's go!" on Play, "Strap in." on the loading screen.
 // Usage   : main.ts sets shell.voice = (id) => menuVoice.say(id) (the shell imports no game code); screens call
-//           shell.voice("title_card" | "menu_play" | "loading").
+//           shell.voice("title_card" | "menu_play" | "loading"), and "operator:<id>" for the picked operator's
+//           own greeting (operatorGreeting.ts).
 // Notes   : Title audio and later menu cues load independently and share decoded assets with the world.
 //           Browsers keep audio off until a click or key press: a title card shown before one waits for the first
 //           press and plays then, so the welcome is never lost. One line at a time; a line asked for while another
@@ -12,6 +13,7 @@
 // ---------------------------------------------------------------------------
 import { pickVariant } from "../../core/announcerCues";
 import { shell } from "../../shell/app";
+import { greet } from "./operatorGreeting";
 import { YeetSound } from "./sound";
 
 /** Seconds of silence between lines said in a row. */
@@ -36,6 +38,7 @@ class MenuVoice {
   /** A front-end cue: "title_card" plays the welcome; anything else is one line id. */
   say(cue: string): void {
     if (cue === "title_card") { this.titleCard(); return; }
+    if (cue.startsWith("operator:")) { greet(cue.slice("operator:".length)); return; }
     if (cue === "loading") {
       // one loading line per load: clicking through the spectator match into a match shows two loading screens
       const now = performance.now();

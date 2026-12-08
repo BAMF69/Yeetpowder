@@ -45,6 +45,8 @@ const introEvents = Object.fromEntries(Object.entries(EVENTS.events).filter(([na
 const menuEvents = Object.fromEntries(Object.entries(EVENTS.events).filter(([name]) =>
   /^vo_(menu_play|loading)(_[a-h])?$/.test(name)));
 const eventFiles = (events: EventsFile["events"]) => [...new Set(Object.values(events).flatMap((event) => event.files))];
+/** The operator picker needs only the spawn lines. */
+const greetingEvents: EventsFile["events"] = Object.fromEntries(Object.entries(barkEvents).filter(([name]) => name.endsWith("_spawn")));
 const menuFiles = eventFiles(menuEvents);
 const frontEndFiles = new Set([...eventFiles(introEvents), ...menuFiles]);
 const matchFiles = eventFiles(EVENTS.events).filter((file) => !frontEndFiles.has(file));
@@ -155,6 +157,7 @@ export class YeetSound {
   private readonly desk = new AnnouncerDesk(priorityJson);
   private readonly deskPicks = new Map<string, string>();
   private rexVoice: number | null = null;
+  private greetingVoice: number | null = null;
   /** When each event last showed its caption (performance.now ms). */
   private readonly captionAt = new Map<string, number>();
 
@@ -181,6 +184,18 @@ export class YeetSound {
       const cues = (shell.params.has("nomusic") ? loadIntro() : preloadTitleAudio()).then(loadMenuCues);
       await this.loadPlayer(menuEvents, cues);
     }
+  }
+
+  async loadGreetings(): Promise<void> {
+    await this.loadPlayer(greetingEvents, loadSounds("greetings", eventFiles(greetingEvents)));
+  }
+
+  /** Plays an operator's greeting, cutting the one before it. */
+  greet(name: string, rate: number): void {
+    if (!this.player || this.ctx?.state !== "running") return;
+    if (this.greetingVoice !== null) this.player.stop(this.greetingVoice);
+    const played = this.player.play(name, undefined, 0, rate);
+    this.greetingVoice = played.result === "played" ? played.voice : null;
   }
 
   private async loadPlayer(
