@@ -37,6 +37,7 @@ export class Barks {
   update(players: BarkPlayer[]): void {
     this.players = players;
     if (this.mode === "off") return;
+    for (const p of players) { const voice = voiceOf(p.operator); if (voice) this.sound.wantVoice(voice); }
     for (const p of players) {
       const is: BarkBody = { dead: p.body.dead, onGround: p.body.onGround, velY: p.body.vel.y,
         getUp: p.body.getUp, stun: p.body.stun, yeeted: p.body.yeeted, tumbling: p.body.tumbling };

@@ -14,7 +14,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { inBatches, withRetry } from "./assetFetch";
-import { barkEvents, BARKS } from "./barkData";
+import { barkEvents, barkFiles, barkVoiceOf, BARKS } from "./barkData";
 import eventsJson from "../../../data/audio_events.json";
 import type { AudioSliders } from "../../core/audioAccess";
 import { pickVariant } from "../../core/announcerCues";
@@ -110,6 +110,11 @@ export async function preloadSounds(progress: (v: number) => void = () => {}): P
   return { ...intro, ...menu, ...match };
 }
 
+/** A near-empty buffer for every bark clip, so the player knows the events before any voice is loaded. */
+function silentBarks(): Record<string, AudioBuffer> {
+  return Object.fromEntries(eventFiles(barkEvents).map((file) => [file, new AudioBuffer({ length: 1, sampleRate: 24000 })]));
+}
+
 function trackForLevel(level: string): string {
   const track = level.replace(/-party$/, "");
   return Object.hasOwn(MUSIC.tracks, track) ? track : TITLE_TRACK;
@@ -145,6 +150,8 @@ export class YeetSound {
   private healthWarningIn = 0;
   private healthCritical = false;
   private buffers: Record<string, AudioBuffer> = {};
+  /** Bark voices asked for: true once their clips are in this.buffers. */
+  private readonly voices = new Map<string, boolean>();
   /** When the match sound started fading in (performance.now ms); see FADE_IN. */
   private fadeFrom = -1e9;
 
@@ -163,8 +170,9 @@ export class YeetSound {
 
   /** Load shared effects and the selected arena cue. */
   async load(progress: (v: number) => void = () => {}, level = "", tutorial = false): Promise<void> {
-    const shared = Promise.all([preloadSounds(tutorial ? (v) => progress(v * 0.85) : progress),
-      loadSounds("barks", eventFiles(barkEvents))]).then(([base, barks]) => ({ ...base, ...barks }));
+    // barks start as silent stand-ins; wantVoice() swaps in a voice's real clips once an operator using it shows up,
+    // so a match decodes 1 or 2 of the 10 recorded voices instead of all of them (about 10 MB of audio memory each)
+    const shared = preloadSounds(tutorial ? (v) => progress(v * 0.85) : progress).then((base) => ({ ...base, ...silentBarks() }));
     const ready = tutorial ? shared.then(async (buffers) => ({
       ...buffers,
       ...await loadSounds("tutorial-voices", eventFiles(tutorialEvents), (v) => progress(0.85 + v * 0.15)),
@@ -215,6 +223,7 @@ export class YeetSound {
     const buffers = await ready;
     if (this.ctx !== ctx) return; // disposed while loading
     this.buffers = buffers;
+    this.voices.clear(); // a fresh set of stand-ins: voices asked for before now load again into it
     // a context made after a click can start already running (the title's drop-in): resume() never runs then,
     // so the fade starts here too (playtest 2026-11-30: gunfire right after the title click)
     this.fadeFrom = performance.now();
@@ -331,7 +340,21 @@ export class YeetSound {
   }
 
   /** Plays an operator bark at the operator's pitch; returns its length in seconds (0: nothing played). */
+  /** Starts loading a bark voice's clips (once); until they land, that voice's barks stay silent. */
+  wantVoice(voice: string): void {
+    if (this.voices.has(voice)) return;
+    const buffers = this.buffers;
+    this.voices.set(voice, false);
+    void loadSounds(`barks:${voice}`, barkFiles(voice)).then((clips) => {
+      if (this.buffers !== buffers) return; // the world moved on; the cache keeps the decode for the next one
+      Object.assign(buffers, clips);
+      this.voices.set(voice, true);
+    }, () => this.voices.delete(voice));
+  }
+
   bark(name: string, offsetDb: number, rate: number): number {
+    const voice = barkVoiceOf(name);
+    if (!voice || !this.voices.get(voice)) return 0;
     if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return 0;
     const played = this.player.play(name, undefined, offsetDb, rate);
     if (played.result !== "played") return 0;
