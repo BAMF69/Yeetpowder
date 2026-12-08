@@ -15,6 +15,7 @@
 // Updated : 2026-11-13 with Claude (Opus 5.5, claude-opus-5-5): the HUD note: HTML follows ui_scale and text_scale through
 //           the CSS, text the renderer draws uses core/hud.ts (#309)
 // ---------------------------------------------------------------------------
+import { canFullscreen } from "../game/fullscreen";
 import * as iconMenus from "./iconMenus";
 import { menuType } from "./menuType";
 import { glyphName, glyphSet, promptBinding } from "../core/bindings";
@@ -284,7 +285,7 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
       hud.append(pr);
     }
     // a PC has no touch bar: this chip is its way into fullscreen during play (hidden on touch with the bar itself)
-    if (key !== "juice" && document.fullscreenEnabled) {
+    if (key !== "juice" && canFullscreen()) {
       const fs = el("button", "hud-fs") as HTMLButtonElement;
       fs.type = "button";
       const label = () => shell.i18n.t(document.fullscreenElement ? "hud.fullscreen_exit" : "hud.fullscreen");
@@ -346,7 +347,7 @@ export function pause(shell: Shell): Screen {
       for (const action of tutorial.actions()) list.append(m.add(buttonItem(shell.i18n, action.label, action.run)).el);
       if (!tutorial.complete()) {
         list.append(m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el);
-        if (document.fullscreenEnabled) list.append(m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el);
+        if (canFullscreen()) list.append(m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el);
       }
       p.append(list);
       root.append(p);
@@ -362,7 +363,7 @@ export function pause(shell: Shell): Screen {
     list.append(
       m.add(buttonItem(shell.i18n, "pause.resume", () => shell.resumeGame())).el,
       m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el,
-      ...(document.fullscreenEnabled ? [m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el] : []),
+      ...(canFullscreen() ? [m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el] : []),
       m.add(buttonItem(shell.i18n, "pause.quit", () => shell.quitToMenu())).el,
     );
     if (online?.addLocal) {
