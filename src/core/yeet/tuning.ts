@@ -474,6 +474,10 @@ export const TUNING = {
     // air compressors and industrial mixers: a pressure-vessel pop that leaves a low pile of scrap
     machine: { hp: 60, radius: 6, force: 20, lift: 10, damage: 45, wreck: 0.6 },
     tank: { hp: 220, radius: 9, force: 28, lift: 13, damage: 90, wreck: 1.6 },
+    // a doorway's leaf (Industrial Yard): breaks, never explodes. smash: m/s into it that goes straight through
+    // (just under a run); keep: share of that speed left; shove: hp/s lost to a body just pushing on it, so
+    // nobody, bot or player, is ever shut out
+    door: { hp: 40, radius: 0, force: 0, lift: 0, damage: 0, wreck: 0, smash: 6, keep: 0.85, shove: 60 },
     respawn: 25,
   },
   /** Shark Island: who falls below the water is eaten (a knockout, credited to whoever hit them within `credit` s). */

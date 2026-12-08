@@ -26,7 +26,7 @@
 //   steer: goal direction -> wall probes -> WASD relative to where it faces; jump low obstacles
 
 import { rayArena } from "./arena";
-import { nextWaypoint } from "./botNav";
+import { nextWaypoint, walkable } from "./botNav";
 import { bodyLanding, shotLanding, solidGround } from "./botFooting";
 import { NO_INPUT, type PlayerState, type YeetInput, type YeetSim } from "./sim";
 import { INPUT_WEAPONS, type Tuning, type WeaponId } from "./tuning";
@@ -434,7 +434,7 @@ export class BotBrain {
     dz /= d;
     const probe = Math.min(this.t.bot.probe, d);
     const blocked = (ax: number, az: number, h: number) =>
-      rayArena(sim.arena, v3(pl.pos.x, pl.pos.y + h, pl.pos.z), v3(ax, 0, az), probe) < probe - 0.05;
+      rayArena(walkable(sim.arena), v3(pl.pos.x, pl.pos.y + h, pl.pos.z), v3(ax, 0, az), probe) < probe - 0.05;
     if (!blocked(dx, dz, LOW_PROBE)) return { dx, dz, jump: false };
     const hop = this.t.player.jumpSpeed ** 2 / (2 * this.t.gravity) - HOP_MARGIN;
     if (!blocked(dx, dz, hop) && pl.onGround) return { dx, dz, jump: true }; // a low wall the jump clears: hop it

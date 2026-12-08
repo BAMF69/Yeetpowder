@@ -7,6 +7,14 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-07: breakable doors and flight flail, branch feature/breakable-doors (from main ca5fff3)
+- Brought over from marketing/yeeton-trailer (the trailer's opening shot shows them) without the film tooling. Breakable
+  doors in the Industrial Yard doorway and all three Party doorways; third-person limbs flail when a shot throws you.
+  Door crash sound renumbered to A-0050 (A-0048 is the Viking).
+- Verified: check, 937 tests, production smoke of both yard maps, running through a door in Chromium, and two socket
+  clients on a local match server (both see the leaf break and swing back, on both maps).
+- Not verified: the public site after deploy, phones. Merging to main deploys to GitHub Pages.
+
 ## 2026-12-07: greenlight to MVP / Release
 - Scope now comes from `docs/PRODUCTION.md`. ROADMAP Now: animations, level design and polish, sound.
 - BAMF69 confirmed the Viking (A-0048) is their own generation.

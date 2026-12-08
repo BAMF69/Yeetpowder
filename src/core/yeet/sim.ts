@@ -149,7 +149,7 @@ export type YeetEvent =
   | { type: "environmentDown"; target: number; how: "blast" | "bonk" | "shark"; at: Vec3 }
   | { type: "heroLanding" }
   | { type: "yeetSlam"; speed: number }
-  | { type: "explode"; index: number; kind: ExplosiveKind; at: Vec3 }
+  | { type: "explode"; index: number; kind: ExplosiveKind; at: Vec3; push?: Vec3 } // push: which way a door flies
   | { type: "blast"; kind: "rocket" | "grenade"; at: Vec3; radius: number }
   | { type: "bounce"; at: Vec3 }
   | { type: "grenadeSlash" }
@@ -608,6 +608,31 @@ export class YeetSim {
     return ev;
   }
 
+  /** The velocity a smashing body gives a door's pieces (else they fly away from the shooter). */
+  private doorPush: Vec3 | null = null;
+
+  /** A body about to hit a door leaf fast enough goes through it, a little slower; slower ones wear it down. */
+  private smashDoors(pos: Vec3, vel: Vec3, dt: number, ev: YeetEvent[], by: number): void {
+    const d = this.t.explosive.door, hw = this.t.player.halfWidth + 0.05, ht = this.t.player.height;
+    this.explosives.forEach((ex, i) => {
+      if (ex.kind !== "door" || ex.wreckT > 0) return;
+      const b = this.arena.boxes[ex.box];
+      const across = b.max.x - b.min.x < b.max.z - b.min.z ? "x" : "z"; // through the leaf's thin side
+      const into = Math.abs(vel[across]);
+      if (into < 1e-3) return;
+      const x = pos.x + vel.x * dt, y = pos.y + vel.y * dt, z = pos.z + vel.z * dt;
+      if (x + hw <= b.min.x || x - hw >= b.max.x || z + hw <= b.min.z || z - hw >= b.max.z || y >= b.max.y || y + ht <= b.min.y) return;
+      const through = into >= d.smash;
+      this.doorPush = through ? copy(vel) : addScaled(vec(), vel, 4 / into);
+      this.damageExplosive(i, through ? ex.hp : d.shove * dt, ev, by);
+      this.doorPush = null;
+      if (through) {
+        vel.x *= d.keep;
+        vel.z *= d.keep;
+      }
+    });
+  }
+
   /** A shot or a blast wears an explosive down; at 0 it blows up. */
   private damageExplosive(i: number, damage: number, ev: YeetEvent[], by: number, weapon?: WeaponId): void {
     this.blastEvents = ev;
@@ -622,6 +647,11 @@ export class YeetSim {
     const ex = this.explosives[i];
     const at = centerOf(ex, this.arena);
     wreck(ex, this.arena, this.t);
+    if (ex.kind === "door") { // no blast: it flies apart, away from whoever broke it
+      const from = this.players[by]?.pos ?? this.player.pos;
+      ev.push({ type: "explode", index: i, kind: ex.kind, at, push: this.doorPush ?? addScaled(vec(), normalize(vec(at.x - from.x, 0, at.z - from.z)), 9) });
+      return;
+    }
     ev.push({ type: "explode", index: i, kind: ex.kind, at });
     this.blastAt(at, this.t.explosive[ex.kind], by, null, i, localHealthAfter, weapon);
   }
@@ -1071,6 +1101,7 @@ export class YeetSim {
     if (Math.abs(pl.spin) < 0.01) pl.spin = 0;
 
     pl.vel.y -= t.gravity * dt;
+    this.smashDoors(pl.pos, pl.vel, dt, ev, this.cur);
     const res = moveBody(this.arena, pl.pos, pl.vel, dt, t.player.halfWidth, t.player.height);
     if (res.onGround && !pl.onGround && res.landSpeed > 4) ev.push({ type: "land", speed: res.landSpeed });
     if (res.onGround && pl.slamAir) {
@@ -2156,6 +2187,7 @@ export class YeetSim {
       d.vel.z *= k;
     }
     d.vel.y -= t.gravity * dt;
+    this.smashDoors(d.pos, d.vel, dt, ev, this.localIndex);
     const res = moveBody(this.arena, d.pos, d.vel, dt, t.player.halfWidth, t.player.height);
     d.onGround = res.onGround;
     if (res.wallImpact >= t.bonk.speed && res.wallNormal && res.wallNormal.y === 0) { // walls bonk; a ceiling just stops you

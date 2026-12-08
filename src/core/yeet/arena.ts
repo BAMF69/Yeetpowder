@@ -30,8 +30,9 @@ export interface Box {
   paint?: "sand" | "rock" | "asphalt" | "corrugated" | "container" | "concrete";
 }
 
-export type PropKind = "car" | "truck" | "tank" | "drum" | "machine" | "hidden" | "scenery";
-export const EXPLOSIVES = ["truck", "tank", "drum", "machine"] as const;
+export type PropKind = "car" | "truck" | "tank" | "drum" | "machine" | "door" | "hidden" | "scenery";
+/** The breakables (hazards.ts): the explosives, and doors, which only break. */
+export const EXPLOSIVES = ["truck", "tank", "drum", "machine", "door"] as const;
 export const movingBoxes = new WeakSet<Box>();
 export type ExplosiveKind = (typeof EXPLOSIVES)[number];
 

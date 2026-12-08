@@ -82,6 +82,10 @@
 
 - Retain original metadata; confirm exact source and attribution before release (license: Not cleared for release; development-only previews; source: User-reviewed staged files in assets_src/approved-art/weapons/ and assets_src/additional-art/; hashes and mappings in docs/licenses/art-preview-sources.json; modified)
 
+## Doorway door crash
+
+- none (license: Own work (procedural); source: Made in code: tools/audio/door_smash.py (filtered noise and sines))
+
 ## First-person arms, gloves and six weapon models, plus 7 more texture kinds (navy, leather, gunmetal, wood, blade, wrap, bone)
 
 - none (license: Own work (procedural); source: Modelled in code from primitives and extruded outlines, faceted, 300-2,500 triangles per weapon (tests/gunModels.test.ts), matched to the shotgun keyframe and the GDD weapon notes)

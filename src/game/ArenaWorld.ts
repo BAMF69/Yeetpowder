@@ -865,7 +865,10 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       });
       this.sound.play("ko");
     }
-    if (e.type === "blast" || e.type === "explode") {
+    if (e.type === "explode" && e.kind === "door") { // a doorway leaf only breaks (door.ts)
+      this.props.smashDoor(e.index, e.push ?? { x: 0, y: 0, z: 0 });
+      this.sound.play("door_smash");
+    } else if (e.type === "blast" || e.type === "explode") {
       this.fx.explosion(new THREE.Vector3(e.at.x, e.at.y, e.at.z), e.type === "blast" ? e.radius : TUNING.explosive[e.kind].radius * 0.7);
       this.sound.play("kaboom");
     }

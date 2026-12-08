@@ -31,7 +31,7 @@ export function captureReplaySounds(time: number, events: readonly TaggedEvent[]
     return [{ time: e.time ?? time, type: e.type, weapon: "weapon" in e ? e.weapon : undefined,
       p: e.p ?? (e.type === "pvpDown" ? e.by : e.type === "environmentDown" ? e.target : undefined),
       at: "at" in e && e.at ? { ...e.at } : undefined,
-      how: "how" in e ? e.how : e.type === "bonk" && e.who === "player" ? "player" : undefined,
+      how: "how" in e ? e.how : e.type === "bonk" && e.who === "player" ? "player" : e.type === "explode" ? e.kind : undefined,
       charged: e.type === "shieldBash" ? e.charged : undefined, hit: e.type === "shieldBash" ? e.hits > 0 : undefined }];
   }).sort((a, b) => a.time - b.time);
 }

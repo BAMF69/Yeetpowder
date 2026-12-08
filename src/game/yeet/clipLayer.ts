@@ -154,7 +154,7 @@ export class ClipLayer {
       : bodyTarget > this.body ? Math.min(1, this.body + dt / C.getUpIn) : Math.max(0, this.body - dt / C.getUpOut);
 
     // legs: walking or running on the ground, not doing anything that owns the legs
-    const free = input.onGround && !input.tumbling && !input.dead && !gu && input.kneel < 0.05 && !(input.flip && input.flip > 0);
+    const free = input.onGround && !input.tumbling && !input.dead && !gu && input.kneel < 0.05 && !(input.flip && input.flip > 0) && !input.blown; // thrown back: no run cycle
     const legsTarget = free ? smooth(C.legsFrom, C.legsFull, input.speed) : 0;
     this.legs = dt <= 0 ? legsTarget : legsTarget + (this.legs - legsTarget) * Math.exp(-C.legsRate * dt);
 

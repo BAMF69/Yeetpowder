@@ -19,6 +19,7 @@ import type { Decor, Level } from "../../core/yeet/levels";
 import type { Projectile } from "../../core/yeet/sim";
 import { grenadePreviewArt, reloadRocketRoundArt, rocketPreviewArt, axeRoundArt } from "./meshyArt";
 import { batchStaticMeshes } from "./staticBatch";
+import { makeDoor, type Door } from "./door";
 
 const CAR_COLOURS = ["#8a3b2b", "#3b5a7a", "#7a7a3b", "#5d6b5e", "#a06a2c", "#6b4a6b", "#8c8c86"];
 const WATER = { colour: "#2a7fa8", opacity: 0.86, size: 4000 }; // to the haze in every direction, even from the copter
@@ -32,6 +33,8 @@ export interface Props {
   replaceDecor(index: number, model: THREE.Object3D): void;
   update(dt: number, launchPoint?: (projectile: Projectile, out: THREE.Vector3) => THREE.Vector3 | null): void;
   explode(at: { x: number; y: number; z: number }, radius: number): void;
+  /** Explosive `index` (a doorway leaf) was broken: its pieces fly the way `push` points. */
+  smashDoor(index: number, push: { x: number; y: number; z: number }): void;
   /** The weapon art arrived after the match started: rockets and grenades in flight are rebuilt with it. */
   refreshArt(): void;
   /** The shark swims in toward `at` and bites after TUNING.shark.approach s; `track` (if given) moves the target
@@ -131,6 +134,15 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
     part(g, new THREE.BoxGeometry(l + 0.02, 0.12, w + 0.02), mat("#e2b23a"), 0, h * 0.8, 0);
     return g;
   };
+
+  // ---- doorway leaves: they break apart instead of becoming charred wrecks (door.ts) ----
+  const doors = new Map<number, Door>(); // by arena box
+  level.arena.boxes.forEach((b, i) => {
+    if (b.prop !== "door") return;
+    const door = makeDoor(b, { mat, part });
+    doors.set(i, door);
+    group.add(door.root);
+  });
 
   // ---- the boxes that are props ----
   const views = new Map<number, THREE.Group>();
@@ -315,6 +327,12 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
     update(dt, launchPoint) {
       // explosives: whole or a wreck, as the sim says
       explosives.forEach((ex) => {
+        const door = doors.get(ex.box);
+        if (door) {
+          door.setBroken(ex.wreckT > 0);
+          door.update(dt);
+          return;
+        }
         let g = views.get(ex.box);
         if (!g && ex.kind === "truck") {
           const b = level.arena.boxes[ex.box];
@@ -400,6 +418,9 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
     },
     refreshArt() {
       for (const s of pool.splice(0)) group.remove(s.rocket, s.grenade);
+    },
+    smashDoor(index, push) {
+      doors.get(explosives[index]?.box)?.shatter(push);
     },
     explode(at, radius) {
       const outer = new THREE.Mesh(ball, fire.clone()); // its own copy: each fades on its own
