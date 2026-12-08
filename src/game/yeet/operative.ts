@@ -143,7 +143,11 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   let disposed = false;
   const tintSkin = () => {
     if (!worn || !selectedOperator) return;
-    for (const m of worn.materials) applyKit(m, selectedOperator);
+    const id = selectedOperator;
+    worn.root.traverse((o) => {
+      if (o instanceof THREE.Mesh && worn!.materials.includes(o.material as THREE.MeshStandardMaterial))
+        applyKit(o.material as THREE.Material, id, o.geometry);
+    });
   };
   const extraMats: THREE.Material[] = [];
   const root = new THREE.Group();

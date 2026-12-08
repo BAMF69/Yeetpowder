@@ -323,7 +323,7 @@ export class FirstPersonSkin {
         const c = (m as THREE.MeshStandardMaterial).clone();
         c.side = THREE.DoubleSide; // the cut at the shoulder and hips shows the inside, not a hole
         if ("emissiveMap" in c) { c.emissiveMap = null; c.emissive.setRGB(0, 0, 0); }
-        if (operator) applyKit(c, operator);
+        if (operator) applyKit(c, operator, o.geometry);
         swap.set(m, c);
         this.materials.push(c);
       }
