@@ -8,11 +8,11 @@
 ## Voices
 
 Similar operators share one recording set. `pitch` in the data file is the playback rate that tells them apart
-(keep it within about 10%: it changes the length too). A `filter` is baked into the clips on import. The Vanguard colours sound identical, as do the operators no longer in the picker (Camo Soldier, Field Survivor).
+(keep it within about 10%: it changes the length too). A `filter` is baked into the clips on import. A kit colour never changes the voice. Camo Soldier and Field Survivor, no longer in the picker, use the plain gruff voice.
 
 | Voice | Operators | Voice design brief |
 |---|---|---|
-| `tactical` | Vanguard, Ember, Riptide, Spectre | Adult, 30s, neutral American, crisp and composed, clipped radio-trained delivery |
+| `tactical` | Vanguard | Adult, 30s, neutral American, crisp and composed, clipped radio-trained delivery |
 | `gruff` | Soldier, Camo Soldier, Field Survivor | Man, 40s to 50s, gravelly, tired sergeant, dry and grumbling, big chesty grunts |
 | `widow` | Black Widow | Woman, 30s, low and cool, unhurried, dry amusement, sharp effort sounds |
 | `viking` | Viking | Man, huge booming chest voice, Nordic colour, laughs mid-fight |

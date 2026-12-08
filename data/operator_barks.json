@@ -39,7 +39,7 @@
     "tactical": {
       "voice_id": "cymHWdiF8WjUCg6vvFxx",
       "recorded": true,
-      "operators": { "navy": 1.0, "ember": 1.0, "mint": 1.0, "violet": 1.0 },
+      "operators": { "navy": 1.0 },
       "lines": {
         "ko_a": "[confident] Target down.",
         "ko_b": "[smug] Nothing personal.",

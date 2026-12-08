@@ -12,6 +12,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { pickVariant } from "../../core/announcerCues";
+import type { OperatorId } from "../../net/profile";
 import { shell } from "../../shell/app";
 import { greet } from "./operatorGreeting";
 import { YeetSound } from "./sound";
@@ -38,7 +39,7 @@ class MenuVoice {
   /** A front-end cue: "title_card" plays the welcome; anything else is one line id. */
   say(cue: string): void {
     if (cue === "title_card") { this.titleCard(); return; }
-    if (cue.startsWith("operator:")) { greet(cue.slice("operator:".length)); return; }
+    if (cue.startsWith("operator:")) { greet(cue.slice("operator:".length) as OperatorId); return; }
     if (cue === "loading") {
       // one loading line per load: clicking through the spectator match into a match shows two loading screens
       const now = performance.now();

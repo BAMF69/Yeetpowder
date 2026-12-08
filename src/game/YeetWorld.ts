@@ -96,7 +96,7 @@ import { KILLCAM, captureReplayFrame, captureReplaySounds, type ReplayFrame, typ
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
 import { Barks } from "./yeet/barks";
-import { OPERATORS, type OperatorId, type PlayerProfile } from "../net/profile";
+import { OPERATORS, type OperatorId, type PlayerProfile, OPERATOR_IDS } from "../net/profile";
 import { readAuto, RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
 import { ScoreOverlay } from "./yeet/scoreOverlay";
@@ -607,7 +607,7 @@ export class YeetWorld implements World {
     if (this.editingGrips && !this.gripEditor) {
       // The game's own operators (OPERATORS: the chosen models, and the colour variants of the default one), then in
       // third person the raw rigged sources the grips were first made on (assets_src/additional-art, dev only).
-      const roster = (Object.keys(OPERATORS) as OperatorId[]).map((id) => ({ id, name: OPERATORS[id].name, scene: null, real: true }));
+      const roster = OPERATOR_IDS.map((id) => ({ id, name: OPERATORS[id].name, scene: null, real: true }));
       const sources = this.editingFirstPerson ? [] : (await loadGripOperators()).map((o) => ({ ...o, name: `${o.name} (source rig)`, real: false }));
       const operators = [{ id: "operative", name: "Current operative", scene: skin, real: false }, ...roster, ...sources];
       this.gripEditor ??= makeGripEditor(document.getElementById("game")!, this.canvas, (id) => {

@@ -80,7 +80,7 @@ import { ArenaOverlay, BAR_ICONS, type BarButton } from "./arenaOverlay";
 import { sharedCues, worstGaps, type SharedMatch } from "../core/announcerCues";
 import { KillStreaks } from "../core/killStreak";
 import { replaySoundNames } from "./yeet/replaySounds";
-import { OPERATORS, type PlayerProfile } from "../net/profile";
+import { OPERATORS, type PlayerProfile, KIT_IDS, withKit, stepOperator } from "../net/profile";
 
 /** A TV couch game (ADR 0010): this screen hosts the room; phones join it as controllers. */
 export interface TvSetup {
@@ -251,7 +251,7 @@ export class ArenaWorld implements World {
     this.seq = Array(options.capacity).fill(0);
     if (this.room && this.mixed) this.room.mixedCouch = true;
     if (this.room && this.mode === "couch" && !this.mixed) {
-      for (let i = 0; i < this.count; i++) this.localSeats[i] = this.room.join(i === 0 ? localProfile() : { name: `Player ${i + 1}`, operator: Object.keys(OPERATORS)[i % 4] as PlayerProfile["operator"] });
+      for (let i = 0; i < this.count; i++) this.localSeats[i] = this.room.join(i === 0 ? localProfile() : { name: `Player ${i + 1}`, operator: withKit("navy", KIT_IDS[(i - 1) % KIT_IDS.length]) });
       shell.localSeatOptions = this.couchSeatOptions;
     }
     if (this.room && this.mode === "tv") this.room.maxLag = TV_MAX_LAG; // phones never queue more than 0.1 s of input
@@ -965,9 +965,8 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
 
   /** Couch: a knocked-out player's LB / RB steps their operator (player 1 on keyboard also saves it). */
   private couchOperator(i: number, d: number): void {
-    const ids = Object.keys(OPERATORS) as PlayerProfile["operator"][];
     const cur = this.profile(i);
-    const next = { ...cur, operator: ids[(ids.indexOf(cur.operator) + d + ids.length) % ids.length] };
+    const next = { ...cur, operator: stepOperator(cur.operator, d) };
     this.room?.setProfile(i, next);
     shell.voice(`operator:${next.operator}`);
     if (i === 0 && this.controls?.keyboard) saveProfile(next);

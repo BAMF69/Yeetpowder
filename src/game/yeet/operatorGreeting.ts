@@ -7,6 +7,7 @@
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5)
 // ---------------------------------------------------------------------------
 import { Log } from "../../core/log";
+import type { OperatorId } from "../../net/profile";
 import { shell } from "../../shell/app";
 import { barkEvent, barkPitch, voiceOf } from "./barkData";
 import { YeetSound } from "./sound";
@@ -15,7 +16,7 @@ const sound = new YeetSound();
 let loading: Promise<void> | null = null;
 let latest = 0;
 
-export function greet(operator: string): void {
+export function greet(operator: OperatorId): void {
   const voice = voiceOf(operator);
   const pick = ++latest;
   if (!voice || shell.params.get("barks") === "off" || shell.volume("voice") <= 0) return;

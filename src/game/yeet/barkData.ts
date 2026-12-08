@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 import barksJson from "../../../data/operator_barks.json";
 import { BARK_KINDS, type BarkKind } from "../../core/barks";
+import { baseOf, type OperatorId } from "../../net/profile";
 import type { EventsFile } from "../../shell/audioPlayer";
 
 export const BARKS = barksJson;
@@ -13,13 +14,13 @@ export const BARKS = barksJson;
 interface Voice { recorded?: boolean; stand_in?: Partial<Record<BarkKind, BarkKind>>; operators: Partial<Record<string, number>> }
 const recorded = Object.entries(barksJson.voices as unknown as Record<string, Voice>).filter(([, v]) => v.recorded);
 
-/** The recorded voice an operator speaks with, if there is one yet. */
-export function voiceOf(operator: string): string | undefined {
-  return recorded.find(([, v]) => operator in v.operators)?.[0];
+/** The recorded voice an operator speaks with, if there is one yet. A kit colour does not change the voice. */
+export function voiceOf(operator: OperatorId): string | undefined {
+  return recorded.find(([, v]) => baseOf(operator) in v.operators)?.[0];
 }
 
-export function barkPitch(voice: string, operator: string): number {
-  return recorded.find(([name]) => name === voice)?.[1].operators[operator] ?? 1;
+export function barkPitch(voice: string, operator: OperatorId): number {
+  return recorded.find(([name]) => name === voice)?.[1].operators[baseOf(operator)] ?? 1;
 }
 
 export const barkEvent = (voice: string, kind: BarkKind): string => `bark_${voice}_${kind}`;

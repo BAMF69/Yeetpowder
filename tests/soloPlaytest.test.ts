@@ -95,12 +95,12 @@ describe("solo playtest fixes", () => {
 });
 describe("profiles, next matches and kill-qualified highlights", () => {
   it("sanitizes names, persists normalized operator choices in snapshots and labels bots", () => {
-    expect(playerProfile({ name: "  <BAMF69>\n", operator: "mint" })).toEqual({ name: "BAMF69", operator: "mint" });
-    const room = new Room("NAME", quickOptions()); room.join({ name: "BAMF69", operator: "violet" });
-    expect(room.snapshot().profiles![0]).toEqual({ name: "BAMF69", operator: "violet" }); expect(room.profiles[1].name).toContain("bot");
+    expect(playerProfile({ name: "  <BAMF69>\n", operator: "ninja~green" })).toEqual({ name: "BAMF69", operator: "ninja~green" });
+    const room = new Room("NAME", quickOptions()); room.join({ name: "BAMF69", operator: "navy~pink" });
+    expect(room.snapshot().profiles![0]).toEqual({ name: "BAMF69", operator: "navy~pink" }); expect(room.profiles[1].name).toContain("bot");
   });
   it("rotates public rooms after exactly 30 seconds, keeps humans, clears scores and rejects old-round inputs", () => {
-    const room = new Room("NEXT", { ...quickOptions(), scoreLimit: 1 }); room.join({ name: "BAMF69", operator: "mint" }); room.step(); room.sim.kos[0] = 1; room.step();
+    const room = new Room("NEXT", { ...quickOptions(), scoreLimit: 1 }); room.join({ name: "BAMF69", operator: "ninja~green" }); room.step(); room.sim.kos[0] = 1; room.step();
     const map = room.options.level; expect(room.match.nextRoundIn).toBe(30);
     for (let i = 0; i < 3599; i++) room.step(); expect(room.round).toBe(1);
     room.step(); expect(room.round).toBe(2); expect(room.options.level).not.toBe(map); expect(room.sim.kos.every((n) => n === 0)).toBe(true); expect(room.profiles[0].name).toBe("BAMF69"); expect(room.active.filter(Boolean)).toHaveLength(8);

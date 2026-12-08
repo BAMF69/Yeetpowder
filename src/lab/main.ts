@@ -14,7 +14,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import { Log } from "../core/log";
-import { OPERATORS, OPERATOR_MODELS, type OperatorId } from "../net/profile";
+import { OPERATORS, type OperatorId, kitOf } from "../net/profile";
 import { loadMeshyArt } from "../game/yeet/meshyArt";
 import { durationOf, sectionOf, viewsOf, weaponFor, type LabEntry, type LabView } from "./catalog";
 import { ClipActor } from "./clipActor";
@@ -300,10 +300,10 @@ async function boot(): Promise<void> {
   // ---- inspector controls ----
   const opSel = $<HTMLSelectElement>("operator");
   const models = document.createElement("optgroup"); models.label = "Models";
-  const tints = document.createElement("optgroup"); tints.label = "Tactical colour variants";
+  const tints = document.createElement("optgroup"); tints.label = "Kit colours";
   for (const [id, o] of Object.entries(OPERATORS) as [OperatorId, { name: string }][]) {
     const opt = new Option(o.name, id);
-    (OPERATOR_MODELS[id] ? models : tints).append(opt);
+    (kitOf(id) ? tints : models).append(opt);
   }
   opSel.append(models, tints);
   opSel.value = state.operator;

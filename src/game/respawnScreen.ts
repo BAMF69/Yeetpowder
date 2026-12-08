@@ -19,9 +19,9 @@ import type { I18n } from "../core/i18n";
 import { Log } from "../core/log";
 import { TUNING } from "../core/yeet/tuning";
 import { respawnView } from "../core/yeet/respawnView";
-import { OPERATORS, playerProfile, type OperatorId, type PlayerProfile } from "../net/profile";
+import { baseOf, KITS, kitOf, OPERATORS, playerProfile, withKit, type OperatorId, type PlayerProfile } from "../net/profile";
 import { icon } from "../shell/icons";
-import { COLOR_VARIANTS, OPERATOR_IDS, operatorGroup } from "../shell/portrait";
+import { kitChoices, OPERATOR_IDS, operatorGroup } from "../shell/portrait";
 import { operatorIcon } from "../shell/operatorIcons";
 import { menuType } from "../shell/menuType";
 import { shell } from "../shell/app";
@@ -262,19 +262,19 @@ export class RespawnScreen {
       b.append(operatorIcon(id), Object.assign(div("rs-pickname"), { textContent: OPERATORS[id].name }));
       b.addEventListener("click", (e) => {
         e.stopPropagation();
-        this.setProfile({ ...this.profile, operator: id }, true);
-        if (id === "navy") this.openPicker(); else this.closePicker();
+        this.setProfile({ ...this.profile, operator: withKit(id, kitOf(this.profile.operator)) }, true);
+        this.closePicker();
       });
       grid.append(b);
     }
-    if (operatorGroup(this.profile.operator) === "navy") {
-      for (const id of COLOR_VARIANTS) {
-        const b = document.createElement("button");
-        b.type = "button"; b.className = id === this.profile.operator ? "rs-pick on" : "rs-pick";
-        b.dataset.op = id; b.append(operatorIcon(id), Object.assign(div("rs-pickname"), { textContent: OPERATORS[id].name }));
-        b.addEventListener("click", (e) => { e.stopPropagation(); this.setProfile({ ...this.profile, operator: id }, true); this.closePicker(); });
-        grid.append(b);
-      }
+    // a second row: the colours the worn operator comes in
+    for (const id of kitChoices(this.profile.operator)) {
+      const kit = kitOf(id);
+      const b = document.createElement("button");
+      b.type = "button"; b.className = id === this.profile.operator ? "rs-pick on" : "rs-pick";
+      b.dataset.op = id; b.append(operatorIcon(id), Object.assign(div("rs-pickname"), { textContent: kit ? KITS[kit].name : "Original" }));
+      b.addEventListener("click", (e) => { e.stopPropagation(); this.setProfile({ ...this.profile, operator: id }, true); this.closePicker(); });
+      grid.append(b);
     }
     veil.addEventListener("click", () => this.closePicker());
     this.root.append(veil);
@@ -287,14 +287,14 @@ export class RespawnScreen {
   private stepOperator(d: number): void {
     this.o.onOperatorStep?.();
     const k = (OPERATOR_IDS.indexOf(operatorGroup(this.profile.operator)) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;
-    this.setProfile({ ...this.profile, operator: OPERATOR_IDS[k] }, true);
+    this.setProfile({ ...this.profile, operator: withKit(OPERATOR_IDS[k], kitOf(this.profile.operator)) }, true);
   }
 
   private setProfile(p: PlayerProfile, redrawName: boolean): void {
-    const was = this.profile.operator;
+    const was = baseOf(this.profile.operator);
     this.profile = playerProfile(p);
     saveProfile(this.profile);
-    if (this.profile.operator !== was) shell.voice(`operator:${this.profile.operator}`);
+    if (baseOf(this.profile.operator) !== was) shell.voice(`operator:${this.profile.operator}`);
     this.opName.textContent = OPERATORS[this.profile.operator].name;
     if (redrawName) this.name.value = this.profile.name;
     this.pic.replaceChildren(operatorIcon(this.profile.operator));

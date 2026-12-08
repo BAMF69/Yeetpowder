@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import data from "../data/operator_barks.json";
 import { BarkDirector, barkCues, Flail, type BarkBody } from "../src/core/barks";
 import { barkEvents, voiceOf } from "../src/game/yeet/barkData";
-import { OPERATORS } from "../src/net/profile";
+import { OPERATORS, type OperatorId } from "../src/net/profile";
 
 const standing: BarkBody = { dead: 0, onGround: true, velY: 0, getUp: 0, stun: 0, yeeted: false, tumbling: 0 };
 const cues = (was: Partial<BarkBody>, is: Partial<BarkBody>) => barkCues({ ...standing, ...was }, { ...standing, ...is }, 12, 6);
@@ -70,7 +70,8 @@ describe("bark director", () => {
 describe("bark clips", () => {
   it("has every file a recorded voice asks for", () => {
     expect(voiceOf("navy")).toBe("tactical");
-    for (const operator of Object.keys(OPERATORS)) expect(voiceOf(operator), operator).toBeDefined();
+    for (const operator of Object.keys(OPERATORS) as OperatorId[]) expect(voiceOf(operator), operator).toBeDefined();
+    expect(voiceOf("ninja~orange")).toBe(voiceOf("ninja"));
     const files = Object.values(barkEvents).flatMap((e) => e.files);
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) expect(existsSync(`public/assets/audio/${file}`), file).toBe(true);
