@@ -23,6 +23,7 @@
   {"id": "announcer.streak_5_a", "speaker": "announcer", "text": "RAMPAGE!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_streak_5_a.mp3"},
   {"id": "announcer.streak_5_b", "speaker": "announcer", "text": "FRENZY!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_streak_5_b.mp3"},
   {"id": "announcer.streak_7_a", "speaker": "announcer", "text": "UNSTOPPABLE!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_streak_7_a.mp3"},
+  {"id": "announcer.streak_7_a_b", "speaker": "announcer", "text": "UNSTOPPABLE!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_streak_7_a_b.mp3"},
   {"id": "announcer.streak_7_b", "speaker": "announcer", "text": "CARNAGE!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_streak_7_b.mp3"},
   {"id": "announcer.streak_10_a", "speaker": "announcer", "text": "YEET MASTER!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_streak_10_a.mp3"},
   {"id": "announcer.streak_10_b", "speaker": "announcer", "text": "YEET GOD!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_streak_10_b.mp3"},

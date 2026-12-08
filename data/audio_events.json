@@ -218,9 +218,10 @@
   "vo_streak_4_b": {"bus": "dialogue", "files": ["vo/announcer_streak_4_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
   "vo_streak_5_a": {"bus": "dialogue", "files": ["vo/announcer_streak_5_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
   "vo_streak_5_b": {"bus": "dialogue", "files": ["vo/announcer_streak_5_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
-  "vo_streak_7_a": {"bus": "dialogue", "files": ["vo/announcer_streak_7_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
   "vo_streak_7_b": {"bus": "dialogue", "files": ["vo/announcer_streak_7_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
   "vo_streak_10_a": {"bus": "dialogue", "files": ["vo/announcer_streak_10_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
-  "vo_streak_10_b": {"bus": "dialogue", "files": ["vo/announcer_streak_10_b.mp3"], "max_voices": 1, "cooldown_ms": 1200}
+  "vo_streak_10_b": {"bus": "dialogue", "files": ["vo/announcer_streak_10_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_7_a": {"bus": "dialogue", "files": ["vo/announcer_streak_7_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_streak_7_a_b": {"bus": "dialogue", "files": ["vo/announcer_streak_7_a_b.mp3"], "max_voices": 1, "cooldown_ms": 1200}
  }
 }

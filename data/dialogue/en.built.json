@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "dd92b45eadc8b41d421c3d9aa1923103e9800031ffe279f0adac16e1dfb4ecd9",
+ "source_sha256": "220ed3ca8cca8741a6091da456f0a40fd29cdff55d0884b2205d04624c90c05b",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -1128,68 +1128,140 @@
    "priority": 55,
    "interrupt": "lower",
    "cooldown_s": 2,
-   "duration_s": 1.996,
+   "duration_s": 1.795,
    "reveal_source": "estimated",
    "reveal": [
     {
      "i": 0,
-     "t": 0.0578
+     "t": 0.0601
     },
     {
      "i": 1,
-     "t": 0.1595
+     "t": 0.1494
     },
     {
      "i": 2,
-     "t": 0.2612
+     "t": 0.2386
     },
     {
      "i": 3,
-     "t": 0.3629
+     "t": 0.3279
     },
     {
      "i": 4,
-     "t": 0.4646
+     "t": 0.4171
     },
     {
      "i": 5,
-     "t": 0.5664
+     "t": 0.5064
     },
     {
      "i": 6,
-     "t": 0.6681
+     "t": 0.5956
     },
     {
      "i": 7,
-     "t": 0.7698
+     "t": 0.6849
     },
     {
      "i": 8,
-     "t": 0.8715
+     "t": 0.7741
     },
     {
      "i": 9,
-     "t": 0.9732
+     "t": 0.8634
     },
     {
      "i": 10,
-     "t": 1.0749
+     "t": 0.9526
     },
     {
      "i": 11,
-     "t": 1.1766
+     "t": 1.0419
     }
    ],
    "cues": [
     {
-     "start": 0.058,
-     "end": 1.996,
+     "start": 0.06,
+     "end": 1.795,
      "lines": [
       "UNSTOPPABLE!"
      ]
     }
    ],
    "audio": "vo/announcer_streak_7_a.mp3"
+  },
+  "announcer.streak_7_a_b": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "UNSTOPPABLE!",
+   "kind": "line",
+   "priority": 55,
+   "interrupt": "lower",
+   "cooldown_s": 2,
+   "duration_s": 1.898,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0603
+    },
+    {
+     "i": 1,
+     "t": 0.1553
+    },
+    {
+     "i": 2,
+     "t": 0.2504
+    },
+    {
+     "i": 3,
+     "t": 0.3454
+    },
+    {
+     "i": 4,
+     "t": 0.4405
+    },
+    {
+     "i": 5,
+     "t": 0.5355
+    },
+    {
+     "i": 6,
+     "t": 0.6305
+    },
+    {
+     "i": 7,
+     "t": 0.7256
+    },
+    {
+     "i": 8,
+     "t": 0.8206
+    },
+    {
+     "i": 9,
+     "t": 0.9157
+    },
+    {
+     "i": 10,
+     "t": 1.0107
+    },
+    {
+     "i": 11,
+     "t": 1.1058
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.06,
+     "end": 1.898,
+     "lines": [
+      "UNSTOPPABLE!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_streak_7_a_b.mp3"
   },
   "announcer.streak_7_b": {
    "speaker": "announcer",
