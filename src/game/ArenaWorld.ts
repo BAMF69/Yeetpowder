@@ -419,6 +419,7 @@ export class ArenaWorld implements World {
   onPause(): void { this.controls?.onPause(); }
 
   update(dt: number, menuOpen = false): void {
+    this.roomView.textures(this.slots.length);
     this.sound.startOpeningFade();
     if (this.fpsOn && dt > 0) this.perf.fps += (1 / dt - this.perf.fps) * 0.05;
     if (this.cinema.playing) { this.cinema.update(dt); return; }

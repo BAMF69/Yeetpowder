@@ -30,6 +30,7 @@
 //           #171, #207), each hidden by its SHOW_ constant for a game without blood or strong language
 // ---------------------------------------------------------------------------
 import { DETAIL_CHOICES, cleanDetail } from "../core/operatorDetail";
+import { TEXTURE_CHOICES, cleanTextures } from "../core/textureDetail";
 import presetData from "../../data/input/presets.json";
 import { DEFAULT_BINDINGS, GLYPH_SETS, findConflicts, glyphName, glyphSet, rebind } from "../core/bindings";
 import { DisplayStaging, RealClock } from "../core/displayStaging";
@@ -204,6 +205,7 @@ function section(c: Ctx, tab: (typeof TABS)[number]): void {
         (v) => `opt.quality.${v}`, c.refresh);
       // not staged: swapping operator models needs no confirm; an extra display key the settings loader keeps
       choiceRow(c, "display.operator_detail", DETAIL_CHOICES, (s) => cleanDetail(s.display.operator_detail), (s, v) => (s.display.operator_detail = v), (v) => `opt.opdetail.${v}`);
+      choiceRow(c, "display.textures", TEXTURE_CHOICES, (s) => cleanTextures(s.display.textures), (s, v) => (s.display.textures = v), (v) => `opt.textures.${v}`);
       numRow(c, "display.ui_scale", () => st.value("ui_scale") as number, (_s, v) => st.stage("ui_scale", v), 0.75, 2.0, 0.25, times, c.refresh);
       if (st.left !== null) c.menu.items.slice(first).forEach((it) => it.el.classList.add("disabled")); // the confirm is open
       break;

@@ -208,6 +208,38 @@ Starter set (swap the palette, keep the shape):
 - Rights (E34, **verify** in Suno's current terms before shipping): paid plans grant commercial use for tracks made while subscribed; free-plan
   tracks are non-commercial. Ownership wording changed after Suno's Warner deal. Log the plan in `ASSET_LOG.md`; AI bucket is "pre-generated" (`SOP-04`).
 
+## Surface textures: the six painted rooms surfaces (written and generated 2026-12-08, A-0051)
+High-quality versions of the surfaces `src/game/yeet/paint.ts` paints at 128 px (which stay as the Performance set).
+Use one chat in an image tool. Attach `docs/concept/keyframes/01-shotgun-start.png`, paste the setup, then one surface
+at a time, `steel` first as the test. Save as `assets_src/textures/<name>.png`, 1024x1024 (shipped at 512).
+
+Setup (paste once):
+```
+I need six game textures painted in the style of the attached image: hand-painted, N64-inspired but crisp, muted
+colours, soft brush mottling, a little grime and edge wear. Each one is a flat square texture seen exactly head on,
+filling the whole image edge to edge, 1024x1024. Even flat lighting: no cast shadows, no light direction, no glare,
+no perspective, no vignette. No text, logos, characters or surrounding scene. Not photographic, no heavy outlines.
+Paint only the one surface I name each time, not the whole picture.
+```
+
+| Name | Paste | What the game does with it |
+|---|---|---|
+| `steel` | `One square steel blast-door panel in worn teal (#3d6b67): a raised frame around all four sides, an X brace corner to corner, evenly spaced round rivets along the frame, small rust flecks.` | Whole panel per face: doors show 2x2, low cover walls too |
+| `crate` | `One face of a wooden shipping crate, warm brown (#8a6a3c): horizontal planks, a thick board frame on all four sides, one diagonal brace from top left to bottom right, a nail head in each corner.` | Whole face per side |
+| `light` | `A fluorescent ceiling light fixture filling the square: thin dark metal frame, a grid of 4 columns by 2 rows of bright warm-white diffuser panes. The panes are the brightest thing in the image.` | Two copies side by side per fitting |
+| `ceiling` | `A seamlessly tiling dark grey concrete ceiling (#4c4e51): low contrast, soft mottling, no seams, panels, pipes or anything that would draw the eye when repeated.` | Repeats every 3 m, drawn unlit |
+| `band` | `A seamlessly tiling patch of worn burnt-orange wall paint (#b1542a) on concrete: scuffs and small chips, the same all over, with no stripe edges or borders.` | A 45 cm strip of it is seen |
+| `hazard` | `Seamlessly tiling hazard stripes at exactly 45 degrees, rising to the right: four mustard yellow (#d4ae35) and four near-black (#1d1d1d) stripes of equal width, paint scuffed and dirty.` | Repeats every 80 cm; only the lower half is seen |
+
+Variants if the first `steel` misses (change one thing, regenerate): `Flatter: fewer brush strokes, three clear tones.`
+or `Rougher: more rust and chipped paint at the edges and around the rivets.` Keep the choice for all six.
+
+Reject if: perspective or a visible side face; shadow or glare from one side; photo realism; text; a border or margin
+around the surface; colours far from the hex; obvious repeating blotch on a tiling one.
+
+On intake: make `ceiling`, `band` and `hazard` truly seamless (image tools rarely do), downscale, run `/asset-intake`
+(tool, plan, date, prompt; AI disclosure, SOP-04).
+
 ## Prompt Library (accepted results)
 | ID | Category | Tool | Plan/tier | Date | Prompt (or voice ID / settings) | Asset ID in ASSET_LOG | Notes |
 |---|---|---|---|---|---|---|---|
