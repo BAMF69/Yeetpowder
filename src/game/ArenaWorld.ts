@@ -562,7 +562,8 @@ export class ArenaWorld implements World {
       const slot = guest.session?.slot ?? -1;
       return slot >= 0 && primary.latest?.present[slot] && this.active[slot] ? slot : -1 - i;
     })];
-    if (primary.sharedOutput && primary.latest) {
+    // a split screen is a shared screen: players elsewhere who chose it get a view, and lose it on "My device"
+    if (primary.latest) {
       for (const slot of displayedSeats(primary.latest.present, primary.latest.displays)) {
         if (slots.length < TV_SEATS && !slots.includes(slot)) slots.push(slot);
       }

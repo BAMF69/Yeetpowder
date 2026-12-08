@@ -25,6 +25,7 @@ import { cleanCode, type NetInput, type ServerMsg, type Snapshot } from "../net/
 import { seatName, tvViewSlots } from "../net/tvCouch";
 import { OPERATORS, type PlayerProfile } from "../net/profile";
 import { PeerGuest } from "./net/peerLink";
+import { ownViewLink, viewChoice } from "./net/roomPresentation";
 import { LocalGuest } from "./net/localLink";
 import type { Transport } from "./net/transport";
 import { joinStage } from "../net/joinStatus";
@@ -143,7 +144,16 @@ export class PadWorld implements World {
   readonly liveWhilePaused = true;
 
   onlineMenu(): import("../shell/host").OnlineMenu | null {
-    return this.latest?.localView || this.latest?.localWaiting ? { room: "", invite: "" } : null;
+    const view = this.latest?.localView;
+    if (!view && !this.latest?.localWaiting) return null;
+    const room = view?.room;
+    // "My device" or "Both": leave the shared screen's controller seat and join its match as this phone
+    const preferences = room ? document.createElement("div") : undefined;
+    if (preferences) {
+      preferences.className = "room-prefs";
+      preferences.append(viewChoice("shared", () => {}, (v) => { if (v !== "shared") location.assign(ownViewLink(room!, v)); }));
+    }
+    return { room: "", invite: "", preferences };
   }
 
   onPause(): void {

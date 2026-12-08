@@ -17,6 +17,14 @@
   ink lines, blue-black tattoos, drawn eyes and brows, no normal or metal maps. Low and HD.
 - Not verified: BAMF69's eye on it, phones. Merging to main deploys to GitHub Pages.
 
+## 2026-12-08: loading bar and phones on a split screen, branch fix/phone-party-loading (from main a097fe6)
+- Details in PLAYTEST_LOG "Split screen phones and loading". A shared screen's code typed into Join now makes the phone
+  its controller; "Show my view on" has Apply; a split screen shows remote players who choose it.
+- Verified: check, 945 tests, smoke, and in Chromium a host split screen plus a controller (same-browser link) through
+  a match end and a new map. Not verified: real phones, the typed-code switch over PeerJS (unit test only), the
+  controller's "My device" move, a remote player's view appearing on the host.
+- Separate branch from feature/killstreaks; merge both.
+
 ## 2026-12-07: breakable doors and flight flail, branch feature/breakable-doors (from main ca5fff3)
 - Brought over from marketing/yeeton-trailer (the trailer's opening shot shows them) without the film tooling. Breakable
   doors in the Industrial Yard doorway and all three Party doorways; third-person limbs flail when a shot throws you.

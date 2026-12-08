@@ -9,11 +9,11 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-26
 // ---------------------------------------------------------------------------
 import type { Shell } from "./app";
-import { connectParty, prepareParty, localParty, type PartySession } from "../game/net/partySession";
+import { ControllerCodeError, connectParty, prepareParty, localParty, type PartySession } from "../game/net/partySession";
 import { prepareCouch, prepareTv } from "../game/couchSetup";
 import { preparePad } from "../game/PadWorld";
 import { castTv } from "../game/net/tvCast";
-import { encodeTvOptions, tvOptions } from "../net/tvCouch";
+import { padLink, encodeTvOptions, tvOptions } from "../net/tvCouch";
 import { roomOptions, type RoomOptions } from "../net/roomOptions";
 import type { SeatInput } from "../net/roomSeats";
 import type { ClientMsg } from "../net/protocol";
@@ -68,6 +68,11 @@ export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMs
     return { ok: true };
   } catch (error) {
     if (signal.aborted) return { ok: false, reason: "" };
+    if (error instanceof ControllerCodeError) {
+      // a fresh page, as the join screen does for a controller (iOS keeps typed codes in its shake-to-undo history)
+      location.assign(padLink(location.origin + location.pathname, error.code, shell.params.has("local-link")));
+      return { ok: true };
+    }
     const reason = error instanceof Error ? error.message : shell.i18n.t("room.failed");
     return { ok: false, reason: presentation.lan ? `${reason} Open the game from the LAN host (npm run duel).` : reason };
   }
