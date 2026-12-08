@@ -3,6 +3,16 @@
 > One entry per session. Newest on top. Use `/playtest-report` to add entries and turn them into tasks.
 > Playtest = anyone who is not you playing, or you playing with a specific question.
 
+## Group play (summary, recorded at the greenlight)
+### 2026-12-07 (report date)  Build: various  Tester: BAMF69 and other players  Duration: not provided
+Question being tested: is it fun with other people?
+What happened (BAMF69's report):
+- Played with other players in person and online, with phones and controllers.
+- Many of the earlier playtest notes came from those other players, including entries marked "self".
+Quotes (exact words):
+- "we've had lots of fun"
+Outcome: greenlight to MVP / Release. Next focus: animations, level design and polish, sound.
+
 ## Quick Play split-screen playtest
 ### 2026-12-06  Build fed67e2 (main after PR #60)  Tester: self (BAMF69), PC with gamepads  Duration: not provided
 Question being tested: does adding local players to a Quick Play match work?

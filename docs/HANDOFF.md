@@ -7,6 +7,11 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-07: greenlight to MVP / Release
+- Scope now comes from `docs/PRODUCTION.md`. ROADMAP Now: animations, level design and polish, sound.
+- BAMF69 confirmed the Viking (A-0048) is their own generation.
+- Next: pick one of the three Now items; for animations, settle the clip source first.
+
 ## 2026-12-07: animated title card, branch feature/title-intro (from main 182f990)
 - `src/shell/titleIntro/`: 5 s pink blast, ragdoll letters, barrel and muzzle flash. On the title screen it plays
   silently once per boot; a press or click finishes it; reduced motion and drives skip it. The warm start now begins
@@ -21,7 +26,7 @@
 - Flat-handed operators (Viking, Ninja, Alien, Black Widow: `FLAT_HANDS`) now curl the first-person left hand round
   the gun (`fingerCurl.ts`) and sit it closer (`FLAT_HAND_SHIFT`).
 - Verified: check, tests, smoke quick&offline; screenshots of picker, third-person poses and first person.
-- Open: BAMF69 confirms the model is their own paid-plan Meshy generation (A-0048 assumes it). The rocket launcher's
+- Open: The rocket launcher's
   left hand floats beside it for every operator (saved grip, `data/yeet/first-person-grips.json`). The Reaper grip
   pinches the left wrist on bare-armed models. Not checked with real players.
 

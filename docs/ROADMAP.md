@@ -4,11 +4,17 @@
 > Claude reads the **Now** section at session start.
 
 ## Now (max 3 items)
+Chosen by BAMF69 on 2026-12-07 at the greenlight. Details and sizes: `docs/PRODUCTION.md`.
+- [ ] **Animations**: movement, jumps and landings, hits, knockouts and weapon handling on the third-person operators; fix the floating rocket-launcher hand and the pinched Reaper wrist | Done when: BAMF69 watches a match as spectator and in replays and nothing reads as a code pose or a broken grip
+- [ ] **Level design and polish**: Industrial Yard, Junkyard, Shark Island, Coliseum: routes, sightlines, crowding with eight, less bare floor and flat surfaces | Done when: BAMF69 plays each arena with others and signs it off
+- [ ] **Sound**: footsteps, jump, landing, weapon switch and the other missing effects, then a mix pass | Done when: BAMF69 plays a couch match with sound up and names nothing missing or out of balance
+
+## Next
+- [ ] OpenGame jam entry: publish an approved build and enter it (ask before every deploy and publish)
+- Carried over from Now at the greenlight:
 - [ ] **Solo Party playtest follow-up (2026-11-24)**: implement/replay the report in PLAYTEST_LOG.md: warehouse z-fighting, name/operator profiles, kill-qualified winner intro/replay, quick round rotation, shark approach, grenades/shotgun, actual pickup models and availability, island AI, randomized spawns, health/shield, menu, opponent counts, Tab scores, grenade aiming and weapon resync. Automated validation is recorded in HANDOFF; next human pass checks combat balance and visual readability.
 - [ ] **Bots: easy / medium / hard** (full players driven by a brain that only presses player controls; offline Duel vs bot from the menu; guns only, gunblades next) | Done when: BAMF69 plays each difficulty and easy feels beatable, hard feels like a good player, none feel like cheats | First build 2026-11-22: `src/core/yeet/bot.ts`, TUNING.bot, 7 tests
 - [ ] **Duel netcode** (2 players, room code + link, client prediction and interpolation; ADR 0001 toy physics). Since 2026-11-23 the host's browser runs the room and the guest connects over WebRTC (ADR 0004, PeerJS broker); the home server (ADR 0002) stays behind `?net=server`. Still to do for play over the internet: a hosted build of the page, and a relay (TURN) for strict networks | Done when: two browser windows (then laptop + phone) join one room by link and play each other with every slice weapon, smooth on both | Timebox: 4 sessions
-
-## Next
 - [ ] **Tablet playtest follow-up (2026-11-28, PLAYTEST_LOG "Tablet playtest")**. In rank order:
   - PLAY goes online without a match server: fall back to a browser-hosted room with code and QR, not offline. Done when: PLAY on the static build shows a code and QR and a second device joins.
   - Performance on old tablets: /perf-pass, then a Low quality preset chosen automatically on weak devices. Done when: BAMF69 says the old tablet plays smoothly.
@@ -66,12 +72,13 @@ detail.
 | Milestone | Definition of done | Status |
 |---|---|---|
 | M0 Toy (v0.1.0) | Core mechanic playable; someone wants to keep playing | done 2026-11-21 (moved on without the 2-minute playtest) |
-| M1 Vertical slice (v0.2.0) | One polished loop with art, audio, UI; the greenlight (`/next-tier`) | |
+| M1 Vertical slice (v0.2.0) | One polished loop with art, audio, UI; the greenlight (`/next-tier`) | done 2026-12-07 |
 | M2 Alpha | Every MVP system in and playable | |
 | M3 Beta (content complete) | All MVP content in, no known crash | |
 | M4 Release candidate (v1.0.0-rc.N, then v1.0.0) | `/release-check` green | |
 
 ## Done (recent, newest first)
+- 2026-12-07: Vertical slice done, now MVP / Release. Played with other people in person and online with phones and controllers (BAMF69). Moved on without: a recorded result for each GDD assumption and a measured phone frame rate, reason: "move up to MVP"
 - 2026-11-26: Icon-first menus (six choices max: Play, Party, Solo, Couch, Settings, Operator; picture/icon room setup) and the respawn screen (SPAWN unlocks at 10 s, auto at 30 s, operator and name changes mid-match, couch badges). ADR 0008. Needs BAMF69's play on phone and laptop
 - 2026-11-22: Sound pass: crowd reactions (ooh, cheer, aww) and a yeetpowder fizz made in code; match music (surf / spy chiptune loop) on the music bus; sound captions through the subtitle bar; announcer lines written and wired (voices pending); pink muzzle flashes, tracers and puffs (design doc Lore); GDD and design doc export synced to the game (gdd-sync)
 - 2026-11-22: First art pass (/shader item): painted textures in code, ceilings with light panels, wall band, steel doors, crates, hazard trim, interior lighting; kit shader goldens unchanged (11/11)
