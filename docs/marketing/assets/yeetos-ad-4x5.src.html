@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Stencil;src:url("../../../src/shell/fonts/SairaStencilOne-Regular.ttf")}
+@font-face{font-family:Black;src:url("../../../src/shell/fonts/BlackOpsOne-Regular.ttf")}
+@font-face{font-family:Teko;src:url("../../../src/shell/fonts/Teko-Medium.ttf")}
+*{box-sizing:border-box;margin:0}
+body{position:relative;overflow:hidden;background:#0d0c0c url("../../../public/assets/ui/dark_metal.webp") center/cover;font-family:Teko}
+.glow{position:absolute;left:50%;top:640px;width:1300px;height:1300px;transform:translate(-50%,-50%);background:radial-gradient(circle,#ff2fa6cc 0,#ff2fa655 28%,#0000 62%)}
+.rays{position:absolute;left:50%;top:640px;width:1500px;height:1500px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#ff4fb822 0 6deg,#0000 6deg 14deg);-webkit-mask:radial-gradient(circle,#000 0,#0000 62%)}
+.top{position:absolute;top:56px;width:100%;text-align:center;font-family:Black;font-size:58px;letter-spacing:.05em;color:#f3e7cf;text-shadow:4px 4px 0 #ff2fa6,0 0 24px #0008}
+.sub{position:absolute;top:130px;width:100%;text-align:center;font-size:40px;letter-spacing:.2em;color:#ff7cc7}
+.bag{position:absolute;left:50%;top:210px;width:560px;height:830px;transform:translateX(-50%) rotate(-4deg);filter:drop-shadow(0 40px 40px #000c)}
+.body{position:absolute;inset:44px 0;background:linear-gradient(100deg,#15151a 0,#2a2a33 22%,#101014 48%,#2d2d37 74%,#0d0d11 100%);border-radius:40px/90px;overflow:hidden;box-shadow:inset 0 0 0 5px #ff2fa6}
+.body:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff1 0,#0000 12%,#0000 88%,#0006 100%),repeating-linear-gradient(0deg,#fff0 0 36px,#ffffff06 37px 40px)}
+.crimp{position:absolute;left:8px;right:8px;height:56px;background:repeating-linear-gradient(90deg,#3a3a46 0 7px,#18181f 7px 14px);border-radius:6px;box-shadow:inset 0 -10px 12px #0008}
+.crimp.t{top:0}.crimp.b{bottom:0;transform:scaleY(-1)}
+.burst{position:absolute;left:50%;top:150px;width:520px;height:520px;transform:translateX(-50%) rotate(8deg);background:#ff2fa6;clip-path:polygon(50% 0,58% 14%,73% 5%,74% 22%,92% 20%,85% 36%,100% 44%,86% 55%,96% 71%,78% 72%,76% 90%,62% 80%,50% 100%,40% 82%,24% 92%,24% 74%,6% 74%,14% 58%,0% 46%,16% 36%,8% 20%,26% 22%,28% 6%,42% 15%)}
+.burst:after{content:"";position:absolute;inset:34px;background:#ff8fd2;clip-path:inherit;opacity:.55}
+.logo{position:absolute;left:0;right:0;top:270px;text-align:center;transform:rotate(-6deg)}
+.logo b{display:block;font-family:Black;font-size:104px;line-height:1;letter-spacing:0;color:#f6ecd6;-webkit-text-stroke:7px #14060f;paint-order:stroke fill;text-shadow:9px 9px 0 #ff2fa6}
+.logo i{display:block;font-style:normal;font-family:Stencil;font-size:32px;letter-spacing:.1em;color:#14060f;margin-top:6px}
+.tag{position:absolute;left:50%;top:545px;white-space:nowrap;transform:translateX(-50%) rotate(-6deg);background:#f6ecd6;color:#14060f;font-family:Black;font-size:48px;padding:6px 22px;border:5px solid #14060f;box-shadow:7px 7px 0 #ff2fa6}
+.flavor{position:absolute;left:0;right:0;top:628px;text-align:center;font-family:Stencil;font-size:30px;letter-spacing:.08em;color:#ffd0ec}
+.net{position:absolute;left:0;right:0;bottom:30px;text-align:center;font-size:28px;letter-spacing:.2em;color:#ff7cc7}
+.dust{position:absolute;border-radius:50%;background:radial-gradient(circle,#ff7cc7aa,#ff2fa600 70%)}
+.warn{position:absolute;left:60px;right:60px;bottom:62px;height:196px;background:#f6ecd6;border:8px solid #14060f;box-shadow:10px 10px 0 #ff2fa6;display:flex;align-items:stretch;transform:rotate(-1deg)}
+.warn .h{width:275px;white-space:nowrap;background:#14060f;color:#ff4fb8;display:flex;align-items:center;justify-content:center;font-family:Black;font-size:44px;letter-spacing:.02em;text-align:center;line-height:1}
+.warn .t{padding:14px 24px;font-family:Stencil;color:#14060f;font-size:33px;line-height:1.15;display:flex;flex-direction:column;justify-content:center}
+.warn .t small{font-family:Teko;font-size:30px;letter-spacing:.08em;color:#4a2a3b;margin-top:8px}
+.stage{position:absolute;width:1080px;height:1350px;transform-origin:0 0}
+.logo i{background:#14060f;color:#ff9bd6;display:inline-block;padding:2px 16px;margin-top:10px;font-size:30px}
+svg.puff{position:absolute;width:190px;height:120px;filter:drop-shadow(0 10px 12px #000a);overflow:visible}
+.xtra{position:absolute;border-radius:50%;background:radial-gradient(circle,#ff7cc7aa,#ff2fa600 70%)}
+body{width:1080px;height:1350px}</style><svg width="0" height="0" style="position:absolute"><defs>
+<radialGradient id="pg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ffd3ee"/><stop offset=".5" stop-color="#ff55bb"/><stop offset="1" stop-color="#a80f66"/></radialGradient>
+<g id="p1"><g fill="url(#pg)" stroke="#8d0b55" stroke-width="3"><circle cx="26" cy="78" r="24"/><circle cx="56" cy="56" r="28"/><circle cx="92" cy="44" r="29"/><circle cx="128" cy="52" r="28"/><circle cx="158" cy="76" r="24"/><circle cx="62" cy="82" r="20"/><circle cx="104" cy="74" r="22"/></g><g fill="#fff9"><circle cx="48" cy="44" r="5"/><circle cx="90" cy="30" r="5"/><circle cx="130" cy="40" r="4"/></g><g fill="#8d0b5588"><circle cx="30" cy="84" r="4"/><circle cx="76" cy="64" r="4"/><circle cx="118" cy="62" r="5"/><circle cx="152" cy="84" r="4"/></g></g>
+<g id="p2"><g fill="url(#pg)" stroke="#8d0b55" stroke-width="3"><circle cx="30" cy="40" r="26"/><circle cx="62" cy="52" r="28"/><circle cx="96" cy="64" r="27"/><circle cx="130" cy="70" r="27"/><circle cx="160" cy="58" r="22"/><circle cx="84" cy="84" r="18"/></g><g fill="#fff9"><circle cx="24" cy="28" r="5"/><circle cx="58" cy="38" r="5"/><circle cx="126" cy="56" r="4"/></g><g fill="#8d0b5588"><circle cx="40" cy="52" r="4"/><circle cx="98" cy="74" r="5"/><circle cx="148" cy="66" r="4"/></g></g>
+</defs></svg>
+<div class="stage" style="left:0px;top:0px;transform:scale(1)"><div class="glow"></div><div class="rays"></div>
+<div class="top">NEW! EXTRA PINK!</div><div class="sub">THE SNACK THAT KICKS BACK</div>
+<div class="dust" style="left:90px;top:300px;width:300px;height:300px"></div>
+<div class="dust" style="left:700px;top:240px;width:340px;height:340px"></div>
+<div class="dust" style="left:760px;top:760px;width:280px;height:280px"></div>
+<svg class="puff" viewBox="0 0 190 120" style="left:40px;top:400px;transform:rotate(-22deg) scale(1)"><use href="#p1"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:840px;top:350px;transform:rotate(20deg) scale(1)"><use href="#p2"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:20px;top:740px;transform:rotate(10deg) scale(0.9)"><use href="#p2"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:860px;top:690px;transform:rotate(-14deg) scale(0.95)"><use href="#p1"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:100px;top:960px;transform:rotate(24deg) scale(1.05)"><use href="#p1"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:790px;top:930px;transform:rotate(-30deg) scale(1)"><use href="#p2"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:300px;top:1090px;transform:rotate(6deg) scale(0.7)"><use href="#p1"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:690px;top:1100px;transform:rotate(-8deg) scale(0.75)"><use href="#p2"/></svg><div class="bag"><div class="body"><div class="burst"></div>
+<div class="logo"><b>YEETOS</b><i>CRUNCHY FLIGHT PUFFS</i></div>
+<div class="tag">40% PINKER</div><div class="flavor">EXTRA HOT YEETPOWDER</div>
+<div class="net">NET WT 1 LAUNCH</div></div>
+<div class="crimp t"></div><div class="crimp b"></div></div>
+<div class="warn"><div class="h">WARNING</div><div class="t"><span>Contains yeetpowder. Side effects include flight, wall bonks, and regret.</span><small>Not a real snack. It's a boomer shooter physics game. Play free: yeetpowder.com</small></div></div></div>

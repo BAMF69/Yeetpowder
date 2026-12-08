@@ -4,7 +4,7 @@
 @font-face{font-family:Black;src:url("../../../src/shell/fonts/BlackOpsOne-Regular.ttf")}
 @font-face{font-family:Teko;src:url("../../../src/shell/fonts/Teko-Medium.ttf")}
 *{box-sizing:border-box;margin:0}
-body{width:1080px;height:1350px;position:relative;overflow:hidden;background:#0d0c0c url("../../../public/assets/ui/dark_metal.webp") center/cover;font-family:Teko}
+body{position:relative;overflow:hidden;background:#0d0c0c url("../../../public/assets/ui/dark_metal.webp") center/cover;font-family:Teko}
 .glow{position:absolute;left:50%;top:640px;width:1300px;height:1300px;transform:translate(-50%,-50%);background:radial-gradient(circle,#ff2fa6cc 0,#ff2fa655 28%,#0000 62%)}
 .rays{position:absolute;left:50%;top:640px;width:1500px;height:1500px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#ff4fb822 0 6deg,#0000 6deg 14deg);-webkit-mask:radial-gradient(circle,#000 0,#0000 62%)}
 .top{position:absolute;top:56px;width:100%;text-align:center;font-family:Black;font-size:58px;letter-spacing:.05em;color:#f3e7cf;text-shadow:4px 4px 0 #ff2fa6,0 0 24px #0008}
@@ -22,28 +22,28 @@ body{width:1080px;height:1350px;position:relative;overflow:hidden;background:#0d
 .tag{position:absolute;left:50%;top:545px;white-space:nowrap;transform:translateX(-50%) rotate(-6deg);background:#f6ecd6;color:#14060f;font-family:Black;font-size:48px;padding:6px 22px;border:5px solid #14060f;box-shadow:7px 7px 0 #ff2fa6}
 .flavor{position:absolute;left:0;right:0;top:628px;text-align:center;font-family:Stencil;font-size:30px;letter-spacing:.08em;color:#ffd0ec}
 .net{position:absolute;left:0;right:0;bottom:30px;text-align:center;font-size:28px;letter-spacing:.2em;color:#ff7cc7}
-.puff{position:absolute;width:150px;height:76px;border-radius:58% 42% 55% 45% / 60% 50% 50% 40%;background:radial-gradient(circle at 30% 30%,#ffc2e6,#ff4fb8 55%,#b3126f);box-shadow:inset -8px -8px 14px #7a0b4a99,0 10px 16px #0008}
-.puff:before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(circle at 22% 62%,#b3126f88 0 7px,#0000 8px),radial-gradient(circle at 48% 28%,#b3126f88 0 6px,#0000 7px),radial-gradient(circle at 70% 66%,#b3126f88 0 8px,#0000 9px),radial-gradient(circle at 84% 34%,#fff8 0 5px,#0000 6px)}
 .dust{position:absolute;border-radius:50%;background:radial-gradient(circle,#ff7cc7aa,#ff2fa600 70%)}
 .warn{position:absolute;left:60px;right:60px;bottom:62px;height:196px;background:#f6ecd6;border:8px solid #14060f;box-shadow:10px 10px 0 #ff2fa6;display:flex;align-items:stretch;transform:rotate(-1deg)}
 .warn .h{width:275px;white-space:nowrap;background:#14060f;color:#ff4fb8;display:flex;align-items:center;justify-content:center;font-family:Black;font-size:44px;letter-spacing:.02em;text-align:center;line-height:1}
 .warn .t{padding:14px 24px;font-family:Stencil;color:#14060f;font-size:33px;line-height:1.15;display:flex;flex-direction:column;justify-content:center}
 .warn .t small{font-family:Teko;font-size:30px;letter-spacing:.08em;color:#4a2a3b;margin-top:8px}
-</style>
-<div class="glow"></div><div class="rays"></div>
+.stage{position:absolute;width:1080px;height:1350px;transform-origin:0 0}
+.logo i{background:#14060f;color:#ff9bd6;display:inline-block;padding:2px 16px;margin-top:10px;font-size:30px}
+svg.puff{position:absolute;width:190px;height:120px;filter:drop-shadow(0 10px 12px #000a);overflow:visible}
+.xtra{position:absolute;border-radius:50%;background:radial-gradient(circle,#ff7cc7aa,#ff2fa600 70%)}
+body{width:1080px;height:1920px}</style><svg width="0" height="0" style="position:absolute"><defs>
+<radialGradient id="pg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ffd3ee"/><stop offset=".5" stop-color="#ff55bb"/><stop offset="1" stop-color="#a80f66"/></radialGradient>
+<g id="p1"><g fill="url(#pg)" stroke="#8d0b55" stroke-width="3"><circle cx="26" cy="78" r="24"/><circle cx="56" cy="56" r="28"/><circle cx="92" cy="44" r="29"/><circle cx="128" cy="52" r="28"/><circle cx="158" cy="76" r="24"/><circle cx="62" cy="82" r="20"/><circle cx="104" cy="74" r="22"/></g><g fill="#fff9"><circle cx="48" cy="44" r="5"/><circle cx="90" cy="30" r="5"/><circle cx="130" cy="40" r="4"/></g><g fill="#8d0b5588"><circle cx="30" cy="84" r="4"/><circle cx="76" cy="64" r="4"/><circle cx="118" cy="62" r="5"/><circle cx="152" cy="84" r="4"/></g></g>
+<g id="p2"><g fill="url(#pg)" stroke="#8d0b55" stroke-width="3"><circle cx="30" cy="40" r="26"/><circle cx="62" cy="52" r="28"/><circle cx="96" cy="64" r="27"/><circle cx="130" cy="70" r="27"/><circle cx="160" cy="58" r="22"/><circle cx="84" cy="84" r="18"/></g><g fill="#fff9"><circle cx="24" cy="28" r="5"/><circle cx="58" cy="38" r="5"/><circle cx="126" cy="56" r="4"/></g><g fill="#8d0b5588"><circle cx="40" cy="52" r="4"/><circle cx="98" cy="74" r="5"/><circle cx="148" cy="66" r="4"/></g></g>
+</defs></svg>
+<div class="xtra" style="left:-120px;top:20px;width:520px;height:520px"></div><div class="xtra" style="right:-160px;top:1560px;width:620px;height:620px"></div><div class="xtra" style="left:-100px;top:1500px;width:500px;height:500px"></div><div class="stage" style="left:0px;top:250px;transform:scale(1)"><div class="glow"></div><div class="rays"></div>
 <div class="top">NEW! EXTRA PINK!</div><div class="sub">THE SNACK THAT KICKS BACK</div>
 <div class="dust" style="left:90px;top:300px;width:300px;height:300px"></div>
 <div class="dust" style="left:700px;top:240px;width:340px;height:340px"></div>
 <div class="dust" style="left:760px;top:760px;width:280px;height:280px"></div>
-<div class="puff" style="left:70px;top:430px;transform:rotate(-28deg)"></div>
-<div class="puff" style="left:850px;top:380px;transform:rotate(34deg)"></div>
-<div class="puff" style="left:36px;top:760px;transform:rotate(12deg)"></div>
-<div class="puff" style="left:880px;top:700px;transform:rotate(-18deg)"></div>
-<div class="puff" style="left:120px;top:960px;transform:rotate(40deg)"></div>
-<div class="puff" style="left:800px;top:930px;transform:rotate(-44deg)"></div>
-<div class="bag"><div class="body"><div class="burst"></div>
+<svg class="puff" viewBox="0 0 190 120" style="left:40px;top:400px;transform:rotate(-22deg) scale(1)"><use href="#p1"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:840px;top:350px;transform:rotate(20deg) scale(1)"><use href="#p2"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:20px;top:740px;transform:rotate(10deg) scale(0.9)"><use href="#p2"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:860px;top:690px;transform:rotate(-14deg) scale(0.95)"><use href="#p1"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:100px;top:960px;transform:rotate(24deg) scale(1.05)"><use href="#p1"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:790px;top:930px;transform:rotate(-30deg) scale(1)"><use href="#p2"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:300px;top:1090px;transform:rotate(6deg) scale(0.7)"><use href="#p1"/></svg><svg class="puff" viewBox="0 0 190 120" style="left:690px;top:1100px;transform:rotate(-8deg) scale(0.75)"><use href="#p2"/></svg><div class="bag"><div class="body"><div class="burst"></div>
 <div class="logo"><b>YEETOS</b><i>CRUNCHY FLIGHT PUFFS</i></div>
 <div class="tag">40% PINKER</div><div class="flavor">EXTRA HOT YEETPOWDER</div>
 <div class="net">NET WT 1 LAUNCH</div></div>
 <div class="crimp t"></div><div class="crimp b"></div></div>
-<div class="warn"><div class="h">WARNING</div><div class="t"><span>Contains yeetpowder. Side effects include flight, wall bonks, and regret.</span><small>Not a real snack. It's a boomer shooter physics game. Play free: yeetpowder.com</small></div></div>
+<div class="warn"><div class="h">WARNING</div><div class="t"><span>Contains yeetpowder. Side effects include flight, wall bonks, and regret.</span><small>Not a real snack. It's a boomer shooter physics game. Play free: yeetpowder.com</small></div></div></div>
