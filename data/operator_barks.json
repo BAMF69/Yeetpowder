@@ -1,5 +1,5 @@
 {
-  "_about": "Operator barks: who shares which voice and what each line says. Read by tools/audio/barks_tts.py; briefs and playback rules are in docs/audio/BARK_SCRIPT.md. A line is the text sent to ElevenLabs, audio tags in [brackets] included. pitch is the playback rate for that operator (1.0 = as recorded).",
+  "_about": "Operator barks: who shares which voice and what each line says. Read by tools/audio/barks_tts.py; briefs and playback rules are in docs/audio/BARK_SCRIPT.md. A line is the text sent to ElevenLabs, audio tags in [brackets] included. pitch is the playback rate for that operator (1.0 = as recorded). filter: baked into the clips by tools/audio/barks_import.py (pitch keeps the length; chain is an ffmpeg audio filter). takes_from: no takes of its own, it filters that voice's.",
   "model": "eleven_v4",
   "playback": {
     "_about": "How often barks may play (tune by ear). Only recorded voices play. others: kinds heard from players who are not on this screen. always_own: never held back by gaps or cooldowns. chain_own: follows your own last bark as soon as it ends, cooldown or not. flail_every_s: how often a grunt comes while you are flung or tumbling (random between the two). stand_in: a voice's kind with no takes yet borrows another's. wait_s: how long a bark waits for the announcer to finish before it is dropped.",
@@ -48,7 +48,7 @@
       }
     },
     "gruff": {
-      "voice_id": "",
+      "voice_id": "N2lVS1w4EtoT3dr4eOWO",
       "operators": { "soldier": 1.0, "camo-soldier": 1.05, "field-survivor-4000": 0.95, "shadow-vanguard": 0.91 },
       "lines": {
         "ko_a": "[gruff] Stay down.",
@@ -61,7 +61,7 @@
       }
     },
     "widow": {
-      "voice_id": "",
+      "voice_id": "pFZP5JQG7iQjIQuC4Bku",
       "operators": { "tactical-shadow-4000": 1.0 },
       "lines": {
         "ko_a": "[cool] Did that hurt?",
@@ -71,7 +71,8 @@
       }
     },
     "viking": {
-      "voice_id": "",
+      "voice_id": "SOYHLrjzK2X1ezoPC6cr",
+      "filter": { "pitch": 0.9, "chain": "bass=g=7:f=160,lowpass=f=7000" },
       "operators": { "samurai-titan": 1.0 },
       "lines": {
         "ko_a": "[booming laugh] Ha ha haaa!",
@@ -81,7 +82,7 @@
       }
     },
     "martial": {
-      "voice_id": "",
+      "voice_id": "JBFqnCBsd6RMkjVDRZzb",
       "operators": { "ninja": 1.08, "samurai-warrior": 0.94 },
       "lines": {
         "ko_a": "[calm] Too slow.",
@@ -90,15 +91,21 @@
         "spawn_b": "[sharp shout] Hai!"
       }
     },
-    "oddball": {
-      "voice_id": "",
-      "operators": { "alien-t-pose": 1.1, "t-pose-robot": 0.92 },
+    "alien": {
+      "voice_id": "Qnp3tqhQHIbPOCt45v0T",
+      "filter": { "pitch": 1.14, "chain": "vibrato=f=9:d=0.28,chorus=0.8:0.9:25:0.3:1.0:1.5" },
+      "operators": { "alien-t-pose": 1.0 },
       "lines": {
         "ko_a": "[flat] Opponent removed.",
         "ko_b": "[curious] Fascinating.",
         "spawn_a": "[flat] Rebooting.",
         "spawn_b": "[cheerful] Greetings!"
       }
+    },
+    "robot": {
+      "takes_from": "alien",
+      "filter": { "pitch": 0.94, "chain": "highpass=f=220,lowpass=f=5000,aecho=0.8:0.88:6|12:0.6|0.35,acrusher=bits=9:mix=0.35" },
+      "operators": { "t-pose-robot": 1.0 }
     }
   }
 }

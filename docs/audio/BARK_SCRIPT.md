@@ -3,12 +3,12 @@
 > Short voice reactions for the playable operators. The line text lives in `data/operator_barks.json`;
 > `tools/audio/barks_tts.py` voices it with ElevenLabs. The announcer has his own script (`ANNOUNCER_SCRIPT.md`).
 > Status 2026-12-08: tactical (voice "Vane") is complete (16 takes) and in the game for a listening trial; no other
-> voice is generated yet. Estimate the credits and ask BAMF69 before generating anything.
+> voice has its full set yet. BAMF69 has picked the other voices and filters (ids in the data file). Estimate the credits and ask BAMF69 before generating anything.
 
 ## Voices
 
 Similar operators share one recording set. `pitch` in the data file is the playback rate that tells them apart
-(keep it within about 10%: it changes the length too).
+(keep it within about 10%: it changes the length too). A `filter` is baked into the clips on import.
 
 | Voice | Operators | Voice design brief |
 |---|---|---|
@@ -17,7 +17,8 @@ Similar operators share one recording set. `pitch` in the data file is the playb
 | `widow` | Black Widow | Woman, 30s, low and cool, unhurried, dry amusement, sharp effort sounds |
 | `viking` | Viking | Man, huge booming chest voice, Nordic colour, laughs mid-fight |
 | `martial` | Ninja, Samurai | Quiet, controlled, short breathy efforts (Ninja pitched up, Samurai down) |
-| `oddball` | Alien, Robot | Neutral, precise, oddly polite; Alien gets a warble, Robot a metallic filter in code |
+| `alien` | Alien | Neutral, precise, oddly polite; raised pitch with a gentle warble |
+| `robot` | Robot | The Alien's takes with a metallic, slightly crushed filter (no generation of its own) |
 
 ## Bark types
 
@@ -32,7 +33,7 @@ Similar operators share one recording set. `pitch` in the data file is the playb
 | `jump` | Jump take-off (`grunt_jump` in the animation grid) | Shared grunt |
 | `standup` | Getting up (`grunt_standup`) | Shared groan |
 
-Two takes each (`_a`, `_b`): 16 clips per voice, 96 for all six. A voice may override a shared line with its own.
+Two takes each (`_a`, `_b`): 16 clips per voice, 96 generated for the six voices that record (Robot reuses the Alien's). A voice may override a shared line with its own.
 
 ## Playback rules
 How often they play is `playback` in `data/operator_barks.json`. `?barks=off` mutes them; `?barks=all` lifts every

@@ -79,6 +79,9 @@ def main():
         return 0
     if not args.voice:
         ap.error("--voice is required")
+    source = data["voices"][args.voice].get("takes_from")
+    if source:
+        sys.exit(f"[FAIL] {args.voice} has no takes of its own: generate {source}, then run barks_import.py {args.voice}")
     lines = lines_for(data, args.voice)
     if args.only:
         unknown = set(args.only) - set(lines)
