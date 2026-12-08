@@ -27,6 +27,16 @@ export const barkEvent = (voice: string, kind: BarkKind): string => `bark_${voic
 
 /** One event per recorded voice and kind, picking between the two takes. Their own "voice" bus follows the voice
  *  slider without ducking the music the way the announcer's "dialogue" bus does. */
+/** The clips one recorded voice uses (a match loads a voice only when an operator speaking it is in the room). */
+export function barkFiles(voice: string): string[] {
+  return [...new Set(Object.entries(barkEvents).filter(([name]) => barkVoiceOf(name) === voice).flatMap(([, ev]) => ev.files))];
+}
+
+/** The voice a bark event belongs to. */
+export function barkVoiceOf(event: string): string | undefined {
+  return recorded.find(([voice]) => BARK_KINDS.some((kind) => barkEvent(voice, kind) === event))?.[0];
+}
+
 export const barkEvents: EventsFile["events"] = Object.fromEntries(recorded.flatMap(([voice, v]) => BARK_KINDS.map((kind) => [
   barkEvent(voice, kind),
   { bus: "voice", files: ["a", "b"].map((take) => `vo/barks/${voice}/${v.stand_in?.[kind] ?? kind}_${take}.mp3`), max_voices: 2 },
