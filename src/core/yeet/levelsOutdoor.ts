@@ -93,7 +93,9 @@ export function islandLevel(): Level {
 }
 
 // ---- Industrial Yard -------------------------------------------------------------------
-const HALL_H = 12; // m: the hall's roof
+const HALL_H = 12; // m: the hall's roof slab starts here (it is 1 m thick)
+/** m: the hall's outer walls are drawn this high, a 1 m parapet round the roof, so its edge stop can be seen. */
+export const PARAPET_TOP = HALL_H + 2;
 /** An explosive vehicle or drum: a box the renderer draws as one (hazards.ts gives it health and a blast). */
 export const truck = (x: number, z: number, alongX = true): Box => alongX
   ? { ...box(x - 3.5, 0, z - 1.3, x + 3.5, 3, z + 1.3), prop: "truck" }
@@ -114,7 +116,9 @@ export function stair(x0: number, z0: number, z1: number, top: number, dir: 1 | 
 }
 
 export function industrialLevel(): Level {
-  const hallWall = (b: Box): Box => ({ ...b, kind: "wall", drawTop: HALL_H });
+  const hallWall = (b: Box): Box => ({ ...b, kind: "wall", drawTop: PARAPET_TOP });
+  // the divider stops under the roof: running it on up fenced the roof off from the yard with nothing to see
+  const divider = (b: Box): Box => ({ ...b, kind: "wall", drawTop: HALL_H });
   const p1 = v(-26, 0, 0);
   const p2 = v(28, 0, 3);
   return {
@@ -124,11 +128,11 @@ export function industrialLevel(): Level {
         box(-33, -1, -21, 0, 0, 21, "floor"), // the hall's floor
         { ...box(0, -1, -21, 33, 0, 21, "floor"), paint: "asphalt" }, // the yard
         ...yardFence(32, -20, 20),
-        hallWall(box(-33, 0, -21, -32, SOLID, 21)), // the hall: west wall, north and south walls drawn to the roof
+        hallWall(box(-33, 0, -21, -32, SOLID, 21)), // the hall: west, north and south walls
         hallWall(box(-32, 0, -21, 0, SOLID, -20)),
         hallWall(box(-32, 0, 20, 0, SOLID, 21)),
-        hallWall(box(-0.5, 0, -20, 0.5, SOLID, -4)), // the wall between hall and yard, with an 8 m doorway
-        hallWall(box(-0.5, 0, 4, 0.5, SOLID, 20)),
+        divider(box(-0.5, 0, -20, 0.5, HALL_H, -4)), // the wall between hall and yard, with an 8 m doorway
+        divider(box(-0.5, 0, 4, 0.5, HALL_H, 20)),
         box(-0.5, 6, -4, 0.5, HALL_H, 4), // over the doorway
         // its two doors: shoot them, blow them or run through them (hazards.ts; broken ones stay broken)
         { ...box(-0.15, 0, -4, 0.15, 6, 0), prop: "door" },
@@ -155,6 +159,7 @@ export function industrialLevel(): Level {
       { weapon: "shield", pos: v(-8, 0, -6) },
       { weapon: "grenade", pos: v(9, 0, -3) },
       { weapon: "health", pos: v(22.8, CONTAINER_TOP, -4.2) }, // on the mid-yard container, up its crate steps
+      { weapon: "health", pos: v(-16, HALL_H + 1, 0), extra: true }, // on the hall's roof: fly up for it
     ],
     dummiesFight: true, dummyRespawn: 6, seed: 13,
     outdoor: true, designedSupplies: true,

@@ -358,6 +358,12 @@ Tasks created (ROADMAP):
 - Replay after these changes; next notes decide the following tweak
 
 
+## Industrial Yard roof (BAMF69, 2026-12-08)
+| Note | Cause | Fix |
+|---|---|---|
+| Invisible wall on the edges of the roof | the hall's walls were solid far above their drawn height, including the one between hall and yard | that wall stops under the roof, so you can leave for the yard; the three outer walls have a 1 m parapet you can see |
+| Add a health spawn on the roof | levels allowed one health pack | a second one on the roof of both Industrial Yard maps |
+
 ## Split screen phones and loading (BAMF69, 2026-12-08)
 | Note | Cause | Fix |
 |---|---|---|

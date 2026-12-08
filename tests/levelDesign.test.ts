@@ -76,7 +76,7 @@ describe.each(DESIGNED)("%s layout", (id) => {
   it("follows the supply rules: no shotgun pickups, one grenade, one health pack far from spawns", () => {
     expect(level.pickups.some((p) => p.weapon === "shotgun")).toBe(false);
     expect(level.pickups.filter((p) => p.weapon === "grenade")).toHaveLength(1);
-    expect(level.pickups.filter((p) => p.weapon === "health")).toHaveLength(1);
+    expect(level.pickups.filter((p) => p.weapon === "health" && !p.extra)).toHaveLength(1);
     for (const rare of level.pickups.filter((p) => p.weapon === "health" || p.weapon === "grenade"))
       for (const s of level.spawns!) expect(Math.hypot(rare.pos.x - s.x, rare.pos.z - s.z)).toBeGreaterThan(RARE_SPAWN_CLEARANCE);
   });
