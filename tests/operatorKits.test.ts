@@ -39,10 +39,10 @@ describe("operator kits", () => {
   it("dyes a figure's own material and can take the dye off again", () => {
     const m = new THREE.MeshStandardMaterial();
     applyKit(m, "ninja");
-    expect(m.customProgramCacheKey()).not.toBe("yeet-kit-v2");
+    expect(m.customProgramCacheKey()).not.toBe("yeet-kit-v3");
     applyKit(m, "ninja~green");
     expect(kitWorn(m)).toBe(true);
-    expect(m.customProgramCacheKey()).toBe("yeet-kit-v2");
+    expect(m.customProgramCacheKey()).toBe("yeet-kit-v3");
     applyKit(m, "ninja");
     expect(kitWorn(m)).toBe(false);
     const copy = m.clone();

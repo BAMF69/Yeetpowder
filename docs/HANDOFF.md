@@ -7,6 +7,12 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-08: Viking repaint B, branch feature/viking-cel-2
+- The flat cel Viking was too simple. BAMF69 picked option B: face and skin from their Meshy cartoon retexture, original
+  shoes, wraps, trousers, tattoos and hair repainted bolder (`tools/art/viking_paint.mjs`). Kit colours now read a mask
+  in the model instead of the old paint's colours.
+- Open: a tiny dark fleck under the nose comes from the mesh (also in the cartoon file). Not verified: phones.
+
 ## 2026-12-08: operator barks trial, branch audio/operator-barks
 - Every operator has a voice (A-0053), in solo, rooms and couch; picking one in the menu plays a spawn line; script docs/audio/BARK_SCRIPT.md, limits in
   data/operator_barks.json "playback". `?barks=off` / `?barks=all`.
