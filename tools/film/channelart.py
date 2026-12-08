@@ -225,6 +225,49 @@ def face(name, scale, cx, cy, seed):
     return base
 
 
+def turned(point, size, angle, k):
+    """Where a point of a layer lands after rotating the layer `angle` degrees about its middle and scaling by k."""
+    a = math.radians(angle)
+    x, y = point[0] - size[0] / 2, point[1] - size[1] / 2
+    return (x * math.cos(a) + y * math.sin(a)) * k, (-x * math.sin(a) + y * math.cos(a)) * k
+
+
+def flail():
+    base = pink_disc(21)
+    im = layer("silly_flail").rotate(13, resample=Image.BICUBIC, expand=True)
+    im = fit(im, width=round(im.width * 0.585))
+    halo(base, im, 400, 500, (40, 0, 30), 18, 1.1, dx=-10, dy=14)
+    put(base, im, 400, 500)
+    return base
+
+
+def launch():
+    base = pink_disc(22)
+    raw = layer("silly_launch")
+    muzzle = json.load(open(f"{LAYERS}/muzzle.json"))["silly_launch"]
+    angle = 34  # tips the gun down and back, so he is riding the blast up and to the right
+    box = raw.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
+    im = raw.rotate(angle, resample=Image.BICUBIC, expand=True)
+    solid = im.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
+    k = 610 / max(solid[2] - solid[0], solid[3] - solid[1])
+    mid = ((solid[0] + solid[2]) / 2 - im.width / 2, (solid[1] + solid[3]) / 2 - im.height / 2)
+    im = fit(im, width=round(im.width * k))
+    cx, cy = 450 - mid[0] * k, 365 - mid[1] * k  # the figure sits a little up and right: the blast needs room
+    dx, dy = turned(muzzle, raw.size, angle, k)
+    at = (cx + dx, cy + dy)
+    ahead = (-math.cos(math.radians(angle)), math.sin(math.radians(angle)))  # where the barrels point
+    side = min(layer("boom_early").size)
+    fire = layer("boom_early")
+    fire = fire.crop(((fire.width - side) // 2, 0, (fire.width + side) // 2, side))
+    put(base, soft_oval(fire, 0.55).resize((470, 470), Image.LANCZOS), at[0] + ahead[0] * 130, at[1] + ahead[1] * 130)
+    halo(base, im, cx, cy, (40, 0, 30), 16, 1.2, dx=-8, dy=12)
+    put(base, im, cx, cy)
+    shot = cut("shot")
+    side = min(shot.size)
+    put(base, fit(soft_oval(shot.crop((0, 0, side, side)), 0.6), width=240), at[0] + ahead[0] * 55, at[1] + ahead[1] * 55)
+    return base
+
+
 def barrels():
     """The Boomstick's two bores head-on. Painted: the game's low-poly gun does not hold up this close."""
     k = 4  # drawn large and shrunk, for smooth edges
@@ -347,6 +390,8 @@ def main():
         "A_vanguard": face("head_vanguard_natural", 1.08, 395, 420, 13),
         "A_vanguard_ingame": face("head_vanguard", 1.08, 395, 420, 13),
         "C_down_the_barrel": down_the_barrel(),
+        "D_vanguard_flail": flail(),
+        "E_vanguard_launch": launch(),
     }
     for name, im in avatars.items():
         im.convert("RGB").save(f"{OUT}/profile_{name}.png", optimize=True)

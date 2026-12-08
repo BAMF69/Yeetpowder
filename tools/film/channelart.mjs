@@ -24,6 +24,16 @@ const SHOTS = {
   head_vanguard: head("navy", [0.05, 0.28, -0.16], [0.42, 0.06], 2.1),
   head_vanguard_natural: { ...head("navy", [0.05, 0.28, -0.16], [0.42, 0.06], 1.25), untinted: true },
   fly_vanguard_natural: { ...full("navy", [0.15, -0.5, -1.0], 1.5), untinted: true },
+  silly_flail: {
+    operator: "navy", untinted: true, silly: { look: [-0.06, 0.1, 0], big: 1.85 }, size: [1600, 1600], rot: [0, 0.1, 0], pose: AIR,
+    bones: { LeftArm: [0.5, 0, 2.2], RightArm: [0.5, 0, -2.2], LeftForeArm: [0, 0, 0.7], RightForeArm: [0, 0, -0.7] },
+    frame: "head", span: [0.95, 0.12], fov: 28, exposure: 1.35,
+  },
+  silly_launch: {
+    operator: "navy", untinted: true, silly: { look: [0, -0.15, -0.3], big: 2.3 }, size: [1600, 1600], rot: [-0.15, -0.95, 0],
+    pose: { weapon: "shotgun", onGround: false, fling: 0, pitch: -1.45 },
+    bones: { LeftUpLeg: [-0.9, 0, 0.3], RightUpLeg: [-0.2, 0, -0.3], LeftLeg: [1.4, 0, 0], RightLeg: [0.9, 0, 0] }, exposure: 1.5,
+  },
   fly_viking: full("samurai-titan", [0.1, 0.4, 0.75]),
   fly_widow: full("tactical-shadow-4000", [0.1, -0.35, -0.55]),
   fly_robot: full("t-pose-robot", [0.1, 0.5, 0.45]),

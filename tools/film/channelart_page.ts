@@ -31,6 +31,8 @@ export interface Shot {
   exposure?: number;
   /** Drops the suit-colour tint the game lays over the whole Vanguard model, skin included. */
   untinted?: boolean;
+  /** The cartoon "just got yeeted" head: faces `look` (radians, in the picture), blown up `big` times. */
+  silly?: { look: [number, number, number]; big: number };
   fov?: number;
   /** Bone turns on top of the pose, radians, by bone name ending ("LeftArm"): for poses the game has no move for. */
   bones?: Record<string, [number, number, number]>;
@@ -56,7 +58,39 @@ export async function ready(): Promise<void> {
   await loadMeshyArt();
 }
 
-/** Renders one cutout. `muzzle` is the barrel's end in the picture (pixels), for the gun only. */
+/** Saucer eyes, flying eyebrows and a screaming mouth, in metres from the head bone of a face looking at +Z.
+ *  `front(x, y)` is how far forward the real face is there, so each part sits on the skin. */
+function sillyFace(front: (x: number, y: number) => number): THREE.Group {
+  const face = new THREE.Group();
+  const ball = (rx: number, ry: number, rz: number, mat: THREE.Material, x: number, y: number, z: number, tilt = 0) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), mat);
+    m.scale.set(rx, ry, rz);
+    m.position.set(x, y, z);
+    m.rotation.z = tilt;
+    face.add(m);
+  };
+  const ink = new THREE.MeshBasicMaterial({ color: "#14070c" });
+  const white = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.25, emissive: "#8a8580" });
+  const glint = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+  const tongue = new THREE.MeshStandardMaterial({ color: "#ff4f8f", roughness: 0.5, emissive: "#5a0f2c" });
+  for (const [side, r, pupil] of [[-1, 0.037, 0.0085], [1, 0.032, 0.0065]] as const) { // mismatched: sillier
+    const x = side * 0.037, y = 0.118;
+    const z = Math.max(front(x, y), front(x * 0.4, y));
+    ball(r * 1.13, r * 1.2, 0.012, ink, x, y, z - 0.002);
+    ball(r, r * 1.07, 0.022, white, x, y, z);
+    ball(pupil, pupil, 0.005, ink, x - side * 0.006, y - side * 0.004, z + 0.023);
+    ball(pupil * 0.35, pupil * 0.35, 0.002, glint, x - side * 0.006 + 0.003, y - side * 0.004 + 0.003, z + 0.029);
+    const brow = 0.178 + (side < 0 ? 0.008 : 0);
+    ball(0.03, 0.0075, 0.012, ink, side * 0.044, brow, front(side * 0.044, brow) + 0.004, side * -0.3);
+  }
+  const mz = Math.max(front(0, 0.05), front(0, 0.02));
+  ball(0.036, 0.043, 0.016, ink, 0, 0.032, mz - 0.006);
+  ball(0.025, 0.008, 0.007, white, 0, 0.062, mz + 0.008);
+  ball(0.024, 0.017, 0.008, tongue, 0.003, 0.008, mz + 0.007);
+  return face;
+}
+
+/** Renders one cutout. `muzzle` is the barrel's end in the picture (pixels), when there is a gun. */
 export async function shoot(s: Shot): Promise<{ png: string; muzzle: [number, number] | null }> {
   const [w, h] = s.size;
   renderer.setSize(w, h, false);
@@ -103,7 +137,48 @@ export async function shoot(s: Shot): Promise<{ png: string; muzzle: [number, nu
         }
       });
     }
+    if (s.silly) {
+      let head: THREE.Object3D | null = null, bind: THREE.Object3D | null = null;
+      op.root.traverse((o) => { if ((o as THREE.Bone).isBone && /Head$/.test(o.name)) head ??= o; });
+      skin.updateMatrixWorld(true);
+      skin.traverse((o) => { if ((o as THREE.Bone).isBone && /Head$/.test(o.name)) bind ??= o; });
+      if (!head || !bind) throw new Error(`no head bone on ${s.operator}`);
+      const bone = head as THREE.Object3D;
+      scene.updateMatrixWorld(true);
+      const look = new THREE.Quaternion().setFromEuler(new THREE.Euler(...s.silly.look));
+      const want = look.clone().multiply((bind as THREE.Object3D).getWorldQuaternion(new THREE.Quaternion()));
+      bone.quaternion.copy(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(want));
+      bone.updateMatrixWorld(true);
+      const skinned: THREE.SkinnedMesh[] = [];
+      op.root.traverse((o) => {
+        let shown: THREE.Object3D | null = o;
+        while (shown && shown.visible) shown = shown.parent;
+        if (!shown && (o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh);
+      });
+      for (const m of skinned) { m.skeleton.update(); m.computeBoundingSphere(); m.computeBoundingBox(); }
+      const at = bone.getWorldPosition(new THREE.Vector3());
+      const back = new THREE.Vector3(0, 0, -1).applyQuaternion(look);
+      const ray = new THREE.Raycaster();
+      const front = (x: number, y: number) => {
+        ray.set(new THREE.Vector3(x, y, 0.5).applyQuaternion(look).add(at), back);
+        const hit = ray.intersectObjects(skinned, false)[0];
+        return hit ? 0.5 - hit.distance : 0.09;
+      };
+      const face = sillyFace(front);
+      face.position.copy(bone.getWorldPosition(new THREE.Vector3()));
+      face.quaternion.copy(look);
+      scene.add(face);
+      scene.updateMatrixWorld(true);
+      bone.attach(face);
+      bone.scale.multiplyScalar(s.silly.big);
+    }
     scene.updateMatrixWorld(true);
+    if (s.pose?.weapon) {
+      const weapon = s.pose.weapon;
+      muzzleLocal = new THREE.Object3D();
+      if (!op.muzzleWorld(weapon, muzzleLocal.position)) throw new Error(`no ${weapon} in hand`);
+      scene.add(muzzleLocal);
+    }
     if (s.frame === "head") {
       let head: THREE.Object3D | null = null;
       op.root.traverse((o) => { if ((o as THREE.Bone).isBone && /Head$/.test(o.name)) head ??= o; });
