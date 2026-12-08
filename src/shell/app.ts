@@ -190,7 +190,7 @@ export class Shell {
   plantedCrash = false;
   /** Set by a game with touch controls: opens its touch options (Settings > Controls shows a row for it). */
   touchSettings: (() => void) | null = null;
-  /** The front-end announcer (src/game/yeet/menuVoice.ts, set by main.ts): "title_card", "menu_play", "loading". */
+  /** The front-end announcer (src/game/yeet/menuVoice.ts, set by main.ts): "title_card", "menu_play", "loading", "operator:<id>". */
   voice: (cue: string) => void = () => {};
   updateMenuAudio: () => void = () => {};
   /**

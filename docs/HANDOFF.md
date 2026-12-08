@@ -7,6 +7,12 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-08: operator barks trial, branch audio/operator-barks
+- Every operator has a voice (A-0053), in solo, rooms and couch; picking one in the menu plays a spawn line; script docs/audio/BARK_SCRIPT.md, limits in
+  data/operator_barks.json "playback". `?barks=off` / `?barks=all`.
+- Next: BAMF69 listens in play (too much? too quiet? yeets light enough? any bad takes?). Not judged in game by ear yet.
+- Rex now has one voice with priorities (`src/core/announcerDesk.ts`). Not yet judged by ear.
+
 ## 2026-12-08: killstreaks, branch feature/killstreaks (from main a097fe6)
 - Playtest note: counter, stamp and voice line. Rules and tiers (2, 3, 4, 5, 7, 10, then every 5; two alternates
   each) in `src/core/killStreak.ts`. Player and bot knockouts count; tutorial and Fight Back dummies do not.

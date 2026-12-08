@@ -61,6 +61,8 @@ import { alignReaperScope } from "./yeet/scopedAim";
 import { PickupViews } from "./yeet/pickups";
 import { Effects } from "./yeet/effects";
 import { YeetSound } from "./yeet/sound";
+import { Barks } from "./yeet/barks";
+import { falloffDb } from "../core/soundFalloff";
 import { loadVinishVfx, disposeVinishVfx } from "./yeet/vinishVfx";
 import { loadTerrainTextures } from "./yeet/terrainMaterials";
 import { loadMeshyArt, operativeArt, ART_WEAPONS } from "./yeet/meshyArt";
@@ -75,7 +77,7 @@ import { HUD_TUNING, hitBearing } from "./yeet/hudLayout";
 import { localProfile, saveProfile } from "./playerProfile";
 import { CouchRespawnBadge, RespawnScreen, readAuto, writeAuto, type ScoreRow } from "./respawnScreen";
 import { ArenaOverlay, BAR_ICONS, type BarButton } from "./arenaOverlay";
-import { pickVariant, sharedCues, worstGaps, type SharedMatch } from "../core/announcerCues";
+import { sharedCues, worstGaps, type SharedMatch } from "../core/announcerCues";
 import { KillStreaks } from "../core/killStreak";
 import { replaySoundNames } from "./yeet/replaySounds";
 import { OPERATORS, type PlayerProfile, KIT_IDS, withKit, stepOperator } from "../net/profile";
@@ -89,10 +91,8 @@ export interface TvSetup {
 }
 
 /** Seat colours: the view's name chip and the body colour of that slot's operative. */
-/** Shared-screen announcer pacing (seconds): pause between lines, least time between lead calls, drop a queued line this old. */
-const VOICE_GAP = 0.25;
+/** Least time between lead calls on the shared screen (seconds). */
 const LEAD_VOICE_GAP = 8;
-const VOICE_STALE = 3;
 const SEAT_COLORS = ["#1e88e5", "#fb8c00", "#e53935", "#43a047", "#8e24aa", "#fdd835", "#00acc1", "#d81b60"];
 const SHOT_SOUND = { pistol: "pea", shotgun: "boom", sniper: "krak", copter: "brrt", reaper: "krak", sakura: "revolver", rocket: "lob", grenade: "lob", axe: "lob", shield: "bonk" } as const;
 
@@ -164,6 +164,7 @@ export class ArenaWorld implements World {
   /** Each figure's head-over-heels roll (koRoll.ts). */
   private readonly rolls: number[] = [];
   private readonly sound: YeetSound;
+  private readonly barks: Barks;
   private readonly fx: Effects;
   private readonly pickups: PickupViews;
   private readonly props: ReturnType<typeof buildProps>;
@@ -178,11 +179,9 @@ export class ArenaWorld implements World {
   private active: boolean[];
   private replay: ReplayClip | null = null;
   private lastPhase: "waiting" | "playing" | "finished" = "waiting";
-  /** The shared-screen announcer (sharedCues): the last status it compared, each seat's worst deficit, its queue. */
+  /** The shared-screen announcer (sharedCues): the last status it compared, each seat's worst deficit. */
   private cueMatch: SharedMatch | null = null;
   private cueGaps: number[] = [];
-  private voiceQueue: { id: string; at: number }[] = [];
-  private voiceFreeAt = 0;
   private leadVoiceAt = 0;
   private acc = 0;
   private seq: number[];
@@ -237,6 +236,7 @@ export class ArenaWorld implements World {
     this.showLocalQr = this.onlineSplit?.openQrOnEntry ?? false;
     if (this.onlineSplit) this.onlineSplit.openQrOnEntry = false;
     this.sound = new YeetSound(this.session?.dropIn === true);
+    this.barks = new Barks(this.sound);
     this.mode = this.session ? "spectator" : "tv" in source ? "tv" : "couch";
     this.mixed = this.mode === "couch" && (source as CouchSetup).mixed === true;
     this.couchLobby = this.mixed;
@@ -424,7 +424,7 @@ export class ArenaWorld implements World {
     this.roomView.textures(this.slots.length);
     this.sound.startOpeningFade();
     if (this.fpsOn && dt > 0) this.perf.fps += (1 / dt - this.perf.fps) * 0.05;
-    if (this.cinema.playing) { this.cinema.update(dt); return; }
+    if (this.cinema.playing) { this.sound.pumpAnnouncer(); this.cinema.update(dt); return; }
     if (this.session) this.matchChanged();
     if (this.scoresHeld) this.overlay.board(this.sim.kos.flatMap((score, i) => this.active[i] || this.room?.present[i]
       ? [[this.profile(i).name, `${score} KOs${this.room?.options.mode === "lives" ? ` · ${this.match.lives[i]} lives` : ""}`] as [string, string]] : []));
@@ -474,6 +474,7 @@ export class ArenaWorld implements World {
       op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp);
       op.update(dt, this.camera, false, op.root.visible && !localView ? this.weaponCue : undefined);
     });
+    this.barkFrame();
     this.pickups.update(dt, this.sim.pickups); this.props.update(dt, this.projectileLaunchPoint); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
     const cooks = this.mode === "couch" && !this.finished
       ? this.sim.players.slice(0, this.count).flatMap(p => p.grenadeCook === undefined ? [] : [p.grenadeCook]) : [];
@@ -836,7 +837,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
   }
 
   /** The view showing a slot, or undefined (a bot, or a seat with no view). */
-  private readonly weaponCue = (name: string): void => this.sound.play(name);
+  private readonly weaponCue = (name: string): void => { this.sound.play(name); };
 
   private viewOf(slot: number | undefined): View | undefined {
     if (slot === undefined) return undefined;
@@ -863,6 +864,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (e.type === "pvpDown") {
       const by = this.profile(e.by).name, target = this.profile(e.target).name;
       this.lastKiller[e.target] = by;
+      if (e.by >= 0 && e.by !== e.target) this.barks.ko(e.by);
       const tier = this.streaks.down(e.by, e.target, (this.sim.players[e.by]?.dead ?? 0) > 0);
       this.slots.forEach((slot, v) => {
         const hud = this.views[v].hud;
@@ -874,7 +876,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       const killer = this.viewOf(e.by);
       if (tier && killer) { // bots' streaks stay quiet: one speaker, and no view to say whose it is
         killer.hud.pop(tier.stamp, false, true);
-        this.voiceQueue.push({ id: tier.line, at: performance.now() });
+        this.voice(tier.line);
       }
     }
     if (e.type === "explode" && e.kind === "door") { // a doorway leaf only breaks (door.ts)
@@ -943,6 +945,19 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (e.type === "crash") mine.hud.pop("KABOOM!", true);
   }
 
+  /** Barks on the shared screen: the seats in these views at full volume, everyone else by distance from the
+   *  nearest of them. Nobody barks while only watching (the title screen's backdrop match). */
+  private barkFrame(): void {
+    if (!this.slots.length) return;
+    this.barks.update(this.sim.players.flatMap((body, slot) => {
+      if (!this.active[slot] || body.swallowed) return [];
+      const own = this.slots.includes(slot);
+      const away = own ? 0 : Math.min(...this.views.map((v) => Math.hypot(body.pos.x - v.camera.position.x,
+        body.pos.y - v.camera.position.y, body.pos.z - v.camera.position.z)));
+      return [{ slot, body, own, operator: this.profile(slot).operator, falloffDb: own ? 0 : falloffDb(away) }];
+    }));
+  }
+
   private cycle(dir: number): void {
     for (let i = 0; i < this.active.length; i++) { this.target = (this.target + dir + this.active.length) % this.active.length; if (this.active[this.target]) break; }
     this.overview = false; this.showBar();
@@ -953,6 +968,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     const cur = this.profile(i);
     const next = { ...cur, operator: stepOperator(cur.operator, d) };
     this.room?.setProfile(i, next);
+    shell.voice(`operator:${next.operator}`);
     if (i === 0 && this.controls?.keyboard) saveProfile(next);
   }
 
@@ -1060,9 +1076,8 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
   /**
    * The announcer on the shared screen (ANNOUNCER_SCRIPT.md "Split views": match flow and seat lines, never personal
    * stamps). Pseudocode:
-   *   cues = sharedCues(last status, this status) -> queue them (lead changes at most every LEAD_VOICE_GAP)
-   *   each frame: when the last line has finished, play the next one still fresh (VOICE_STALE), one at a time
-   *   a finished match clears the queue: the replay speaks the result
+   *   cues = sharedCues(last status, this status) -> offer them to Rex (lead changes at most every LEAD_VOICE_GAP);
+   *   core/announcerDesk.ts orders them. A finished match takes back what was waiting.
    */
   private sharedVoice(): void {
     const o = this.room?.options ?? this.session?.options;
@@ -1082,25 +1097,17 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       const lead = id.startsWith("lead_") || id === "comeback" || id === "bot_lead";
       if (lead && now < this.leadVoiceAt) continue;
       if (lead) this.leadVoiceAt = now + LEAD_VOICE_GAP * 1000;
-      this.voiceQueue.push({ id, at: now });
+      const seconds = this.voice(id);
+      Log.info("yeet", `SHARED_VOICE ${id}${seconds ? "" : " (no audio yet)"}`); // a smoke marker too
     }
+    // a finished match takes back what was waiting: the replay speaks the result
+    if (m.phase === "finished" && this.cueMatch?.phase !== "finished") this.sound.dropLines();
     this.cueMatch = next;
-    if (m.phase === "finished") this.voiceQueue = [];
-    if (!this.voiceQueue.length || now < this.voiceFreeAt) return;
-    const { id, at } = this.voiceQueue.shift()!;
-    if (now - at > VOICE_STALE * 1000) return; // old news by now (a long line held it up)
-    const seconds = this.voice(id);
-    Log.info("yeet", `SHARED_VOICE ${id}${seconds ? "" : " (no audio yet)"}`); // a smoke marker too
-    this.voiceFreeAt = now + (seconds + VOICE_GAP) * 1000;
   }
 
-  /** Plays one announcer line now (a variant at random) with its subtitle; its length in seconds, 0 when it has no audio. */
+  /** Offers Rex a line; its length in seconds, 0 when it has no audio. */
   private voice(id: string): number {
-    const pick = pickVariant(id, (v) => this.sound.has(`vo_${v}`), Math.random());
-    if (!pick) return 0;
-    this.sound.play(`vo_${pick}`);
-    shell.subtitles.say(`announcer.${pick}`, { typewriter: false });
-    return this.sound.duration(`vo_${pick}`);
+    return this.sound.say(id);
   }
 
   private playReplay(): void {

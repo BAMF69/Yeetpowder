@@ -30,7 +30,7 @@ import { settingsScreen } from "./settingsScreen";
 import { TABS } from "./settingsScreen";
 import { creditsScreen, title } from "./screens";
 import { DEFAULT_DRAFT, GOAL, MAP_FAMILIES, MODES, familyAllowed, levelFor, publicAllowed, settle, draftOptions, type Draft, type BotSkillPick } from "../net/roomSetup";
-import { OPERATORS, playerProfile, type OperatorId, kitOf, withKit } from "../net/profile";
+import { baseOf, OPERATORS, playerProfile, type OperatorId, kitOf, withKit } from "../net/profile";
 import { localProfile, saveProfile } from "../game/playerProfile";
 import { DISPLAY_CHOICES, DISPLAY_LABEL, INPUT_CHOICES, INPUT_LABEL, seatDisplay, seatInput, type SeatInput } from "../net/roomSeats";
 import { cleanCode } from "../net/protocol";
@@ -781,9 +781,11 @@ export function operatorScreen(shell: Shell): Screen {
     center.append(pic, name, dots, variants, chipEl);
     stage.append(prev.el, center, next.el);
     const selectOperator = (id: OperatorId) => {
+      const was = baseOf(profile.operator);
       profile = { ...profile, operator: id }; save();
       name.textContent = OPERATORS[profile.operator].name; drawDots();
       portrait?.get()?.select(profile.operator);
+      if (baseOf(profile.operator) !== was) shell.voice(`operator:${profile.operator}`);
     };
     const step = (d: number) => {
       const k = (OPERATOR_IDS.indexOf(operatorGroup(profile.operator)) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;
