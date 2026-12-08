@@ -2802,8 +2802,8 @@ export class YeetWorld implements World {
         if (tier) {
           this.hud.pop(tier.stamp, false, true);
           // the streak line replaces "Knockout!"; after a move with its own line it waits its turn
-          if (ownLine) this.announceSeq([`streak_${tier.at}`]);
-          else if (!this.announce(`streak_${tier.at}`)) this.announce("knockout"); // not voiced yet
+          if (ownLine) this.announceSeq([tier.line]);
+          else if (!this.announce(tier.line)) this.announce("knockout"); // a line with no audio
         } else if (!ownLine && !(e.how === "blast" && this.announceStamp("kaboom"))) {
           this.announce("knockout");
         }

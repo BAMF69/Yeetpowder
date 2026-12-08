@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "e7ece4371d1af6fd97e6c5aced27ff96ccdcb7d12333ef69e3c1cd077f1bb6f3",
+ "source_sha256": "dd92b45eadc8b41d421c3d9aa1923103e9800031ffe279f0adac16e1dfb4ecd9",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -583,7 +583,219 @@
    ],
    "audio": "vo/announcer_knockout.mp3"
   },
-  "announcer.streak_3": {
+  "announcer.streak_2_a": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "Two in a row!",
+   "kind": "line",
+   "priority": 55,
+   "interrupt": "lower",
+   "cooldown_s": 2,
+   "duration_s": 1.606,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0591
+    },
+    {
+     "i": 1,
+     "t": 0.1344
+    },
+    {
+     "i": 2,
+     "t": 0.2097
+    },
+    {
+     "i": 3,
+     "t": 0.285
+    },
+    {
+     "i": 4,
+     "t": 0.3602
+    },
+    {
+     "i": 5,
+     "t": 0.4355
+    },
+    {
+     "i": 6,
+     "t": 0.5108
+    },
+    {
+     "i": 7,
+     "t": 0.5861
+    },
+    {
+     "i": 8,
+     "t": 0.6614
+    },
+    {
+     "i": 9,
+     "t": 0.7366
+    },
+    {
+     "i": 10,
+     "t": 0.8119
+    },
+    {
+     "i": 11,
+     "t": 0.8872
+    },
+    {
+     "i": 12,
+     "t": 0.9625
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.059,
+     "end": 1.606,
+     "lines": [
+      "Two in a row!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_streak_2_a.mp3"
+  },
+  "announcer.streak_2_b": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "Double yeet!",
+   "kind": "line",
+   "priority": 55,
+   "interrupt": "lower",
+   "cooldown_s": 2,
+   "duration_s": 1.618,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0352
+    },
+    {
+     "i": 1,
+     "t": 0.1166
+    },
+    {
+     "i": 2,
+     "t": 0.1981
+    },
+    {
+     "i": 3,
+     "t": 0.2796
+    },
+    {
+     "i": 4,
+     "t": 0.361
+    },
+    {
+     "i": 5,
+     "t": 0.4425
+    },
+    {
+     "i": 6,
+     "t": 0.524
+    },
+    {
+     "i": 7,
+     "t": 0.6054
+    },
+    {
+     "i": 8,
+     "t": 0.6869
+    },
+    {
+     "i": 9,
+     "t": 0.7684
+    },
+    {
+     "i": 10,
+     "t": 0.8498
+    },
+    {
+     "i": 11,
+     "t": 0.9313
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.035,
+     "end": 1.618,
+     "lines": [
+      "Double yeet!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_streak_2_b.mp3"
+  },
+  "announcer.streak_3_a": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "Hat trick!",
+   "kind": "line",
+   "priority": 55,
+   "interrupt": "lower",
+   "cooldown_s": 2,
+   "duration_s": 1.48,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.047
+    },
+    {
+     "i": 1,
+     "t": 0.128
+    },
+    {
+     "i": 2,
+     "t": 0.209
+    },
+    {
+     "i": 3,
+     "t": 0.29
+    },
+    {
+     "i": 4,
+     "t": 0.3711
+    },
+    {
+     "i": 5,
+     "t": 0.4521
+    },
+    {
+     "i": 6,
+     "t": 0.5331
+    },
+    {
+     "i": 7,
+     "t": 0.6141
+    },
+    {
+     "i": 8,
+     "t": 0.6951
+    },
+    {
+     "i": 9,
+     "t": 0.7761
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.047,
+     "end": 1.48,
+     "lines": [
+      "Hat trick!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_streak_3_a.mp3"
+  },
+  "announcer.streak_3_b": {
    "speaker": "announcer",
    "name": "Announcer",
    "color": "#FF3FA4",
@@ -592,61 +804,214 @@
    "priority": 55,
    "interrupt": "lower",
    "cooldown_s": 2,
-   "duration_s": 0.625,
-   "reveal_source": "text",
+   "duration_s": 1.726,
+   "reveal_source": "estimated",
    "reveal": [
     {
      "i": 0,
-     "t": 0.0
+     "t": 0.05
     },
     {
      "i": 1,
-     "t": 0.0625
+     "t": 0.1479
     },
     {
      "i": 2,
-     "t": 0.125
+     "t": 0.2459
     },
     {
      "i": 3,
-     "t": 0.1875
+     "t": 0.3438
     },
     {
      "i": 4,
-     "t": 0.25
+     "t": 0.4418
     },
     {
      "i": 5,
-     "t": 0.3125
+     "t": 0.5397
     },
     {
      "i": 6,
-     "t": 0.375
+     "t": 0.6377
     },
     {
      "i": 7,
-     "t": 0.4375
+     "t": 0.7356
     },
     {
      "i": 8,
-     "t": 0.5
+     "t": 0.8336
     },
     {
      "i": 9,
-     "t": 0.5625
+     "t": 0.9315
     }
    ],
    "cues": [
     {
-     "start": 0.0,
-     "end": 0.833,
+     "start": 0.05,
+     "end": 1.726,
      "lines": [
       "On a roll!"
      ]
     }
-   ]
+   ],
+   "audio": "vo/announcer_streak_3_b.mp3"
   },
-  "announcer.streak_5": {
+  "announcer.streak_4_a": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "Quad KO!",
+   "kind": "line",
+   "priority": 55,
+   "interrupt": "lower",
+   "cooldown_s": 2,
+   "duration_s": 2.127,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0573
+    },
+    {
+     "i": 1,
+     "t": 0.2009
+    },
+    {
+     "i": 2,
+     "t": 0.3445
+    },
+    {
+     "i": 3,
+     "t": 0.4881
+    },
+    {
+     "i": 4,
+     "t": 0.6317
+    },
+    {
+     "i": 5,
+     "t": 0.7752
+    },
+    {
+     "i": 6,
+     "t": 0.9188
+    },
+    {
+     "i": 7,
+     "t": 1.0624
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.057,
+     "end": 2.127,
+     "lines": [
+      "Quad KO!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_streak_4_a.mp3"
+  },
+  "announcer.streak_4_b": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "Four on the floor!",
+   "kind": "line",
+   "priority": 55,
+   "interrupt": "lower",
+   "cooldown_s": 2,
+   "duration_s": 1.96,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0531
+    },
+    {
+     "i": 1,
+     "t": 0.1269
+    },
+    {
+     "i": 2,
+     "t": 0.2008
+    },
+    {
+     "i": 3,
+     "t": 0.2746
+    },
+    {
+     "i": 4,
+     "t": 0.3484
+    },
+    {
+     "i": 5,
+     "t": 0.4222
+    },
+    {
+     "i": 6,
+     "t": 0.4961
+    },
+    {
+     "i": 7,
+     "t": 0.5699
+    },
+    {
+     "i": 8,
+     "t": 0.6438
+    },
+    {
+     "i": 9,
+     "t": 0.7176
+    },
+    {
+     "i": 10,
+     "t": 0.7914
+    },
+    {
+     "i": 11,
+     "t": 0.8652
+    },
+    {
+     "i": 12,
+     "t": 0.9391
+    },
+    {
+     "i": 13,
+     "t": 1.0129
+    },
+    {
+     "i": 14,
+     "t": 1.0867
+    },
+    {
+     "i": 15,
+     "t": 1.1606
+    },
+    {
+     "i": 16,
+     "t": 1.2344
+    },
+    {
+     "i": 17,
+     "t": 1.3082
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.053,
+     "end": 1.96,
+     "lines": [
+      "Four on the floor!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_streak_4_b.mp3"
+  },
+  "announcer.streak_5_a": {
    "speaker": "announcer",
    "name": "Announcer",
    "color": "#FF3FA4",
@@ -655,53 +1020,106 @@
    "priority": 55,
    "interrupt": "lower",
    "cooldown_s": 2,
-   "duration_s": 0.5,
-   "reveal_source": "text",
+   "duration_s": 1.655,
+   "reveal_source": "estimated",
    "reveal": [
     {
      "i": 0,
-     "t": 0.0
+     "t": 0.0404
     },
     {
      "i": 1,
-     "t": 0.0625
+     "t": 0.149
     },
     {
      "i": 2,
-     "t": 0.125
+     "t": 0.2576
     },
     {
      "i": 3,
-     "t": 0.1875
+     "t": 0.3662
     },
     {
      "i": 4,
-     "t": 0.25
+     "t": 0.4748
     },
     {
      "i": 5,
-     "t": 0.3125
+     "t": 0.5834
     },
     {
      "i": 6,
-     "t": 0.375
+     "t": 0.692
     },
     {
      "i": 7,
-     "t": 0.4375
+     "t": 0.8006
     }
    ],
    "cues": [
     {
-     "start": 0.0,
-     "end": 0.833,
+     "start": 0.04,
+     "end": 1.655,
      "lines": [
       "RAMPAGE!"
      ]
     }
-   ]
+   ],
+   "audio": "vo/announcer_streak_5_a.mp3"
   },
-  "announcer.streak_7": {
+  "announcer.streak_5_b": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "FRENZY!",
+   "kind": "line",
+   "priority": 55,
+   "interrupt": "lower",
+   "cooldown_s": 2,
+   "duration_s": 1.512,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0382
+    },
+    {
+     "i": 1,
+     "t": 0.1413
+    },
+    {
+     "i": 2,
+     "t": 0.2443
+    },
+    {
+     "i": 3,
+     "t": 0.3474
+    },
+    {
+     "i": 4,
+     "t": 0.4504
+    },
+    {
+     "i": 5,
+     "t": 0.5535
+    },
+    {
+     "i": 6,
+     "t": 0.6565
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.038,
+     "end": 1.512,
+     "lines": [
+      "FRENZY!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_streak_5_b.mp3"
+  },
+  "announcer.streak_7_a": {
    "speaker": "announcer",
    "name": "Announcer",
    "color": "#FF3FA4",
@@ -710,69 +1128,198 @@
    "priority": 55,
    "interrupt": "lower",
    "cooldown_s": 2,
-   "duration_s": 0.75,
-   "reveal_source": "text",
+   "duration_s": 1.996,
+   "reveal_source": "estimated",
    "reveal": [
     {
      "i": 0,
-     "t": 0.0
+     "t": 0.0578
     },
     {
      "i": 1,
-     "t": 0.0625
+     "t": 0.1595
     },
     {
      "i": 2,
-     "t": 0.125
+     "t": 0.2612
     },
     {
      "i": 3,
-     "t": 0.1875
+     "t": 0.3629
     },
     {
      "i": 4,
-     "t": 0.25
+     "t": 0.4646
     },
     {
      "i": 5,
-     "t": 0.3125
+     "t": 0.5664
     },
     {
      "i": 6,
-     "t": 0.375
+     "t": 0.6681
     },
     {
      "i": 7,
-     "t": 0.4375
+     "t": 0.7698
     },
     {
      "i": 8,
-     "t": 0.5
+     "t": 0.8715
     },
     {
      "i": 9,
-     "t": 0.5625
+     "t": 0.9732
     },
     {
      "i": 10,
-     "t": 0.625
+     "t": 1.0749
     },
     {
      "i": 11,
-     "t": 0.6875
+     "t": 1.1766
     }
    ],
    "cues": [
     {
-     "start": 0.0,
-     "end": 0.833,
+     "start": 0.058,
+     "end": 1.996,
      "lines": [
       "UNSTOPPABLE!"
      ]
     }
-   ]
+   ],
+   "audio": "vo/announcer_streak_7_a.mp3"
   },
-  "announcer.streak_10": {
+  "announcer.streak_7_b": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "CARNAGE!",
+   "kind": "line",
+   "priority": 55,
+   "interrupt": "lower",
+   "cooldown_s": 2,
+   "duration_s": 1.445,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0597
+    },
+    {
+     "i": 1,
+     "t": 0.1502
+    },
+    {
+     "i": 2,
+     "t": 0.2406
+    },
+    {
+     "i": 3,
+     "t": 0.3311
+    },
+    {
+     "i": 4,
+     "t": 0.4216
+    },
+    {
+     "i": 5,
+     "t": 0.512
+    },
+    {
+     "i": 6,
+     "t": 0.6025
+    },
+    {
+     "i": 7,
+     "t": 0.6929
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.06,
+     "end": 1.445,
+     "lines": [
+      "CARNAGE!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_streak_7_b.mp3"
+  },
+  "announcer.streak_10_a": {
+   "speaker": "announcer",
+   "name": "Announcer",
+   "color": "#FF3FA4",
+   "text": "YEET MASTER!",
+   "kind": "line",
+   "priority": 55,
+   "interrupt": "lower",
+   "cooldown_s": 2,
+   "duration_s": 1.647,
+   "reveal_source": "estimated",
+   "reveal": [
+    {
+     "i": 0,
+     "t": 0.0333
+    },
+    {
+     "i": 1,
+     "t": 0.1158
+    },
+    {
+     "i": 2,
+     "t": 0.1984
+    },
+    {
+     "i": 3,
+     "t": 0.281
+    },
+    {
+     "i": 4,
+     "t": 0.3636
+    },
+    {
+     "i": 5,
+     "t": 0.4462
+    },
+    {
+     "i": 6,
+     "t": 0.5288
+    },
+    {
+     "i": 7,
+     "t": 0.6114
+    },
+    {
+     "i": 8,
+     "t": 0.694
+    },
+    {
+     "i": 9,
+     "t": 0.7766
+    },
+    {
+     "i": 10,
+     "t": 0.8592
+    },
+    {
+     "i": 11,
+     "t": 0.9418
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.033,
+     "end": 1.647,
+     "lines": [
+      "YEET MASTER!"
+     ]
+    }
+   ],
+   "audio": "vo/announcer_streak_10_a.mp3"
+  },
+  "announcer.streak_10_b": {
    "speaker": "announcer",
    "name": "Announcer",
    "color": "#FF3FA4",
@@ -781,55 +1328,56 @@
    "priority": 55,
    "interrupt": "lower",
    "cooldown_s": 2,
-   "duration_s": 0.562,
-   "reveal_source": "text",
+   "duration_s": 1.595,
+   "reveal_source": "estimated",
    "reveal": [
     {
      "i": 0,
-     "t": 0.0
+     "t": 0.0288
     },
     {
      "i": 1,
-     "t": 0.0625
+     "t": 0.1253
     },
     {
      "i": 2,
-     "t": 0.125
+     "t": 0.2219
     },
     {
      "i": 3,
-     "t": 0.1875
+     "t": 0.3185
     },
     {
      "i": 4,
-     "t": 0.25
+     "t": 0.4151
     },
     {
      "i": 5,
-     "t": 0.3125
+     "t": 0.5117
     },
     {
      "i": 6,
-     "t": 0.375
+     "t": 0.6083
     },
     {
      "i": 7,
-     "t": 0.4375
+     "t": 0.7048
     },
     {
      "i": 8,
-     "t": 0.5
+     "t": 0.8014
     }
    ],
    "cues": [
     {
-     "start": 0.0,
-     "end": 0.833,
+     "start": 0.029,
+     "end": 1.595,
      "lines": [
       "YEET GOD!"
      ]
     }
-   ]
+   ],
+   "audio": "vo/announcer_streak_10_b.mp3"
   },
   "announcer.got_ko_a": {
    "speaker": "announcer",

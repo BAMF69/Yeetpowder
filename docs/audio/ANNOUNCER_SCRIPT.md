@@ -49,14 +49,16 @@ random so repeats do not grate.
 | copter_yeat | "Copter YEAT!" | HYPE | first Gatling Copter launch of a life (HUD label) | LATER |
 
 ## 2b. Killstreaks (src/core/killStreak.ts)
-Knockouts in a row without being knocked out. The stamp always shows; the line plays once its audio exists (until
-then solo and online screens say `knockout`).
+Knockouts in a row without being knocked out. Each count has two alternates, picked at random; Rex says what the
+stamp says.
 | ID | Line | Delivery | Trigger | Status |
 |---|---|---|---|---|
-| streak_3 | "On a roll!" | HYPE | 3 in a row | NOW (not voiced yet) |
-| streak_5 | "RAMPAGE!" | HYPE | 5 in a row | NOW (not voiced yet) |
-| streak_7 | "UNSTOPPABLE!" | HYPE | 7 in a row | NOW (not voiced yet) |
-| streak_10 | "YEET GOD!" | HYPE | 10 in a row, then every 5 | NOW (not voiced yet) |
+| streak_2_a / _b | "Two in a row!" / "Double yeet!" | HYPE | 2 in a row | NOW |
+| streak_3_a / _b | "Hat trick!" / "On a roll!" | HYPE | 3 in a row | NOW |
+| streak_4_a / _b | "Quad KO!" / "Four on the floor!" | HYPE | 4 in a row | NOW |
+| streak_5_a / _b | "RAMPAGE!" / "FRENZY!" | HYPE | 5 in a row | NOW |
+| streak_7_a / _b | "UNSTOPPABLE!" / "CARNAGE!" | HYPE | 7 in a row | NOW |
+| streak_10_a / _b | "YEET MASTER!" / "YEET GOD!" | HYPE | 10 in a row, then every 5 | NOW |
 
 ## 3. Match flow
 | ID | Line | Delivery | Trigger | Status |

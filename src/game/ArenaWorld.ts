@@ -873,7 +873,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       const killer = this.viewOf(e.by);
       if (tier && killer) { // bots' streaks stay quiet: one speaker, and no view to say whose it is
         killer.hud.pop(tier.stamp, false, true);
-        this.voiceQueue.push({ id: `streak_${tier.at}`, at: performance.now() });
+        this.voiceQueue.push({ id: tier.line, at: performance.now() });
       }
     }
     if (e.type === "explode" && e.kind === "door") { // a doorway leaf only breaks (door.ts)
