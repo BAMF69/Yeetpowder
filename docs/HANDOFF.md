@@ -7,6 +7,11 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-07: Viking cel repaint, branch feature/viking-cel (from main 24039b6)
+- The photo-real Viking is repainted as flat cel paint (`tools/art/cel_texture.mjs`): three hard tones per material,
+  ink lines, blue-black tattoos, drawn eyes and brows, no normal or metal maps. Low and HD.
+- Not verified: BAMF69's eye on it, phones. Merging to main deploys to GitHub Pages.
+
 ## 2026-12-07: breakable doors and flight flail, branch feature/breakable-doors (from main ca5fff3)
 - Brought over from marketing/yeeton-trailer (the trailer's opening shot shows them) without the film tooling. Breakable
   doors in the Industrial Yard doorway and all three Party doorways; third-person limbs flail when a shot throws you.

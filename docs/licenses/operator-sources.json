@@ -71,10 +71,10 @@
     "id": "samurai-titan",
     "source": "assets_src/approved-art/operators/rigged/samurai-titan.glb",
     "runtime": "public/assets/models/operators/samurai-titan.glb",
-    "sourceSha256": "d6529968e2877fa36045b040193adfaf2565ef22c5f4e1c52a7fd69a60dc6931",
-    "runtimeSha256": "6dd28f05a23ad8335f7b43e789f0218e84810c8069cfc78e870be4931941b8b4",
-    "sourceBytes": 534840,
-    "runtimeBytes": 580204,
+    "sourceSha256": "82159f39b70b70d3caef37070e834d725590e6e23af5c005d25ad30a46ab2755",
+    "runtimeSha256": "17524a95bf9ec511b90201c42ce1a93201d4a3ba27c93f3b1d2431ed81e63286",
+    "sourceBytes": 463368,
+    "runtimeBytes": 406528,
     "joints": 24,
     "sourceCommit": "2026-12-07 replacement",
     "license": "Meshy generation terms (user's own output)",
@@ -82,7 +82,7 @@
     "provenance": "BAMF69's Meshy 'Tattooed Viking Warrior' 2,500-triangle remesh, supplied 2026-12-07; replaces the 2026-11-25 community model under the same id.",
     "licenseEvidence": "https://www.meshy.ai/terms-of-use",
     "aiAssisted": "pre-generated",
-    "modifications": "Rigged onto the Soldier's skeleton with arm joints fitted to this body (tools/hd_rig_transfer.py + assets_src/hd-operators/rig-reports/samurai-titan-joints.json, tools/hd_child_order.mjs); textures 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs)."
+    "modifications": "Rigged onto the Soldier's skeleton with arm joints fitted to this body (tools/hd_rig_transfer.py + assets_src/hd-operators/rig-reports/samurai-titan-joints.json, tools/hd_child_order.mjs); textures 1024 JPEG; base colour repainted as flat cel paint and normal/metal-roughness maps removed (tools/art/cel_texture.mjs, 2026-12-07); arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs)."
   },
   {
     "id": "samurai-warrior",
