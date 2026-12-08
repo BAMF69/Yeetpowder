@@ -48,6 +48,16 @@ random so repeats do not grate.
 | combo_2 / _3 / _4 / _5 | "Two!" "Three!" "Four!" "FIVE!" | rising pitch each step | Sakura combo `x2..x5` | NOW |
 | copter_yeat | "Copter YEAT!" | HYPE | first Gatling Copter launch of a life (HUD label) | LATER |
 
+## 2b. Killstreaks (src/core/killStreak.ts)
+Knockouts in a row without being knocked out. The stamp always shows; the line plays once its audio exists (until
+then solo and online screens say `knockout`).
+| ID | Line | Delivery | Trigger | Status |
+|---|---|---|---|---|
+| streak_3 | "On a roll!" | HYPE | 3 in a row | NOW (not voiced yet) |
+| streak_5 | "RAMPAGE!" | HYPE | 5 in a row | NOW (not voiced yet) |
+| streak_7 | "UNSTOPPABLE!" | HYPE | 7 in a row | NOW (not voiced yet) |
+| streak_10 | "YEET GOD!" | HYPE | 10 in a row, then every 5 | NOW (not voiced yet) |
+
 ## 3. Match flow
 | ID | Line | Delivery | Trigger | Status |
 |---|---|---|---|---|
