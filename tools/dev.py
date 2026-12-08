@@ -406,6 +406,9 @@ def cmd_test(args):
 
 
 def cmd_build(args):
+    if getattr(args, "target", ""):
+        os.environ["VITE_TARGET"] = args.target   # read by src/core/buildTarget.ts at build time
+        print(f"[info] build target: {args.target}")
     rc = ready()
     if rc:
         return rc
@@ -815,7 +818,9 @@ def build_parser():
     p.add_argument("--frame-budget", type=frame_ms, metavar="MS", help=FRAME_BUDGET_HELP)
     p.add_argument("--no-build", action="store_true", help="use dist/ as it is (tools/seed_sweep.py: many runs, one build)")
     p.set_defaults(fn=cmd_smoke)
-    sub.add_parser("build", help="production build into dist/").set_defaults(fn=cmd_build)
+    p = sub.add_parser("build", help="production build into dist/")
+    p.add_argument("--target", choices=["opengame"], default="", help="site-specific build (opengame: no in-game fullscreen controls)")
+    p.set_defaults(fn=cmd_build)
     sub.add_parser("run", help="dev server with hot reload").set_defaults(fn=cmd_run)
     p = sub.add_parser("clean", help="remove dist/ and Vite caches")
     p.add_argument("--deep", action="store_true", help="also remove node_modules/ (reinstalled on the next command)")
