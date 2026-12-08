@@ -1814,7 +1814,9 @@ export class YeetWorld implements World {
         this.hud.pop("EATEN BY A SHARK!", true);
         this.sound.play("crowd_aww");
       } else if (e.who === "player") {
-        this.hud.feedLine("FED TO THE SHARK", "the other player");
+        // a credited one gets its line from the pvpDown that comes with it (it names both); only a swim nobody
+        // caused needs one here, and it must not claim "YOU" did it
+        if (e.by < 0) this.hud.feedKill("THE SHARK", "ATE", this.playerName((e as TaggedEvent).p ?? 0));
         this.sound.play("crowd_cheer");
       } else {
         this.views[e.who].lastWeapon = "shotgun";
