@@ -23,6 +23,8 @@ export class PartySession {
   sharedOutput = false;
   lan = false;
   displayError = "";
+  /** Chosen in "Show my view on" but not applied yet. */
+  pendingDisplay: SeatDisplay | null = null;
   queue(input: NetInput): void {
     this.inputSeq = Math.max(this.inputSeq, input.seq);
     this.transport.queue(input);
@@ -226,6 +228,14 @@ export function partySocketUrl(): string {
 
 class RoomResponseError extends Error {}
 
+/**
+ * The code was a shared screen's controller code: this device should be its controller (launch.ts). Playing there as
+ * a full client showed the view twice and stayed on the old map after a match (playtest 2026-12-08).
+ */
+export class ControllerCodeError extends Error {
+  constructor(readonly code: string) { super("That code is a shared screen: joining as its controller."); }
+}
+
 function connect(factory: (receive: (message: ServerMsg) => void) => Transport,
   request: ClientMsg, signal: AbortSignal, timeoutMs: number): Promise<PartySession> {
   return new Promise((resolve, reject) => {
@@ -236,6 +246,11 @@ function connect(factory: (receive: (message: ServerMsg) => void) => Transport,
       if (done) return;
       if (message.t === "error") { fail(message.reason, true); return; }
       if (message.t !== "joined") return;
+      if (message.pad) {
+        done = true; window.clearInterval(timer); signal.removeEventListener("abort", aborted);
+        transport.close(); reject(new ControllerCodeError(message.code));
+        return;
+      }
       if (!message.options) return;
       const options = message.options;
       done = true; window.clearInterval(timer); signal.removeEventListener("abort", aborted);

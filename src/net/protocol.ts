@@ -100,12 +100,14 @@ export interface Snapshot {
   /** Sent once at the end; retained by the session while its world loads. */
   replay?: ReplayClip | null;
   localWaiting?: string;
-  localView?: { index: number; count: number };
+  /** `room`: the code of the match this controller's split screen is in ("" offline), for leaving to your own view. */
+  localView?: { index: number; count: number; room?: string };
 }
 
 export type ServerMsg =
   | { t: "round"; options: RoomOptions; round: number }
-  | { t: "joined"; code: string; slot: number; level: LevelId; options?: RoomOptions; display?: SeatDisplay }
+  /** `pad`: this code is a shared screen's controller host (TvHost), not a room a full client can play in. */
+  | { t: "joined"; code: string; slot: number; level: LevelId; options?: RoomOptions; display?: SeatDisplay; pad?: true }
   | Snapshot
   | { t: "error"; reason: string }
   | { t: "pong"; at: number };

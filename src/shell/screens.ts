@@ -25,10 +25,10 @@ import type { GameKey } from "./host";
 import { GAME_NAME, GAME_VERSION } from "./meta";
 import { settingsScreen } from "./settingsScreen";
 import { Menu, buttonItem, el, glyph, glyphText, tl, val } from "./ui";
+import { LOADING_BAR, loadingShown } from "./loadingBar";
 import { introWanted, PLATE_ART, titleIntroRun } from "./titleIntro/onTitle";
 
 // ---- Tunables ----------------------------------------------------------------
-const LOADING_MIN_S = 0.6;
 const LOADING_ART = ["load_flames.webp", "title_burst.webp", "load_barrel.webp"]; // public/assets/ui/, shown in turn (ASSET_LOG A-0023)
 let loadingTurn = 0; // the bar is visible at least this long (no flash of a loading screen)
 const CREDITS_SPEED = 24; // pixels per second of auto-scroll (0 with reduce motion)
@@ -210,6 +210,7 @@ export function loading(shell: Shell, key: GameKey): Screen {
   let pct: HTMLElement | null = null;
   let t = 0;
   let loaded = 0;
+  let shown = 0;
   let started = false;
   let created = false;
   // gameplay tips, a random one every LOADING_TIPS.every s, never the same twice in a row (BAMF69, 2026-11-29)
@@ -230,7 +231,8 @@ export function loading(shell: Shell, key: GameKey): Screen {
     const bar = el("div", "bar");
     fill = el("div", "fill");
     bar.append(fill);
-    pct = val("0 %", "muted");
+    pct = val(`${Math.round(LOADING_BAR.start * 100)} %`, "muted");
+    fill.style.width = `${Math.round(LOADING_BAR.start * 100)}%`;
     p.append(tl(shell.i18n, "loading.title", "heading", {}, "div"), bar, pct);
     const tipBox = el("div", "yp-tip");
     tipBox.append(tl(shell.i18n, "loading.tip_label", "yp-tiplabel", {}, "span"));
@@ -252,7 +254,7 @@ export function loading(shell: Shell, key: GameKey): Screen {
       t += dt;
       tipT += dt;
       if (tipT >= LOADING_TIPS.every) { tipT = 0; nextTip(); }
-      const shown = Math.min(loaded, t / LOADING_MIN_S, 1);
+      shown = loadingShown(shown, loaded, t);
       if (fill) fill.style.width = `${Math.round(shown * 100)}%`;
       if (pct) pct.textContent = `${Math.round(shown * 100)} %`;
       if (created && shown >= 1) shell.enterGame(key);

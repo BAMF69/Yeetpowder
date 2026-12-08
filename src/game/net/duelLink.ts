@@ -447,6 +447,8 @@ export class DuelLink {
     const state = JSON.stringify([humans, bots, this.bots, this.match?.phase,
       this.predictor.sim.kos, this.match?.lives, this.detailsOpen, this.inviteOpen, this.roomOpen, this.owner, this.profiles, party.display, party.displayError]);
     if (!force && state === this.rosterStamp) return;
+    // an open drop-down would close under the player's finger (a knockout rebuilds this card)
+    if (!force && document.activeElement?.tagName === "SELECT" && this.panel.contains(document.activeElement)) return;
     this.rosterStamp = state;
     this.root.style.display = "flex";
     if (finished) this.root.dataset.padMenu = "results";

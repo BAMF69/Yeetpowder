@@ -82,7 +82,7 @@ export class TvHost {
   sendSeat(slot: number, actual: number, options: RoomOptions, snap: Snapshot): void {
     const conn = this.conns.get(slot)?.conn;
     if (!conn?.open) return;
-    conn.send(JSON.stringify({ t: "joined", code: this.code, slot: actual, level: options.level, options } satisfies ServerMsg));
+    conn.send(JSON.stringify({ t: "joined", code: this.code, slot: actual, level: options.level, options, pad: true } satisfies ServerMsg));
     conn.send(JSON.stringify(snap));
   }
 
@@ -204,7 +204,7 @@ export class TvHost {
       Log.info("net", `TV_PHONE_JOINED slot=${slot} phones=${this.conns.size}`);
     }
     seat.slot = slot; this.pending.delete(conn);
-    send({ t: "joined", code: this.listener.code, slot, level: room.options.level, options: room.options });
+    send({ t: "joined", code: this.listener.code, slot, level: room.options.level, options: room.options, pad: true });
     send({ ...room.snapshot(false), events: [] });
     this.onJoin(slot, room.profiles[slot]);
   }
