@@ -14,8 +14,17 @@
   `docs/marketing/HANDOFF_PROMPT.md`.
 - Typefully (X @Yeetpowder) is connected; nothing is drafted or scheduled. Windsor.ai failed to connect from the cloud
   container (network block) and cannot publish TikTok or YouTube anyway.
-- Open: licence checks before public posts (A-0008, A-0009, A-0048, A-0027 and Vinish sounds), a social-pack review and
-  Instagram avatar, a possible player clip-save button (not in the game today; not scoped).
+- Local session 2026-12-07: pack reviewed, post ideas and avatar in `docs/marketing/POST_IDEAS.md`. X1 is saved in
+  Typefully as draft 12494611 (video attached, AI flag on, link https://yeetpowder.com, no date; 10 posts left until
+  2027-01-01). BAMF69 has not approved it. Proposed time Mon 12/14 7 pm MST.
+- Windsor needs sign-in (`/mcp`), so nothing was checked on Instagram. TikTok and YouTube stay manual.
+- Open: Vinish credit (CC BY 4.0) before X1 goes out; A-0008 and A-0009; couch, phone and link-to-match clips; X account
+  display name reads "Yeetpower"; clip-save button asked about, not scoped.
+
+## 2026-12-07: greenlight to MVP / Release
+- Scope now comes from `docs/PRODUCTION.md`. ROADMAP Now: animations, level design and polish, sound.
+- BAMF69 confirmed the Viking (A-0048) is their own generation.
+- Next: pick one of the three Now items; for animations, settle the clip source first.
 
 ## 2026-12-07: animated title card, branch feature/title-intro (from main 182f990)
 - `src/shell/titleIntro/`: 5 s pink blast, ragdoll letters, barrel and muzzle flash. On the title screen it plays
@@ -31,7 +40,7 @@
 - Flat-handed operators (Viking, Ninja, Alien, Black Widow: `FLAT_HANDS`) now curl the first-person left hand round
   the gun (`fingerCurl.ts`) and sit it closer (`FLAT_HAND_SHIFT`).
 - Verified: check, tests, smoke quick&offline; screenshots of picker, third-person poses and first person.
-- Open: BAMF69 confirms the model is their own paid-plan Meshy generation (A-0048 assumes it). The rocket launcher's
+- Open: The rocket launcher's
   left hand floats beside it for every operator (saved grip, `data/yeet/first-person-grips.json`). The Reaper grip
   pinches the left wrist on bare-armed models. Not checked with real players.
 

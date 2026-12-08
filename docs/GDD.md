@@ -1,7 +1,7 @@
 # Yeetpowder: Game Design Document
 
 > Living document. Short beats complete. Update with `/gdd-sync` when reality diverges from this page.
-> Last reviewed: 2026-11-22
+> Last reviewed: 2026-12-07
 >
 > The author's full design doc (weapons, gunblades, killstreaks, modes, maps, netcode, art brief) is
 > `docs/concept/Yeetpowder Game Design Doc.pdf` (newer Markdown export with Lore and Future systems:
@@ -49,7 +49,7 @@ Time per loop: 2 to 5 seconds. The fun must be present in this loop before anyth
 | **MVP / Release** | The PDF's "Party": up to 8 players, all six guns, one real map (Bunker Bonkers suggested), Free-for-all, bots filling empty slots, kill feed, touch controls | Passes `/release-check` |
 | **Stretch** | The other killstreaks, Team Yeet / Hot Potato, party modifiers, maps 2 and 3, "Yeet of the Match" replay, PWA, public playtest | Only after release scope is locked |
 
-Current tier: **Vertical slice**
+Current tier: **MVP / Release** (since 2026-12-07; backlog and milestones in `docs/PRODUCTION.md`)
 
 Claude scopes work by this line (SOP-08 "Tiers"). Move it with `/next-tier` when the tier's "Done means" is met.
 
@@ -83,11 +83,12 @@ Make a Room selects map, 2–8 combatants, public/private visibility and bot fil
 ## Content list (MVP)
 | Item | Count | Status |
 |---|---|---|
-| Levels / areas | 1 release map | Sandbox, Fight Back and the Duel room playable in the painted look; release map pending |
-| Enemies / obstacles | Multiplayer opponents, fill-in bots, walls for bonks | Shooting dummies, wall bonks and 2-player duels (first build, not yet played by two people) playable; fill-in bots pending |
-| Player abilities | 6 guns, run, jump, melee slash | Pea Pistol, Boomstick, Spin Doctor, Gatling Copter, Reaper's Kick and Six-Shot Sakura, run/jump/sprint and slash playable. The design doc's Buzz SMG, Rocket Yeeter and Plunger Cannon are not built (decide at MVP whether "6 guns" means those) |
-| Music tracks | 1 to 2 (surf-rock / spy-jazz) | 1 match loop made in code (surf / spy chiptune, 34 s); a menu track pending |
-| SFX sets | Guns, launches (slide whistle), bonks, crowd "ooooh", announcer | Guns, launches, impacts, gunblades, crowd (ooh, cheer, aww) and the yeetpowder fizz made in code; sound captions on; announcer lines written and wired, voices pending |
+| Levels / areas | 4 release arenas | Industrial Yard, Junkyard, Shark Island and the Yeet Coliseum playable (the first three also in Party size); polish pending. Sandbox, Fight Back and the Duel room are practice rooms |
+| Enemies / obstacles | Multiplayer opponents, fill-in bots, walls for bonks | In and playable |
+| Player abilities | 6 guns or more, run, jump, melee slash | In and playable: Pea Pistol, Boomstick, Spin Doctor, Gatling Copter, rockets, grenades, shield, three gunblades. The design doc's Buzz SMG and Plunger Cannon are not built |
+| Animations | Third-person clips in `data/animation_grid.json` | Mostly posed by code; polish pending |
+| Music tracks | Menu theme and one per arena | In (`public/assets/audio/music/`); mix not judged |
+| SFX sets | Movement, guns, reloads, launches, bonks, crowd, announcer | Announcer voiced; footsteps, jump, landing and weapon-switch sounds missing |
 
 ## Systems overview
 | System | One line | In the vertical slice? |
@@ -192,8 +193,8 @@ These live in data, not code. File: `src/core/yeet/tuning.ts` (one module; Vite 
 | Phone performance (60 fps, under 15 MB) | Instant play and crossplay depend on it | `dev.py smoke` frame times and build size at every tier |
 
 ## Out of scope (explicit)
-- The other killstreaks (beyond the Gatling Copter), and modes beyond the duel's three and Free-for-all
-- Maps 2 and 3, "Yeet of the Match" replay, map vote, party modifiers
+- The other killstreaks (beyond the Gatling Copter), and Team Yeet / Hot Potato
+- Map vote, party modifiers
 - Accounts, monetization, app-store builds
 - Permanent third-person camera
 
