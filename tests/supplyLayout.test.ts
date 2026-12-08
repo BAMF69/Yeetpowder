@@ -4,10 +4,11 @@ import { NO_INPUT, YeetSim } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
 const maps=["fight","duel","island","industrial","junkyard","island-party","industrial-party","junkyard-party","coliseum"];
 describe("rare arena supplies",()=>{
- it.each(maps)("%s has no shotgun pickups, one grenade and one health pack away from spawns",id=>{
+ it.each(maps)("%s has no shotgun pickups, one grenade and one ground health pack away from spawns",id=>{
   const level=levelById(id);expect(level.pickups.some(p=>p.weapon==="shotgun")).toBe(false);
   expect(level.pickups.filter(p=>p.weapon==="grenade")).toHaveLength(1);
-  const health=level.pickups.filter(p=>p.weapon==="health");expect(health).toHaveLength(1);
+  const health=level.pickups.filter(p=>p.weapon==="health"&&!p.extra);expect(health).toHaveLength(1);
+  expect(level.pickups.filter(p=>p.weapon==="health"&&p.extra)).toHaveLength(id.startsWith("industrial")?1:0);
   for(const spawn of level.spawns??[level.spawn])expect(Math.hypot(health[0].pos.x-spawn.x,health[0].pos.z-spawn.z)).toBeGreaterThan(6);
   expect(level.startWeapons).toContain("shotgun");
  });

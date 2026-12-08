@@ -31,6 +31,8 @@ export const BOT_LEVELS: LevelId[] = ["island", "industrial", "junkyard", "colis
 
 export interface Pickup {
   weapon: WeaponId | "health";
+  /** A second health pack the designer placed on purpose: kept alongside the one every level has. */
+  extra?: boolean;
   pos: Vec3;
 }
 
@@ -218,10 +220,10 @@ export function levelById(id: string | null | undefined): Level {
   const spawns = level.spawns ?? [level.spawn];
   const clear = (p: Vec3) => isClearSupplyGround(level.arena, p);
   const farFromSpawns = (p: Vec3) => spawns.every((s) => Math.hypot(p.x - s.x, p.z - s.z) > RARE_SPAWN_CLEARANCE);
-  // Shotguns remain starter gear. Exactly one grenade and one health pack: the first declared of each is kept.
+  // Shotguns remain starter gear. One grenade and one health pack (the first declared of each), plus any marked extra.
   const firstOf = (w: Pickup["weapon"]) => level.pickups.find((p) => p.weapon === w);
   const declared = { grenade: firstOf("grenade"), health: firstOf("health"), shield: firstOf("shield") };
-  level.pickups = level.pickups.filter((p) => p.weapon !== "shotgun" && (!(p.weapon in declared) || declared[p.weapon as keyof typeof declared] === p));
+  level.pickups = level.pickups.filter((p) => p.weapon !== "shotgun" && (!(p.weapon in declared) || declared[p.weapon as keyof typeof declared] === p || p.extra));
   if (level.designedSupplies) {
     // A designed layout: check the designer's spots rather than moving them (fail loudly, levels are data).
     for (const [w, p] of Object.entries(declared)) {
