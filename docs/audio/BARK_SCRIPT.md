@@ -2,10 +2,8 @@
 
 > Short voice reactions for the playable operators. The line text lives in `data/operator_barks.json`;
 > `tools/audio/barks_tts.py` voices it with ElevenLabs. The announcer has his own script (`ANNOUNCER_SCRIPT.md`).
-> Status 2026-12-08: tactical (voice "Vane") is in the game for a listening trial; no other voice is generated yet.
-> Its trial takes are the gruff soldier lines it was auditioned with: before release, redo `ko_a ko_b spawn_a
-> spawn_b landing_b ko_out_b standup_b`, plus the lighter `launched_a launched_b ko_out_a` and the new
-> `tumble_a tumble_b` (jump grunts stand in for those until then) with the tactical lines (`barks_tts.py --voice tactical --only ... --force`).
+> Status 2026-12-08: tactical (voice "Vane") is complete (16 takes) and in the game for a listening trial; no other
+> voice is generated yet. Estimate the credits and ask BAMF69 before generating anything.
 
 ## Voices
 

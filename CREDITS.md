@@ -138,7 +138,7 @@
 
 - none required (license: Adobe General Terms of Use and the Mixamo FAQ: royalty-free use in games when embedded in the product; no free distribution of raw or modified character or animation files; source: https://www.mixamo.com (Pro Melee Axe Pack, downloaded by BAMF69 2026-11-29); modified)
 
-## Operator barks, tactical voice (14 clips, trial)
+## Operator barks, tactical voice (16 clips, trial)
 
 - none required (license: ElevenLabs Terms of Service: paid plans (Starter and up) include a commercial licence for generated audio (verify current terms before release); source: ElevenLabs text-to-speech (eleven_v4), voice "Vane - Rugged and gravelly" (cymHWdiF8WjUCg6vvFxx), generated 2026-12-08; made with AI assistance (pre-generated))
 

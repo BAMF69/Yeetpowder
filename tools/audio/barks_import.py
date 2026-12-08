@@ -19,7 +19,7 @@ OUT = ROOT / "public" / "assets" / "audio" / "vo" / "barks"
 SILENCE = 600            # sample level (of 32767) below which a take's start and end count as silent
 TARGET_RMS_DB = -19.0    # every bark lands near this loudness
 PEAK_DB = -1.5           # ...unless that would push its peak above this
-MAX_SECONDS = {"jump": 0.45, "launched": 0.7, "tumble": 0.6}  # per bark kind; short, so they break up
+MAX_SECONDS = {"jump": 0.45, "launched": 1.4, "tumble": 0.8}  # per bark kind; short, so they break up
 FADE_S = 0.08
 
 

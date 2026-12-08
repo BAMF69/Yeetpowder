@@ -39,7 +39,6 @@
     "tactical": {
       "voice_id": "cymHWdiF8WjUCg6vvFxx",
       "recorded": true,
-      "stand_in": { "tumble": "jump" },
       "operators": { "navy": 1.0, "ember": 1.06, "mint": 0.95, "violet": 1.03, "tactical-operator": 0.98 },
       "lines": {
         "ko_a": "[confident] Target down.",

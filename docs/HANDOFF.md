@@ -10,7 +10,7 @@
 ## 2026-12-08: operator barks trial, branch audio/operator-barks
 - The tactical voice only (A-0052) plays in solo, rooms and couch; script docs/audio/BARK_SCRIPT.md, limits in
   data/operator_barks.json "playback". `?barks=off` / `?barks=all`.
-- Next: BAMF69 listens (too much? too quiet?) before any other voice is generated. Not heard by a person in game yet.
+- Next: BAMF69 listens (too much? too quiet? yeets light enough?) before any other voice is generated. Not heard by a person in game yet.
 
 ## 2026-12-08: High room textures, branch art/textures
 - Settings > Display > Textures (Auto / High / Performance; `?textures=` overrides). All six High surfaces are in (A-0051).
