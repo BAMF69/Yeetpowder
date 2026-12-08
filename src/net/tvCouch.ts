@@ -12,6 +12,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-28
 // ---------------------------------------------------------------------------
 import { roomOptions, type RoomOptions } from "./roomOptions";
+import type { Snapshot } from "./protocol";
 
 /** TV seats keep at most this many inputs waiting (12 steps = 0.1 s): older ones fold together (Room.maxLag). */
 export const TV_MAX_LAG = 12;
@@ -90,6 +91,16 @@ export function seatName(view: number, count: number): string {
   if (count <= 1) return "FULL SCREEN";
   if (count === 2) return view === 0 ? "TOP" : "BOTTOM";
   return ["TOP LEFT", "TOP RIGHT", "BOTTOM LEFT", "BOTTOM RIGHT"][view] ?? "";
+}
+
+/**
+ * A snapshot as a phone receives it: without the end-of-match replay, which a controller never plays. With it a
+ * finished match's snapshot was about 310 KB: past the phone's own 256 KB cap (MAX_SERVER_WIRE_BYTES) and the
+ * WebRTC message limit (smaller on iPhone Safari), so the link closed and phones fell out of the split screen at
+ * every match end (playtest 2026-12-08; the same-browser test link has no size limit, which hid it).
+ */
+export function phoneJson(snap: Snapshot): string {
+  return JSON.stringify(snap.replay ? { ...snap, replay: undefined } : snap);
 }
 
 // ---------------------------------------------------------------------------

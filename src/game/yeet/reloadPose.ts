@@ -13,7 +13,8 @@ const HOLDS: Record<ReloadTrack, readonly [number, number, number, number, numbe
   sakura: [-0.11, 0.09, -0.19, 38, -7],
   axe: [-0.14, 0.22, 0.09, 44, -53],
   "axe-grenade": [-0.11, 0.08, -0.22, -44, 12],
-  rocket: [-0.13, -0.07, -0.19, 48, -12],
+  // rocket: held lower, further out and less across the middle so the reload hides less of the view (playtest 2026-12-08)
+  rocket: [0.01, -0.18, -0.32, 48, -12],
 };
 
 export function defaultReloadFrames(id: ReloadTrack): ReloadFrame[] {

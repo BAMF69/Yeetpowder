@@ -39,7 +39,8 @@ import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_MAX_LAG, TV_SEATS } from 
 import LAN_HOSTS from "virtual:lan-hosts";
 import { KillcamRecorder, type ReplayClip } from "../net/highlight";
 import { cycleWeapon, weaponInputSlot } from "../core/yeet/tuning";
-import { CopterCamera } from "./yeet/copterCamera";
+import { CopterCamera, drawnCameraArena } from "./yeet/copterCamera";
+import type { Arena } from "../core/yeet/arena";
 import { displayedSeats } from "../net/roomSeats";
 import { roomInvite, roomPreferences } from "./net/roomPresentation";
 import { OnlineSplit, type SplitGuest } from "./net/onlineSplit";
@@ -97,7 +98,7 @@ const SEAT_COLORS = ["#1e88e5", "#fb8c00", "#e53935", "#43a047", "#8e24aa", "#fd
 const SHOT_SOUND = { pistol: "pea", shotgun: "boom", sniper: "krak", copter: "brrt", reaper: "krak", sakura: "revolver", rocket: "lob", grenade: "lob", axe: "lob", shield: "bonk" } as const;
 
 /** One split-screen view: everything drawn for one seat. */
-interface View { copter: CopterCamera; replay?: MatchReplay; camera: THREE.PerspectiveCamera; gun: Viewmodel; guide: GrenadeGuide; region: HTMLDivElement; hud: YeetHud; badge: CouchRespawnBadge; shake: Shake; aim: number; weapon: string; lobby: HTMLDivElement }
+interface View { squeezed?: boolean; copter: CopterCamera; replay?: MatchReplay; camera: THREE.PerspectiveCamera; gun: Viewmodel; guide: GrenadeGuide; region: HTMLDivElement; hud: YeetHud; badge: CouchRespawnBadge; shake: Shake; aim: number; weapon: string; lobby: HTMLDivElement }
 
 export class ArenaWorld implements World {
   readonly scene = new THREE.Scene();
@@ -387,6 +388,16 @@ export class ArenaWorld implements World {
   private readonly perf = { fps: 0, tris: 0, ratio: 1 };
 
   readonly liveWhilePaused = true;
+  /** The view whose player opened the pause menu (a pad's START); Esc and the match bar are player 1's (view 0). */
+  private menuView = 0;
+
+  /** Split screen: the pause menu covers the view of the player who opened it, not every view (playtest 2026-12-08). */
+  menuRect(): { x: number; y: number; w: number; h: number } | null {
+    const views = this.room || this.onlineSplit ? couchViews(this.slots.length) : [];
+    const rect = views.length > 1 ? views[Math.min(this.menuView, views.length - 1)] : null;
+    this.menuView = 0;
+    return rect;
+  }
 
   onlineMenu(): import("../shell/host").OnlineMenu | null {
     const session = this.session;
@@ -424,7 +435,9 @@ export class ArenaWorld implements World {
     this.roomView.textures(this.slots.length);
     this.sound.startOpeningFade();
     if (this.fpsOn && dt > 0) this.perf.fps += (1 / dt - this.perf.fps) * 0.05;
-    if (this.cinema.playing) { this.sound.pumpAnnouncer(); this.cinema.update(dt); return; }
+    // effects keep ageing under the replay: the last tracers froze in the world otherwise (playtest 2026-12-08)
+    // phones on a split screen keep hearing from it under the replay (their countdown and party lobby)
+    if (this.cinema.playing) { this.sound.pumpAnnouncer(); this.fx.update(dt); this.onlineSplit?.update(); this.cinema.update(dt); return; }
     if (this.session) this.matchChanged();
     if (this.scoresHeld) this.overlay.board(this.sim.kos.flatMap((score, i) => this.active[i] || this.room?.present[i]
       ? [[this.profile(i).name, `${score} KOs${this.room?.options.mode === "lives" ? ` · ${this.match.lives[i]} lives` : ""}`] as [string, string]] : []));
@@ -457,7 +470,9 @@ export class ArenaWorld implements World {
       }
     }
     this.actors.forEach((op, i) => {
-      const p = this.sim.players[i], view = this.session ? this.remote.sample(i, performance.now() - INTERP_MS) : null;
+      // a seat with a view on this screen is drawn where its camera is (the latest state), not 100 ms behind it:
+      // the delayed copy jittered against the third-person flight camera (playtest 2026-12-08)
+      const p = this.sim.players[i], view = this.session && !this.viewOf(i) ? this.remote.sample(i, performance.now() - INTERP_MS) : null;
       op.setOperator(this.profile(i).operator);
       const pos = view?.pos ?? p.pos;
       const faceDown = p.grenadeRecovery && p.getUp > getUpSeconds(p.getUpId);
@@ -520,7 +535,7 @@ export class ArenaWorld implements World {
       if (!session || session.watching) return;
       live.add(session);
       const slot = session.slot, p = this.sim.players[slot];
-      if (frame.pause && !menuOpen) shell.pauseGame();
+      if (frame.pause && !menuOpen) { this.menuView = Math.max(0, this.slots.indexOf(slot)); shell.pauseGame(); }
       if (menuOpen || shell.topId === "pause" || !p || !this.active[slot]) {
         Object.assign(frame, { input: { ...NO_INPUT }, dYaw: 0, dPitch: 0 });
         this.splitInputs.delete(session);
@@ -529,6 +544,8 @@ export class ArenaWorld implements World {
         frame.input.jump = false;
         if (frame.input.reload) this.autoSpawn[slot] = !this.autoSpawn[slot];
         if (guest && frame.cycle) split.cycle(guest, frame.cycle);
+        // player 1 has no guest entry: their operator goes straight to the room (it never changed, playtest 2026-12-08)
+        else if (!device && frame.cycle) this.primaryOperator(primary, slot, frame.cycle);
       } else {
         if (device || !split.keyboard) this.couchPadCombat(slot, frame, dt, connected);
         if (frame.cycle) frame.input.select = weaponInputSlot(cycleWeapon(TUNING.weaponOrder, p.owned, p.weapon, frame.cycle));
@@ -640,7 +657,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
         return;
       }
       this.connected[i] = connected;
-      if (!menuOpen && f.pause) shell.pauseGame();
+      if (!menuOpen && f.pause) { this.menuView = Math.max(0, this.slots.indexOf(i)); shell.pauseGame(); }
       if (menuOpen || shell.topId === "pause") {
         this.padMoves[i]?.stop();
         this.pending[i] = { ...f, input: NO_INPUT, dYaw: 0, dPitch: 0, cycle: 0 };
@@ -735,7 +752,9 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (p.sharkT > 0 || p.swallowed) followCamera(view.camera, this.sim.arena, new THREE.Vector3(p.pos.x, p.pos.y + 1, p.pos.z), new THREE.Vector3(8, 4, 8));
     this.applyCameraShake(view, dt);
     view.copter.update(p, dt, p.sharkT > 0 || p.swallowed);
-    if (view.copter.blend > 0) view.copter.place(view.camera, this.sim.arena, p);
+    // only what is drawn stops the flight camera: the walls' invisible tops pulled it into your back over the
+    // Coliseum (playtest 2026-12-08, as YeetWorld's 2026-11-29 fix); still squeezed in, your figure is hidden
+    view.squeezed = view.copter.blend > 0 && !view.copter.place(view.camera, this.cameraArena(), p);
     if (view.replay) {
       const clip = view.replay.playing ? undefined : this.killcams.take(slot);
       if (clip) view.replay.playKillcam(clip, () => view.hud.setVisible(true));
@@ -758,8 +777,10 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     view.gun.update(dt, p.weapon === "copter" && held.fireHeld && p.mag.copter > 0 && !p.overheated && p.reloading === 0,
       this.weaponCue);
     const down = p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0;
+    const localSeat = this.mode === "couch" ? !this.mixed || this.localSeats.includes(slot) : this.splitLocalSlot(slot);
     view.badge.update(down ? { downFor: downFor(p, TUNING), killer: this.lastKiller[slot] ?? "", operator: this.profile(slot).operator,
-      auto: this.mode === "couch" && (!this.mixed || this.localSeats.includes(slot)) ? this.autoSpawn[slot] : undefined } : null);
+      auto: localSeat ? this.autoSpawn[slot] : undefined } : null);
+    this.mouseBadge(view, slot, down);
     view.hud.setVisible(!down);
     view.hud.seatTag(this.profile(slot).name, SEAT_COLORS[slot % SEAT_COLORS.length], `${this.sim.kos[slot]} KO${this.room?.options.mode === "lives" ? ` · ${this.match.lives[slot]} ♥` : ""}`);
     this.streaks.observe(slot, p.dead);
@@ -824,7 +845,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       const zoom = firstPerson ? TUNING.aim.hipFov + (TUNING.aim.fov[p.weapon] - TUNING.aim.hipFov) * view.aim : TUNING.aim.hipFov;
       view.camera.aspect = w / h; view.camera.fov = splitFov(zoom, view.camera.aspect); view.camera.updateProjectionMatrix();
       if (firstPerson && p.weapon === "reaper" && view.gun.scoped) alignReaperScope(view.camera, view.hud.weaponSights("reaper"));
-      this.actors.forEach((op, s) => op.root.visible = this.active[s] && (s !== slot || !firstPerson) && !this.sim.players[s].swallowed);
+      this.actors.forEach((op, s) => op.root.visible = this.active[s] && (s !== slot || (!firstPerson && !view.squeezed)) && !this.sim.players[s].swallowed);
       this.views.forEach((other, u) => {
         other.gun.root.visible = u === v && p.dead === 0 && firstPerson && this.active[slot];
         other.guide.root.visible = u === v && p.weapon === "grenade" && this.heldOf(slot).aiming;
@@ -961,6 +982,50 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
   private cycle(dir: number): void {
     for (let i = 0; i < this.active.length; i++) { this.target = (this.target + dir + this.active.length) % this.active.length; if (this.active[this.target]) break; }
     this.overview = false; this.showBar();
+  }
+
+  private drawn: { src: Arena; arena: Arena } | null = null;
+  /** The arena as drawn (walls cut at their drawTop), for the flight camera's clearance ray. */
+  private cameraArena(): Arena {
+    if (this.drawn?.src !== this.sim.arena) this.drawn = { src: this.sim.arena, arena: drawnCameraArena(this.sim.arena) };
+    return this.drawn.arena;
+  }
+
+  /** The seat played on this device's mouse and keyboard, or -1 (couch device 0, or the split screen's player 1). */
+  private mouseSlot(): number {
+    if (!this.controls?.keyboard) return -1;
+    if (this.mode === "couch" && !this.onlineSplit) return this.localSeats[0] ?? -1;
+    const split = this.onlineSplit, primary = this.session;
+    return split && primary && split.primaryEnabled && !primary.watching ? primary.slot : -1;
+  }
+
+  /** Split screen: a seat played on this device (player 1 or a local pad), not a phone or a remote player's view. */
+  private splitLocalSlot(slot: number): boolean {
+    const split = this.onlineSplit;
+    if (!split) return false;
+    if (slot === this.mouseSlot() || (!split.keyboard && this.session?.slot === slot)) return true;
+    return [...split.devices.values()].some((g) => g.session && !g.session.watching && g.session.slot === slot);
+  }
+
+  private mouseFreed = false;
+  /**
+   * The mouse seat knocked out: free the cursor once and let its badge take clicks (spawn, auto-spawn, operator),
+   * playtest 2026-12-08. Spawning by click takes the mouse back (CouchControls.press).
+   */
+  private mouseBadge(view: View, slot: number, down: boolean): void {
+    const mouse = down && slot === this.mouseSlot();
+    view.badge.setMouse(mouse);
+    view.badge.onAction = mouse ? (action) => this.controls?.press(action) : null;
+    if (mouse && !this.mouseFreed) this.controls?.freeMouse();
+    if (slot === this.mouseSlot()) this.mouseFreed = mouse;
+  }
+
+  /** Split screen: player 1 knocked out steps their operator (wheel, or the badge's arrows); saved on this device. */
+  private primaryOperator(primary: PartySession, slot: number, d: number): void {
+    const next = { ...this.profile(slot), operator: stepOperator(this.profile(slot).operator, d) };
+    primary.transport.send({ t: "profile", profile: next });
+    shell.voice(`operator:${next.operator}`);
+    saveProfile(next);
   }
 
   /** Couch: a knocked-out player's LB / RB steps their operator (player 1 on keyboard also saves it). */

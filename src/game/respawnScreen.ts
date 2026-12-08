@@ -428,6 +428,14 @@ export class CouchRespawnBadge {
   private shownOp = "";
   private readonly face: HTMLElement;
   private readonly auto: HTMLElement;
+  private readonly hint: HTMLElement;
+  private readonly padHint: string;
+  private mouse = false;
+  /**
+   * Set by the world for the seat on mouse and keyboard (playtest 2026-12-08: the host could not spawn, toggle
+   * auto-spawn or change operator): the ring spawns, the auto line toggles, the arrows step the operator.
+   */
+  onAction: ((action: "spawn" | "auto" | "prev" | "next") => void) | null = null;
 
   /** `hint`: the line under the ring (default: the pad's A / LB RB; a TV couch view says SPAWN on your phone). */
   constructor(parent: HTMLElement, private readonly i18n: I18n, hint?: string) {
@@ -448,8 +456,31 @@ export class CouchRespawnBadge {
     this.opPic = div("rs-couchpic", this.root);
     this.op = div("rs-opname", this.root);
     this.auto = div("rs-hints rs-couchauto", this.root);
-    div("rs-hints rs-couchhint", this.root, hint ?? `Cross / A · ${i18n.t("mk.spawn")}   Circle / B · ${i18n.t("mk.autospawn")}   LB RB · ${i18n.t("mk.operator")}`);
+    this.padHint = hint ?? `Cross / A · ${i18n.t("mk.spawn")}   Circle / B · ${i18n.t("mk.autospawn")}   LB RB · ${i18n.t("mk.operator")}`;
+    this.hint = div("rs-hints rs-couchhint", this.root, this.padHint);
+    const click = (el: HTMLElement, action: "spawn" | "auto" | "prev" | "next") => el.addEventListener("click", (e) => {
+      if (!this.mouse) return;
+      e.stopPropagation();
+      this.onAction?.(action);
+    });
+    click(wrap, "spawn"); click(this.auto, "auto");
+    this.op.addEventListener("click", (e) => {
+      if (!this.mouse) return;
+      e.stopPropagation();
+      const r = this.op.getBoundingClientRect();
+      this.onAction?.(e.clientX < r.left + r.width / 2 ? "prev" : "next");
+    });
     parent.append(this.root);
+  }
+
+  /** This badge's seat plays on mouse and keyboard: its parts take clicks, and the hint names keys. */
+  setMouse(on: boolean): void {
+    if (on === this.mouse) return;
+    this.mouse = on;
+    this.root.classList.toggle("rs-mouse", on);
+    this.hint.textContent = on
+      ? `Click / Space · ${this.i18n.t("mk.spawn")}   R · ${this.i18n.t("mk.autospawn")}   ◀ ▶ / Wheel · ${this.i18n.t("mk.operator")}`
+      : this.padHint;
   }
 
   /** `auto`: this seat spawns by itself once SPAWN unlocks (shown under the ring; undefined hides the line). */

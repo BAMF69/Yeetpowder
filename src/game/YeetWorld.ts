@@ -804,6 +804,8 @@ export class YeetWorld implements World {
       this.vm.root.visible = this.body.root.visible = false;
       for (const op of this.others) op.root.visible = false;
       for (const view of this.views) view.fig.root.visible = false;
+      // effects keep ageing under the replay: the last tracers froze in the world otherwise (playtest 2026-12-08)
+      this.fx.update(realDt);
       this.hud.setVisible(false); this.cinema.update(realDt); return;
     }
     this.matchVoice();

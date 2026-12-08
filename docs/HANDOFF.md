@@ -7,6 +7,16 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-08: split screen, bots and reload playtest, branch fix/playtest-dec8 (from main 52bfd88)
+- Seven notes, causes and fixes in PLAYTEST_LOG "Split screen, bots and reload". Phones fell out at match end because the
+  finished snapshot (about 314 KB, 300 KB of it the replay) broke the WebRTC link; phones no longer get the replay.
+- Verified: check, 982 tests (tests/playtestDec8.test.ts new), smoke quick&offline and play&couch=2; in Chromium an
+  offline Quick Play split with a phone (iframe, ?local-link) through match end, lobby rename and operator, countdown and
+  the next map; split pause menu in P1's half; mouse badge spawn, auto and operator clicks; the rocket reload by eye.
+- Not verified: real phones over PeerJS, the copter camera over the Coliseum by eye, local couch with a phone.
+- Open: private PeerJS rooms send full players the same 314 KB snapshot (peerLink.ts tick): they need the replay, so it
+  needs chunking or a smaller clip.
+
 ## 2026-12-08: Viking repaint B, branch feature/viking-cel-2
 - The flat cel Viking was too simple. BAMF69 picked option B: face and skin from their Meshy cartoon retexture, original
   shoes, wraps, trousers, tattoos and hair repainted bolder (`tools/art/viking_paint.mjs`). Kit colours now read a mask

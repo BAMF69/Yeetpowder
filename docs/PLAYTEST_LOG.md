@@ -364,6 +364,17 @@ Tasks created (ROADMAP):
 | Invisible wall on the edges of the roof | the hall's walls were solid far above their drawn height, including the one between hall and yard | that wall stops under the roof, so you can leave for the yard; the three outer walls have a 1 m parapet you can see |
 | Add a health spawn on the roof | levels allowed one health pack | a second one on the roof of both Industrial Yard maps |
 
+## Split screen, bots and reload (BAMF69, 2026-12-08, evening)
+| Note | Cause | Fix |
+|---|---|---|
+| Bots should pick operators nobody is using, in a random colour (Original included) | bots were always Vanguard in a kit by seat number | `pickBotOperator` (net/profile.ts); a human who picks a bot's operator moves that bot to a free one (Room.unclashBots) |
+| Rocket reload blocks the view in first person | the reload hold sat across the middle, close to the lens | held lower, further out and right (reloadPose.ts HOLDS.rocket) |
+| Pink bullet trails stuck in the world on the Yeet of the match | both worlds stopped ageing effects while the replay played | effects keep updating under the replay (ArenaWorld, YeetWorld) |
+| Player 1's menu covered the whole split screen | menus are full-window screens | threeHost `splitMenu`: the menu screens sit in the pausing player's view (World.menuRect) |
+| Operator glitched in Gatling Copter third person over the Coliseum (split) | split views used the walls' invisible tops for the flight camera (YeetWorld fixed this 2026-11-29) and drew your own figure 100 ms behind the camera | drawn arena for the camera, figure hidden when squeezed, own seats drawn at the camera's state |
+| Mouse/keyboard host could not spawn, toggle auto-spawn or change operator | the couch badge was text only; in phone split screen player 1's wheel was dropped | the badge takes clicks (ring, auto line, arrows) and frees the cursor; player 1's operator goes to the room |
+| Phone kicked out of split screen at match end; wanted a party lobby | the finished-match snapshot carried the 300 KB replay: past the phone's 256 KB cap and the WebRTC message limit, so the link closed (the same-browser test link has no limit) | phones never get the replay (tvCouch `phoneJson`); between matches the phone shows MATCH OVER, the countdown, the party, name and operator |
+
 ## Split screen phones and loading (BAMF69, 2026-12-08)
 | Note | Cause | Fix |
 |---|---|---|

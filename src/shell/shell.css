@@ -814,3 +814,12 @@ body.yp-has-fs .mk-bar-right { margin-right: calc(54px + env(safe-area-inset-rig
 #shell.readable :is([data-screen="settings"], [data-screen="local-players"]) :is(.panel, .heading) {
   font-family:"Atkinson Hyperlegible", system-ui, sans-serif !important;
 }
+
+/* Split screen pause (playtest 2026-12-08): menus open over the pausing player's view only (threeHost splitMenu sets
+   body.split-menu and the --menu-* rectangle); the panel shrinks and scrolls to fit a half or quarter screen. */
+body.split-menu .screen:not(.hud):not(.hidden) { inset:auto; left:var(--menu-x); top:var(--menu-y); width:var(--menu-w); height:var(--menu-h); overflow:auto; }
+body.split-menu .screen:not(.hud) .panel { max-height:96%; overflow:auto; font-size:.82em; }
+/* the mouse-and-keyboard seat's couch respawn badge takes clicks (ArenaWorld sets rs-mouse) */
+.rs-couch.rs-mouse { pointer-events:auto; }
+.rs-couch.rs-mouse .rs-couchring, .rs-couch.rs-mouse .rs-couchauto, .rs-couch.rs-mouse .rs-opname { cursor:pointer; }
+.rs-couch.rs-mouse .rs-couchauto:hover, .rs-couch.rs-mouse .rs-opname:hover { color:var(--mk-pink, #ff2e88); }

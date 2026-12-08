@@ -15,7 +15,7 @@ import type { BotSkill } from "../core/yeet/bot";
 import type { MatchStatus, RoomOptions } from "./roomOptions";
 import type { ReplayClip } from "./highlight";
 import type { SeatDisplay } from "./roomSeats";
-import type { PlayerProfile } from "./profile";
+import type { OperatorId, PlayerProfile } from "./profile";
 
 export const MAX_CLIENT_WIRE_BYTES = 64 * 1024;
 /** Replay snapshots can be larger than a room handshake. */
@@ -101,7 +101,8 @@ export interface Snapshot {
   replay?: ReplayClip | null;
   localWaiting?: string;
   /** `room`: the code of the match this controller's split screen is in ("" offline), for leaving to your own view. */
-  localView?: { index: number; count: number; room?: string };
+  /** A split screen's controller phone: its view, the room, and the party on that screen (shown between matches). */
+  localView?: { index: number; count: number; room?: string; party?: { name: string; operator: OperatorId }[] };
 }
 
 export type ServerMsg =

@@ -39,6 +39,8 @@ export interface World {
   readonly liveWhilePaused?: boolean;
   onlineMenu?(): import("../shell/host").OnlineMenu | null;
   onPause?(): void;
+  /** Split screen: player 1's view (fractions of the window, top left 0,0); the pause menu opens over it only. */
+  menuRect?(): { x: number; y: number; w: number; h: number } | null;
   resize(aspect: number): void;
   /** Optional split-screen or cinematic rendering, on the same renderer and canvas. */
   render?(renderer: THREE.WebGLRenderer): void;
@@ -51,6 +53,19 @@ export interface World {
 }
 
 export type WorldFactory = (aspect: number) => World;
+
+/**
+ * Split screen pause (playtest 2026-12-08): the menu covers player 1's view only, so the others play on unhidden.
+ * Sets body.split-menu and the --menu-* rectangle that shell.css places the menu screens in; null clears it.
+ */
+function splitMenu(rect: { x: number; y: number; w: number; h: number } | null): void {
+  const body = document.body;
+  body.classList.toggle("split-menu", !!rect);
+  for (const [k, v] of Object.entries({ x: rect?.x, y: rect?.y, w: rect?.w, h: rect?.h })) {
+    if (v === undefined) body.style.removeProperty(`--menu-${k}`);
+    else body.style.setProperty(`--menu-${k}`, `${v * 100}%`);
+  }
+}
 
 const retainedArt = new WeakSet<object>();
 
@@ -171,6 +186,7 @@ export class ThreeHost implements GameHost {
     if (this.key !== key) return;
     this.paused = true;
     if (this.world?.liveWhilePaused) document.body.classList.add("live-match-menu");
+    splitMenu(this.world?.menuRect?.() ?? null);
     this.world?.onPause?.();
   }
 
@@ -178,6 +194,7 @@ export class ThreeHost implements GameHost {
     if (this.key !== key) return;
     this.paused = false;
     document.body.classList.remove("live-match-menu");
+    splitMenu(null);
   }
 
   stop(key: GameKey): void {
@@ -185,6 +202,7 @@ export class ThreeHost implements GameHost {
     const world = this.world;
     this.world = null;
     document.body.classList.remove("live-match-menu");
+    splitMenu(null);
     this.key = null;
     this.ready = null;
     try {

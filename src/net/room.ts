@@ -22,7 +22,7 @@ import type { CheatWatch } from "./cheatWatch";
 const RENAME_GAP = 1;
 import { seatDisplay, displayedSeats, type SeatDisplay } from "./roomSeats";
 import { HighlightRecorder, KILLCAM } from "./highlight";
-import { playerProfile, type PlayerProfile, KIT_IDS, withKit } from "./profile";
+import { playerProfile, pickBotOperator, baseOf, type OperatorId, type PlayerProfile } from "./profile";
 
 export const SLOTS = 2;
 
@@ -124,11 +124,28 @@ export class Room {
   private fill(slot: number, bot = this.options.botFill): void {
     const was = !!this.bots[slot];
     const skill: BotSkill = !this.options.botSkill || this.options.botSkill === "mixed" ? (slot % 2 ? "medium" : "easy") : this.options.botSkill;
-    this.profiles[slot] = playerProfile({ name: `${skill[0].toUpperCase() + skill.slice(1)} bot ${slot + 1}`, operator: withKit("navy", KIT_IDS[slot % KIT_IDS.length]) });
+    this.profiles[slot] = playerProfile({ name: `${skill[0].toUpperCase() + skill.slice(1)} bot ${slot + 1}`, operator: pickBotOperator(this.operatorsBesides(slot)) });
     this.bots[slot] = bot ? skill : null;
     this.brains[slot] = bot ? new BotBrain(TUNING, slot, skill, this.sim.level.seed * 101 + slot) : null;
     if (!bot) { this.sim.players[slot].hp = 0; this.sim.players[slot].dead = 1e9; }
     else if (!was && this.sim.players[slot].dead >= 1e9) this.sim.resetSlot(slot); // an empty seat's bot spawns
+  }
+
+  /** The operators worn by every human and bot in the room except `slot` (bots pick from the rest). */
+  private operatorsBesides(slot: number): OperatorId[] {
+    return this.profiles.filter((_, s) => s !== slot && (this.present[s] || !!this.bots[s])).map((p) => p.operator);
+  }
+
+  /**
+   * A human who joins as, or switches to, an operator a bot wears: that bot changes to a free one, so no two in a
+   * match look alike while operators remain (playtest 2026-12-08).
+   */
+  private unclashBots(): void {
+    this.profiles.forEach((p, s) => {
+      if (!this.bots[s]) return;
+      const others = this.operatorsBesides(s);
+      if (others.some((o) => baseOf(o) === baseOf(p.operator))) this.profiles[s] = { ...p, operator: pickBotOperator(others) };
+    });
   }
 
   /**
@@ -185,6 +202,7 @@ export class Room {
     this.last[slot] = { ...NO_INPUT, seq: 0, dYaw: 0, dPitch: 0 };
     this.sim.resetSlot(slot); this.sim.kos[slot] = 0;
     this.rebalance();
+    this.unclashBots();
     if (this.soloLivesWaiting && this.active.filter(Boolean).length > 1) this.soloLivesWaiting = false;
     return slot;
   }
@@ -217,7 +235,7 @@ export class Room {
     this.pendingProfiles.forEach((p, slot) => {
       if (!p || this.tick - this.renamedAt[slot] < RENAME_GAP / TUNING.step) return;
       this.pendingProfiles[slot] = null; this.renamedAt[slot] = this.tick;
-      if (this.present[slot]) this.profiles[slot] = playerProfile(p, `Player ${slot + 1}`);
+      if (this.present[slot]) { this.profiles[slot] = playerProfile(p, `Player ${slot + 1}`); this.unclashBots(); }
     });
   }
 
