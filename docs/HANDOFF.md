@@ -7,6 +7,16 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-08: social media campaign plan, branch claude/exciting-heisenberg-muxg98
+- BAMF69 picked "Warning: Contains Yeetpowder" (deadpan product-warning voice) for X, TikTok, Instagram, YouTube. Plan,
+  copy, calendar (Phoenix time), Reddit list and staging shot list are in `docs/marketing/` (CAMPAIGN.md,
+  STAGING_REQUESTS.md); five intro videos are in `docs/marketing/assets/video/`. Paste-ready prompt for the next session:
+  `docs/marketing/HANDOFF_PROMPT.md`.
+- Typefully (X @Yeetpowder) is connected; nothing is drafted or scheduled. Windsor.ai failed to connect from the cloud
+  container (network block) and cannot publish TikTok or YouTube anyway.
+- Open: licence checks before public posts (A-0008, A-0009, A-0048, A-0027 and Vinish sounds), a social-pack review and
+  Instagram avatar, a possible player clip-save button (not in the game today; not scoped).
+
 ## 2026-12-07: animated title card, branch feature/title-intro (from main 182f990)
 - `src/shell/titleIntro/`: 5 s pink blast, ragdoll letters, barrel and muzzle flash. On the title screen it plays
   silently once per boot; a press or click finishes it; reduced motion and drives skip it. The warm start now begins
