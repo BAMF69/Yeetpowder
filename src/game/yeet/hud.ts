@@ -24,6 +24,7 @@
 
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
 import { HUD_TUNING, stampSlot, wedgeAt } from "./hudLayout";
+import { film } from "./filmHook";
 import { weaponIconSvg } from "./weaponIcons";
 import { TOUCH_HP_WIDTH, TOUCH_STRIP_RIGHT } from "../touchControls";
 import { AIM_HUD_CSS, AimHud } from "./aimHud";
@@ -625,6 +626,7 @@ export class YeetHud {
    * `impact`: the hit hurt (BONK): the stamp lands on a pink starburst.
    */
   pop(text: string, red = false, impact = false): void {
+    if (film?.mute.includes(text)) return; // capture only
     const side: -1 | 1 = Math.random() < 0.5 ? 1 : -1;
     const j = HUD_TUNING.stamp, r = () => Math.random() * 2 - 1;
     const jitter = { x: r() * j.jitterVw * window.innerWidth, y: r() * j.jitterVh * window.innerHeight, rot: r() * j.jitterTilt };

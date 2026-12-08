@@ -30,6 +30,8 @@ export interface FilmControl {
   view: "first" | "third";
   /** Director camera, called after the game places its own (third view, or first to add moves). */
   camera: ((camera: THREE.PerspectiveCamera, sim: YeetSim, t: number) => void) | null;
+  /** Stamp words to hold back, so a move's own name is not buried under the plain ones (screenshots). */
+  mute: string[];
   /** Hide the HUD for a clean feed. */
   clean: boolean;
   sounds: [number, string, number][];
@@ -57,7 +59,7 @@ const wanted = !!params?.has("film");
 export const film: FilmControl | null = wanted
   ? {
     players: Number(params!.get("players") ?? 1), noDummies: params!.has("nodummies"), others: null, operators: [],
-    ready: false, manual: false, frame: 0, script: null, view: "first", camera: null, clean: true, sounds: [], events: [],
+    ready: false, manual: false, frame: 0, script: null, view: "first", camera: null, clean: true, mute: [], sounds: [], events: [],
     step: () => { throw new Error("film: host not running yet"); }, sim: null, world: {},
   }
   : null;

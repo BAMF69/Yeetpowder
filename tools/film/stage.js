@@ -209,18 +209,19 @@ export const SHOTS = {
 };
 
 /** Page side: wires a take to the capture hook. */
-export function install(f, id) {
-  const shot = SHOTS[id];
+export function install(f, id, shots = SHOTS) {
+  const shot = shots[id];
   const ctx = { t0: null, done: new Set(), frame: 0, f };
   /** True on the first step at or after `at` seconds into the take. */
   ctx.once = (key, k, at) => { if (k < at || ctx.done.has(key)) return false; ctx.done.add(key); return true; };
   const k = (t) => (ctx.t0 === null ? -1 : t - ctx.t0);
   // desktop chrome that is not part of play (pointer-lock prompt, pause chip, key help, subtitle bar)
   const css = document.createElement("style");
-  css.textContent = ".yh-click,.yh-hint,.prompt,.yp-fs,#subtitles,button,[class*=fullscreen],[class*=fs-chip]{display:none!important}";
+  css.textContent = ".hudbar,.yh-click,.yh-hint,.prompt,.yp-fs,#subtitles,button,[class*=fullscreen],[class*=fs-chip]{display:none!important}";
   document.head.append(css);
   f.operators = shot.operators ?? [];
   f.clean = shot.clean ?? true;
+  f.mute = shot.mute ?? [];
   f.view = shot.view ?? "first";
   return {
     start() {
