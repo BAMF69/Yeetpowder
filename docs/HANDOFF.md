@@ -8,9 +8,8 @@
 **Engine version:** see `docs/ENGINE.md`
 
 ## 2026-12-08: High room textures, branch art/textures
-- Settings > Display > Textures (Auto / High / Performance; `?textures=` overrides). High steel and crate are in (A-0051).
-- Next: BAMF69 makes `ceiling`, `light`, `band`, `hazard` (docs/BRIEFS.md); add each to `assets_src/textures/`, run
-  `python tools/art/prepare_surfaces.py`, add it to FILES in `surfaceTextures.ts`. Fix seams on the tiling three.
+- Settings > Display > Textures (Auto / High / Performance; `?textures=` overrides). All six High surfaces are in (A-0051).
+- Next: BAMF69 looks at them in play; the High ceiling and wall band are nearly plain colour.
 - Not done: 1024 px outdoor terrain for High. Not verified: phones, TVs, split screen by eye.
 
 ## 2026-12-07: Viking cel repaint, branch feature/viking-cel (from main 24039b6)

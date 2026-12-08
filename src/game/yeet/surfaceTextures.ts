@@ -16,6 +16,10 @@ import type { PaintKind } from "./paint";
 const FILES: Partial<Record<PaintKind, string>> = {
   steel: "assets/textures/surfaces/steel.jpg",
   crate: "assets/textures/surfaces/crate.jpg",
+  light: "assets/textures/surfaces/light.jpg",
+  ceiling: "assets/textures/surfaces/ceiling.jpg",
+  band: "assets/textures/surfaces/band.jpg",
+  hazard: "assets/textures/surfaces/hazard.jpg",
 };
 
 let allowed: (views: number) => boolean = () => false;

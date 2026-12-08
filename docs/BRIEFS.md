@@ -208,7 +208,7 @@ Starter set (swap the palette, keep the shape):
 - Rights (E34, **verify** in Suno's current terms before shipping): paid plans grant commercial use for tracks made while subscribed; free-plan
   tracks are non-commercial. Ownership wording changed after Suno's Warner deal. Log the plan in `ASSET_LOG.md`; AI bucket is "pre-generated" (`SOP-04`).
 
-## Surface textures: the six painted rooms surfaces (written 2026-12-08, not generated yet)
+## Surface textures: the six painted rooms surfaces (written and generated 2026-12-08, A-0051)
 High-quality versions of the surfaces `src/game/yeet/paint.ts` paints at 128 px (which stay as the Performance set).
 Use one chat in an image tool. Attach `docs/concept/keyframes/01-shotgun-start.png`, paste the setup, then one surface
 at a time, `steel` first as the test. Save as `assets_src/textures/<name>.png`, 1024x1024 (shipped at 512).
