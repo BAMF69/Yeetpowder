@@ -2,7 +2,9 @@
 
 > Short voice reactions for the playable operators. The line text lives in `data/operator_barks.json`;
 > `tools/audio/barks_tts.py` voices it with ElevenLabs. The announcer has his own script (`ANNOUNCER_SCRIPT.md`).
-> Status 2026-12-08: draft; gruff soldier is being auditioned. Nothing is wired into the game yet.
+> Status 2026-12-08: tactical (voice "Vane") is in the game for a listening trial; no other voice is generated yet.
+> Its trial takes are the gruff soldier lines it was auditioned with: before release, redo `ko_a ko_b spawn_a
+> spawn_b landing_b ko_out_b standup_b` with the tactical lines (`barks_tts.py --voice tactical --only ... --force`).
 
 ## Voices
 
@@ -32,8 +34,11 @@ Similar operators share one recording set. `pitch` in the data file is the playb
 
 Two takes each (`_a`, `_b`): 14 clips per voice, 84 for all six. A voice may override a shared line with its own.
 
-## Playback rules (for the wiring step)
-- A bark plays from its own player's split-screen pane.
-- The announcer always wins.
-- One cooldown per operator; `jump` plays only some of the time, or it will wear thin fast.
-- Barks follow the voice volume slider.
+## Playback rules
+How often they play is `playback` in `data/operator_barks.json`. `?barks=off` mutes them; `?barks=all` lifts every
+limit to hear each one. After adding takes: `python tools/audio/barks_import.py <voice>`, then set `recorded`.
+
+- One bark at a time, with a pause after it; a more important one may cut in. Each player has a cooldown.
+- Your own players: every kind, most only some of the time. Others: launches and knockouts, quieter with distance.
+- The announcer goes first. Knockout and spawn lines wait for him; your own knockout cry does not.
+- Barks follow the voice volume slider and do not duck the music.

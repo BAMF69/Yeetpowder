@@ -61,6 +61,8 @@ import { alignReaperScope } from "./yeet/scopedAim";
 import { PickupViews } from "./yeet/pickups";
 import { Effects } from "./yeet/effects";
 import { YeetSound } from "./yeet/sound";
+import { Barks } from "./yeet/barks";
+import { falloffDb } from "../core/soundFalloff";
 import { loadVinishVfx, disposeVinishVfx } from "./yeet/vinishVfx";
 import { loadTerrainTextures } from "./yeet/terrainMaterials";
 import { loadMeshyArt, operativeArt, ART_WEAPONS } from "./yeet/meshyArt";
@@ -162,6 +164,7 @@ export class ArenaWorld implements World {
   /** Each figure's head-over-heels roll (koRoll.ts). */
   private readonly rolls: number[] = [];
   private readonly sound: YeetSound;
+  private readonly barks: Barks;
   private readonly fx: Effects;
   private readonly pickups: PickupViews;
   private readonly props: ReturnType<typeof buildProps>;
@@ -235,6 +238,7 @@ export class ArenaWorld implements World {
     this.showLocalQr = this.onlineSplit?.openQrOnEntry ?? false;
     if (this.onlineSplit) this.onlineSplit.openQrOnEntry = false;
     this.sound = new YeetSound(this.session?.dropIn === true);
+    this.barks = new Barks(this.sound);
     this.mode = this.session ? "spectator" : "tv" in source ? "tv" : "couch";
     this.mixed = this.mode === "couch" && (source as CouchSetup).mixed === true;
     this.couchLobby = this.mixed;
@@ -472,6 +476,7 @@ export class ArenaWorld implements World {
       op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp);
       op.update(dt, this.camera, false, op.root.visible && !localView ? this.weaponCue : undefined);
     });
+    this.barkFrame();
     this.pickups.update(dt, this.sim.pickups); this.props.update(dt, this.projectileLaunchPoint); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
     const cooks = this.mode === "couch" && !this.finished
       ? this.sim.players.slice(0, this.count).flatMap(p => p.grenadeCook === undefined ? [] : [p.grenadeCook]) : [];
@@ -858,6 +863,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (e.type === "pvpDown") {
       const by = this.profile(e.by).name, target = this.profile(e.target).name;
       this.lastKiller[e.target] = by;
+      if (e.by >= 0 && e.by !== e.target) this.barks.ko(e.by);
       this.slots.forEach((slot, v) => {
         const hud = this.views[v].hud;
         if (slot === e.by) { hud.pop("KNOCKOUT!", true); hud.feedLine("KNOCKED OUT", target); }
@@ -930,6 +936,19 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (e.type === "tumble") mine.hud.pop("WHOA!", true);
     if (e.type === "overheat") mine.hud.pop("OVERYEATED!", true);
     if (e.type === "crash") mine.hud.pop("KABOOM!", true);
+  }
+
+  /** Barks on the shared screen: the seats in these views at full volume, everyone else by distance from the
+   *  nearest of them. Nobody barks while only watching (the title screen's backdrop match). */
+  private barkFrame(): void {
+    if (!this.slots.length) return;
+    this.barks.update(this.sim.players.flatMap((body, slot) => {
+      if (!this.active[slot] || body.swallowed) return [];
+      const own = this.slots.includes(slot);
+      const away = own ? 0 : Math.min(...this.views.map((v) => Math.hypot(body.pos.x - v.camera.position.x,
+        body.pos.y - v.camera.position.y, body.pos.z - v.camera.position.z)));
+      return [{ slot, body, own, operator: this.profile(slot).operator, falloffDb: own ? 0 : falloffDb(away) }];
+    }));
   }
 
   private cycle(dir: number): void {

@@ -84,7 +84,7 @@ export class AudioPlayer {
   }
 
   /** Plays an event now, or at atMs on the context clock. Returns the director's decision. */
-  play(name: string, atMs = this.nowMs(), offsetDb = 0): PlayResult {
+  play(name: string, atMs = this.nowMs(), offsetDb = 0, rate = 1): PlayResult {
     const d = this.director.play(name, atMs);
     if (d.result !== "played") return d;
     if (d.stolen !== null) {
@@ -93,7 +93,7 @@ export class AudioPlayer {
     }
     const src = this.ctx.createBufferSource();
     src.buffer = this.buffer(this.files[name][d.variant]);
-    src.playbackRate.value = d.pitch_ratio;
+    src.playbackRate.value = d.pitch_ratio * rate; // rate: the caller's own pitch, e.g. an operator's voice
     const gain = this.ctx.createGain();
     gain.gain.value = dbToGain(d.gain_db + offsetDb); // offsetDb: the caller's extra gain, e.g. distance falloff
     src.connect(gain).connect(this.buses[this.data.events[name].bus]);

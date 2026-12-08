@@ -1,6 +1,24 @@
 {
   "_about": "Operator barks: who shares which voice and what each line says. Read by tools/audio/barks_tts.py; briefs and playback rules are in docs/audio/BARK_SCRIPT.md. A line is the text sent to ElevenLabs, audio tags in [brackets] included. pitch is the playback rate for that operator (1.0 = as recorded).",
   "model": "eleven_v4",
+  "playback": {
+    "_about": "How often barks may play (tune by ear). Only recorded voices play. others: kinds heard from players who are not on this screen. always_own: never held back by gaps or cooldowns. wait_s: how long a bark waits for the announcer to finish before it is dropped.",
+    "bus_db": -3,
+    "others": ["launched", "ko_out"],
+    "others_db": -8,
+    "gap_s": 1.2,
+    "player_cooldown_s": 4,
+    "min_land_speed": 12,
+    "kinds": {
+      "ko_out":   { "priority": 6, "chance": 1.0, "over_announcer": true, "always_own": true },
+      "ko":       { "priority": 5, "chance": 0.7, "wait_s": 2.5 },
+      "launched": { "priority": 4, "chance": 0.5 },
+      "landing":  { "priority": 3, "chance": 0.5 },
+      "spawn":    { "priority": 2, "chance": 0.4, "wait_s": 2 },
+      "standup":  { "priority": 1, "chance": 0.5 },
+      "jump":     { "priority": 0, "chance": 0.12 }
+    }
+  },
   "shared": {
     "launched_a": "[screaming] Whoaaaaa!",
     "launched_b": "[screaming] Aaaaaah!",
@@ -15,7 +33,8 @@
   },
   "voices": {
     "tactical": {
-      "voice_id": "",
+      "voice_id": "cymHWdiF8WjUCg6vvFxx",
+      "recorded": true,
       "operators": { "navy": 1.0, "ember": 1.06, "mint": 0.95, "violet": 1.03, "tactical-operator": 0.98 },
       "lines": {
         "ko_a": "[confident] Target down.",

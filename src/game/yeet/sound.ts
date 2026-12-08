@@ -14,6 +14,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { inBatches, withRetry } from "./assetFetch";
+import { barkEvents, BARKS } from "./barkData";
 import eventsJson from "../../../data/audio_events.json";
 import type { AudioSliders } from "../../core/audioAccess";
 import { pickVariant } from "../../core/announcerCues";
@@ -153,7 +154,8 @@ export class YeetSound {
 
   /** Load shared effects and the selected arena cue. */
   async load(progress: (v: number) => void = () => {}, level = "", tutorial = false): Promise<void> {
-    const shared = preloadSounds(tutorial ? (v) => progress(v * 0.85) : progress);
+    const shared = Promise.all([preloadSounds(tutorial ? (v) => progress(v * 0.85) : progress),
+      loadSounds("barks", eventFiles(barkEvents))]).then(([base, barks]) => ({ ...base, ...barks }));
     const ready = tutorial ? shared.then(async (buffers) => ({
       ...buffers,
       ...await loadSounds("tutorial-voices", eventFiles(tutorialEvents), (v) => progress(0.85 + v * 0.15)),
@@ -161,7 +163,7 @@ export class YeetSound {
     this.track = trackForLevel(level);
     this.musicWanted = true;
     const soundtrack = shell.params.has("nomusic") ? undefined : preloadTitleAudio().then(() => loadMusic(this.track));
-    await this.loadPlayer(tutorial ? { ...EVENTS.events, ...tutorialEvents } : EVENTS.events, ready, soundtrack);
+    await this.loadPlayer({ ...EVENTS.events, ...barkEvents, ...(tutorial ? tutorialEvents : {}) }, ready, soundtrack);
   }
 
   async loadMenu(title: boolean): Promise<void> {
@@ -200,7 +202,8 @@ export class YeetSound {
       this.openingGain.gain.value = 0;
       this.openingGain.connect(ctx.destination);
     }
-    this.player = new AudioPlayer(ctx, { ...EVENTS, events }, buffers, this.openingGain ?? ctx.destination);
+    const buses = { ...EVENTS.buses, voice: { parent: "master", volume_db: BARKS.playback.bus_db } };
+    this.player = new AudioPlayer(ctx, { ...EVENTS, buses, events }, buffers, this.openingGain ?? ctx.destination);
     this.update(shell.settings.audio);
     if (soundtrack) {
       const setup = soundtrack.then((musicBuffers) => {
@@ -261,6 +264,7 @@ export class YeetSound {
     if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return;
     if (!this.openingSpectator && !name.startsWith("vo_")) offsetDb += this.fadeDb(); // the match fades in; the announcer never does
     this.player.play(name, undefined, offsetDb);
+    if (name.startsWith("vo_")) this.announcerUntil = Math.max(this.announcerUntil, performance.now() + this.duration(name) * 1000);
     for (const layer of LAYERS[name] ?? []) this.player.play(layer, undefined, offsetDb); // no caption: the key's covers it
     // sound captions (Settings: access.captions_sfx, off by default; SOP-20), throttled per sound
     const now = performance.now();
@@ -268,6 +272,21 @@ export class YeetSound {
       this.captionAt.set(name, now);
       shell.subtitles.caption(name);
     }
+  }
+
+  /** When the announcer stops talking (performance.now ms): barks wait for him. */
+  private announcerUntil = 0;
+
+  announcing(): boolean {
+    return performance.now() < this.announcerUntil;
+  }
+
+  /** Plays an operator bark at the operator's pitch; returns its length in seconds (0: nothing played). */
+  bark(name: string, offsetDb: number, rate: number): number {
+    if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return 0;
+    const played = this.player.play(name, undefined, offsetDb, rate);
+    if (played.result !== "played") return 0;
+    return (this.buffers[barkEvents[name].files[played.variant]]?.duration ?? 0) / rate;
   }
 
   /** Seconds the event's first file lasts (0 if unknown): voice lines said in a row wait for each other. */
