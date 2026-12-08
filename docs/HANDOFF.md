@@ -7,6 +7,14 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-08: loading bar and phones on a split screen, branch fix/phone-party-loading (from main a097fe6)
+- Details in PLAYTEST_LOG "Split screen phones and loading". A shared screen's code typed into Join now makes the phone
+  its controller; "Show my view on" has Apply; a split screen shows remote players who choose it.
+- Verified: check, 945 tests, smoke, and in Chromium a host split screen plus a controller (same-browser link) through
+  a match end and a new map. Not verified: real phones, the typed-code switch over PeerJS (unit test only), the
+  controller's "My device" move, a remote player's view appearing on the host.
+- Separate branch from feature/killstreaks; merge both.
+
 ## 2026-12-08: High room textures, branch art/textures
 - Settings > Display > Textures (Auto / High / Performance; `?textures=` overrides). All six High surfaces are in (A-0051).
 - Next: BAMF69 looks at them in play; the High ceiling and wall band are nearly plain colour.

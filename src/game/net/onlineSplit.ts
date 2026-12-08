@@ -172,7 +172,8 @@ export class OnlineSplit {
       const slot = actual < 0 ? phone : actual;
       const data: Snapshot = actual < 0
         ? { ...lobby, localWaiting: guest.note || "Waiting for an open slot", owner: -1, events: [] }
-        : { ...snap, owner: -1, localView: { index: guests.indexOf(guest) + primaryViews, count: guests.length + primaryViews } };
+        : { ...snap, owner: -1, localView: { index: guests.indexOf(guest) + primaryViews, count: guests.length + primaryViews,
+          room: this.primary.offline ? "" : this.primary.code } };
       const key = `${actual}/${snap.round}/${this.primary.options.level}`;
       if (guest.phoneView === key) this.host.sendSnapshot(phone, data);
       else {
