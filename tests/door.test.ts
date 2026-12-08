@@ -52,13 +52,14 @@ describe("doorway doors", () => {
     expect(doors().filter((d) => d.wreckT > 0)).toHaveLength(1);
   });
 
-  it("give way to someone who only leans on one, and come back later", () => {
+  it("give way to someone who only leans on one, and stay broken", () => {
     const { sim, doors } = make();
     place(sim, -0.6, -2, -Math.PI / 2); // facing +x, already against it
     run(sim, 2, { moveZ: 1 });
     expect(sim.player.pos.x).toBeGreaterThan(0.5);
-    run(sim, TUNING.explosive.respawn + 1);
-    expect(doors().every((d) => d.wreckT === 0 && d.hp === TUNING.explosive.door.hp)).toBe(true);
+    run(sim, TUNING.explosive.respawn * 3);
+    expect(doors().filter((d) => d.wreckT > 0)).toHaveLength(1); // still open, long after a drum would be back
+    expect(make().doors().every((d) => d.wreckT === 0)).toBe(true); // a new match has them whole
   });
 
   it("can be shot down", () => {
