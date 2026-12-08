@@ -10,7 +10,7 @@ import type { EventsFile } from "../../shell/audioPlayer";
 
 export const BARKS = barksJson;
 
-interface Voice { recorded?: boolean; operators: Partial<Record<string, number>> }
+interface Voice { recorded?: boolean; stand_in?: Partial<Record<BarkKind, BarkKind>>; operators: Partial<Record<string, number>> }
 const recorded = Object.entries(barksJson.voices as unknown as Record<string, Voice>).filter(([, v]) => v.recorded);
 
 /** The recorded voice an operator speaks with, if there is one yet. */
@@ -26,7 +26,7 @@ export const barkEvent = (voice: string, kind: BarkKind): string => `bark_${voic
 
 /** One event per recorded voice and kind, picking between the two takes. Their own "voice" bus follows the voice
  *  slider without ducking the music the way the announcer's "dialogue" bus does. */
-export const barkEvents: EventsFile["events"] = Object.fromEntries(recorded.flatMap(([voice]) => BARK_KINDS.map((kind) => [
+export const barkEvents: EventsFile["events"] = Object.fromEntries(recorded.flatMap(([voice, v]) => BARK_KINDS.map((kind) => [
   barkEvent(voice, kind),
-  { bus: "voice", files: ["a", "b"].map((take) => `vo/barks/${voice}/${kind}_${take}.mp3`), max_voices: 2 },
+  { bus: "voice", files: ["a", "b"].map((take) => `vo/barks/${voice}/${v.stand_in?.[kind] ?? kind}_${take}.mp3`), max_voices: 2 },
 ])));

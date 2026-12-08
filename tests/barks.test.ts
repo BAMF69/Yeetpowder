@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import data from "../data/operator_barks.json";
-import { BarkDirector, barkCues, type BarkBody } from "../src/core/barks";
+import { BarkDirector, barkCues, Flail, type BarkBody } from "../src/core/barks";
 import { barkEvents, voiceOf } from "../src/game/yeet/barkData";
 
-const standing: BarkBody = { dead: 0, onGround: true, velY: 0, getUp: 0, stun: 0, yeeted: false };
+const standing: BarkBody = { dead: 0, onGround: true, velY: 0, getUp: 0, stun: 0, yeeted: false, tumbling: 0 };
 const cues = (was: Partial<BarkBody>, is: Partial<BarkBody>) => barkCues({ ...standing, ...was }, { ...standing, ...is }, 12, 6);
 const director = () => new BarkDirector(data.playback, () => 0);
 
@@ -32,6 +32,22 @@ describe("bark director", () => {
     d.played(d.offer(0, "launched", true, 0, false)!, 0, 1);
     expect(d.offer(0, "launched", true, 3, false)).toBeNull();
     expect(d.offer(0, "ko_out", true, 0.2, false)).not.toBeNull();
+  });
+
+  it("follows your own yelp with a grunt once the yelp has ended", () => {
+    const d = director();
+    d.played(d.offer(0, "launched", true, 0, false)!, 0, 0.7);
+    expect(d.offer(0, "tumble", true, 0.5, false)).toBeNull();
+    expect(d.offer(0, "tumble", true, 0.8, false)).not.toBeNull();
+  });
+
+  it("grunts at intervals only while you are being thrown about", () => {
+    const flail = new Flail([0.5, 0.5]), flung = { ...standing, onGround: false, yeeted: true };
+    expect(flail.grunt(0, flung, 0)).toBe(false);
+    expect(flail.grunt(0, flung, 0.3)).toBe(false);
+    expect(flail.grunt(0, flung, 0.6)).toBe(true);
+    expect(flail.grunt(0, standing, 2)).toBe(false);
+    expect(flail.grunt(0, { ...standing, tumbling: 1 }, 3)).toBe(false);
   });
 
   it("keeps other players to launches and knockouts", () => {

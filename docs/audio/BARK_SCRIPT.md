@@ -4,7 +4,8 @@
 > `tools/audio/barks_tts.py` voices it with ElevenLabs. The announcer has his own script (`ANNOUNCER_SCRIPT.md`).
 > Status 2026-12-08: tactical (voice "Vane") is in the game for a listening trial; no other voice is generated yet.
 > Its trial takes are the gruff soldier lines it was auditioned with: before release, redo `ko_a ko_b spawn_a
-> spawn_b landing_b ko_out_b standup_b` with the tactical lines (`barks_tts.py --voice tactical --only ... --force`).
+> spawn_b landing_b ko_out_b standup_b`, plus the lighter `launched_a launched_b ko_out_a` and the new
+> `tumble_a tumble_b` (jump grunts stand in for those until then) with the tactical lines (`barks_tts.py --voice tactical --only ... --force`).
 
 ## Voices
 
@@ -24,7 +25,8 @@ Similar operators share one recording set. `pitch` in the data file is the playb
 
 | Id | When it plays | Words |
 |---|---|---|
-| `launched` | Yeeted by recoil or a blast, long airtime | Shared scream |
+| `launched` | Yeeted by recoil or a blast | Shared yelp, light and amused, never a real scream |
+| `tumble` | Every half second or so while flung or tumbling | Shared comic grunt |
 | `landing` | Hard landing or wall bonk | Shared grunt |
 | `ko` | You knock someone out | Per voice |
 | `ko_out` | You are knocked out | Shared cry |
@@ -32,7 +34,7 @@ Similar operators share one recording set. `pitch` in the data file is the playb
 | `jump` | Jump take-off (`grunt_jump` in the animation grid) | Shared grunt |
 | `standup` | Getting up (`grunt_standup`) | Shared groan |
 
-Two takes each (`_a`, `_b`): 14 clips per voice, 84 for all six. A voice may override a shared line with its own.
+Two takes each (`_a`, `_b`): 16 clips per voice, 96 for all six. A voice may override a shared line with its own.
 
 ## Playback rules
 How often they play is `playback` in `data/operator_barks.json`. `?barks=off` mutes them; `?barks=all` lifts every

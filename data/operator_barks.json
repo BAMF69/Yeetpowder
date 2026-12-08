@@ -2,17 +2,19 @@
   "_about": "Operator barks: who shares which voice and what each line says. Read by tools/audio/barks_tts.py; briefs and playback rules are in docs/audio/BARK_SCRIPT.md. A line is the text sent to ElevenLabs, audio tags in [brackets] included. pitch is the playback rate for that operator (1.0 = as recorded).",
   "model": "eleven_v4",
   "playback": {
-    "_about": "How often barks may play (tune by ear). Only recorded voices play. others: kinds heard from players who are not on this screen. always_own: never held back by gaps or cooldowns. wait_s: how long a bark waits for the announcer to finish before it is dropped.",
+    "_about": "How often barks may play (tune by ear). Only recorded voices play. others: kinds heard from players who are not on this screen. always_own: never held back by gaps or cooldowns. chain_own: follows your own last bark as soon as it ends, cooldown or not. flail_every_s: how often a grunt comes while you are flung or tumbling (random between the two). stand_in: a voice's kind with no takes yet borrows another's. wait_s: how long a bark waits for the announcer to finish before it is dropped.",
     "bus_db": -3,
     "others": ["launched", "ko_out"],
     "others_db": -8,
     "gap_s": 1.2,
     "player_cooldown_s": 4,
     "min_land_speed": 12,
+    "flail_every_s": [0.45, 0.9],
     "kinds": {
       "ko_out":   { "priority": 6, "chance": 1.0, "over_announcer": true, "always_own": true },
       "ko":       { "priority": 5, "chance": 0.7, "wait_s": 2.5 },
       "launched": { "priority": 4, "chance": 0.5 },
+      "tumble":   { "priority": 3, "chance": 0.75, "chain_own": true },
       "landing":  { "priority": 3, "chance": 0.5 },
       "spawn":    { "priority": 2, "chance": 0.4, "wait_s": 2 },
       "standup":  { "priority": 1, "chance": 0.5 },
@@ -20,12 +22,14 @@
     }
   },
   "shared": {
-    "launched_a": "[screaming] Whoaaaaa!",
-    "launched_b": "[screaming] Aaaaaah!",
+    "launched_a": "[amused yelp] Whoa-ho-ho!",
+    "launched_b": "[playful, surprised] Woo-oops!",
+    "tumble_a": "[short comic grunt] Oof!",
+    "tumble_b": "[short comic grunts] Hup, ngh!",
     "landing_a": "[grunts in pain] Oof!",
     "landing_b": "[winded grunt] Hngh!",
-    "ko_out_a": "[cries out in pain] Aaagh!",
-    "ko_out_b": "[dying groan] Uuugh...",
+    "ko_out_a": "[comic yelp] Ow-ow-ow!",
+    "ko_out_b": "[deflated groan] Aww, man...",
     "jump_a": "[short effort grunt] Hup!",
     "jump_b": "[short effort grunt] Hng!",
     "standup_a": "[straining groan] Hrrrngh...",
@@ -35,6 +39,7 @@
     "tactical": {
       "voice_id": "cymHWdiF8WjUCg6vvFxx",
       "recorded": true,
+      "stand_in": { "tumble": "jump" },
       "operators": { "navy": 1.0, "ember": 1.06, "mint": 0.95, "violet": 1.03, "tactical-operator": 0.98 },
       "lines": {
         "ko_a": "[confident] Target down.",

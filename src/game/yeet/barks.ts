@@ -6,7 +6,7 @@
 //           someone out. ?barks=off mutes them, ?barks=all lifts every limit (to hear each one).
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5)
 // ---------------------------------------------------------------------------
-import { BarkDirector, barkCues, type BarkBody, type BarkKind, type BarkPlay, type BarkRules } from "../../core/barks";
+import { BarkDirector, barkCues, Flail, type BarkBody, type BarkKind, type BarkPlay, type BarkRules } from "../../core/barks";
 import { Log } from "../../core/log";
 import { TUNING } from "../../core/yeet/tuning";
 import type { OperatorId } from "../../net/profile";
@@ -21,7 +21,7 @@ export interface BarkPlayer {
   own: boolean;
   /** Distance falloff for a player who is not on this screen. */
   falloffDb: number;
-  body: { dead: number; onGround: boolean; vel: { y: number }; getUp: number; stun: number; yeeted: boolean };
+  body: { dead: number; onGround: boolean; vel: { y: number }; getUp: number; stun: number; yeeted: boolean; tumbling: number };
 }
 
 export class Barks {
@@ -29,6 +29,7 @@ export class Barks {
   private readonly mode = shell.params.get("barks");
   private readonly director = new BarkDirector(this.rules, Math.random, this.mode === "all");
   private readonly was = new Map<number, BarkBody>();
+  private readonly flail = new Flail(this.rules.flail_every_s);
   private players: BarkPlayer[] = [];
 
   constructor(private readonly sound: YeetSound) {}
@@ -38,11 +39,12 @@ export class Barks {
     if (this.mode === "off") return;
     for (const p of players) {
       const is: BarkBody = { dead: p.body.dead, onGround: p.body.onGround, velY: p.body.vel.y,
-        getUp: p.body.getUp, stun: p.body.stun, yeeted: p.body.yeeted };
+        getUp: p.body.getUp, stun: p.body.stun, yeeted: p.body.yeeted, tumbling: p.body.tumbling };
       const was = this.was.get(p.slot);
       this.was.set(p.slot, is);
       if (!was) continue; // first sight of a player says nothing
       for (const kind of barkCues(was, is, this.rules.min_land_speed, TUNING.player.jumpSpeed)) this.offer(p, kind);
+      if (this.flail.grunt(p.slot, is, this.now())) this.offer(p, "tumble");
     }
     const due = this.director.due(this.now(), this.sound.announcing());
     if (due) this.play(due);

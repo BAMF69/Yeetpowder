@@ -7,20 +7,21 @@
 //           each frame director.due(nowS, announcerBusy); after playing one, director.played(play, nowS, seconds).
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5)
 // ---------------------------------------------------------------------------
-export const BARK_KINDS = ["ko_out", "ko", "launched", "landing", "spawn", "standup", "jump"] as const;
+export const BARK_KINDS = ["ko_out", "ko", "launched", "tumble", "landing", "spawn", "standup", "jump"] as const;
 export type BarkKind = typeof BARK_KINDS[number];
 
-export interface BarkRule { priority: number; chance: number; over_announcer?: boolean; always_own?: boolean; wait_s?: number }
+export interface BarkRule { priority: number; chance: number; over_announcer?: boolean; always_own?: boolean; chain_own?: boolean; wait_s?: number }
 export interface BarkRules {
   others: readonly string[];
   gap_s: number;
   player_cooldown_s: number;
   min_land_speed: number;
+  flail_every_s: readonly number[];
   kinds: Record<BarkKind, BarkRule>;
 }
 
 /** The parts of a player's state the cues are read from (a snapshot: the sim changes its players in place). */
-export interface BarkBody { dead: number; onGround: boolean; velY: number; getUp: number; stun: number; yeeted: boolean }
+export interface BarkBody { dead: number; onGround: boolean; velY: number; getUp: number; stun: number; yeeted: boolean; tumbling: number }
 export interface BarkPlay { slot: number; kind: BarkKind; own: boolean }
 
 /** How far under the jump speed a take-off may be seen (a frame or two of gravity has already pulled on it). */
@@ -37,10 +38,32 @@ export function barkCues(was: BarkBody, is: BarkBody, minLandSpeed: number, jump
   return cues;
 }
 
+/** Still being thrown about: flung through the air, or tumbling along the ground. */
+export const flailing = (b: BarkBody): boolean => b.dead === 0 && (b.tumbling > 0 || (b.yeeted && !b.onGround));
+
+/** Turns a long flight or tumble into a string of grunts, spaced unevenly so it does not sound like a loop. */
+export class Flail {
+  private readonly nextAt = new Map<number, number>();
+
+  constructor(private readonly everyS: readonly number[], private readonly random: () => number = Math.random) {}
+
+  /** True when this player is due a grunt. The first comes one interval in: the launch yelp has the start. */
+  grunt(slot: number, body: BarkBody, now: number): boolean {
+    if (!flailing(body)) { this.nextAt.delete(slot); return false; }
+    const at = this.nextAt.get(slot);
+    if (at !== undefined && now < at) return false;
+    const [min, max] = this.everyS;
+    this.nextAt.set(slot, now + min + (max - min) * this.random());
+    return at !== undefined;
+  }
+}
+
 export class BarkDirector {
   private busyUntil = -Infinity;
   private busyPriority = -1;
   private readonly slotFreeAt = new Map<number, number>();
+  /** When each player's own last bark ends. */
+  private readonly talkingUntil = new Map<number, number>();
   /** One bark waiting for the announcer to stop talking. */
   private waiting: (BarkPlay & { until: number }) | null = null;
 
@@ -75,11 +98,13 @@ export class BarkDirector {
     this.busyUntil = now + seconds + this.rules.gap_s;
     this.busyPriority = this.rules.kinds[play.kind].priority;
     this.slotFreeAt.set(play.slot, now + this.rules.player_cooldown_s);
+    this.talkingUntil.set(play.slot, now + seconds);
   }
 
   private free(play: BarkPlay, now: number): boolean {
     const rule = this.rules.kinds[play.kind];
     if (this.all || (rule.always_own && play.own)) return true;
+    if (rule.chain_own && play.own) return now >= (this.talkingUntil.get(play.slot) ?? -Infinity);
     if (now < this.busyUntil && rule.priority <= this.busyPriority) return false;
     return now >= (this.slotFreeAt.get(play.slot) ?? -Infinity);
   }
