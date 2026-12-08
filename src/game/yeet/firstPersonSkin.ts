@@ -4,7 +4,7 @@
 //           every pose with its code-built sleeves, gloves and legs (recoil, aim, slashes, the grip editor's fits);
 //           this module hides those meshes and poses the operator model's limbs onto them each frame, so a Ninja
 //           sees ninja sleeves and hands and a Robot sees robot arms.
-// Usage   : const skin = new FirstPersonSkin(gltfScene, tintOrNull); vmRoot.add(skin.root);
+// Usage   : const skin = new FirstPersonSkin(gltfScene, operatorId); vmRoot.add(skin.root);
 //           each frame after the viewmodel's pose: skin.update(targets)
 // Notes   : Three clones of the model share its skeleton layout: one shows only the right arm, one the left arm,
 //           one the legs (triangles kept by skin weight, cut where a limb meets the torso). Each clone faces -Z (the
@@ -19,6 +19,8 @@ import * as THREE from "three";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { Log } from "../../core/log";
 import { curlFingers } from "./fingerCurl";
+import { applyKit } from "./kitColor";
+import type { OperatorId } from "../../net/profile";
 
 /** Every model is sized to this height (m), so a stylised short-armed rig keeps its proportions and hand size. */
 const BODY_HEIGHT = 1.75;
@@ -309,10 +311,10 @@ export class FirstPersonSkin {
   private readonly legs: Legs;
 
   /**
-   * tint: multiplies the model's colours (the colour operators wear the default model tinted, as in third person).
+   * operator: whose kit colour to dye it with (kitColor.ts), as in third person; null keeps the model's own.
    * curlLeft: the model's hands are flat, so close the support hand round the gun (operatorArt.ts FLAT_HANDS).
    */
-  constructor(source: THREE.Object3D, tint: THREE.Color | null, curlLeft = false) {
+  constructor(source: THREE.Object3D, operator: OperatorId | null, curlLeft = false) {
     const swap = new Map<THREE.Material, THREE.Material>();
     source.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -321,7 +323,7 @@ export class FirstPersonSkin {
         const c = (m as THREE.MeshStandardMaterial).clone();
         c.side = THREE.DoubleSide; // the cut at the shoulder and hips shows the inside, not a hole
         if ("emissiveMap" in c) { c.emissiveMap = null; c.emissive.setRGB(0, 0, 0); }
-        if (tint && "color" in c) c.color.multiply(tint);
+        if (operator) applyKit(c, operator, o.geometry);
         swap.set(m, c);
         this.materials.push(c);
       }

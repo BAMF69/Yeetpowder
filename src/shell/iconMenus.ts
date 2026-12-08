@@ -30,11 +30,11 @@ import { settingsScreen } from "./settingsScreen";
 import { TABS } from "./settingsScreen";
 import { creditsScreen, title } from "./screens";
 import { DEFAULT_DRAFT, GOAL, MAP_FAMILIES, MODES, familyAllowed, levelFor, publicAllowed, settle, draftOptions, type Draft, type BotSkillPick } from "../net/roomSetup";
-import { OPERATORS, playerProfile, type OperatorId } from "../net/profile";
+import { OPERATORS, playerProfile, type OperatorId, kitOf, withKit } from "../net/profile";
 import { localProfile, saveProfile } from "../game/playerProfile";
 import { DISPLAY_CHOICES, DISPLAY_LABEL, INPUT_CHOICES, INPUT_LABEL, seatDisplay, seatInput, type SeatInput } from "../net/roomSeats";
 import { cleanCode } from "../net/protocol";
-import { COLOR_VARIANTS, OPERATOR_IDS, livePortrait, operatorGroup } from "./portrait";
+import { kitChoices, OPERATOR_IDS, livePortrait, operatorGroup } from "./portrait";
 import { menuType } from "./menuType";
 import { operatorIcon } from "./operatorIcons";
 
@@ -758,16 +758,16 @@ export function operatorScreen(shell: Shell): Screen {
       const b = el("div", id === operatorGroup(profile.operator) ? "mk-opchoice on" : "mk-opchoice");
       b.dataset.op = id; b.setAttribute("role", "button");
       b.append(operatorIcon(id));
-      b.addEventListener("click", () => selectOperator(id));
+      b.addEventListener("click", () => selectOperator(withKit(id, kitOf(profile.operator))));
       return b;
       }));
-      variants.replaceChildren(...(operatorGroup(profile.operator) === "navy" ? COLOR_VARIANTS.map((id) => {
+      variants.replaceChildren(...kitChoices(profile.operator).map((id) => {
         const b = document.createElement("button");
         b.type = "button"; b.className = id === profile.operator ? "mk-opchoice on" : "mk-opchoice";
         b.setAttribute("aria-label", OPERATORS[id].name); b.title = OPERATORS[id].name;
         b.append(operatorIcon(id)); b.addEventListener("click", () => selectOperator(id));
         return b;
-      }) : []));
+      }));
     };
     drawDots();
     const chipEl = el("label", "mk-namechip");
@@ -787,7 +787,7 @@ export function operatorScreen(shell: Shell): Screen {
     };
     const step = (d: number) => {
       const k = (OPERATOR_IDS.indexOf(operatorGroup(profile.operator)) + d + OPERATOR_IDS.length) % OPERATOR_IDS.length;
-      selectOperator(OPERATOR_IDS[k]);
+      selectOperator(withKit(OPERATOR_IDS[k], kitOf(profile.operator)));
     };
     // the d-pad's left/right on the portrait row changes the operator directly
     prev.left = next.left = () => step(-1); prev.right = next.right = () => step(1);

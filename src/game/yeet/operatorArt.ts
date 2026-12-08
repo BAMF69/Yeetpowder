@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { sharedModelLoader as modelLoader } from "../modelLoader";
-import { OPERATOR_MODELS, type OperatorId } from "../../net/profile";
+import { baseOf, OPERATOR_MODELS, type BaseOperatorId, type OperatorId } from "../../net/profile";
 import { Log } from "../../core/log";
 
 let enabled = false;
@@ -11,11 +11,11 @@ export function operatorArtEnabled(): boolean { return enabled; }
 
 /**
  * HD remeshes on the same donor skeleton (tools/hd_rig_transfer.py, docs/HD_OPERATOR_HANDOFF.md). Only operators
- * whose transfer passed review are listed; the rest stay low-res at every distance. The four legacy colours share
- * the original Tactical (operative.glb), so they share its HD file too.
+ * whose transfer passed review are listed; the rest stay low-res at every distance. Vanguard ("navy") is the
+ * original Tactical (operative.glb). Every kit of an operator shares its files.
  */
-export const HD_OPERATOR_FILES: Partial<Record<OperatorId, string>> = {
-  navy: "operative.glb", ember: "operative.glb", mint: "operative.glb", violet: "operative.glb",
+export const HD_OPERATOR_FILES: Partial<Record<BaseOperatorId, string>> = {
+  navy: "operative.glb",
   "alien-t-pose": "alien-t-pose.glb",
   ninja: "ninja.glb",
   "samurai-titan": "samurai-titan.glb",
@@ -25,12 +25,13 @@ export const HD_OPERATOR_FILES: Partial<Record<OperatorId, string>> = {
   "tactical-shadow-4000": "tactical-shadow-4000.glb",
 };
 /** Modelled with straight fingers and no finger bones: first person curls their support hand (fingerCurl.ts). */
-export const FLAT_HANDS: ReadonlySet<OperatorId> = new Set<OperatorId>(["alien-t-pose", "ninja", "samurai-titan", "tactical-shadow-4000"]);
-export function hasHdOperator(id: OperatorId): boolean { return HD_OPERATOR_FILES[id] !== undefined; }
+export const FLAT_HANDS: ReadonlySet<BaseOperatorId> = new Set<BaseOperatorId>(["alien-t-pose", "ninja", "samurai-titan", "tactical-shadow-4000"]);
+export function hasHdOperator(id: OperatorId): boolean { return HD_OPERATOR_FILES[baseOf(id)] !== undefined; }
 
 function fileFor(id: OperatorId, hd: boolean): string {
-  if (hd && HD_OPERATOR_FILES[id]) return `assets/models/operators-hd/${HD_OPERATOR_FILES[id]}`;
-  return OPERATOR_MODELS[id] ? `assets/models/operators/${OPERATOR_MODELS[id]}` : "assets/models/meshy/operative.glb";
+  const base = baseOf(id);
+  if (hd && HD_OPERATOR_FILES[base]) return `assets/models/operators-hd/${HD_OPERATOR_FILES[base]}`;
+  return OPERATOR_MODELS[base] ? `assets/models/operators/${OPERATOR_MODELS[base]}` : "assets/models/meshy/operative.glb";
 }
 
 /** One download per chosen model, shared by every clone. Failures resolve null: the caller keeps what it wears. */

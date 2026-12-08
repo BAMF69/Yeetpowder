@@ -368,3 +368,9 @@ Tasks created (ROADMAP):
 
 ## Doors came back (BAMF69, 2026-12-08)
 Industrial Yard doors returned after 25 s, like other wrecks. Broken doors now stay broken until the next match (hazards.ts tickWrecks).
+
+## Operator colours (BAMF69, 2026-12-08)
+| Note | Cause | Fix |
+|---|---|---|
+| Vanguard should default to the regular skin tone and keep it as an option | Vanguard was the model dyed blue all over, face included | no dye by default ("Original") |
+| Colour options for every operator, for team modes: navy/gray, orange, green, pink | only Vanguard had colourways (as Ember, Riptide, Spectre) | every operator has Original plus four kit colours (`net/profile.ts` KITS, `game/yeet/kitColor.ts`); bare skin and brown hair keep their own. Second pass the same day ("more tonality"): the kit colour is tinted over the texture, as the old Vanguard colourways were. Third pass: Vanguard brighter, and the Viking's beard, hair and tattoos take the kit colour. The three old names are gone: saved ones load as Vanguard in that colour |
