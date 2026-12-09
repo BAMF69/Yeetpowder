@@ -4,8 +4,8 @@
 //           wrist stays within human limits, and the sword simply follows the hand.
 // Usage   : const j = sakuraArmJoints(cut, since, swing)   // offsets from the guard hold; null when no cut is posing
 // Notes   : Each key is [shoulder x, y, z (turned in the torso's frame), elbow bend, forearm twist, wrist flex,
-//           wrist side bend], degrees from guard; all zeros is guard. The numbers were solved offline to aim the blade
-//           along core/yeet/sakuraCombo.ts's path inside LIMITS. Edit a row to change a cut in third person.
+//           wrist side bend], degrees from guard; all zeros is guard. The numbers were solved offline so the blade follows
+//           roughly core/yeet/sakuraCombo.ts's path, edge first (tests/sakuraCombo.test.ts holds both). Edit a row to change a cut in third person.
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5), 2026-12-09
 // ---------------------------------------------------------------------------
 import { sakuraCutWeights } from "../../core/yeet/sakuraCombo";
@@ -17,21 +17,21 @@ export const ARM_LIMITS = { twist: 85, flex: 35, side: 20 };
 
 const GUARD: ArmJoints = [0, 0, 0, 0, 0, 0, 0];
 const MIDS: readonly ArmJoints[] = [
-  [-38, -27, 46, -56, -35, -2, 4], // 1
-  [-54, 100, 14, -68, -9, 20, -19], // 2
-  [-51, -17, 36, -65, -37, 6, 4], // 3
-  [-59, 100, 20, -70, 0, 23, -16], // 4
-  [-65, 33, 60, -36, -60, 31, 8], // 5
-  [-65, -100, 8, -66, -37, 25, 7], // 6
+  [3, 2, 62, -23, -25, -14, 20], // 1
+  [-72, 110, 18, -76, -4, 7, 0], // 2
+  [-45, -41, 45, -58, -58, 4, 10], // 3
+  [-80, 86, 38, -81, 35, 21, -6], // 4
+  [-25, 38, -61, -1, 13, 7, 20], // 5
+  [-83, -100, -9, -59, -75, 5, 12], // 6
 ];
 const ENDS: readonly ArmJoints[] = [
   GUARD,
-  [-49, 23, 63, -47, -69, 25, 5], // 1
-  [-47, 71, -7, -110, 3, 25, -20], // 2
-  [-44, 22, 60, -62, -57, 26, 6], // 3
-  [-48, 66, -5, -110, 3, 25, -20], // 4
-  [-38, -78, -4, -27, 22, -35, -7], // 5
-  [-56, -35, 63, -10, -81, 18, 8], // 6
+  [-47, 24, 64, -34, -59, -19, -20], // 1
+  [-60, 18, 2, -60, 67, 27, 2], // 2
+  [-73, 71, 58, -52, -71, -11, -3], // 3
+  [-80, 6, -9, -106, 75, -33, 10], // 4
+  [-110, -54, -88, -67, 61, -33, -2], // 5
+  [-64, -50, 90, -49, -62, -5, 0], // 6
 ];
 
 const within = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v));

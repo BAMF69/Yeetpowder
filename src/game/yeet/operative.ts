@@ -823,6 +823,13 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       thrown = frozen || first ? input.blown ?? 0 : blownHold(thrown, input, dt);
       const shown = thrown === (input.blown ?? 0) ? input : { ...input, blown: thrown };
       ragdoll.remove();
+      if (shown.weapon === "sakura" && shown.cut && !guardArm) {
+        // first seen mid-cut (a replay, a scrub): hold guard once, so the cut's joint keys have their reference
+        const posed = input;
+        input = { ...shown, cut: undefined };
+        apply(targetPose(input, time, stride), 1, 0);
+        input = posed;
+      }
       apply(targetPose(shown, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt, playCue);
       first = false;
       // a get-up clip owns the whole body, so the flop stands aside for it; a knockout goes back to the stiff spin
