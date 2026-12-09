@@ -173,7 +173,7 @@ export const PROCEDURAL: ProceduralEntry[] = [
     fp: { start: (vm, w) => vm.slashed(w, 1) } },
   { kind: "procedural", id: "proc:slash-back", name: "Slash (backhand)", duration: fixed(0.9), thumbAt: 0.3, weapons: ["sakura"],
     blurb: "The Sakura's alternate cut in a combo.", fp: { start: (vm, w) => vm.slashed(w, 2) } },
-  sakuraChain("proc:sakura-combo", "Sakura six-cut chain", 0.4, SAKURA_TIMING.swing, "All six cuts pressed in time; the last sweeps up and launches."),
+  sakuraChain("proc:sakura-combo", "Sakura six-cut chain", 0.4, SAKURA_TIMING.swing, "All six cuts pressed in time; the last spins up to high right and launches."),
   sakuraChain("proc:sakura-ultra", "Sakura Ultraslash chain", TUNING.sakura.ultra.interval, TUNING.sakura.ultra.interval, "The same six cuts at ULTRASLASH speed."),
   { kind: "procedural", id: "proc:ultra", name: "Ultraslash", duration: fixed(1.2), thumbAt: 0.3, weapons: ["sakura"],
     blurb: "The bigger, slower sweep.", fp: { start: (vm) => vm.ultra() } },

@@ -1,45 +1,37 @@
 // ---------------------------------------------------------------------------
 // sakuraArm.ts
-// Purpose : Third person: the Sakura's cuts as right-arm joint keys, so the shoulder and elbow do the swinging, the
+// Purpose : Third person: the Sakura's cuts as right-arm joint samples, so the shoulder and elbow do the swinging, the
 //           wrist stays within human limits, and the sword simply follows the hand.
 // Usage   : const j = sakuraArmJoints(cut, since, swing)   // offsets from the guard hold; null when no cut is posing
-// Notes   : Each key is [shoulder x, y, z (turned in the torso's frame), elbow bend, forearm twist, wrist flex,
-//           wrist side bend], degrees from guard; all zeros is guard. The numbers were solved offline so the blade follows
-//           roughly core/yeet/sakuraCombo.ts's path, edge first (tests/sakuraCombo.test.ts holds both). Edit a row to change a cut in third person.
+// Notes   : Each sample is [shoulder x, y, z (turned in the torso's frame), elbow bend, forearm twist, wrist flex,
+//           wrist side bend], degrees from guard; all zeros is guard. The table (sakuraArmTable.ts) is solved from
+//           flat sword swings: edit them in tests/sakuraSolve.test.ts and rerun it with SOLVE=1.
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5), 2026-12-09
 // ---------------------------------------------------------------------------
+import * as THREE from "three";
 import { sakuraCutWeights } from "../../core/yeet/sakuraCombo";
+import { SAKURA_ARM } from "./sakuraArmTable";
 
-export type ArmJoints = readonly [number, number, number, number, number, number, number];
+export interface ArmJoints {
+  /** The shoulder's turn from guard, in the torso's frame. */
+  shoulder: THREE.Quaternion;
+  /** [elbow bend, forearm twist, wrist flex, wrist side bend] from guard (rad). */
+  rest: number[];
+}
 
-/** How far from the guard hold the forearm and wrist may go (degrees, either way). */
-export const ARM_LIMITS = { twist: 85, flex: 35, side: 20 };
-
-const GUARD: ArmJoints = [0, 0, 0, 0, 0, 0, 0];
-const MIDS: readonly ArmJoints[] = [
-  [3, 2, 62, -23, -25, -14, 20], // 1
-  [-72, 110, 18, -76, -4, 7, 0], // 2
-  [-45, -41, 45, -58, -58, 4, 10], // 3
-  [-80, 86, 38, -81, 35, 21, -6], // 4
-  [-25, 38, -61, -1, 13, 7, 20], // 5
-  [-83, -100, -9, -59, -75, 5, 12], // 6
-];
-const ENDS: readonly ArmJoints[] = [
-  GUARD,
-  [-47, 24, 64, -34, -59, -19, -20], // 1
-  [-60, 18, 2, -60, 67, 27, 2], // 2
-  [-73, 71, 58, -52, -71, -11, -3], // 3
-  [-80, 6, -9, -106, 75, -33, 10], // 4
-  [-110, -54, -88, -67, 61, -33, -2], // 5
-  [-64, -50, 90, -49, -62, -5, 0], // 6
-];
-
-const within = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v));
+const euler = new THREE.Euler(), to = new THREE.Quaternion();
+const turn = (row: readonly number[], out: THREE.Quaternion) =>
+  out.setFromEuler(euler.set(row[0] * THREE.MathUtils.DEG2RAD, row[1] * THREE.MathUtils.DEG2RAD, row[2] * THREE.MathUtils.DEG2RAD));
 
 export function sakuraArmJoints(cut: number, since: number, swing: number): ArmJoints | null {
   const w = sakuraCutWeights(cut, since, swing);
   if (!w) return null;
-  const j = GUARD.map((g, i) => w.from * ENDS[cut - 1][i] + w.mid * MIDS[cut - 1][i] + w.to * ENDS[cut][i] + w.guard * g);
-  // the curve through the middle key can overshoot it a little
-  return [j[0], j[1], j[2], j[3], within(j[4], ARM_LIMITS.twist), within(j[5], ARM_LIMITS.flex), within(j[6], ARM_LIMITS.side)];
+  const rows = SAKURA_ARM[cut - 1];
+  const e = Math.min(1, since / swing), at = e * e * (3 - 2 * e) * (rows.length - 1);
+  const i = Math.min(rows.length - 2, Math.floor(at)), k = at - i;
+  const shoulder = turn(rows[i], new THREE.Quaternion()).slerp(turn(rows[i + 1], to), k);
+  const rest = [3, 4, 5, 6].map((j) => THREE.MathUtils.degToRad(rows[i][j] + (rows[i + 1][j] - rows[i][j]) * k));
+  if (since < swing) return { shoulder, rest };
+  // held, then easing back to guard
+  return { shoulder: new THREE.Quaternion().slerp(shoulder, w.to), rest: rest.map((v) => v * w.to) };
 }

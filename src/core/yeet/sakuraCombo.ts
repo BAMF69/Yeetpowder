@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
 // sakuraCombo.ts
 // Purpose : Six-Shot Sakura's six cuts as keyframes of one continuous blade path: each cut starts on the pose the
-//           one before ended on, so a chain (or an ULTRASLASH, 0.07 s a cut) never jumps. The sixth sweeps up and
-//           launches. First person (viewmodel.ts) and third person (operativePose.ts) map the same numbers.
+//           one before ended on, so a chain (or an ULTRASLASH, 0.07 s a cut) never jumps. The sixth spins, rises to
+//           high right and launches. First person (viewmodel.ts) and third person (operativePose.ts) map the same numbers.
 // Usage   : const p = sakuraCutPose(cut, secondsSinceCut, swingSeconds)   // null: back at guard
 // Notes   : Presentation only; hits are the sim's. x/y/z are hand offsets from guard in "reaches" (x + right,
 //           y + up, z + forward); yaw/pitch/roll are the blade's turn from guard in degrees (yaw + right,
@@ -27,8 +27,8 @@ export const ENDS: readonly BladePose[] = [
   pose(0.5, 0.9, 0, 55, 20, -40, 0.8), // 2: rising backhand to high right
   pose(-1, -0.5, 0, -65, -60, 50, -0.8), // 3: diagonal down to low left
   pose(0.5, 0.8, 0, 60, 15, -50, 0.8), // 4: diagonal up to high right
-  pose(0.5, -0.7, -0.4, 120, -55, 0, 1), // 5: spin, dropping low behind
-  pose(-0.1, 1.3, 0.2, -5, 70, 0, -0.3), // 6: upward sweep to overhead
+  pose(-1, -0.6, 0, -70, -60, 50, -0.8), // 5: diagonal down to low left again
+  pose(0.6, 1.1, 0.1, 50, 55, -40, 0.8), // 6: spinning rise to high right
 ];
 
 /** Halfway through each cut: the blade out in front, which gives the swing its arc. */
@@ -37,13 +37,13 @@ export const MIDS: readonly BladePose[] = [
   pose(-0.3, 0.2, 1, 0, -15, -70),
   pose(-0.2, 0.2, 1, -5, -20, 45),
   pose(-0.2, 0.2, 1, 0, -15, -50),
-  pose(-0.9, 0.3, 0.5, -90, -25, 80),
-  pose(0, -0.4, 1, 10, -20, 0),
+  pose(-0.2, 0.1, 1, -5, -20, 45),
+  pose(-0.2, 0.2, 1, 0, -5, -50),
 ];
 
 export const SAKURA_CUTS = MIDS.length;
 /** The cut that turns the whole body round. */
-const SPIN_CUT = 5;
+const SPIN_CUT = 6;
 
 export const SAKURA_TIMING = {
   /** s a hand-pressed cut takes to swing (ULTRASLASH passes its own, much shorter). */

@@ -15,6 +15,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { sakuraCutPose } from "../../core/yeet/sakuraCombo";
+import { sakuraStance } from "./sakuraStance";
 import type { PlayerState } from "../../core/yeet/sim";
 import { getUpSeconds } from "../../core/yeet/operatorMoves";
 import { firearmId, TUNING, type WeaponId } from "../../core/yeet/tuning";
@@ -81,6 +82,8 @@ export interface PoseTargets {
   loose?: boolean;
   /** A turn of the whole body (rad), applied as given, never eased: a spin cut. */
   spin?: number;
+  /** Yaw of the hips under the torso (rad). */
+  hips?: number;
   /** A keyframed cut is posing the blade: follow it exactly (easing would lag an ULTRASLASH). */
   cutting?: boolean;
 }
@@ -254,6 +257,23 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
     lean = lerp(lean, u.lean, k);
   }
 
+  // the cuts' footwork, while standing (running legs take over)
+  let hips = 0;
+  const stance = cut && p.onGround ? sakuraStance(p.cut!.n, p.cut!.since, p.cut!.swing) : null;
+  if (stance) {
+    const k = 1 - run, bend = stance.crouch, step = stance.stride;
+    // [left, right]: stride + puts the left foot forward
+    legs = legs.map((l, i) => {
+      const side = i === 0 ? 1 : -1;
+      return {
+        hip: [lerp(l.hip[0], -bend - step * side, k), -stance.hips * k, l.hip[2] + side * 0.1 * k] as V3,
+        knee: lerp(l.knee, 2 * bend + 0.1, k),
+      };
+    }) as PoseTargets["legs"];
+    hips = stance.hips * k;
+    twist -= hips * 0.5; // the shoulders still lead the hips
+  }
+
   // the look: the head tilts most of the way, the torso a little (not while flailing or down on a knee)
   let head = Math.max(-POSE.look.headMax, Math.min(POSE.look.headMax, p.pitch * POSE.look.head));
   lean -= p.pitch * POSE.look.lean;
@@ -289,7 +309,7 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
 
   if (p.healing) return { lean, twist, head, legs, gun: null,
     leftArm: { shoulder: [-1.1, 0, 0.15], elbow: -1.1 }, rightArm: { shoulder: [-1.1, 0, -0.15], elbow: -1.1 } };
-  return { lean, twist, head, legs, gun: { pos: gunPos, rot: [pitch, gunYaw, gunRoll] }, leftArm, rightArm: "grip", loose, spin, cutting: !!cut };
+  return { lean, twist, head, legs, gun: { pos: gunPos, rot: [pitch, gunYaw, gunRoll] }, leftArm, rightArm: "grip", loose, spin, hips, cutting: !!cut };
 }
 
 /** Seconds a Boomstick fling pose lasts after the shot (rise, hold, fall). */

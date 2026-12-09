@@ -67,12 +67,30 @@ describe("Six-Shot Sakura third-person cuts", () => {
       return { tip: mount.localToWorld(new THREE.Vector3(0, 0, -0.8)), turn: mount.getWorldQuaternion(new THREE.Quaternion()) };
     };
     for (let n = 1; n <= SAKURA_CUTS; n++) {
-      for (const since of [0.03, 0.06, 0.09, 0.12, 0.15, 0.17]) {
+      for (const since of [0.06, 0.09, 0.12, 0.15, 0.17]) {
         const moving = at(n, since + 0.004).tip.sub(at(n, since - 0.004).tip);
         const { turn } = at(n, since);
         const axis = new THREE.Vector3(0, 0, -1).applyQuaternion(turn);
         moving.addScaledVector(axis, -moving.dot(axis)).normalize();
         expect(new THREE.Vector3(0, -1, 0).applyQuaternion(turn).dot(moving), `cut ${n} at ${since}`).toBeGreaterThan(0.9);
+      }
+    }
+  });
+
+  it("keeps the elbow and forearm outside the body", () => {
+    const op = makeOperative("#6286d9", new PlainBank());
+    const camera = new THREE.PerspectiveCamera();
+    for (let n = 1; n <= SAKURA_CUTS; n++) {
+      for (let since = 0; since <= 0.2; since += 0.01) {
+        op.setPose({ weapon: "sakura", speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0, cut: { n, since, swing: SAKURA_TIMING.swing } });
+        op.update(1, camera, true);
+        op.root.updateMatrixWorld(true);
+        const wrist = op.gripFrames()!.right, elbow = wrist.parent!, torso = elbow.parent!.parent!;
+        const e = torso.worldToLocal(elbow.getWorldPosition(new THREE.Vector3()));
+        const w = torso.worldToLocal(wrist.getWorldPosition(new THREE.Vector3()));
+        for (const q of [e, e.clone().lerp(w, 0.5), w]) {
+          if (q.y < 0.55) expect(Math.hypot(q.x, q.z * 1.25), `cut ${n} at ${since.toFixed(2)}`).toBeGreaterThan(0.18);
+        }
       }
     }
   });

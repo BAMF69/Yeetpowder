@@ -412,8 +412,8 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       };
     }
     if (!joints) return;
-    const [x, y, z, bend, twist, flex, side] = joints.map(THREE.MathUtils.degToRad);
-    armR.shoulder.quaternion.setFromEuler(jointEuler.set(x, y, z)).multiply(guardArm.shoulder);
+    const [bend, twist, flex, side] = joints.rest;
+    armR.shoulder.quaternion.copy(joints.shoulder).multiply(guardArm.shoulder);
     armR.elbow.rotation.set(-THREE.MathUtils.clamp(guardArm.bend + bend, 0.1, 2.55), twist, 0);
     armR.wrist.quaternion.copy(guardArm.wrist).multiply(jointTurn.setFromEuler(jointEuler.set(flex, 0, side)));
     armR.shoulder.updateMatrixWorld(true);
@@ -467,12 +467,19 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     body.rotation.y = t.spin ?? 0;
     // a cut is keyframed, so the arms and blade take it as it is
     const gunK = t.cutting ? 1 : k;
-    easeEuler(torso, poseRotation("torso", t.lean, t.twist), k);
+    const legK = t.cutting ? 1 : k;
+    hips.rotation.y = t.hips ?? 0;
+    // sink so the straighter leg's foot stays on the floor
+    const reach = (l: { hip: V3; knee: number }) => (THIGH * Math.cos(l.hip[0]) + SHIN * Math.cos(l.hip[0] + l.knee)) * Math.cos(l.hip[2]);
+    hips.position.y = HIP_Y - (t.cutting && input.onGround ? Math.max(0, THIGH + SHIN - Math.max(...t.legs.map(reach))) : 0);
+    easeEuler(torso, poseRotation("torso", t.lean, t.twist), legK);
     easeEuler(head, poseRotation("head", -t.head), k); // negative X tips the face up
     legs.forEach((l, i) => {
-      easeEuler(l.hip, t.legs[i].hip, k);
-      l.knee.rotation.x += (t.legs[i].knee - l.knee.rotation.x) * k;
-      easeEuler(l.ankle, poseRotation(l.side === 1 ? "leftFoot" : "rightFoot"), k);
+      easeEuler(l.hip, t.legs[i].hip, legK);
+      l.knee.rotation.x += (t.legs[i].knee - l.knee.rotation.x) * legK;
+      // a cut's feet stay flat on the floor
+      if (t.cutting && input.onGround) l.ankle.rotation.set(-t.legs[i].hip[0] - t.legs[i].knee, 0, -t.legs[i].hip[2]);
+      else easeEuler(l.ankle, poseRotation(l.side === 1 ? "leftFoot" : "rightFoot"), k);
     });
     // the gun: show the current one where the pose holds it
     let held: HeldGun | null = null;
