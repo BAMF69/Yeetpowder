@@ -35,6 +35,7 @@ import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { POSE, blownHold, heroLandingBodyDrop, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
 import { ClipLayer } from "./clipLayer";
+import { edgeRoll } from "./bladeEdge";
 import { attachSkin, type Skin } from "./operativeSkin";
 import { applyKit } from "./kitColor";
 import { RagdollRig } from "./ragdollRig";
@@ -398,6 +399,15 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     wristEuler.set(...hand.rotation.map(THREE.MathUtils.degToRad) as V3);
     arm.wrist.quaternion.copy(parentWorld.multiply(referenceWorld).multiply(wristWorld.setFromEuler(wristEuler)));
   };
+  /** The right hand's turn on the Sakura's hilt as held at guard: a cut keeps it, so the hand goes with the blade. */
+  let hilt: THREE.Quaternion | null = null;
+  const holdHilt = (mount: THREE.Object3D, cutting: boolean | undefined) => {
+    if (input.weapon !== "sakura") { hilt = null; return; }
+    mount.getWorldQuaternion(referenceWorld);
+    if (!cutting || !hilt) { hilt = referenceWorld.invert().multiply(armR.wrist.getWorldQuaternion(wristWorld)).clone(); return; }
+    armR.elbow.getWorldQuaternion(parentWorld).invert();
+    armR.wrist.quaternion.copy(parentWorld.multiply(referenceWorld).multiply(hilt));
+  };
   const turnPistolSupportPalm = (progress: number) => {
     const smooth = THREE.MathUtils.smoothstep;
     const turn = Math.PI / 2 * smooth(progress, 0.05, 0.22);
@@ -491,7 +501,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       easeEuler(held.holder, [
         THREE.MathUtils.lerp(basePitch, ROCKET_RELOAD_PITCH, present) + THREE.MathUtils.degToRad(rotation[0] - (presentation?.pitch ?? 0)),
         t.gun.rot[1] + THREE.MathUtils.degToRad(rotation[1] + (presentation?.yaw ?? 0) * (matchFirstPerson || rocket ? 1 : 0.68)),
-        t.gun.rot[2] + THREE.MathUtils.degToRad(rotation[2] - (presentation?.roll ?? 0) * (matchFirstPerson || rocket ? 1 : 0.85)),
+        (t.cutting ? edgeRoll(input, rotation) ?? t.gun.rot[2] : t.gun.rot[2]) + THREE.MathUtils.degToRad(rotation[2] - (presentation?.roll ?? 0) * (matchFirstPerson || rocket ? 1 : 0.85)),
       ], gunK);
       if (launcherPivots && held.animation) {
         const right = adjustedGrip?.right;
@@ -538,6 +548,16 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       if (launcherPivots && held.animation) held.holder.localToWorld(target.copy(launcherPivot));
       solveEditedArm(armR, target, rightElbow, !right?.rotationSpace);
       alignCopiedWrist(armR, right, held.mount);
+      if (t.cutting) {
+        // past the arm's reach the sword comes to the hand, so the hilt never floats out of it
+        const short = armR.wrist.getWorldPosition(tmpA).sub(right ? held.mount.localToWorld(tmpB.set(...right.position)) : held.holder.getWorldPosition(tmpB));
+        if (!right?.pinned && short.lengthSq() > 1e-6) {
+          held.holder.parent!.worldToLocal(held.holder.getWorldPosition(tmpB).add(short));
+          held.holder.position.copy(tmpB);
+          held.holder.updateMatrixWorld(true);
+        }
+      }
+      holdHilt(held.mount, t.cutting);
     } else if (t.rightArm !== "grip") {
       const bend = rightElbow?.rotation[1];
       freeArm(armR, bend ? { ...t.rightArm, elbow: hingeAngle(t.rightArm.elbow, bend) } : t.rightArm, k);

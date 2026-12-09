@@ -109,7 +109,7 @@ export const POSE = {
   look: { head: 0.7, headMax: 0.75, lean: 0.18 }, // share of the look pitch the head and torso follow
   tuck: { thigh: -1.5, knee: 2.1, lean: 0.35 }, // knees to the chest through a flip
   // a forehand sweep: from the right (-X, rot y < 0) across to the left (+X); the torso turns with it
-  cut: { reach: [0.34, 0.34, 0.14] as V3, twist: 0.55 }, // metres per reach of a Sakura cut (core/yeet/sakuraCombo.ts)
+  cut: { reach: [0.29, 0.29, 0.14] as V3, twist: 0.55 }, // metres per reach of a Sakura cut (core/yeet/sakuraCombo.ts)
   slash: { from: -1.5, to: 1.5, x: [-0.42, 0.32], y: 0.36, z: 0.34, twist: 0.55, pitch: 0.15, roll: 1.35 }, // roll lays the blade flat
 };
 
