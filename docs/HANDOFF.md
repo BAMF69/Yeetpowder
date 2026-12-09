@@ -3,9 +3,23 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-12-09 (Quick Tutorial discovery)
-**Branch:** codex/tutorial-discovery, based on main abc3fe5
+**Last updated:** 2026-12-09 (Quick Tutorial practice handoff)
+**Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
+
+## 2026-12-09: healing to free practice, playtest pass
+- Found in screenshots: after healing, the player can be facing a wall with no pickup in view, and the one hint fades.
+- Free practice now shows an arrow to the nearest gunblade not yet found, with a found count; once all three are
+  found it points to the menu. A lesson offer lasts 10 s and now also stays while that gunblade is in hand.
+  The desktop offer reads "Press E". Prompt and offer are stacked so they cannot overlap.
+- Rex's four drafts match the moves in the sim and are unchanged. No recordings yet: when approved, add
+  `gunblade-lore` and `discover-sakura/-reaper/-axe` to `data/tutorial_voice.json` with their audio events.
+- Verified: check, 997 tests, smoke (optimizer ran), `node tools/test_tutorial_browser.mjs`; screenshots at
+  1280x720, 844x390 and 667x375 (touch emulation); Quick Play visible in the phone pause menu with 3 lessons.
+- Not verified, needs a phone: shake permission, denial and button fallback, Sakura release timing, whether the
+  top-centre offer is easy to tap mid-play. Needs players: do they follow the arrow, notice the offer, find lessons
+  again in the menu, understand they can keep exploring. Needs a pad: D-pad Right in real play.
+- Watch: Rex captions queue, so quick pickups can leave a gunblade intro a few seconds late.
 
 ## 2026-12-09: Quick Tutorial discovery
 - Healing opens Sandbox practice after three seconds. First-time gunblade pickups offer an optional lesson, and discovered lessons remain available in the pause menu. Finishing or skipping returns to practice.

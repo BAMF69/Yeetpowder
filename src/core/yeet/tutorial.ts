@@ -10,7 +10,9 @@ export type TutorialStep = "intro" | "pistol" | "pistol-aim" | "launch" | "dummy
   | "reaper-flip" | "reaper-hook" | "reaper-cartwheel" | "reaper-shake-hook" | "reaper-shake-far"
   | "axe-rocket" | "axe-grenade" | "axe-shake" | "health-pickup" | "heal" | "completion-delay" | "free-practice";
 
-export type Station = "sakura" | "reaper" | "axe";
+export const STATIONS = ["sakura", "reaper", "axe"] as const;
+export type Station = (typeof STATIONS)[number];
+const isStation = (weapon: string): weapon is Station => (STATIONS as readonly string[]).includes(weapon);
 
 export const TUTORIAL_LEDGE = { west: -20, east: -8, north: -20, south: -12, height: 5 };
 export const TUTORIAL_PAD = { x: -6, y: 0, z: -16 };
@@ -101,12 +103,27 @@ export class QuickTutorial {
 
   get lessonOffer(): Station | null {
     const offer = this.latestDiscovery;
-    return this.step === "free-practice" && this.sim.player.dead === 0 && offer && this.sim.time < offer.expires
-      ? offer.station : null;
+    // A slow reader keeps the offer for as long as the new gunblade stays in their hand.
+    return this.step === "free-practice" && this.sim.player.dead === 0 && offer
+      && (this.sim.time < offer.expires || this.sim.player.weapon === offer.station) ? offer.station : null;
+  }
+
+  /** The nearest gunblade pickup the player has not found yet, for the practice room's direction prompt. */
+  nextGunblade(): { station: Station; pos: Vec3 } | null {
+    if (this.step !== "free-practice") return null;
+    const { x, z } = this.sim.player.pos;
+    let best: { station: Station; pos: Vec3 } | null = null;
+    let bestDistance = Infinity;
+    for (const { weapon, pos } of this.sim.pickups) {
+      if (weapon === "health" || !isStation(weapon) || this.discovered.has(weapon)) continue;
+      const distance = Math.hypot(pos.x - x, pos.z - z);
+      if (distance < bestDistance) [best, bestDistance] = [{ station: weapon, pos }, distance];
+    }
+    return best;
   }
 
   discover(weapon: WeaponId): Station | null {
-    if (!this.practiceUnlocked || (weapon !== "sakura" && weapon !== "reaper" && weapon !== "axe") || this.discovered.has(weapon)) return null;
+    if (!this.practiceUnlocked || !isStation(weapon) || this.discovered.has(weapon)) return null;
     this.discovered.add(weapon);
     this.latestDiscovery = { station: weapon, expires: this.sim.time + LESSON_OFFER_SECONDS };
     return weapon;

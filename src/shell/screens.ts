@@ -310,11 +310,13 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
       menu.textContent = shell.i18n.t("tutorial.menu");
       menu.addEventListener("click", () => shell.pauseGame());
       route = el("div", "tutorial-route");
-      lesson = el("button", "tutorial-route tutorial-lesson") as HTMLButtonElement;
+      lesson = el("button", "tutorial-lesson") as HTMLButtonElement;
       lesson.type = "button";
       lesson.hidden = true;
       lesson.addEventListener("click", () => shell.tutorial?.offer()?.run());
-      root.append(prompt, route, lesson, menu);
+      const guide = el("div", "tutorial-guide");
+      guide.append(route, lesson);
+      root.append(prompt, guide, menu);
     }
   }, {
     gameplay: true,

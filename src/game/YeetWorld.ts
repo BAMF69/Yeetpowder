@@ -44,7 +44,7 @@ import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import { buildSurroundings, hazeFor } from "./yeet/surroundings";
 import { aimDir, len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { ShakeRunner, type ShakeDir } from "../core/yeet/shake";
-import { QuickTutorial, tutorialLevel, TUTORIAL_PAD } from "../core/yeet/tutorial";
+import { QuickTutorial, tutorialLevel, TUTORIAL_PAD, STATIONS } from "../core/yeet/tutorial";
 import { TUTORIAL_BOARDS } from "../core/yeet/tutorialLayout";
 import { COMBAT_PAD_BUTTONS, stickShakeDirection } from "../core/yeet/couch";
 import { recordLocalWeaponKo } from "./weaponKos";
@@ -1245,7 +1245,8 @@ export class YeetWorld implements World {
     const exit = { label: "tutorial.exit", run: () => shell.leaveTutorial("solo") };
     const retry = { label: "tutorial.retry", run: () => shell.leaveTutorial("retry") };
     shell.tutorial = {
-      prompt: () => this.tutorialText(),
+      prompt: () => guide.availableLessons.length === STATIONS.length && guide.step === "free-practice"
+        ? shell.i18n.t("tutorial.gunblades_all") : this.tutorialText(),
       route: () => this.tutorialRoute(),
       offer: () => {
         const station = guide.lessonOffer;
@@ -1318,21 +1319,35 @@ export class YeetWorld implements World {
 
   private tutorialRoute(): string {
     const guide = this.tutorial!;
-    if (guide.step === "free-practice") return "";
+    if (guide.step === "free-practice") return this.practiceRoute();
     if (guide.step === "completion-delay") return this.tutorialText();
-    const { pos, yaw } = this.sim.player;
+    const { pos } = this.sim.player;
     const ledge = ["dummy", "walls", "feet", "recovery", "recovery-demo"].includes(guide.step);
     const returnToPad = ledge && pos.y < 4;
     const center = returnToPad ? TUTORIAL_PAD : guide.board.center;
     if (guide.step === "launch" && Math.hypot(pos.x - center.x, pos.z - center.z) < 6) return "";
     if (returnToPad && guide.ledgeCleared && Math.hypot(pos.x - center.x, pos.z - center.z) < 6) return this.tutorialText("launch");
     if (!returnToPad && Math.abs(pos.y - center.y) < 2.8 && Math.hypot(pos.x - center.x, pos.z - center.z) < 5) return "";
-    const angle = Math.atan2(center.x - pos.x, -(center.z - pos.z)) + yaw;
-    const directions = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
-    const index = (Math.round(angle / (Math.PI / 4)) % 8 + 8) % 8;
     const place = guide.station ?? (returnToPad ? "return_ledge" : guide.step === "launch" ? "launch"
       : ledge ? "ledge" : guide.step === "health-pickup" ? "health" : "sign");
-    return shell.i18n.t(`tutorial.route_${place}`, { arrow: directions[index] });
+    return shell.i18n.t(`tutorial.route_${place}`, { arrow: this.arrowTo(center) });
+  }
+
+  private practiceRoute(): string {
+    const guide = this.tutorial!;
+    const next = guide.nextGunblade();
+    if (!next) return shell.i18n.t("tutorial.gunblades_all");
+    return shell.i18n.t("tutorial.route_gunblade", {
+      arrow: this.arrowTo(next.pos), weapon: TUNING.weapons[next.station].name,
+      found: guide.availableLessons.length, total: STATIONS.length,
+    });
+  }
+
+  /** Eight-way arrow from where the player is looking to a spot on the map. */
+  private arrowTo(target: { x: number; z: number }): string {
+    const { pos, yaw } = this.sim.player;
+    const angle = Math.atan2(target.x - pos.x, -(target.z - pos.z)) + yaw;
+    return ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][(Math.round(angle / (Math.PI / 4)) % 8 + 8) % 8];
   }
 
   private drawTutorialSigns(dt: number): void {

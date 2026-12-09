@@ -254,6 +254,7 @@ try {
   await desktop.locator('[data-id="line.tutorial.gunblade-lore"]').first().waitFor();
   assert(await world(desktop, "return world.sim.dummies.length > 1 && world.views.length === world.sim.dummies.length"));
   assert.equal(await world(desktop, 'return world.sim.pickups.filter((p) => p.weapon !== "health").length'), 8);
+  await desktop.locator(".tutorial-route").filter({ hasText: /Gunblade to find: .* \(0\/3 found\)/ }).waitFor();
   await placeAt(desktop, 11.5, 0, 11.9);
   await desktop.getByRole("button", { name: /Try the Six-Shot Sakura lesson.*E$/i }).waitFor();
   assert.equal(await world(desktop, "return world.tutorial.step"), "free-practice");
@@ -273,6 +274,7 @@ try {
   await menu(desktop);
   await action(desktop, "skip_station");
   await prompt(desktop, /Pick up a gunblade/);
+  await desktop.locator(".tutorial-route").filter({ hasText: /Kaboomerax \(2\/3 found\)/ }).waitFor();
   await placeAt(desktop, 5.3, 0, 6.5);
   await walkTo(desktop, 5.4, 4.5);
   assert(await world(desktop, 'return world.sim.player.owned.includes("sniper")'));

@@ -235,6 +235,8 @@ describe("Quick Tutorial", () => {
     expect(sim.player.owned).toContain("sakura");
     expect(sim.player.weapon).toBe("sakura");
     wait(1201);
+    expect(guide.lessonOffer).toBe("sakura"); // still in hand, so still offered
+    sim.player.weapon = "pistol";
     expect(guide.lessonOffer).toBeNull();
     expect(guide.availableLessons).toEqual(["sakura"]);
     expect(guide.startStation("sakura")).toBe(true);
@@ -243,6 +245,24 @@ describe("Quick Tutorial", () => {
     expect(guide.startStation("sakura")).toBe(true);
     expect(sandboxLevel().startWeapons).toEqual(TUNING.weaponOrder);
     expect(sandboxLevel().arena.dummySpawns).toHaveLength(5);
+  });
+
+  it("points at the nearest gunblade not found yet until all three are found", () => {
+    const { sim, guide, wait, place, heal, collect } = run();
+    expect(guide.nextGunblade()).toBeNull();
+    guide.startStep("launch");
+    heal();
+    wait(361);
+    place({ x: 11, y: 0, z: 10 });
+    expect(guide.nextGunblade()?.station).toBe("sakura");
+    collect("sakura");
+    expect(guide.nextGunblade()?.station).not.toBe("sakura");
+    place({ x: -10, y: 0, z: 14 });
+    expect(guide.nextGunblade()?.station).toBe("reaper");
+    collect("reaper");
+    collect("axe");
+    expect(guide.nextGunblade()).toBeNull();
+    expect(sim.pickups.length).toBeGreaterThan(1);
   });
 
   it("retries the health pickup in place after a self-knockout by explosion", () => {

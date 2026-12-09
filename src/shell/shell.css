@@ -123,13 +123,16 @@ input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-sele
   pointer-events: auto; cursor: pointer; color: #fff0f8; background: #21141e; border: 1px solid #ff56b1;
   border-radius: 4px; font: inherit; min-height: 2.25em; padding-inline: 0.6em;
 }
-.tutorial-route {
+.tutorial-guide {
   position: absolute; top: max(0.6rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-  max-width: 57vw; text-align: center; padding: 0.2em 0.6em; color: #fff0f8; background: #21141e; border-bottom: 2px solid #ff56b1;
+  width: 57vw; display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
 }
-body.yt-touch .tutorial-route { top: calc(3.15rem + env(safe-area-inset-top)); }
+.tutorial-route {
+  text-align: center; padding: 0.2em 0.6em; color: #fff0f8; background: #21141e; border-bottom: 2px solid #ff56b1;
+}
+body.yt-touch .tutorial-guide { top: calc(3.15rem + env(safe-area-inset-top)); }
 .tutorial-lesson {
-  pointer-events: auto; cursor: pointer; border: 1px solid #ff56b1; border-radius: 4px;
+  pointer-events: auto; cursor: pointer; color: #fff0f8; background: #21141e; border: 1px solid #ff56b1; border-radius: 4px;
   padding: .45em .8em; min-height: 44px; font: inherit;
 }
 .tutorial-lesson:hover, .tutorial-lesson:focus-visible { background: #6c254d; }
