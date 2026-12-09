@@ -84,7 +84,7 @@ export class PickupViews {
     this.t += dt;
     pickups.forEach((p, i) => {
       const v = this.views[i];
-      v.root.visible = !p.taken;
+      v.root.visible = !p.taken && !p.disabled;
       v.gun.rotation.y = this.t * 1.8;
       v.gun.position.y = 0.9 + Math.sin(this.t * 2.4 + i) * 0.12;
     });

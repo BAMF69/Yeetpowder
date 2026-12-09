@@ -8,9 +8,11 @@ import { PRACTICE_PICKUPS, TUTORIAL_BOARDS, TUTORIAL_DUMMY, TUTORIAL_HEALTH_PICK
 export type TutorialStep = "intro" | "pistol" | "pistol-aim" | "launch" | "dummy" | "feet" | "walls" | "recovery" | "recovery-demo"
   | "sakura-combo" | "sakura-lunge" | "sakura-dash" | "sakura-ultra" | "sakura-finisher" | "sakura-shake-lunge" | "sakura-shake-ultra"
   | "reaper-flip" | "reaper-hook" | "reaper-cartwheel" | "reaper-shake-hook" | "reaper-shake-far"
-  | "axe-rocket" | "axe-grenade" | "axe-shake" | "health-pickup" | "heal" | "completion-delay" | "done" | "free-practice";
+  | "axe-rocket" | "axe-grenade" | "axe-shake" | "health-pickup" | "heal" | "completion-delay" | "free-practice";
 
-export type Station = "sakura" | "reaper" | "axe";
+export const STATIONS = ["sakura", "reaper", "axe"] as const;
+export type Station = (typeof STATIONS)[number];
+const isStation = (weapon: string): weapon is Station => (STATIONS as readonly string[]).includes(weapon);
 
 export const TUTORIAL_LEDGE = { west: -20, east: -8, north: -20, south: -12, height: 5 };
 export const TUTORIAL_PAD = { x: -6, y: 0, z: -16 };
@@ -22,9 +24,9 @@ export interface TutorialBoard {
   height: number;
 }
 const LEDGE = TUTORIAL_LEDGE;
-const NEXT: Record<Station, TutorialStep> = { sakura: "reaper-flip", reaper: "axe-rocket", axe: "completion-delay" };
+const FIRST_DRILL: Record<Station, TutorialStep> = { sakura: "sakura-lunge", reaper: "reaper-flip", axe: "axe-rocket" };
 const HEALING_LESSON_HP = 15;
-const GRENADE_COMPLETION_DELAY = 10;
+const HEAL_COMPLETION_DELAY = 3;
 
 export function tutorialLevel() {
   const level = sandboxLevel();
@@ -35,8 +37,9 @@ export function tutorialLevel() {
   };
 }
 
-const onLedge = ({ x, y, z }: PlayerState["pos"]) => y === LEDGE.height
-  && x >= LEDGE.west && x <= LEDGE.east && z >= LEDGE.north && z <= LEDGE.south;
+// Height alone: nothing else in the room tops out at 5 m, and a body can rest on the lip with its centre
+// outside the ledge's footprint (playtest 2026-12-09: those landings were ignored).
+const onLedge = ({ y }: PlayerState["pos"]) => Math.abs(y - LEDGE.height) < 0.01;
 
 const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
 const difference = (a: Vec3, b: Vec3) => vec(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -51,9 +54,11 @@ export class QuickTutorial {
   private demoStarted = false;
   private finisherLoaded = false;
   private lastLunge = -Infinity;
-  private completeAfter = 0;
+  private practiceAt = 0;
   private healthPack?: PickupState;
   private truckIndex = -1;
+  private readonly discovered = new Set<Station>();
+  private practiceUnlocked = false;
   ledgeCleared = false;
   includeShakeDrills = false;
 
@@ -62,7 +67,7 @@ export class QuickTutorial {
   }
 
   get board(): TutorialBoard {
-    return this.step === "done" || this.step === "free-practice" || this.step === "completion-delay"
+    return this.step === "free-practice" || this.step === "completion-delay"
       ? TUTORIAL_BOARDS.intro : TUTORIAL_BOARDS[this.step];
   }
 
@@ -91,13 +96,55 @@ export class QuickTutorial {
 
   constructor(private readonly sim: YeetSim) {}
 
+  get availableLessons(): readonly Station[] {
+    return [...this.discovered];
+  }
+
+  /** The lesson for whichever found gunblade is in hand, in practice or from inside another gunblade's lesson. */
+  get lessonOffer(): Station | null {
+    const { weapon, dead } = this.sim.player;
+    return this.practiceUnlocked && dead === 0 && isStation(weapon) && this.discovered.has(weapon) && weapon !== this.station
+      ? weapon : null;
+  }
+
+  /** The nearest gunblade pickup the player has not found yet, for the practice room's direction prompt. */
+  nextGunblade(): { station: Station; pos: Vec3 } | null {
+    if (this.step !== "free-practice") return null;
+    const { x, z } = this.sim.player.pos;
+    let best: { station: Station; pos: Vec3 } | null = null;
+    let bestDistance = Infinity;
+    for (const { weapon, pos } of this.sim.pickups) {
+      if (weapon === "health" || !isStation(weapon) || this.discovered.has(weapon)) continue;
+      const distance = Math.hypot(pos.x - x, pos.z - z);
+      if (distance < bestDistance) [best, bestDistance] = [{ station: weapon, pos }, distance];
+    }
+    return best;
+  }
+
+  discover(weapon: WeaponId): Station | null {
+    if (!this.practiceUnlocked || !isStation(weapon) || this.discovered.has(weapon)) return null;
+    this.discovered.add(weapon);
+    return weapon;
+  }
+
+  startStation(station: Station): boolean {
+    const open = this.step === "free-practice" || (this.station !== null && this.station !== station);
+    if (!open || !this.discovered.has(station) || this.sim.player.dead > 0) return false;
+    this.startStep(FIRST_DRILL[station]);
+    this.resetDrill();
+    return true;
+  }
+
   startStep(step: TutorialStep): void {
     const previousStation = this.station;
     this.step = step;
     const station = this.station;
-    const weapon = step === "launch" ? "shotgun" : station;
     const owned = this.sim.player.owned;
-    if (weapon && !owned.includes(weapon)) owned.push(weapon);
+    if (step === "launch" && !owned.includes("shotgun")) owned.push("shotgun");
+    if (!!station !== !!previousStation) {
+      // Keep stray pickups from switching the player away from the gunblade they are learning.
+      for (const pickup of this.sim.pickups) if (pickup.weapon !== "health") pickup.disabled = station ? true : undefined;
+    }
     this.launched = this.hitLedgeDummy = this.bigFlip = false;
     this.dashes = 0;
     this.demoStarted = this.finisherLoaded = false;
@@ -160,8 +207,8 @@ export class QuickTutorial {
     });
   }
 
-  continuePracticing(): boolean {
-    if (this.step !== "done") return false;
+  private openPractice(): void {
+    this.practiceUnlocked = true;
     const { dummies, player, pickups } = this.sim;
     // Keep the active drill dummy and add the Sandbox set for free practice.
     if (dummies.length === 1) {
@@ -173,7 +220,6 @@ export class QuickTutorial {
       if (pickup.weapon !== "health" && !player.owned.includes(pickup.weapon)) pickups.push({ ...pickup, taken: false });
     }
     this.startStep("free-practice");
-    return true;
   }
 
   /** Run after each fixed step with the position immediately before the shot. */
@@ -188,11 +234,8 @@ export class QuickTutorial {
         this.startStep(shot.aimed ? "launch" : "pistol-aim");
       }
     } else if (this.step === "launch") {
-      if (shot?.weapon === "shotgun" && !shot.aimed && before.pos.y < LEDGE.height && before.pitch < 0 && player.vel.y > 0) this.launched = true;
-      if (!before.onGround && player.onGround) {
-        if (this.launched && onLedge(player.pos)) this.startStep("dummy");
-        this.launched = false;
-      }
+      // However the shot was aimed, standing up there is what the lesson asks for.
+      if (player.onGround && onLedge(player.pos)) this.startStep("dummy");
     } else if (this.step === "dummy") {
       this.hitLedgeDummy ||= shot?.weapon === "shotgun" && events.some((e) => e.type === "hit" && e.dummy === 0);
       if (this.hitLedgeDummy && (dummy.down > 0 || (dummy.pos.y < LEDGE.height && !onLedge(dummy.pos)))) {
@@ -216,32 +259,34 @@ export class QuickTutorial {
       if (!player.stance) this.dashes = 0;
       else if (has("dash") && ++this.dashes >= 2) this.startStep("sakura-ultra");
     } else if (this.step === "sakura-ultra" && has("ultraslash")) {
-      this.startStep(this.includeShakeDrills ? "sakura-shake-lunge" : "reaper-flip");
+      this.startStep(this.includeShakeDrills ? "sakura-shake-lunge" : "free-practice");
     } else if (this.step === "sakura-shake-lunge" && has("lunge")) this.startStep("sakura-shake-ultra");
-    else if (this.step === "sakura-shake-ultra" && has("ultraslash")) this.startStep("reaper-flip");
+    else if (this.step === "sakura-shake-ultra" && has("ultraslash")) this.startStep("free-practice");
     else if (this.step === "reaper-flip") {
       const flip = events.find((e) => e.type === "flip");
       if (flip) this.bigFlip = flip.kind === "backflip" && flip.big && this.nearStation(before.pos);
       if (this.bigFlip && events.some((e) => e.type === "slash" && e.weapon === "reaper" && e.reap)) this.startStep("reaper-hook");
     } else if (this.step === "reaper-hook" && has("yeetreap")) this.startStep("reaper-cartwheel");
     else if (this.step === "reaper-cartwheel" && events.some((e) => e.type === "flip" && e.kind === "cartwheel")) {
-      this.startStep(this.includeShakeDrills ? "reaper-shake-hook" : "axe-rocket");
+      this.startStep(this.includeShakeDrills ? "reaper-shake-hook" : "free-practice");
     } else if (this.step === "reaper-shake-hook" && has("yeetreap")) this.startStep("reaper-shake-far");
     else if (this.step === "axe-rocket" && shot?.weapon === "axe" && !shot.aimed && this.nearStation(before.pos)) this.launched = true;
     else if (this.step === "axe-rocket" && this.launched && !player.onGround && player.vel.y > 0
       && events.some((e) => e.type === "blast" && e.kind === "rocket")) this.startStep("axe-grenade");
     else if ((this.step === "axe-grenade" || this.step === "axe-shake") && has("grenadeSlash")) {
-      this.completeAfter = this.sim.time + GRENADE_COMPLETION_DELAY;
-      this.startStep(this.step === "axe-grenade" && this.includeShakeDrills ? "axe-shake" : "completion-delay");
+      this.startStep(this.step === "axe-grenade" && this.includeShakeDrills ? "axe-shake" : "free-practice");
     } else if (this.step === "health-pickup" && has("healthPack") && player.dead === 0) {
       this.startStep("heal");
       player.healCooldown = 0;
       return this.sim.detonateProp(this.truckIndex, HEALING_LESSON_HP);
     } else if (this.step === "heal") {
       if (has("playerRespawn")) this.prepareHealingAttempt();
-      if (has("heal")) this.startStep("sakura-lunge");
-    } else if (this.step === "completion-delay" && player.dead === 0 && this.sim.time >= this.completeAfter) {
-      this.startStep("done");
+      if (has("heal")) {
+        this.practiceAt = this.sim.time + HEAL_COMPLETION_DELAY;
+        this.startStep("completion-delay");
+      }
+    } else if (this.step === "completion-delay" && player.dead === 0 && this.sim.time >= this.practiceAt) {
+      this.openPractice();
     }
   }
 
@@ -253,7 +298,7 @@ export class QuickTutorial {
   }
 
   skipStation(): void {
-    if (this.station) this.startStep(NEXT[this.station]);
+    if (this.station) this.startStep("free-practice");
   }
 
   get readingBoard(): boolean {

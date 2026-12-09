@@ -13,6 +13,7 @@ function run() {
     const { onGround, pos, pitch } = sim.player;
     const before = { onGround, pitch, pos: { ...pos } };
     const events = sim.step({ ...NO_INPUT, ...input });
+    for (const event of events) if (event.type === "pickup") guide.discover(event.weapon);
     const resolved = { pos: { ...sim.player.pos }, weapon: sim.player.weapon };
     const scripted = guide.observe(events, before) ?? [];
     expect(sim.player.pos).toEqual(resolved.pos);
@@ -44,7 +45,22 @@ function run() {
     const { center, yaw } = guide.board;
     place({ x: center.x + Math.sin(yaw) * 3, y, z: center.z + Math.cos(yaw) * 3 });
   }
-  return { sim, guide, tick, wait, place, equip, aimAt, shootBoard, approachBoard };
+  function heal() {
+    guide.startStep("health-pickup");
+    place(TUTORIAL_HEALTH_PICKUP);
+    tick();
+    wait(120);
+    tick({ heal: true });
+    while (guide.step === "heal" && sim.player.healing > 0) tick();
+    expect(guide.step).toBe("completion-delay");
+  }
+  function collect(weapon: WeaponId) {
+    const pickup = sim.pickups.find((p) => p.weapon === weapon)!;
+    place(pickup.pos);
+    expect(tick()).toContainEqual(expect.objectContaining({ type: "pickup", weapon }));
+    expect(sim.player.weapon).toBe(weapon);
+  }
+  return { sim, guide, tick, wait, place, equip, aimAt, shootBoard, approachBoard, heal, collect };
 }
 
 describe("Quick Tutorial", () => {
@@ -106,10 +122,11 @@ describe("Quick Tutorial", () => {
   });
 
   it("teaches lunge, combo, last-round finisher, chained dash and Ultraslash in order", () => {
-    const { sim, guide, tick, wait, place, equip } = run();
-    guide.startStep("sakura-lunge");
-    expect(sim.player.weapon).toBe("pistol");
-    equip("sakura");
+    const { sim, guide, tick, wait, place, heal, collect } = run();
+    heal();
+    wait(367);
+    collect("sakura");
+    expect(guide.startStation("sakura")).toBe(true);
     place({ x: 11, y: 0, z: 10 });
     tick({ slash: true });
     tick({ firePressed: true });
@@ -131,8 +148,10 @@ describe("Quick Tutorial", () => {
     expect(guide.step).toBe("sakura-finisher");
     wait(120);
     expect(sim.player.mag.sakura).toBe(1);
+    expect(sim.player.weapon).toBe("sakura");
     place({ x: 7.2, y: 0, z: 14 }, -Math.PI / 2);
-    tick({ firePressed: true });
+    const finisher = tick({ firePressed: true });
+    expect(finisher).toContainEqual(expect.objectContaining({ type: "finisher" }));
     expect(guide.step).toBe("sakura-dash");
     wait(330);
     place({ x: -9, y: 0, z: 13 }, -Math.PI / 2);
@@ -145,14 +164,16 @@ describe("Quick Tutorial", () => {
     tick({ slashHeld: true, firePressed: true });
     expect(guide.step).toBe("sakura-ultra");
     tick();
-    expect(guide.step).toBe("reaper-flip");
+    expect(guide.step).toBe("free-practice");
     expect(sim.player.weapon).toBe("sakura");
   });
 
   it("uses resolved Reap, Yeetreap, rocket jump and grenade slash without changing selection", () => {
-    const { sim, guide, tick, wait, place, equip } = run();
-    guide.startStep("reaper-flip");
-    equip("reaper");
+    const { sim, guide, tick, wait, place, heal, collect } = run();
+    heal();
+    wait(367);
+    collect("reaper");
+    expect(guide.startStation("reaper")).toBe(true);
     place({ x: -13, y: 0, z: 11 }, 0, -1.25);
     tick({ firePressed: true });
     tick({ slash: true });
@@ -171,9 +192,10 @@ describe("Quick Tutorial", () => {
     place({ x: -14, y: 0, z: 11 });
     wait(30, { moveX: 1 });
     tick({ moveX: 1, firePressed: true });
-    expect(guide.step).toBe("axe-rocket");
+    expect(guide.step).toBe("free-practice");
     expect(sim.player.weapon).toBe("reaper");
-    equip("axe");
+    collect("axe");
+    expect(guide.startStation("axe")).toBe(true);
     place({ x: 10.1, y: 0, z: -13 });
     tick({ firePressed: true });
     wait(25);
@@ -181,41 +203,79 @@ describe("Quick Tutorial", () => {
     wait(220);
     place({ x: 11, y: 0, z: -13 });
     tick({ slashHeld: true, firePressed: true });
-    expect(guide.step).toBe("completion-delay");
-    const grenadeAt = sim.time;
-    while (sim.time < grenadeAt + 9.9) tick();
-    expect(guide.step).toBe("completion-delay");
-    wait(25);
-    expect(guide.step).toBe("done");
+    expect(guide.step).toBe("free-practice");
   });
 
-  it("adds free-practice pickups and dummies in place and keeps weapons on collection and revive", () => {
-    const { sim, guide, tick, place, equip } = run();
+  it("opens practice three seconds after healing, with opt-in lessons and repeat access", () => {
+    const { sim, guide, wait, place, equip, heal, collect } = run();
     guide.startStep("launch");
     equip("shotgun");
+    heal();
     place({ x: 3, y: 0, z: 12 }, 1);
-    guide.startStep("done");
-    expect(guide.continuePracticing()).toBe(true);
-    expect(guide.continuePracticing()).toBe(false);
+    wait(359);
+    expect(guide.step).toBe("completion-delay");
+    expect(sim.pickups.map(p => p.weapon)).toEqual(["health"]);
+    expect(guide.startStation("sakura")).toBe(false);
+    wait(2);
     expect(guide.step).toBe("free-practice");
     expect(guide.shootBoard).toBe(false);
     expect(sim.player.pos).toEqual({ x: 3, y: 0, z: 12 });
     expect(sim.player.weapon).toBe("shotgun");
     expect(sim.dummies.length).toBeGreaterThan(1);
-    expect(sim.pickups.map((p) => p.weapon).sort())
+    expect(sim.pickups.filter((p) => p.weapon !== "health").map((p) => p.weapon).sort())
       .toEqual(TUNING.weaponOrder.filter((weapon) => !sim.player.owned.includes(weapon)).sort());
-    const pickup = sim.pickups[0];
-    place(pickup.pos);
-    tick();
-    expect(sim.player.owned).toContain(pickup.weapon);
-    expect(sim.player.weapon).toBe(pickup.weapon);
+    collect("sakura");
+    expect(guide.step).toBe("free-practice");
+    expect(guide.lessonOffer).toBe("sakura");
+    expect(guide.discover("sakura")).toBeNull();
+    expect(guide.startStation("reaper")).toBe(false);
     const pos = { ...sim.player.pos };
     sim.respawnPlayer(true);
     expect(sim.player.pos).toEqual(pos);
-    expect(sim.player.owned).toContain(pickup.weapon);
-    expect(sim.player.weapon).toBe(pickup.weapon);
+    expect(sim.player.owned).toContain("sakura");
+    expect(sim.player.weapon).toBe("sakura");
+    wait(1201);
+    expect(guide.lessonOffer).toBe("sakura"); // offered for as long as it is in hand
+    sim.player.weapon = "pistol";
+    expect(guide.lessonOffer).toBeNull();
+    expect(guide.availableLessons).toEqual(["sakura"]);
+    expect(guide.startStation("sakura")).toBe(true);
+    expect(guide.lessonOffer).toBeNull(); // already in that lesson
+    guide.skipStation();
+    expect(guide.step).toBe("free-practice");
+    sim.player.weapon = "sakura";
+    expect(guide.lessonOffer).toBe("sakura"); // offered again, however long ago it was picked up
+    expect(guide.startStation("sakura")).toBe(true);
     expect(sandboxLevel().startWeapons).toEqual(TUNING.weaponOrder);
     expect(sandboxLevel().arena.dummySpawns).toHaveLength(5);
+  });
+
+  it("counts any footing up on the ledge, including the lip and an aimed launch", () => {
+    const { sim, guide, wait, place } = run();
+    guide.startStep("launch");
+    place({ x: -7.75, y: 5, z: -16 }); // centre just past the east face; the body still rests on the ledge
+    wait(30);
+    expect(sim.player.pos.y).toBe(5);
+    expect(sim.player.onGround).toBe(true);
+    expect(guide.step).toBe("dummy");
+  });
+
+  it("points at the nearest gunblade not found yet until all three are found", () => {
+    const { sim, guide, wait, place, heal, collect } = run();
+    expect(guide.nextGunblade()).toBeNull();
+    guide.startStep("launch");
+    heal();
+    wait(361);
+    place({ x: 11, y: 0, z: 10 });
+    expect(guide.nextGunblade()?.station).toBe("sakura");
+    collect("sakura");
+    expect(guide.nextGunblade()?.station).not.toBe("sakura");
+    place({ x: -10, y: 0, z: 14 });
+    expect(guide.nextGunblade()?.station).toBe("reaper");
+    collect("reaper");
+    collect("axe");
+    expect(guide.nextGunblade()).toBeNull();
+    expect(sim.pickups.length).toBeGreaterThan(1);
   });
 
   it("retries the health pickup in place after a self-knockout by explosion", () => {
@@ -259,7 +319,7 @@ describe("Quick Tutorial", () => {
     expect(sim.player.hp).toBe(TUNING.player.hp);
   });
 
-  it("teaches healing before Sakura and respawns the health pack after each pickup", () => {
+  it("restocks the health pack in open practice", () => {
     const { sim, guide, tick, wait, place } = run();
     guide.startStep("health-pickup");
     place(TUTORIAL_HEALTH_PICKUP);
@@ -269,7 +329,7 @@ describe("Quick Tutorial", () => {
     wait(120);
     tick({ heal: true });
     while (guide.step === "heal" && sim.player.healing > 0) tick();
-    expect(guide.step).toBe("sakura-lunge");
+    expect(guide.step).toBe("completion-delay");
     const health = sim.pickups.find(p => p.weapon === "health")!;
     expect(health.taken).toBe(true);
     place({ x: 0, y: 0, z: 0 });

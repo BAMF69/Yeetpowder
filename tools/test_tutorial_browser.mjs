@@ -23,11 +23,12 @@ async function enter(page, url = base) {
   page.setDefaultTimeout(45_000);
   page.on("pageerror", (error) => errors.push(String(error)));
   await page.goto(url.href);
-  await page.locator('[data-screen="title"]:not(.hidden)').click();
+  await page.locator('[data-screen="title"]:not(.hidden) .press').click();
   await visible(page, "play").waitFor();
+  await visible(page, "make").click();
   await visible(page, "solo").click();
   await visible(page, "tutorial").click();
-  await prompt(page, /violent repercussions/);
+  await prompt(page, /Learn the basics/);
   await page.evaluate(async () => { window.tutorialTestGame = (await import("/src/main.ts")).game; });
   await prompt(page, /\(Destroy me to move on\)/);
   assert.equal(await page.getByRole("button", { name: "Continue", exact: true }).count(), 0);
@@ -100,7 +101,11 @@ async function checkBatchedMousePitch(page) {
     const player = world.sim.player;
     const original = player.pitch;
     const move = (movementY) => window.dispatchEvent(new MouseEvent("mousemove", { movementY }));
-    const frame = () => { world.update(0.08); return player.pitch; };
+    const frame = () => {
+      world.fps.lastTake = performance.now(); // use a synthetic slow frame without the real-time stall filter
+      world.update(0.08);
+      return player.pitch;
+    };
     try {
       player.pitch = 0;
       move(-10);
@@ -120,7 +125,7 @@ async function checkBatchedMousePitch(page) {
   });
   assert(Math.abs(pitch.small - 0.022) < 0.0001, JSON.stringify(pitch));
   assert(pitch.steps.every((step, i) => step - (pitch.steps[i - 1] ?? pitch.small) <= Math.PI / 12 + 1e-6), JSON.stringify(pitch));
-  assert(Math.abs(pitch.steps.at(-1) - 1.166) < 0.0001, JSON.stringify(pitch));
+  assert(Math.abs(pitch.steps.at(-1) - 0.374) < 0.0001, JSON.stringify(pitch)); // 10 px + the main branch's 160 px burst cap
   assert(pitch.afterReverse < pitch.beforeReverse && pitch.afterReverse === pitch.afterIdle, JSON.stringify(pitch));
 }
 
@@ -162,11 +167,11 @@ try {
   const warmUrl = new URL(base);
   warmUrl.search = "warm&offline&quality=low";
   await opening.goto(warmUrl.href);
-  await opening.locator('[data-screen="title"]:not(.hidden)').click();
+  await opening.locator('[data-screen="title"]:not(.hidden) .press').click();
   const watching = opening.locator(".rs-join:not([hidden])");
-  const join = watching.getByRole("button", { name: "Join", exact: true });
+  const spectate = watching.getByRole("button", { name: "Spectate", exact: true });
   const tutorial = watching.getByRole("button", { name: "Tutorial", exact: true });
-  await join.focus();
+  await spectate.focus();
   await opening.keyboard.press("Tab");
   assert.equal(await tutorial.evaluate((el) => document.activeElement === el), true);
   assert((await tutorial.boundingBox()).height >= 48);
@@ -188,7 +193,7 @@ try {
   await desktop.waitForFunction(() => !!document.fullscreenElement);
   await desktop.evaluate(() => document.exitFullscreen());
   await desktop.keyboard.press("Enter");
-  await prompt(desktop, /violent repercussions/);
+  await prompt(desktop, /Learn the basics/);
   await lockMouse(desktop);
   await checkBatchedMousePitch(desktop);
   assert(await world(desktop, "return world.tutorialSign.face.visible && world.tutorialPistolSign.face.visible"));
@@ -243,32 +248,48 @@ try {
   await prompt(desktop, /Use V to heal/);
   assert.equal(await world(desktop, "return world.sim.player.hp"), 15);
   await desktop.keyboard.press("KeyV");
-  await prompt(desktop, /Equip .*Sakura.*scroll wheel/i);
-  await placeAt(desktop, 10.5, 0, 9.2);
-  await desktop.keyboard.press("Digit6");
+  await prompt(desktop, /Free practice opens in a moment/);
+  await prompt(desktop, /Pick up a gunblade/);
+  assert.equal(await desktop.locator('[data-screen="pause"]:not(.hidden)').count(), 0);
+  await desktop.locator('[data-id="line.tutorial.gunblade-lore"]').first().waitFor();
+  assert(await world(desktop, "return world.sim.dummies.length > 1 && world.views.length === world.sim.dummies.length"));
+  assert.equal(await world(desktop, 'return world.sim.pickups.filter((p) => p.weapon !== "health").length'), 8);
+  await desktop.locator(".tutorial-route").filter({ hasText: /Gunblade to find: .* \(0\/3 found\)/ }).waitFor();
+  await placeAt(desktop, 11.5, 0, 11.9);
+  await desktop.getByRole("button", { name: /Try the Six-Shot Sakura lesson.*E$/i }).waitFor();
+  assert.equal(await world(desktop, "return world.tutorial.step"), "free-practice");
+  await desktop.keyboard.press("KeyE");
   await prompt(desktop, /Sakura.*Press F.*lunge/i);
   await desktop.evaluate(() => window.tutorialTestPad(3, true));
   await prompt(desktop, /Sakura.*Press X.*lunge/i);
   await desktop.evaluate(() => window.tutorialTestPad(3, false));
-  for (const label of [/Equip Reaper.*scroll wheel/i, /Equip Kaboomerax/i]) {
-    await menu(desktop);
-    await action(desktop, "skip_station");
-    await prompt(desktop, label);
-  }
   await menu(desktop);
   await action(desktop, "skip_station");
-  await visible(desktop, "tutorial.free_practice").waitFor();
-  const loadout = await world(desktop, "return { pos: world.sim.player.pos, weapon: world.sim.player.weapon }");
-  await action(desktop, "free_practice");
-  await prompt(desktop, /Walk over weapon pickups/);
-  assert.deepEqual(await world(desktop, "return { pos: world.sim.player.pos, weapon: world.sim.player.weapon }"), loadout);
-  assert(await world(desktop, "return world.sim.dummies.length > 1 && world.views.length === world.sim.dummies.length"));
-  assert.equal(await world(desktop, 'return world.sim.pickups.filter((p) => p.weapon !== "health").length'), 5);
+  await prompt(desktop, /Pick up a gunblade/);
+  await placeAt(desktop, -12, 0, 15.2);
+  await desktop.getByRole("button", { name: /Try the Reaper's Kick lesson/ }).waitFor();
+  await desktop.evaluate(() => window.tutorialTestPad(15, true));
+  await prompt(desktop, /Reaper's Kick.*big backflip/);
+  await desktop.evaluate(() => window.tutorialTestPad(15, false));
+  await menu(desktop);
+  await action(desktop, "skip_station");
+  await prompt(desktop, /Pick up a gunblade/);
+  await desktop.locator(".tutorial-route").filter({ hasText: /Kaboomerax \(2\/3 found\)/ }).waitFor();
+  await placeAt(desktop, 5.3, 0, 6.5);
   await walkTo(desktop, 5.4, 4.5);
   assert(await world(desktop, 'return world.sim.player.owned.includes("sniper")'));
   assert.equal(await world(desktop, "return world.sim.player.weapon"), "sniper");
-  await placeAt(desktop, 19.5, 0, 10);
-  await world(desktop, "world.sim.player.hp = 1; world.sim.player.vel.x = 40;");
+  const bonked = await desktop.evaluate(async () => {
+    const { NO_INPUT } = await import("/src/core/yeet/sim.ts");
+    const world = window.tutorialTestGame.world;
+    Object.assign(world.sim.player, {
+      pos: { x: 19.5, y: 0, z: 10 }, vel: { x: 40, y: 0, z: 0 }, onGround: true, hp: 1,
+    });
+    const events = Array.from({ length: 4 }, () => world.sim.step(NO_INPUT)).flat();
+    for (const event of events) world.onEvent(event);
+    return events.some((event) => event.type === "environmentDown" && event.how === "bonk");
+  });
+  assert(bonked, "the wall impact should knock the tutorial player out");
   await desktop.locator(".yh-banner.knockout").filter({ hasText: /Knocked out by\s+BONK/i }).waitFor();
   await desktop.keyboard.press("Space");
   const respawn = desktop.locator('[data-screen="respawn"]:not([hidden])');
@@ -285,7 +306,7 @@ try {
   await checkCrateCornerCamera(desktop);
   await menu(desktop);
   await action(desktop, "retry");
-  await prompt(desktop, /violent repercussions/);
+  await prompt(desktop, /Learn the basics/);
   await menu(desktop);
   await action(desktop, "exit");
   await visible(desktop, "sandbox").click();
@@ -308,7 +329,16 @@ try {
   await tapTouch(touch, "fire", "pointerdown");
   await tapTouch(touch, "fire", "pointerup");
   await prompt(touch, /Tap FIRE/);
-  await world(touch, 'world.tutorial.startStep("sakura-ultra"); world.slotTap = 5;');
+  await world(touch, 'world.tutorial.startStep("health-pickup");');
+  await placeAt(touch, -9.65, 0, -8);
+  await prompt(touch, /Use \+ to heal/);
+  await tapTouch(touch, "heal", "pointerdown");
+  await tapTouch(touch, "heal", "pointerup");
+  await prompt(touch, /Pick up a gunblade/);
+  await placeAt(touch, 11.5, 0, 11.9);
+  await touch.getByRole("button", { name: "Try the Six-Shot Sakura lesson" }).tap();
+  await prompt(touch, /Sakura.*SLASH.*lunge/i);
+  await world(touch, 'world.tutorial.startStep("sakura-ultra");');
   await prompt(touch, /Release SLASH while dashing/);
   await tapTouch(touch, "slash", "pointerdown");
   await touch.waitForFunction(() => window.tutorialTestGame.world.touch.holdActive);
@@ -332,10 +362,9 @@ try {
   assert.equal(await touch.evaluate(() => window.tutorialMotionRequests), 1);
   await visible(touch, "pause.resume").click();
   await touch.locator(".yt-fire").waitFor();
-  for (let i = 0; i < 3; i++) {
-    await menu(touch);
-    await action(touch, "skip_station");
-  }
+  await menu(touch);
+  await action(touch, "skip_station");
+  await menu(touch);
   await visible(touch, "tutorial.quick").waitFor();
   await action(touch, "quick");
   await touch.locator('[data-screen="play"]:not(.hidden)').waitFor();

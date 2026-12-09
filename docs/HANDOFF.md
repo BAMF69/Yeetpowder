@@ -3,9 +3,29 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-12-06 (Quick Play split-screen fixes)
-**Branch:** claude/playtest-couch-fixes, based on main fed67e2
+**Last updated:** 2026-12-09 (Quick Tutorial practice handoff)
+**Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
+
+## 2026-12-09: healing to free practice, playtest pass
+- Found in screenshots: after healing, the player can be facing a wall with no pickup in view, and the one hint fades.
+- Free practice now shows an arrow to the nearest gunblade not yet found, with a found count; once all three are
+  found it points to the menu. Any found gunblade in hand offers its lesson (E, D-pad Right, tap), with no timeout.
+  The desktop offer reads "Press E". Prompt and offer are stacked so they cannot overlap.
+- BAMF69's playtest: the old recorded opening plays again over the new sign; ledge landings on the lip or from an
+  aimed shot now count; their edits to three Rex drafts are in.
+- All Rex lines are recorded, with keyboard, Xbox, PlayStation and touch wording (A-0054, 72 takes, 2,613 credits,
+  `docs/audio/TUTORIAL_SCRIPT.md`). Next: BAMF69 listens and says which takes to redo. Not heard by anyone yet.
+- Verified: check, 997 tests, smoke (optimizer ran), `node tools/test_tutorial_browser.mjs`; screenshots at
+  1280x720, 844x390 and 667x375 (touch emulation); Quick Play visible in the phone pause menu with 3 lessons.
+- Not verified, needs a phone: shake permission, denial and button fallback, Sakura release timing, whether the
+  top-centre offer is easy to tap mid-play. Needs players: do they follow the arrow, notice the offer, find lessons
+  again in the menu, understand they can keep exploring. Needs a pad: D-pad Right in real play.
+- Watch: Rex captions queue, so quick pickups can leave a gunblade intro a few seconds late.
+
+## 2026-12-09: Quick Tutorial discovery
+- Healing opens Sandbox practice after three seconds. First-time gunblade pickups offer an optional lesson, and discovered lessons remain available in the pause menu. Finishing or skipping returns to practice.
+- Rex's lore and three gunblade intros are captioned drafts in `data/dialogue/tutorial.json`. They can use the existing tutorial voice manifest when recordings are available. The previous intro recording directs players to shoot a sign, so it is retired from this flow.
 
 ## 2026-12-08: split screen, bots and reload playtest, branch fix/playtest-dec8 (from main 52bfd88)
 - Seven notes, causes and fixes in PLAYTEST_LOG "Split screen, bots and reload". Phones fell out at match end because the

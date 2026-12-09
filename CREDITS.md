@@ -174,6 +174,10 @@
 
 - none required (license: Same voice and service terms as A-0030; source: ElevenLabs text-to-speech (eleven_v4), Rex Thunder - Deep N Tough, generated on the Starter plan; made with AI assistance (pre-generated); modified)
 
+## Rex Thunder tutorial narration, device wording and practice lines (72 clips)
+
+- none required (license: Same voice and service terms as A-0030; source: ElevenLabs text-to-speech (eleven_v4), Rex Thunder - Deep N Tough, generated on the Starter plan; made with AI assistance (pre-generated); modified)
+
 ## Rex Thunder Yeet Slam reaction
 
 - none required (license: Same voice and service terms as A-0030; source: ElevenLabs Eleven v4, Rex Thunder, prompt `[shouting] YEET SLAM!`; made with AI assistance (pre-generated); modified)
