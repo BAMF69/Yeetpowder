@@ -32,7 +32,7 @@ export const ENDS: readonly BladePose[] = [
 ];
 
 /** Halfway through each cut: the blade out in front, which gives the swing its arc. */
-const MIDS: readonly BladePose[] = [
+export const MIDS: readonly BladePose[] = [
   pose(-0.6, 0.15, 1, 0, -20, 80),
   pose(-0.3, 0.2, 1, 0, -15, -70),
   pose(-0.2, 0.2, 1, -5, -20, 45),
@@ -60,19 +60,28 @@ const smooth = (k: number) => k * k * (3 - 2 * k);
 const blend = (f: (key: keyof BladePose) => number): BladePose =>
   Object.fromEntries(KEYS.map((k) => [k, f(k)])) as unknown as BladePose;
 
-export function sakuraCutPose(cut: number, since: number, swing: number = SAKURA_TIMING.swing): BladePose | null {
+/** How much of each key a moment of a cut is made of: the pose before, the middle, the end and guard (they sum to 1). */
+export interface CutWeights { from: number; mid: number; to: number; guard: number }
+
+export function sakuraCutWeights(cut: number, since: number, swing: number = SAKURA_TIMING.swing): CutWeights | null {
   if (!Number.isInteger(cut) || cut < 1 || cut > SAKURA_CUTS || since < 0) return null;
-  const a = ENDS[cut - 1], b = ENDS[cut], m = MIDS[cut - 1];
   if (since < swing) {
     const e = smooth(since / swing), u = 1 - e;
-    // a quadratic curve that passes through the middle key
-    const out = blend((k) => u * u * a[k] + 2 * u * e * (2 * m[k] - (a[k] + b[k]) / 2) + e * e * b[k]);
-    out.spin = cut === SPIN_CUT ? e : 0;
-    return out;
+    // a quadratic curve that passes through the middle key (its control point is 2 * mid - (from + to) / 2)
+    return { from: u * u - u * e, mid: 4 * u * e, to: e * e - u * e, guard: 0 };
   }
   const hold = cut === SAKURA_CUTS ? SAKURA_TIMING.lastHold : SAKURA_TIMING.hold;
   const k = (since - Math.max(swing, hold)) / SAKURA_TIMING.back;
   if (k >= 1) return null;
   const e = smooth(Math.max(0, k));
-  return blend((key) => b[key] + (GUARD[key] - b[key]) * e);
+  return { from: 0, mid: 0, to: 1 - e, guard: e };
+}
+
+export function sakuraCutPose(cut: number, since: number, swing: number = SAKURA_TIMING.swing): BladePose | null {
+  const w = sakuraCutWeights(cut, since, swing);
+  if (!w) return null;
+  const a = ENDS[cut - 1], b = ENDS[cut], m = MIDS[cut - 1];
+  const out = blend((k) => w.from * a[k] + w.mid * m[k] + w.to * b[k] + w.guard * GUARD[k]);
+  out.spin = cut === SPIN_CUT && since < swing ? smooth(since / swing) : 0;
+  return out;
 }

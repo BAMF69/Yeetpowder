@@ -35,25 +35,23 @@ describe("Six-Shot Sakura cuts", () => {
 });
 
 describe("Six-Shot Sakura third-person cuts", () => {
-  it("leads every cut with the edge and keeps the hand on the hilt", () => {
+  it("swings from the shoulder and elbow: the wrist stays human and the hilt stays in the hand", () => {
     const op = makeOperative("#6286d9", new PlainBank());
     const camera = new THREE.PerspectiveCamera();
+    const base = { weapon: "sakura" as const, speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 };
     const at = (n: number, since: number) => {
-      op.setPose({ weapon: "sakura", speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0, cut: { n, since, swing: SAKURA_TIMING.swing } });
+      op.setPose({ ...base, cut: { n, since, swing: SAKURA_TIMING.swing } });
       op.update(1, camera, true);
       op.root.updateMatrixWorld(true);
-      const f = op.gripFrames()!;
-      const q = f.mount.getWorldQuaternion(new THREE.Quaternion());
-      return { tip: f.mount.localToWorld(new THREE.Vector3(0, 0, -0.8)), edge: new THREE.Vector3(0, -1, 0).applyQuaternion(q),
-        axis: new THREE.Vector3(0, 0, -1).applyQuaternion(q), hand: f.right.getWorldPosition(new THREE.Vector3()).distanceTo(f.mount.getWorldPosition(new THREE.Vector3())) };
+      return op.gripFrames()!;
     };
+    op.setPose(base); op.update(1, camera, true);
+    const guard = op.gripFrames()!.right.quaternion.clone();
     for (let n = 1; n <= SAKURA_CUTS; n++) {
-      for (const since of [0.04, 0.07, 0.1, 0.13, 0.16]) {
-        const moving = at(n, since + 0.004).tip.sub(at(n, since - 0.004).tip);
-        const now = at(n, since);
-        moving.addScaledVector(now.axis, -moving.dot(now.axis)).normalize();
-        expect(now.edge.dot(moving), `cut ${n} at ${since}`).toBeGreaterThan(0.9);
-        expect(now.hand, `cut ${n} at ${since}`).toBeLessThan(0.01);
+      for (const since of [0, 0.05, 0.1, 0.15, 0.2]) {
+        const f = at(n, since);
+        expect(THREE.MathUtils.radToDeg(f.right.quaternion.angleTo(guard)), `cut ${n} at ${since}`).toBeLessThan(42);
+        expect(f.right.getWorldPosition(new THREE.Vector3()).distanceTo(f.mount.getWorldPosition(new THREE.Vector3()))).toBeLessThan(0.01);
       }
     }
   });
