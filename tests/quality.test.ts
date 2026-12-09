@@ -1,14 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { AdaptiveScale, isTvAgent, pickQuality, QUALITY } from "../src/core/quality";
+import { AdaptiveScale, gpuClass, isTvAgent, pickQuality, QUALITY } from "../src/core/quality";
 
 describe("render quality", () => {
   it("tablets and small machines start Low: 1x pixels, no antialias, no shadows", () => {
     expect(pickQuality({ dpr: 2, cores: 8, touch: true })).toEqual({ tier: "low", pixelRatio: 1, antialias: false, shadows: false });
-    expect(pickQuality({ dpr: 2, cores: 4, touch: false }).tier).toBe("low");
+    expect(pickQuality({ dpr: 2, cores: 2, touch: false }).tier).toBe("low");
     expect(pickQuality({ dpr: 1, cores: 8, memoryGb: 2, touch: false }).tier).toBe("low");
   });
   it("a desktop starts High, capped at 2x", () => {
     expect(pickQuality({ dpr: 3, cores: 12, memoryGb: 16, touch: false })).toEqual({ tier: "high", pixelRatio: 2, antialias: true, shadows: true });
+  });
+  it("4 threads alone no longer make a desktop weak (Firefox and Brave under-report them)", () => {
+    expect(pickQuality({ dpr: 1, cores: 4, memoryGb: 8, touch: false }).tier).toBe("high");
+  });
+  it("a dedicated graphics card starts Ultra, whatever the CPU and memory signals say; software rendering starts Low", () => {
+    expect(pickQuality({ dpr: 1, cores: 2, memoryGb: 4, touch: false, gpu: "discrete" }).tier).toBe("ultra");
+    expect(pickQuality({ dpr: 1, cores: 16, memoryGb: 8, touch: false, gpu: "integrated" }).tier).toBe("high");
+    expect(pickQuality({ dpr: 1, cores: 16, memoryGb: 8, touch: false, gpu: "software" }).tier).toBe("low");
+    expect(pickQuality({ dpr: 1, cores: 16, touch: false, gpu: "discrete" }, "medium").tier).toBe("medium");
+  });
+  it("names the graphics chip from real renderer strings", () => {
+    expect(gpuClass("ANGLE (NVIDIA, NVIDIA GeForce RTX 4080 (0x00002704) Direct3D11 vs_5_0 ps_5_0, D3D11)")).toBe("discrete");
+    expect(gpuClass("ANGLE (AMD, AMD Radeon RX 7900 XTX Direct3D11 vs_5_0 ps_5_0, D3D11)")).toBe("discrete");
+    expect(gpuClass("ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)")).toBe("discrete");
+    expect(gpuClass("Apple M3 Max")).toBe("discrete");
+    expect(gpuClass("ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)")).toBe("integrated");
+    expect(gpuClass("ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)")).toBe("integrated");
+    expect(gpuClass("Apple GPU")).toBe("integrated");
+    expect(gpuClass("Adreno (TM) 740")).toBe("integrated");
+    expect(gpuClass("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)")).toBe("software");
+    expect(gpuClass("Mozilla")).toBe("unknown");
+    expect(gpuClass("")).toBe("unknown");
   });
   it("?quality= overrides either way; junk means auto", () => {
     expect(pickQuality({ dpr: 2, cores: 2, touch: true }, "high").tier).toBe("high");
