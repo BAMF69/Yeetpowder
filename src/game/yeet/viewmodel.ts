@@ -34,6 +34,7 @@ import { shotgunHipReach, shotgunReloadPalmDown } from "./sandboxWeaponAnimation
 import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { buildHealthPack, healthPackGrip } from "./healthPack";
+import { healPose } from "./healPose";
 import { FirstPersonSkin } from "./firstPersonSkin";
 import { FLAT_HANDS, hasHdOperator, loadOperatorArt, operatorArtEnabled, operatorHdAllowed } from "./operatorArt";
 import { baseOf, type OperatorId } from "../../net/profile";
@@ -144,6 +145,7 @@ export class Viewmodel {
   private current: WeaponId = "pistol";
   private readonly shieldRoot = new THREE.Group();
   private treating = false;
+  private treatP = 0;
   private medkit = new THREE.Group();
   private readonly armR = new THREE.Group(); // pivot at the right shoulder
   private readonly mount = new THREE.Group(); // at the right hand: the gun hangs here
@@ -291,7 +293,8 @@ export class Viewmodel {
     this.weaponAnimationState = state;
   }
   firedAlternate(): void { this.guns.get(this.current)?.animation?.fireAlternate?.(); }
-  setTreatment(on: boolean): void { this.treating = on; }
+  /** Using a health pack; `progress` 0..1 through the treatment drives its motion (healPose). */
+  setTreatment(on: boolean, progress = 0): void { this.treating = on; this.treatP = on ? progress : 0; }
   rebuildHealthPack(): void {
     this.medkit.removeFromParent(); this.medkit = buildHealthPack(this.bank);
     this.medkit.position.set(0, -0.24, -0.55); this.medkit.visible = false; this.root.add(this.medkit);
@@ -696,7 +699,12 @@ export class Viewmodel {
     }
     g.pivot.visible = !this.treating;
     this.medkit.visible = this.treating;
-    this.medkit.rotation.z = this.treating ? Math.sin(this.time * 5) * 0.03 : 0;
+    // playtest 2026-12-09 ("needs an animation to show it is working"): the pack rises into view, is pressed in on
+    // every heal tick, and lifts away as it finishes (healPose.ts)
+    const heal = healPose(this.treating ? this.treatP : 0, TUNING.supplies.applyTime, TUNING.supplies.healTick);
+    this.medkit.position.set(0, -0.24 + heal.y, -0.55 + heal.z);
+    this.medkit.rotation.set(heal.pitch, 0, this.treating ? Math.sin(this.time * 5) * 0.03 : 0);
+    this.medkit.scale.set(1 + heal.squash * 0.5, 1 - heal.squash, 1 + heal.squash * 0.5);
     if (this.treating) {
       this.armR.visible = this.armL.visible = this.gloveL.visible = true;
       this.flash.visible = false;
