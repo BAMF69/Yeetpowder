@@ -24,10 +24,10 @@ export const GUARD = pose(0, 0, 0, 0, 0, 0);
 export const ENDS: readonly BladePose[] = [
   GUARD,
   pose(-1.1, 0, 0, -80, -25, 80, -1), // 1: flat cut to the left
-  pose(0.5, 0.9, 0, 55, 20, -40, 0.8), // 2: rising backhand to high right
-  pose(-1, -0.5, 0, -65, -60, 50, -0.8), // 3: diagonal down to low left
-  pose(0.5, 0.8, 0, 60, 15, -50, 0.8), // 4: diagonal up to high right
-  pose(-1, -0.6, 0, -70, -60, 50, -0.8), // 5: diagonal down to low left again
+  pose(0.8, 0.6, 0, 75, 12, -40, 0.9), // 2: rising backhand out to the right
+  pose(-0.7, -0.4, 0.2, -30, -82, 50, -0.8), // 3: down to the left, tip at the ground
+  pose(0.2, 1.1, 0, 10, 75, -20, 0.3), // 4: up to straight overhead
+  pose(-0.2, -0.3, 0.5, 0, -45, 10, -0.2), // 5: chop straight down the middle
   pose(0.6, 1.1, 0.1, 50, 55, -40, 0.8), // 6: spinning rise to high right
 ];
 
@@ -37,7 +37,7 @@ export const MIDS: readonly BladePose[] = [
   pose(-0.3, 0.2, 1, 0, -15, -70),
   pose(-0.2, 0.2, 1, -5, -20, 45),
   pose(-0.2, 0.2, 1, 0, -15, -50),
-  pose(-0.2, 0.1, 1, -5, -20, 45),
+  pose(0, 0.4, 1, 0, 10, 0),
   pose(-0.2, 0.2, 1, 0, -5, -50),
 ];
 
@@ -57,6 +57,8 @@ export const SAKURA_TIMING = {
 
 const KEYS = Object.keys(GUARD) as (keyof BladePose)[];
 const smooth = (k: number) => k * k * (3 - 2 * k);
+/** How far through its path a swing is at u (0..1) of its time: the shot kicks it off fast and it settles in. */
+export const sakuraSwingEase = (u: number): number => 1 - (1 - Math.min(1, Math.max(0, u))) ** 3;
 const blend = (f: (key: keyof BladePose) => number): BladePose =>
   Object.fromEntries(KEYS.map((k) => [k, f(k)])) as unknown as BladePose;
 
@@ -66,7 +68,7 @@ export interface CutWeights { from: number; mid: number; to: number; guard: numb
 export function sakuraCutWeights(cut: number, since: number, swing: number = SAKURA_TIMING.swing): CutWeights | null {
   if (!Number.isInteger(cut) || cut < 1 || cut > SAKURA_CUTS || since < 0) return null;
   if (since < swing) {
-    const e = smooth(since / swing), u = 1 - e;
+    const e = sakuraSwingEase(since / swing), u = 1 - e;
     // a quadratic curve that passes through the middle key (its control point is 2 * mid - (from + to) / 2)
     return { from: u * u - u * e, mid: 4 * u * e, to: e * e - u * e, guard: 0 };
   }
@@ -82,6 +84,6 @@ export function sakuraCutPose(cut: number, since: number, swing: number = SAKURA
   if (!w) return null;
   const a = ENDS[cut - 1], b = ENDS[cut], m = MIDS[cut - 1];
   const out = blend((k) => w.from * a[k] + w.mid * m[k] + w.to * b[k] + w.guard * GUARD[k]);
-  out.spin = cut === SPIN_CUT && since < swing ? smooth(since / swing) : 0;
+  out.spin = cut === SPIN_CUT && since < swing ? sakuraSwingEase(since / swing) : 0;
   return out;
 }

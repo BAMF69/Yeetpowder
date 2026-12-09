@@ -84,6 +84,8 @@ export interface PoseTargets {
   spin?: number;
   /** Yaw of the hips under the torso (rad). */
   hips?: number;
+  /** How far the hips drop with both feet kept on the floor (m); set while a cut is posing on the ground. */
+  sink?: number;
   /** A keyframed cut is posing the blade: follow it exactly (easing would lag an ULTRASLASH). */
   cutting?: boolean;
 }
@@ -259,17 +261,16 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
 
   // the cuts' footwork, while standing (running legs take over)
   let hips = 0;
+  let sink: number | undefined;
   const stance = cut && p.onGround ? sakuraStance(p.cut!.n, p.cut!.since, p.cut!.swing) : null;
   if (stance) {
-    const k = 1 - run, bend = stance.crouch, step = stance.stride;
-    // [left, right]: stride + puts the left foot forward
-    legs = legs.map((l, i) => {
-      const side = i === 0 ? 1 : -1;
-      return {
-        hip: [lerp(l.hip[0], -bend - step * side, k), -stance.hips * k, l.hip[2] + side * 0.1 * k] as V3,
-        knee: lerp(l.knee, 2 * bend + 0.1, k),
-      };
-    }) as PoseTargets["legs"];
+    const k = 1 - run;
+    // [left, right]; operative.ts bends the knees to plant both feet
+    legs = legs.map((l, i) => ({
+      hip: [lerp(l.hip[0], i === 0 ? stance.left : stance.right, k), -stance.hips * k, lerp(l.hip[2], (i === 0 ? 1 : -1) * stance.width, k)] as V3,
+      knee: l.knee,
+    })) as PoseTargets["legs"];
+    sink = stance.sink * k;
     hips = stance.hips * k;
     twist -= hips * 0.5; // the shoulders still lead the hips
   }
@@ -309,7 +310,7 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
 
   if (p.healing) return { lean, twist, head, legs, gun: null,
     leftArm: { shoulder: [-1.1, 0, 0.15], elbow: -1.1 }, rightArm: { shoulder: [-1.1, 0, -0.15], elbow: -1.1 } };
-  return { lean, twist, head, legs, gun: { pos: gunPos, rot: [pitch, gunYaw, gunRoll] }, leftArm, rightArm: "grip", loose, spin, hips, cutting: !!cut };
+  return { lean, twist, head, legs, gun: { pos: gunPos, rot: [pitch, gunYaw, gunRoll] }, leftArm, rightArm: "grip", loose, spin, hips, sink, cutting: !!cut };
 }
 
 /** Seconds a Boomstick fling pose lasts after the shot (rise, hold, fall). */

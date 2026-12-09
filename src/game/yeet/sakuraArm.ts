@@ -9,29 +9,44 @@
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5), 2026-12-09
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
-import { sakuraCutWeights } from "../../core/yeet/sakuraCombo";
-import { SAKURA_ARM } from "./sakuraArmTable";
+import { sakuraCutWeights, sakuraSwingEase } from "../../core/yeet/sakuraCombo";
+import { SAKURA_ARM, SAKURA_REF } from "./sakuraArmTable";
 
 export interface ArmJoints {
-  /** The shoulder's turn from guard, in the torso's frame. */
+  /** The arm's turns in the torso's frame, and the sword's seat in the hand. Fixed, so every operator swings alike. */
   shoulder: THREE.Quaternion;
-  /** [elbow bend, forearm twist, wrist flex, wrist side bend] from guard (rad). */
-  rest: number[];
+  bend: number;
+  twist: number;
+  wrist: THREE.Quaternion;
+  hilt: THREE.Quaternion;
+  /** 0..1: how much of the operator's own guard hold to mix back in (leaving it, and returning to it). */
+  guard: number;
 }
 
 const euler = new THREE.Euler(), to = new THREE.Quaternion();
-const turn = (row: readonly number[], out: THREE.Quaternion) =>
-  out.setFromEuler(euler.set(row[0] * THREE.MathUtils.DEG2RAD, row[1] * THREE.MathUtils.DEG2RAD, row[2] * THREE.MathUtils.DEG2RAD));
+const turn = (x: number, y: number, z: number, out: THREE.Quaternion) =>
+  out.setFromEuler(euler.set(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD));
+const REF = {
+  shoulder: new THREE.Quaternion(...SAKURA_REF.shoulder),
+  wrist: new THREE.Quaternion(...SAKURA_REF.wrist),
+  hilt: new THREE.Quaternion(...SAKURA_REF.hilt),
+};
 
 export function sakuraArmJoints(cut: number, since: number, swing: number): ArmJoints | null {
   const w = sakuraCutWeights(cut, since, swing);
   if (!w) return null;
   const rows = SAKURA_ARM[cut - 1];
-  const e = Math.min(1, since / swing), at = e * e * (3 - 2 * e) * (rows.length - 1);
+  const gone = sakuraSwingEase(since / swing), at = gone * (rows.length - 1);
   const i = Math.min(rows.length - 2, Math.floor(at)), k = at - i;
-  const shoulder = turn(rows[i], new THREE.Quaternion()).slerp(turn(rows[i + 1], to), k);
-  const rest = [3, 4, 5, 6].map((j) => THREE.MathUtils.degToRad(rows[i][j] + (rows[i + 1][j] - rows[i][j]) * k));
-  if (since < swing) return { shoulder, rest };
-  // held, then easing back to guard
-  return { shoulder: new THREE.Quaternion().slerp(shoulder, w.to), rest: rest.map((v) => v * w.to) };
+  const mix = (j: number) => rows[i][j] + (rows[i + 1][j] - rows[i][j]) * k;
+  const shoulder = turn(rows[i][0], rows[i][1], rows[i][2], new THREE.Quaternion())
+    .slerp(turn(rows[i + 1][0], rows[i + 1][1], rows[i + 1][2], to), k).multiply(REF.shoulder);
+  return {
+    shoulder,
+    bend: SAKURA_REF.bend + mix(3) * THREE.MathUtils.DEG2RAD,
+    twist: mix(4) * THREE.MathUtils.DEG2RAD,
+    wrist: REF.wrist.clone().multiply(turn(mix(5), 0, mix(6), to)),
+    hilt: REF.hilt,
+    guard: since >= swing ? w.guard : cut === 1 ? Math.max(0, 1 - gone * 2) : 0,
+  };
 }
