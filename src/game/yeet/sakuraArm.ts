@@ -39,12 +39,13 @@ export interface ArmJoints {
 }
 
 /** Where each cut ends, as the figure sees it: [right, up, forward] of the hand (torso space, m) and of the blade. */
-const ENDS: readonly { hand: [number, number, number]; blade: [number, number, number]; elbow?: number }[] = [
+const ENDS: readonly { hand: [number, number, number]; blade: [number, number, number]; elbow?: number; elbowAt?: [number, number, number] }[] = [
   // elbow: the bend (degrees) the cut should finish with, where the sword's place alone doesn't settle it
+  // elbowAt: where the elbow should finish, [right, up, forward] of the shoulder (m)
   { hand: [-0.08, 0.3, 0.42], blade: [-0.9, 0.0, 0.4] }, // 1: level, to the left
   { hand: [0.42, 0.45, 0.25], blade: [0.9, 0.3, 0.25] }, // 2: arm out to the right
   { hand: [-0.02, 0.38, 0.42], blade: [-0.25, -0.84, 0.48] }, // 3: tip toward the ground, just clear of it
-  { hand: [0.3, 0.86, 0.38], blade: [0.3, 0.9, -0.3], elbow: 22 }, // 4: arm reaching up overhead
+  { hand: [0.42, 0.92, 0.22], blade: [0.35, 0.93, 0.05], elbow: 22, elbowAt: [0.17, 0.2, 0.14] }, // 4: arm reaching up overhead
   { hand: [0.08, 0.24, 0.46], blade: [0.0, -0.3, 0.95] }, // 5: chopped down, pointing ahead
   { hand: [0.4, 0.68, 0.22], blade: [0.55, 0.8, 0.25] }, // 6: spinning rise, high right
 ];
@@ -127,7 +128,8 @@ function solveCut(g: GuardArm, n: number, from: number[]): number[][] {
     const turnIn = Math.min(1, e / 0.2); // the wrist rolls over as the cut starts
     const before = quat(prev[0], prev[1], prev[2]);
     const floor = FLOOR + sakuraStance(n, Math.min(0.1999, 0.2 * (1 - Math.cbrt(1 - e))), 0.2)!.sink + 0.08;
-    const bent = ENDS[n - 1].elbow;
+    const bent = ENDS[n - 1].elbow, at = ENDS[n - 1].elbowAt;
+    const elbowAt = at && new THREE.Vector3(-at[0], at[1], at[2]).add(g.at);
     const flat = new THREE.Vector3(), mid = new THREE.Vector3();
     const cost = (p: number[]) => {
       const r = arm(g, p);
@@ -140,6 +142,7 @@ function solveCut(g: GuardArm, n: number, from: number[]): number[][] {
       let hit = inside(r.elbow, 0.07) + inside(mid.copy(r.elbow).lerp(r.wrist, 0.5), 0.06) + inside(r.wrist, 0.05);
       for (const d of [0.25, 0.5, 0.8]) hit += inside(mid.copy(r.wrist).addScaledVector(r.axis, d), 0.02);
       if (bent !== undefined) c += 30 * e * e * e * (g.bend + p[3] * R - bent * R) ** 2;
+      if (elbowAt) c += 90 * e * e * e * r.elbow.distanceToSquared(elbowAt);
       c += 80 * Math.max(0, floor - (r.wrist.y + r.axis.y * BLADE)) ** 2; // the tip stays out of the ground
       return c + 60 * hit + 300 * hit * hit + backwards(g, r);
     };
@@ -161,8 +164,8 @@ function solveCut(g: GuardArm, n: number, from: number[]): number[][] {
       return { p, c };
     };
     let best = descend(prev.slice());
-    for (let t = 0; t < (i === 1 ? 6 : 2); t++) {
-      const next = descend(prev.map((x, j) => clamp(x + (rand() - 0.5) * 90, limits[j][0], limits[j][1])));
+    for (let t = 0; t < (i === 1 ? 6 : elbowAt && e > 0.7 ? 14 : 2); t++) {
+      const next = descend(prev.map((x, j) => clamp(x + (rand() - 0.5) * (elbowAt ? 220 : 90), limits[j][0], limits[j][1])));
       if (next.c < best.c) best = next;
     }
     prev = best.p;

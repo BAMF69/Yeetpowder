@@ -171,6 +171,7 @@ describe("Six-Shot Sakura third-person cuts", () => {
         const bend = -elbow.rotation.x;
         if (bend > 0.8) expect((fold.x + fold.z) / Math.SQRT2, `cut ${n}, arm x${long}`).toBeGreaterThan(0.2);
         if (n === 4) expect(bend, `cut 4 reaches up, arm x${long}`).toBeLessThan(0.8);
+        if (n === 4) expect(e.x - shoulder.position.x, `cut 4's elbow is out to the right, arm x${long}`).toBeLessThan(-0.08);
       }
     }
   });
