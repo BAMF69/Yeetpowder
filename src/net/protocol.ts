@@ -18,8 +18,8 @@ import type { SeatDisplay } from "./roomSeats";
 import type { PlayerProfile } from "./profile";
 
 export const MAX_CLIENT_WIRE_BYTES = 64 * 1024;
-/** Replay snapshots can be larger than a room handshake. */
-export const MAX_SERVER_WIRE_BYTES = 256 * 1024;
+/** A whole server message. The end-of-match replay makes one about 300 KB (PeerJS sends it in pieces, wireChunks.ts). */
+export const MAX_SERVER_WIRE_BYTES = 2 * 1024 * 1024;
 
 export function parseWireJson(raw: unknown, limit: number): object | null {
   if (typeof raw !== "string" || raw.length > limit ||

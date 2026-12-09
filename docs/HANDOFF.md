@@ -7,6 +7,14 @@
 **Branch:** claude/playtest-couch-fixes, based on main fed67e2
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-08: replay over PeerJS, branch fix/peer-replay-chunks (from main 30e0eb4)
+- Private rooms sent the match-end snapshot (replay, ~315 KB) as one WebRTC message, over Chrome's 256 KB limit. The
+  host now sends large snapshots in 16K-character pieces (`src/net/wireChunks.ts`); `MAX_SERVER_WIRE_BYTES` is 2 MB.
+- Verified: check, 988 tests (tests/peerReplay.test.ts new), smoke, and real PeerHost -> PeerGuest over WebRTC in
+  headless Chromium. Not verified: iPhone Safari, two devices over the internet, a replay earned by real play.
+- Host and players need the same build. Phone controllers are fix/playtest-dec8 (`phoneJson`), not this branch:
+  on main alone `TvHost` still sends them the whole replay. Merge both.
+
 ## 2026-12-08: Viking repaint B, branch feature/viking-cel-2
 - The flat cel Viking was too simple. BAMF69 picked option B: face and skin from their Meshy cartoon retexture, original
   shoes, wraps, trousers, tattoos and hair repainted bolder (`tools/art/viking_paint.mjs`). Kit colours now read a mask

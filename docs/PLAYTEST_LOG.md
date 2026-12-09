@@ -3,6 +3,17 @@
 > One entry per session. Newest on top. Use `/playtest-report` to add entries and turn them into tasks.
 > Playtest = anyone who is not you playing, or you playing with a specific question.
 
+## Replay over private rooms (found in code review, not a playtest)
+### 2026-12-08  Build 30e0eb4 (main after PR #80)  Tester: Claude, headless Chromium
+Question being tested: does the "Yeet of the match" replay reach players in a private (PeerJS) room?
+What happened:
+- The match-end snapshot with the replay is about 315 KB. Chromium's WebRTC channel reports a 262,144-byte message
+  limit and refused a 400 KB send. The guest also dropped anything over 256 KB.
+Outcomes (branch fix/peer-replay-chunks):
+- The host cuts large snapshots into pieces and the guest joins them. A 315 KB replay arrived whole, largest message
+  16,391 bytes, channel still open. Chose pieces over a smaller clip: the replay keeps all its detail.
+- Still to check by people: match end in a private room with an iPhone as a player.
+
 ## Group play (summary, recorded at the greenlight)
 ### 2026-12-07 (report date)  Build: various  Tester: BAMF69 and other players  Duration: not provided
 Question being tested: is it fun with other people?

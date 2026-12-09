@@ -13,12 +13,14 @@
 //           a hidden tab's own timers slow to about once a second (tested: snapshots fell from 30 to 7 per second),
 //           a worker's far less. A phone that sleeps the browser still pauses it: the host keeps the game open. Some networks block direct connections
 //           (no relay server yet): then joining fails with a message. DEBUG: ?debug logs on the "net" channel.
+//           Snapshots go out in pieces when large (wireChunks.ts): the one with the end-of-match replay is ~300 KB.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { Peer, type DataConnection } from "peerjs";
 import { Log } from "../../core/log";
 import { TUNING } from "../../core/yeet/tuning";
 import { makeCode, MAX_CLIENT_WIRE_BYTES, MAX_SERVER_WIRE_BYTES, parseWireJson, secureRandom, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
+import { splitWire, WireJoiner } from "../../net/wireChunks";
 import { shell } from "../../shell/app";
 import { trackLocalWeaponKos } from "../weaponKos";
 import { Room } from "../../net/room";
@@ -65,6 +67,10 @@ function tickWorker(fn: () => void): () => void {
     const timer = window.setInterval(fn, 4);
     return () => window.clearInterval(timer);
   }
+}
+
+function sendParts(conn: DataConnection, parts: readonly string[]): void {
+  for (const part of parts) conn.send(part);
 }
 
 // ---- host ----------------------------------------------------------------------------
@@ -215,7 +221,7 @@ export class PeerHost implements Transport {
           if (this.watchers.size >= 16) { conn.send(JSON.stringify({ t: "error", reason: "Too many spectators." } satisfies ServerMsg)); return; }
           watching = true; this.watchers.add(conn);
           conn.send(JSON.stringify({ t: "joined", code: this.code, slot: -1, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
-          conn.send(JSON.stringify({ ...this.room.snapshot(false), events: [] })); return;
+          sendParts(conn, splitWire(JSON.stringify({ ...this.room.snapshot(false), events: [] }))); return;
         }
         slot = this.room.join(msg.profile, false, msg.display);
         if (slot < 0) {
@@ -224,7 +230,7 @@ export class PeerHost implements Transport {
         }
         this.conns[slot] = conn;
         conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
-        conn.send(JSON.stringify(this.room.snapshot(false)));
+        sendParts(conn, splitWire(JSON.stringify(this.room.snapshot(false))));
         this.onMsg(this.room.snapshot(false));
         Log.debug("net", `player ${slot + 1} joined`);
       }
@@ -262,9 +268,9 @@ export class PeerHost implements Transport {
       }
       if (room.tick % SNAP_EVERY !== 0) continue;
       const snap = room.snapshot();
-      const json = JSON.stringify(snap);
-      for (const c of this.conns) if (c?.open) c.send(json);
-      for (const c of this.watchers) if (c.open) c.send(json);
+      const parts = splitWire(JSON.stringify(snap));
+      for (const c of this.conns) if (c?.open) sendParts(c, parts);
+      for (const c of this.watchers) if (c.open) sendParts(c, parts);
       this.onMsg(snap);
     }
     if (steps === MAX_STEPS_PER_TICK) this.acc = 0;
@@ -279,6 +285,7 @@ export class PeerGuest implements Transport {
   private readonly peer: Peer;
   private conn: DataConnection | null = null;
   private outbox: NetInput[] = [];
+  private joiner = new WireJoiner();
   private readonly pinger: number;
 
   constructor(private readonly onMsg: (m: ServerMsg) => void) {
@@ -302,6 +309,7 @@ export class PeerGuest implements Transport {
       this.conn?.close();
       const conn = this.peer.connect(PREFIX + msg.code, CONNECT);
       this.conn = conn;
+      this.joiner = new WireJoiner(); // a half-received message of an old link is no use
       conn.on("open", () => conn.send(JSON.stringify(msg)));
       conn.on("data", (raw) => this.receive(raw));
       conn.on("error", (error) => {
@@ -340,7 +348,7 @@ export class PeerGuest implements Transport {
   }
 
   private receive(raw: unknown): void {
-    const msg = parse(raw, MAX_SERVER_WIRE_BYTES) as ServerMsg | null;
+    const msg = parse(this.joiner.push(raw), MAX_SERVER_WIRE_BYTES) as ServerMsg | null;
     if (!msg) return;
     if (msg.t === "pong") {
       this.rtt = performance.now() - msg.at;
