@@ -13,8 +13,9 @@
   found it points to the menu. Any found gunblade in hand offers its lesson (E, D-pad Right, tap), with no timeout.
   The desktop offer reads "Press E". Prompt and offer are stacked so they cannot overlap.
 - BAMF69's playtest: the old recorded opening plays again over the new sign; ledge landings on the lip or from an
-  aimed shot now count; their edits to three Rex drafts are in (still captions, not recorded).
-- Per-device voice lines are planned, not recorded: `docs/audio/TUTORIAL_SCRIPT.md`. Ask before spending credits.
+  aimed shot now count; their edits to three Rex drafts are in.
+- All Rex lines are recorded, with keyboard, Xbox, PlayStation and touch wording (A-0054, 72 takes, 2,613 credits,
+  `docs/audio/TUTORIAL_SCRIPT.md`). Next: BAMF69 listens and says which takes to redo. Not heard by anyone yet.
 - Verified: check, 997 tests, smoke (optimizer ran), `node tools/test_tutorial_browser.mjs`; screenshots at
   1280x720, 844x390 and 667x375 (touch emulation); Quick Play visible in the phone pause menu with 3 lessons.
 - Not verified, needs a phone: shake permission, denial and button fallback, Sakura release timing, whether the

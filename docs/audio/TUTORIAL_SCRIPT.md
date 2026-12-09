@@ -1,10 +1,7 @@
-# Rex tutorial lines per device (plan, not recorded)
+# Rex tutorial lines per device
 
-Draft wording for BAMF69 to edit before any take is generated. Voice, tags and format follow
+Recorded 2026-12-09 (A-0054). Voice, tags and format follow
 `assets_src/voice/tutorial/rex-lines.json`. Button names are the default bindings.
-
-**To record:** 60 takes for 20 lines, about 5,218 characters including the `[confident]` tag.
-Confirm the ElevenLabs credit cost from a past charge and ask before generating.
 
 | Line id | Keyboard and mouse (`.kbm`) | Gamepad (`.pad`) | Mobile (`.touch`) |
 |---|---|---|---|
@@ -32,16 +29,8 @@ Confirm the ElevenLabs credit cost from a past charge and ask before generating.
 
 `axe-shake` is touch-only and already recorded. The other 17 recorded lines name no buttons or are touch-only.
 
-## Decide before recording
-- **Gamepad names:** drafted with Xbox letters (X, Y). A PlayStation pad shows Square and Triangle on screen. Record a
-  second set for the lines that name X or Y, or word them without letters.
-- **Rebound keys:** a take can't follow a remapped key. Suggested: play today's neutral take when a binding differs
-  from the default.
-- **Mobile Ultraslash:** `sakura-tap-release` already covers the tap version.
+PlayStation pads have their own take (`.ps`) of the 8 lines that name X or Y, saying Square and Triangle. A pad of
+unknown make plays the neutral take of those lines. A rebound strafe key plays the neutral cartwheel line.
 
-## Code needed once takes exist
-1. Name files `<id>.kbm.mp3`, `<id>.pad.mp3`, `<id>.touch.mp3` in `public/assets/audio/vo/tutorial/` and list them in
-   `data/tutorial_voice.json`.
-2. In `tutorialPrompts.ts`, return the device's id when that take exists, else the neutral id.
-3. Replay a line when the player switches device? Suggested: no, only the next line changes.
-4. Log the takes in `docs/ASSET_LOG.md`.
+New or changed line: edit `assets_src/voice/tutorial/rex-lines.json`, delete that id's WAV, get a yes on the credit
+cost, run `python tools/audio/tutorial_tts.py --only <id>`, and add a new id to `data/tutorial_voice.json`.

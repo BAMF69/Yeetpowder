@@ -45,6 +45,8 @@ import { buildSurroundings, hazeFor } from "./yeet/surroundings";
 import { aimDir, len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { ShakeRunner, type ShakeDir } from "../core/yeet/shake";
 import { QuickTutorial, tutorialLevel, TUTORIAL_PAD, STATIONS } from "../core/yeet/tutorial";
+import { tutorialTake, voiceDevice } from "../core/yeet/tutorialVoice";
+import { DEFAULT_BINDINGS } from "../core/bindings";
 import { TUTORIAL_BOARDS } from "../core/yeet/tutorialLayout";
 import { COMBAT_PAD_BUTTONS, stickShakeDirection } from "../core/yeet/couch";
 import { recordLocalWeaponKo } from "./weaponKos";
@@ -1380,6 +1382,14 @@ export class YeetWorld implements World {
     this.voiceFreeAt = now + (duration + ANNOUNCE_GAP) * 1000;
   }
 
+  /** Rex names the buttons of whatever the player used last; a switch changes the next line, not this one. */
+  private tutorialTake(cue: string): string {
+    const { input, settings } = shell;
+    const rebound = ["move_left", "move_right"].some((a) => settings.input.bindings[a]?.[0] !== DEFAULT_BINDINGS[a][0]);
+    return tutorialTake(cue, voiceDevice(!!this.touch, input.lastDevice, settings.input.glyphs),
+      (id) => this.sound.has(`vo_tutorial_${id}`), rebound);
+  }
+
   private narrateTutorialBoard(): void {
     const { step, board } = this.tutorial!;
     if (step !== this.narratedTutorialStep) {
@@ -1391,7 +1401,7 @@ export class YeetWorld implements World {
     if (!this.sound.isRunning() || shell.volume("voice") <= 0 || now < this.voiceFreeAt || this.sound.announcing()
       || Math.hypot(x - board.center.x, z - board.center.z) > 8 || Math.abs(y - board.center.y) > 3) return;
     for (const cue of this.tutorialBoardPrompt().voice) {
-      const event = `vo_tutorial_${cue}`;
+      const event = `vo_tutorial_${this.tutorialTake(cue)}`;
       if (this.narratedTutorialCues.has(cue) || !this.sound.has(event)) continue;
       this.narratedTutorialCues.add(cue);
       this.sound.play(event);
