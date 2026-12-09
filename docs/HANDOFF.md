@@ -13,9 +13,16 @@
 - Verified: check, 982 tests (tests/playtestDec8.test.ts new), smoke quick&offline and play&couch=2; in Chromium an
   offline Quick Play split with a phone (iframe, ?local-link) through match end, lobby rename and operator, countdown and
   the next map; split pause menu in P1's half; mouse badge spawn, auto and operator clicks; the rocket reload by eye.
-- Not verified: real phones over PeerJS, the copter camera over the Coliseum by eye, local couch with a phone.
-- Open: private PeerJS rooms send full players the same 314 KB snapshot (peerLink.ts tick): they need the replay, so it
-  needs chunking or a smaller clip.
+- Also here (PR #82): kill cam skip (button, Space / A) and the staged operator picker (bullet-hole divider, Confirm).
+- Not verified: real phones over PeerJS, the copter camera over the Coliseum by eye, local couch with a phone, the
+  split-screen kill cam skip by eye, pad navigation through the new picker.
+
+## 2026-12-08: replay over PeerJS, branch fix/peer-replay-chunks (from main 30e0eb4)
+- Private rooms sent the match-end snapshot (replay, ~315 KB) as one WebRTC message, over Chrome's 256 KB limit. The
+  host now sends large snapshots in 16K-character pieces (`src/net/wireChunks.ts`); `MAX_SERVER_WIRE_BYTES` is 2 MB.
+- Verified: check, 988 tests (tests/peerReplay.test.ts new), smoke, and real PeerHost -> PeerGuest over WebRTC in
+  headless Chromium. Not verified: iPhone Safari, two devices over the internet, a replay earned by real play.
+- Host and players need the same build. Phone controllers skip the replay entirely (`phoneJson`, fix/playtest-dec8).
 
 ## 2026-12-08: Viking repaint B, branch feature/viking-cel-2
 - The flat cel Viking was too simple. BAMF69 picked option B: face and skin from their Meshy cartoon retexture, original
