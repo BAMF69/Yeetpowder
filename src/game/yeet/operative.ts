@@ -402,11 +402,15 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   };
   /** The right arm and the hand's hold on the Sakura at guard: what the cuts are solved from and return to. */
   let guardArm: GuardArm | null = null;
+  /** What the guard hold was read from: art arriving (the sword, the operator, its grip) makes it stale. */
+  let guardFrom = "";
+  const guardSource = () => [guns.get("sakura")?.model.uuid, gripFit?.scale, JSON.stringify([adjustedGrip?.right, adjustedGrip?.gun])].join();
   const jointTurn = new THREE.Quaternion();
   const swingSakura = (held: HeldGun, hand: HandAdjustment | undefined, cutting: boolean | undefined) => {
     if (input.weapon !== "sakura") { guardArm = null; return; }
     const cut = cutting ? input.cut : undefined;
     if (!guardArm || (!cut && !input.stance && !input.reload && !input.tumbling && !input.dead)) {
+      guardFrom = guardSource();
       guardArm = {
         shoulder: armR.shoulder.quaternion.clone(), bend: -armR.elbow.rotation.x, wrist: armR.wrist.quaternion.clone(),
         hilt: held.mount.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(armR.wrist.getWorldQuaternion(wristWorld)),
@@ -847,6 +851,14 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       thrown = frozen || first ? input.blown ?? 0 : blownHold(thrown, input, dt);
       const shown = thrown === (input.blown ?? 0) ? input : { ...input, blown: thrown };
       ragdoll.remove();
+      if (shown.weapon === "sakura" && shown.cut && (!guardArm || guardFrom !== guardSource())) {
+        // first seen mid-cut (a replay, a scrub), or the art has arrived since: pose the guard hold once to read it
+        const posed = input;
+        input = { ...shown, cut: undefined };
+        guardArm = null;
+        apply(targetPose(input, time, stride), 1, 0);
+        input = posed;
+      }
       apply(targetPose(shown, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt, playCue);
       first = false;
       // a get-up clip owns the whole body, so the flop stands aside for it; a knockout goes back to the stiff spin

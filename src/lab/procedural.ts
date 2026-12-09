@@ -68,6 +68,15 @@ const fixed = (s: number) => () => s;
 /** The game's third-person tumble turns at the sim's decaying roll rate. */
 const tumblePitch = (t: number) => TUNING.tumble.roll * (1 - Math.exp(-0.8 * t)) / 0.8;
 
+/** The pose each Sakura cut ends on, held for a second apiece: for reviewing them as keyframes. */
+function sakuraEndings(): ProceduralEntry {
+  const at = (t: number) => ({ n: Math.min(SAKURA_CUTS, Math.floor(t) + 1), since: SAKURA_TIMING.swing, swing: SAKURA_TIMING.swing });
+  return { kind: "procedural", id: "proc:sakura-ends", name: "Sakura slash ending poses", duration: fixed(SAKURA_CUTS), thumbAt: 0.1,
+    weapons: ["sakura"], blurb: "The six ending keyframes, one a second: 0.5 s is slash 1, 5.5 s is slash 6.",
+    tp: (w, t) => ({ input: pose(w, { cut: at(t) }) }),
+    fp: { frame: (vm, _w, t) => { const c = at(t); vm.holdCut(c.n, c.since, c.swing); } } };
+}
+
 /** Six-Shot Sakura's six cuts, one every `every` s, then back to guard. */
 function sakuraChain(id: string, name: string, every: number, swing: number, blurb: string): ProceduralEntry {
   const at = (t: number) => { const n = Math.min(SAKURA_CUTS, Math.floor(t / every) + 1); return { n, since: t - (n - 1) * every, swing }; };
@@ -173,6 +182,7 @@ export const PROCEDURAL: ProceduralEntry[] = [
     fp: { start: (vm, w) => vm.slashed(w, 1) } },
   { kind: "procedural", id: "proc:slash-back", name: "Slash (backhand)", duration: fixed(0.9), thumbAt: 0.3, weapons: ["sakura"],
     blurb: "The Sakura's alternate cut in a combo.", fp: { start: (vm, w) => vm.slashed(w, 2) } },
+  sakuraEndings(),
   sakuraChain("proc:sakura-combo", "Sakura six-cut chain", 0.4, SAKURA_TIMING.swing, "All six cuts pressed in time; the last spins up to high right and launches."),
   sakuraChain("proc:sakura-ultra", "Sakura Ultraslash chain", TUNING.sakura.ultra.interval, TUNING.sakura.ultra.interval, "The same six cuts at ULTRASLASH speed."),
   { kind: "procedural", id: "proc:ultra", name: "Ultraslash", duration: fixed(1.2), thumbAt: 0.3, weapons: ["sakura"],
