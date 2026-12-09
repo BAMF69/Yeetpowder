@@ -22,7 +22,7 @@ import { MaterialBank } from "../game/yeet/materials";
 import { loadOperatorArt } from "../game/yeet/operatorArt";
 import type { ClipEntry } from "./library";
 import { charSpace, plainBoneName, readRest, Retargeter, type RigRest } from "./rig";
-import { ZERO_FIT, type WeaponFit } from "./weaponFit";
+import { fitTurn, ZERO_FIT, type WeaponFit } from "./weaponFit";
 
 /** Height every operator is drawn at (m): the game's operative is about 1.73 m. */
 export const LAB_HEIGHT = 1.75;
@@ -226,7 +226,7 @@ export class ClipActor {
     const handWorld = hand.getWorldPosition(v2);
     const offset = v3.copy(PALM).add(v1.fromArray(this.fit.position)).applyQuaternion(frameWorld);
     const gunWorldPos = handWorld.add(offset);
-    const adj = new THREE.Quaternion().setFromEuler(new THREE.Euler(...this.fit.rotation.map(THREE.MathUtils.degToRad) as [number, number, number]));
+    const adj = fitTurn(this.fit.rotation);
     const gunWorldQ = frameWorld.multiply(adj).multiply(BARREL_FORWARD);
     this.holder.position.copy(this.root.worldToLocal(gunWorldPos));
     this.holder.quaternion.copy(this.root.getWorldQuaternion(q2).invert().multiply(gunWorldQ));

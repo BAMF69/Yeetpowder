@@ -14,6 +14,7 @@ import { prettyClipName, shortFileLabel } from "../src/lab/library";
 import { searchText, viewsOf, weaponFor } from "../src/lab/catalog";
 import { ANIMATION_GAPS, GAP_CANDIDATES } from "../src/lab/gaps";
 import { PROCEDURAL } from "../src/lab/procedural";
+import { fitTurn } from "../src/lab/weaponFit";
 
 /** A minimal rig: hips > spine chain > right arm > forearm > hand; names from `names`. */
 function rig(names: Record<string, string>, armDown: number, armatureScale = 1): { root: THREE.Group; bone: (k: string) => THREE.Bone } {
@@ -157,5 +158,13 @@ describe("animation gaps", () => {
       expect(ANIMATION_GAPS.some((gap) => gap.id === id), id).toBe(true);
       expect(names.has(candidate.clip), id).toBe(true);
     }
+  });
+});
+
+describe("weapon fit rotation", () => {
+  it("keeps Rot X and Rot Z apart at the blades' starting Rot Y of 90", () => {
+    const barrel = new THREE.Vector3(0.3, 0.5, 0.8).normalize();
+    const turned = (r: [number, number, number]) => barrel.clone().applyQuaternion(fitTurn(r));
+    expect(turned([30, 90, 0]).distanceTo(turned([0, 90, 30]))).toBeGreaterThan(0.1);
   });
 });

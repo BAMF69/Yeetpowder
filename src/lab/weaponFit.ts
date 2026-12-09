@@ -8,6 +8,7 @@
 //           the grip in the fist, barrel along the fingers, the gun's top on the thumb side (clipActor.ts).
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5) for the Animation Lab, 2026-11-27
 // ---------------------------------------------------------------------------
+import * as THREE from "three";
 import type { WeaponId } from "../core/yeet/tuning";
 
 export interface WeaponFit {
@@ -17,6 +18,15 @@ export interface WeaponFit {
 
 const KEY = "yeetpowder.animation-lab.weapon-fits.v1";
 export const ZERO_FIT: WeaponFit = { position: [0, 0, 0], rotation: [0, 0, 0] };
+
+/**
+ * The turn of a fit's rotation. Y first (order YXZ): blades start at Y = 90, and in three's default XYZ order that
+ * lines the X and Z axes up, so both sliders turned the blade the same way. YXZ only does that at X = +-90.
+ */
+export function fitTurn(rotation: WeaponFit["rotation"]): THREE.Quaternion {
+  const [x, y, z] = rotation.map(THREE.MathUtils.degToRad);
+  return new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, "YXZ"));
+}
 
 /** Starting fits: blades turned a quarter so the edge leaves the fist on the thumb side (a sword grip). */
 const DEFAULTS: Partial<Record<WeaponId, WeaponFit>> = {
@@ -57,7 +67,7 @@ export class WeaponFits {
   }
 
   exportJson(): string {
-    return JSON.stringify({ version: 1, frame: "hand T-pose frame: +X left, +Y up, +Z forward; metres, degrees", fits: this.fits }, null, 2);
+    return JSON.stringify({ version: 1, frame: "hand T-pose frame: +X left, +Y up, +Z forward; metres, degrees, rotation order YXZ", fits: this.fits }, null, 2);
   }
 
   /** Reads an exported file; returns how many fits it had. */
