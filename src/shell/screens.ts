@@ -274,7 +274,9 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
   let lastSet = "";
   let lastPrompt = "";
   let route: HTMLElement | undefined;
+  let lesson: HTMLButtonElement | undefined;
   let menuLocked = false;
+  const lessonAction = () => shell.input.lastDevice.startsWith("pad") ? "ui_right" : "interact";
   const s = built(key === "juice" ? "juice" : "play", "hud", (root) => {
     const hud = el("div", "hudbar");
     const set = glyphSet(shell.settings.input.glyphs, shell.input.lastDevice);
@@ -308,11 +310,20 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
       menu.textContent = shell.i18n.t("tutorial.menu");
       menu.addEventListener("click", () => shell.pauseGame());
       route = el("div", "tutorial-route");
-      root.append(prompt, route, menu);
+      lesson = el("button", "tutorial-route tutorial-lesson") as HTMLButtonElement;
+      lesson.type = "button";
+      lesson.hidden = true;
+      lesson.addEventListener("click", () => shell.tutorial?.offer()?.run());
+      root.append(prompt, route, lesson, menu);
     }
   }, {
     gameplay: true,
     onAction: (a) => {
+      const offer = a === lessonAction() ? shell.tutorial?.offer() : null;
+      if (offer) {
+        offer.run();
+        return true;
+      }
       if (a !== "pause") return false;
       shell.pauseGame();
       return true;
@@ -322,6 +333,20 @@ export function gameplay(shell: Shell, key: GameKey): Screen {
         const text = shell.tutorial.route();
         if (route.textContent !== text) route.textContent = text;
         route.hidden = !text;
+      }
+      if (lesson) {
+        const offer = shell.tutorial?.offer();
+        lesson.hidden = !offer;
+        if (offer) {
+          const label = shell.i18n.t(offer.label);
+          const pad = shell.input.lastDevice.startsWith("pad");
+          const touch = !pad && document.body.classList.contains("yt-touch");
+          const set = glyphSet(shell.settings.input.glyphs === "keyboard" && pad ? "auto" : shell.settings.input.glyphs, shell.input.lastDevice);
+          const binding = promptBinding(shell.settings.input.bindings, lessonAction(), set);
+          const input = glyphText(shell.i18n, glyphName(set, binding));
+          const text = touch || !binding ? label : shell.i18n.t("tutorial.lesson_prompt", { label, input });
+          if (lesson.textContent !== text) lesson.textContent = text;
+        }
       }
       // prompts follow the last device used (keyboard <-> gamepad)
       if (glyphSet(shell.settings.input.glyphs, shell.input.lastDevice) !== lastSet
@@ -337,21 +362,17 @@ export function pause(shell: Shell): Screen {
     const tutorial = shell.tutorial;
     return built("pause", "dim", (root, m) => {
       const p = panel("narrow");
-      p.append(tl(shell.i18n, tutorial.complete() ? "tutorial.done" : "mk.tutorial", "heading", {}, "div"));
-      if (!tutorial.complete()) {
-        const prompt = el("div", "text");
-        prompt.textContent = tutorial.prompt();
-        p.append(prompt);
-      }
+      p.append(tl(shell.i18n, "mk.tutorial", "heading", {}, "div"));
+      const prompt = el("div", "text");
+      prompt.textContent = tutorial.prompt();
+      p.append(prompt);
       const list = el("div", "list");
       for (const action of tutorial.actions()) list.append(m.add(buttonItem(shell.i18n, action.label, action.run)).el);
-      if (!tutorial.complete()) {
-        list.append(m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el);
-        if (canFullscreen()) list.append(m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el);
-      }
+      list.append(m.add(buttonItem(shell.i18n, "pause.settings", () => shell.push(settingsScreen(shell)))).el);
+      if (canFullscreen()) list.append(m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el);
       p.append(list);
       root.append(p);
-    }, { cancel: () => { if (!tutorial.complete()) shell.resumeGame(); } });
+    }, { cancel: () => shell.resumeGame() });
   }
   return built("pause", "dim", (root, m) => {
     const p = panel("narrow");

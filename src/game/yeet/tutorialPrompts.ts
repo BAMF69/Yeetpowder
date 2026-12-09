@@ -53,7 +53,7 @@ export function tutorialPrompt(shell: Shell, tutorial: QuickTutorial, opts: {
     look: label("look"), move: label("move"), slash: label("slash"), heal: label("heal"),
   });
   const voice = [step === "pistol_bound" ? "pistol" : step === "equip" ? `equip-${wanted === "pistol" ? "pea-pistol" : wanted === "axe" ? "kaboomerax" : wanted}` : step];
-  if (step === "intro") return { text: `${text}\n${i18n.t("tutorial.board_intro")}`, voice };
+  if (step === "intro") return { text: `${text}\n${i18n.t("tutorial.board_intro")}`, voice: [] };
   if (step === "health-pickup") return { text: `${text}\n${i18n.t("tutorial.health_pickup_hint")}`, voice };
   if (opts.step === tutorial.step && tutorial.readingBoard && step !== "demo_running") {
     const projectile = "projectile" in TUNING.weapons[opts.weapon];

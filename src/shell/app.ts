@@ -142,7 +142,7 @@ export class Shell {
     route: () => string;
     actions: () => { label: string; run: () => void }[];
     unlock: () => void;
-    complete: () => boolean;
+    offer: () => { label: string; run: () => void } | null;
   } | null = null;
 
   readonly params = new URLSearchParams(location.search);

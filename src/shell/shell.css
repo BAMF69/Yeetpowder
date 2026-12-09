@@ -128,6 +128,11 @@ input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-sele
   max-width: 57vw; text-align: center; padding: 0.2em 0.6em; color: #fff0f8; background: #21141e; border-bottom: 2px solid #ff56b1;
 }
 body.yt-touch .tutorial-route { top: calc(3.15rem + env(safe-area-inset-top)); }
+.tutorial-lesson {
+  pointer-events: auto; cursor: pointer; border: 1px solid #ff56b1; border-radius: 4px;
+  padding: .45em .8em; min-height: 44px; font: inherit;
+}
+.tutorial-lesson:hover, .tutorial-lesson:focus-visible { background: #6c254d; }
 body.yt-touch .tutorial-menu {
   top: calc(3.15rem + env(safe-area-inset-top));
 }

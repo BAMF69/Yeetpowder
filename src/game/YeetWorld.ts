@@ -390,6 +390,7 @@ export class YeetWorld implements World {
   private airT = 0;
   /** When the next tutorial narration may start (performance.now ms). */
   private voiceFreeAt = 0;
+  private readonly tutorialLore: string[] = [];
   private narratedTutorialStep = "";
   private readonly narratedTutorialCues = new Set<string>();
   private lastMatch: CueMatch | null = null;
@@ -969,7 +970,11 @@ export class YeetWorld implements World {
           if (step === "pistol") this.tutorialPistolSign?.break();
           else if (step !== "launch") this.tutorialSign?.break();
           if (step === "dummy" && this.tutorial.ledgeCleared) this.tutorialLaunchSign?.break();
-          if (this.tutorial.step === "done" && shell.top?.gameplay) shell.pauseGame();
+          if (step === "completion-delay" && this.tutorial.step === "free-practice") {
+            this.syncDummyViews();
+            this.hud.notice(shell.i18n.t("tutorial.free-practice"));
+            this.tutorialLore.push("gunblade-lore");
+          }
         }
       } else {
         const events = this.sim.step(input);
@@ -1201,11 +1206,7 @@ export class YeetWorld implements World {
     const guide = this.tutorial!;
     const resume = (run: () => void) => () => {
       run();
-      if (guide.step === "done") {
-        if (shell.topId === "pause") shell.rerender();
-        else shell.pauseGame();
-      }
-      else shell.resumeGame();
+      shell.resumeGame();
     };
     const tryShake = async () => {
       if (!this.touch) return;
@@ -1220,22 +1221,21 @@ export class YeetWorld implements World {
     shell.tutorial = {
       prompt: () => this.tutorialText(),
       route: () => this.tutorialRoute(),
-      complete: () => guide.step === "done",
+      offer: () => {
+        const station = guide.lessonOffer;
+        return station ? { label: `tutorial.lesson_${station}`, run: resume(() => { guide.startStation(station); }) } : null;
+      },
       unlock: () => this.fps.unlock(),
       actions: () => {
-        if (guide.step === "done") return [
-          { label: "tutorial.free_practice", run: resume(() => {
-            if (!guide.continuePracticing()) return;
-            this.syncDummyViews();
-            this.hud.notice(shell.i18n.t("tutorial.free-practice"));
-          }) },
-          { label: "tutorial.quick", run: () => shell.leaveTutorial("quick") }, retry,
-          { ...exit, label: "tutorial.solo" },
-        ];
         const shake = this.touch && guide.step.includes("-shake");
         return [
           { label: "pause.resume", run: () => shell.resumeGame() },
-          ...(guide.step === "free-practice" ? [{ label: "tutorial.quick", run: () => shell.leaveTutorial("quick") }]
+          ...(guide.step === "free-practice" ? [
+            ...guide.availableLessons.map((station) => ({
+              label: `tutorial.lesson_${station}`, run: resume(() => { guide.startStation(station); }),
+            })),
+            { label: "tutorial.quick", run: () => shell.leaveTutorial("quick") },
+          ]
             : [{ label: "tutorial.reset", run: resume(() => this.resetTutorialDrill()) }]),
           retry, exit,
           ...(guide.station ? [{ label: "tutorial.skip_station", run: resume(() => {
@@ -1292,7 +1292,7 @@ export class YeetWorld implements World {
 
   private tutorialRoute(): string {
     const guide = this.tutorial!;
-    if (guide.step === "done" || guide.step === "free-practice") return "";
+    if (guide.step === "free-practice") return "";
     if (guide.step === "completion-delay") return this.tutorialText();
     const { pos, yaw } = this.sim.player;
     const ledge = ["dummy", "walls", "feet", "recovery", "recovery-demo"].includes(guide.step);
@@ -1319,9 +1319,24 @@ export class YeetWorld implements World {
     this.tutorialLaunchSign?.update(dt);
     this.tutorialLaunchSign?.show(launchUnlocked ? TUTORIAL_BOARDS.launch : null, launchUnlocked ? this.tutorialText("launch") : "");
     this.tutorialSign?.update(dt);
-    const show = step !== "pistol" && step !== "launch" && step !== "done" && step !== "free-practice" && step !== "completion-delay";
+    const show = step !== "pistol" && step !== "launch" && step !== "free-practice" && step !== "completion-delay";
     this.tutorialSign?.show(show ? guide.board : null, show ? this.tutorialText() : "");
+    this.narrateTutorialLore();
     if (show || step === "pistol" || step === "launch") this.narrateTutorialBoard();
+    else this.narratedTutorialStep = "";
+  }
+
+  private narrateTutorialLore(): void {
+    const now = performance.now();
+    if (!this.tutorialLore.length || now < this.voiceFreeAt || this.sound.announcing() || shell.subtitles.holding()) return;
+    const cue = this.tutorialLore.shift()!;
+    const event = `vo_tutorial_${cue}`;
+    const line = `tutorial.${cue}`;
+    const voiced = this.sound.isRunning() && shell.volume("voice") > 0 && this.sound.has(event);
+    if (voiced) this.sound.play(event);
+    const shown = shell.subtitles.say(line, { typewriter: false });
+    const duration = Math.max(voiced ? this.sound.duration(event) : 0, shown ? shell.subtitles.duration(line) : 0);
+    this.voiceFreeAt = now + (duration + ANNOUNCE_GAP) * 1000;
   }
 
   private narrateTutorialBoard(): void {
@@ -1982,12 +1997,15 @@ export class YeetWorld implements World {
         break;
       case "recover":
         break;
-      case "pickup":
+      case "pickup": {
         this.vm.show(pl.weapon);
         this.hud.feedNote(`PICKED UP · ${TUNING.weapons[e.weapon].name}`);
         this.sound.play("pickup");
+        const discovered = this.tutorial?.discover(e.weapon);
+        if (discovered) this.tutorialLore.push(`discover-${discovered}`);
         if (e.weapon === "copter") this.announce("gatling_copter");
         break;
+      }
       case "dummyAim":
         this.sound.play("alert");
         break;
@@ -2021,7 +2039,12 @@ export class YeetWorld implements World {
         this.killerOp = undefined;
         break;
       case "environmentDown":
-        if (!this.training && !this.link && e.target === this.sim.localIndex) {
+        if (e.target !== this.sim.localIndex) break;
+        if (this.training && e.how === "bonk") {
+          this.selfKnockout = true;
+          this.killer = shell.i18n.t("hud.ko_bonk");
+          this.killerOp = undefined;
+        } else if (!this.training && !this.link) {
           this.killView = { slot: e.target, at: this.sim.time, how: e.how, environment: e.how === "bonk" ? undefined : e.at,
             camera: e.how === "bonk" ? "victim" : "environment" };
         }

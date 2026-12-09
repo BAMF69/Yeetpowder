@@ -3,9 +3,13 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-12-06 (Quick Play split-screen fixes)
-**Branch:** claude/playtest-couch-fixes, based on main fed67e2
+**Last updated:** 2026-12-09 (Quick Tutorial discovery)
+**Branch:** codex/tutorial-discovery, based on main abc3fe5
 **Engine version:** see `docs/ENGINE.md`
+
+## 2026-12-09: Quick Tutorial discovery
+- Healing opens Sandbox practice after three seconds. First-time gunblade pickups offer an optional lesson, and discovered lessons remain available in the pause menu. Finishing or skipping returns to practice.
+- Rex's lore and three gunblade intros are captioned drafts in `data/dialogue/tutorial.json`. They can use the existing tutorial voice manifest when recordings are available. The previous intro recording directs players to shoot a sign, so it is retired from this flow.
 
 ## 2026-12-08: split screen, bots and reload playtest, branch fix/playtest-dec8 (from main 52bfd88)
 - Seven notes, causes and fixes in PLAYTEST_LOG "Split screen, bots and reload". Phones fell out at match end because the

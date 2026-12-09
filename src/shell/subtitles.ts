@@ -91,6 +91,11 @@ export class SubtitleBar {
     return true;
   }
 
+  duration(id: string): number {
+    const line = this.data.lines[id];
+    return line ? lineLife(line) : 0;
+  }
+
   /** A sound caption ("[thud]") for an audio event id, shown at least its min_s. A caption marked directional
    *  gets an arrow when `from` (the source's offset from the view centre, and the view's half size) is off screen. */
   caption(id: string, from?: { dx: number; dy: number; halfW: number; halfH: number }): boolean {

@@ -320,6 +320,7 @@ export interface PickupState {
   weapon: WeaponId | "health";
   pos: Vec3;
   taken: boolean;
+  disabled?: boolean;
   respawn?: number;
 }
 
@@ -2068,7 +2069,7 @@ export class YeetSim {
     const pl = this.player;
     const mid = vec(pl.pos.x, pl.pos.y + 0.85, pl.pos.z);
     for (const p of this.pickups) {
-      if (p.taken) continue;
+      if (p.taken || p.disabled) continue;
       const d = Math.hypot(mid.x - p.pos.x, mid.y - (p.pos.y + 0.5), mid.z - p.pos.z);
       if (d > this.t.pickupRadius) continue;
       if (p.weapon === "health") {

@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "speakers": {
+  "rex": {"name": "Rex", "color": "#FF3FA4", "cps": 16}
+ },
+ "lines": [
+  {"id":"tutorial.gunblade-lore","speaker":"rex","text":"Yeetpowder was cheap. The Stuffers crammed it into old guns. The Smiths built gunblades around the kick. Pick one up to discover its moves.","kind":"line"},
+  {"id":"tutorial.discover-sakura","speaker":"rex","text":"Six-Shot Sakura. Ride the revolver’s kick into a lunge, then chain your slashes.","kind":"line"},
+  {"id":"tutorial.discover-reaper","speaker":"rex","text":"The Reaper’s Kick. Take to the air on sniper recoil. Anyone who gets close answers to the scythe.","kind":"line"},
+  {"id":"tutorial.discover-axe","speaker":"rex","text":"The Kaboomerax. One explosive wasn’t enough. Rocket-jump skyward, then grenade-slash into a forward somersault. Leave the blast behind you.","kind":"line"}
+ ]
+}
