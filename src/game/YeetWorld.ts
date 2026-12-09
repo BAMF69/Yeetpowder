@@ -824,6 +824,8 @@ export class YeetWorld implements World {
     this.touch?.holdMove(pl.stance || pl.hook >= 0);
     this.touch?.setZoneFires(pl.weapon === "copter"); // Gatling: hold anywhere on the right to fire, drag to aim
     if (!menuOpen && !this.cinema.killcam) this.mergeTouch(f);
+    // Space / pad A skips the kill cam (playtest 2026-12-08); the press is spent, so it is not also a spawn
+    if (this.cinema.killcam && shell.topId !== "pause" && shell.input.takePress("jump")) this.cinema.stop();
     menuOpen ||= shell.topId === "pause" || this.cinema.killcam;
     const padLook = shell.input.lookStick();
     const usingPad = !menuOpen && this.partySession?.input !== "keyboard" && this.partySession?.input !== "touch"

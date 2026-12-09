@@ -364,6 +364,16 @@ Tasks created (ROADMAP):
 | Invisible wall on the edges of the roof | the hall's walls were solid far above their drawn height, including the one between hall and yard | that wall stops under the roof, so you can leave for the yard; the three outer walls have a 1 m parapet you can see |
 | Add a health spawn on the roof | levels allowed one health pack | a second one on the roof of both Industrial Yard maps |
 
+## Kill cam skip and the operator picker (BAMF69, 2026-12-08, late)
+- "There should be a button to skip kill cam": the kill cam had no way out (only the end-of-match replay did). It now
+  has a "Skip kill cam · Space / A" button; Space or the pad's A also skip it (solo and rooms in YeetWorld, each
+  split-screen seat's own view in ArenaWorld). Verified in Chromium: click and Space both end it.
+- "Dotted line of bullet holes separating the 5 colour variants ... and a confirm button": the respawn picker now stages
+  the choice: operator portraits, a row of bullet holes (bulletHole.ts art), the five colours of the staged operator,
+  then CONFIRM. Tapping outside (or B) cancels. Verified in Chromium: picks stage without changing the profile, Confirm
+  reaches the room roster, cancel keeps the old operator.
+- Not verified: the split-screen skip by eye, pad navigation through the new picker.
+
 ## Split screen, bots and reload (BAMF69, 2026-12-08, evening)
 | Note | Cause | Fix |
 |---|---|---|

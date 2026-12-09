@@ -535,6 +535,7 @@ export class ArenaWorld implements World {
       if (!session || session.watching) return;
       live.add(session);
       const slot = session.slot, p = this.sim.players[slot];
+      if (!menuOpen && this.skipKillcam(slot, frame.input.jump)) frame.input.jump = false;
       if (frame.pause && !menuOpen) { this.menuView = Math.max(0, this.slots.indexOf(slot)); shell.pauseGame(); }
       if (menuOpen || shell.topId === "pause" || !p || !this.active[slot]) {
         Object.assign(frame, { input: { ...NO_INPUT }, dYaw: 0, dPitch: 0 });
@@ -664,6 +665,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
         return;
       }
       const p = this.sim.players[i];
+      if (this.skipKillcam(i, f.input.jump)) f.input.jump = false;
       // knocked out: A spawns (once it unlocks; the sim decides), LB / RB switch operator instead of weapon
       if (p.dead > 0 && p.dead <= TUNING.player.respawnAuto && p.sharkT === 0) {
         if (f.input.jump) f.input.spawn = true;
@@ -989,6 +991,14 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
   private cameraArena(): Arena {
     if (this.drawn?.src !== this.sim.arena) this.drawn = { src: this.sim.arena, arena: drawnCameraArena(this.sim.arena) };
     return this.drawn.arena;
+  }
+
+  /** A seat's jump press (Space / A) during its own view's kill cam skips it (playtest 2026-12-08); true if it did. */
+  private skipKillcam(slot: number, jump: boolean): boolean {
+    const replay = this.viewOf(slot)?.replay;
+    if (!jump || !replay?.killcam) return false;
+    replay.stop();
+    return true;
   }
 
   /** The seat played on this device's mouse and keyboard, or -1 (couch device 0, or the split screen's player 1). */
