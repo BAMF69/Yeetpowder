@@ -166,13 +166,17 @@ export class OnlineSplit {
     const lobby = this.phoneLobby.snapshot(false);
     const guests = this.guests;
     const primaryViews = Number(this.primaryEnabled && !this.primary.watching);
+    // the people on this screen, for the phones' party lobby between matches (playtest 2026-12-08)
+    const named = (slot: number | undefined, fallback: PlayerProfile) => (slot !== undefined && slot >= 0 ? snap.profiles?.[slot] : undefined) ?? fallback;
+    const party = [...(primaryViews ? [named(this.primary.slot, localProfile())] : []),
+      ...guests.map((g) => named(g.session && !g.session.watching ? g.session.slot : undefined, g.profile))];
     for (const [phone, guest] of this.phones) {
       const actual = guest.session && !guest.session.watching ? guest.session.slot : -1;
       const slot = actual < 0 ? phone : actual;
       const data: Snapshot = actual < 0
         ? { ...lobby, localWaiting: guest.note || "Waiting for an open slot", owner: -1, events: [] }
         : { ...snap, owner: -1, localView: { index: guests.indexOf(guest) + primaryViews, count: guests.length + primaryViews,
-          room: this.primary.offline ? "" : this.primary.code } };
+          room: this.primary.offline ? "" : this.primary.code, party } };
       const key = `${actual}/${snap.round}/${this.primary.options.level}`;
       if (guest.phoneView === key) this.host.sendSnapshot(phone, data);
       else {

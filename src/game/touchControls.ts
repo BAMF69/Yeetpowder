@@ -143,6 +143,8 @@ export class TouchControls {
 
   private readonly style: HTMLStyleElement;
   private readonly root: HTMLDivElement;
+  /** Hide the fight controls (a phone controller's lobby between matches) or show them again. */
+  setShown(on: boolean): void { if (!on) this.letGo(); this.root.style.display = on ? "" : "none"; }
   private readonly stick: HTMLDivElement;
   private readonly knob: HTMLDivElement;
   private readonly aimBtn: HTMLDivElement;

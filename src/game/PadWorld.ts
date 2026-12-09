@@ -80,6 +80,11 @@ const CSS = `
 .pw button.go { background: #ff2e88; color: #fff; font-size: calc(30px * var(--tk)); padding: 16px 34px 12px; }
 .pw button:disabled { opacity: .45; }
 .pw button.arrow { padding: 10px 16px 7px; }
+.pw .lobby-head { font-size: calc(44px * var(--tk)); }
+.pw .party { display: grid; gap: 2px; padding: 6px 14px; background: rgba(20, 20, 22, .82); min-width: 16em; }
+.pw .party .member { font: 500 calc(20px * var(--tk))/1.1 Teko, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.pw input.name { pointer-events: auto; font: 500 calc(22px * var(--tk))/1 Teko, sans-serif; width: 11em; padding: 8px 10px 6px;
+  background: #141416; color: #e8dcc4; border: 1px solid #e8dcc4; }
 .pw button.menu { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
   font-size: calc(16px * var(--tk)); padding: 8px 18px 6px; }
 `;
@@ -179,9 +184,12 @@ export class PadWorld implements World {
       this.acc = Math.min(0.25, this.acc + dt);
       while (this.acc >= TUNING.step) { this.acc -= TUNING.step; this.transport.queue(this.stepInput()); }
       this.transport.flush();
-      if (this.latest?.localWaiting) this.hud.setVisible(false);
+      if (this.latest?.localWaiting || this.betweenMatches) this.hud.setVisible(false);
       else this.drawHud(dt, me);
     } else this.hud.setVisible(false);
+    // between matches the card is a party lobby: the fight controls would cover it
+    const lobby = this.betweenMatches;
+    if (lobby !== this.lobbyShown) { this.lobbyShown = lobby; this.touch.setShown(!lobby); }
     this.drawCard();
   }
 
@@ -366,9 +374,12 @@ export class PadWorld implements World {
     if (down && rv && !rv.locked && this.auto) this.carry.spawn = true;
     const state = this.error ? `e|${this.error}` : this.slot < 0 ? `joining|${this.stage}`
       : down ? `down|${rv!.locked}|${rv!.seconds}|${profile.operator}`
-      : phase === "waiting" ? `wait|${captain}|${humans >= 2}|${profile.operator}` : phase === "finished" ? `fin|${captain}` : "play";
+      : phase === "waiting" ? `wait|${captain}|${humans >= 2}|${profile.operator}`
+      : phase === "finished" ? `fin|${captain}|${Math.ceil(snap?.match?.nextRoundIn ?? -1)}|${profile.operator}|${JSON.stringify(this.party(snap))}` : "play";
     const key = `${snap?.localWaiting ?? ""}|${state}|${this.slot}|${viewIndex}|${viewCount}|${profile.name}|${captain}`;
     if (key === this.cardKey) return;
+    // typing a name: the countdown must not rebuild the card (and drop the keyboard) under the player's thumb
+    if (this.card.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return;
     this.cardKey = key;
     this.card.replaceChildren();
     const add = (cls: string, text: string) => { const d = document.createElement("div"); d.className = cls; d.textContent = text; this.card.append(d); return d; };
@@ -386,6 +397,7 @@ export class PadWorld implements World {
     }
     if (this.slot < 0) { add("where", `Joining TV ${this.code}...`); add("msg", this.stage); return; }
     this.card.style.setProperty("--seat", SEAT_COLORS[this.slot % SEAT_COLORS.length]);
+    if (state.startsWith("fin")) { this.drawLobby(snap, profile, captain, add, button); return; }
     if (captain) button("MENU", () => void this.openMenu(), "menu");
     add("seat", `P${this.slot + 1}`);
     add("who", profile.name);
@@ -406,10 +418,8 @@ export class PadWorld implements World {
       button("▶", () => this.stepOperator(profile, 1), "arrow", row);
       if (captain && humans >= 2) button("START MATCH", () => this.transport.send({ t: "start" }), "go");
       else add("msg", snap?.localWaiting ?? (captain ? "Waiting for the match to start" : `Warm-up · ${snap?.profiles?.[snap.owner ?? 0]?.name ?? "the captain"} starts the match`));
-    } else if (state.startsWith("fin")) {
-      if (captain) button("REMATCH", () => this.transport.send({ t: "rematch" }), "go");
-      else add("msg", "Match over · the captain starts the rematch");
-    } else add("msg", "Look at the shared screen");
+    } else if (state.startsWith("fin")) this.drawLobby(snap, profile, captain, add, button);
+    else add("msg", "Look at the shared screen");
   }
 
   /**
@@ -426,9 +436,64 @@ export class PadWorld implements World {
     }, this.options ?? undefined));
   }
 
+  private lobbyShown = false;
+  /** The name this phone last saved, until the room's roster carries it. */
+  private sentName: string | null = null;
+  /** A finished match on a split screen or TV, waiting for the next: the phone shows its party lobby. */
+  private get betweenMatches(): boolean {
+    return this.slot >= 0 && !this.error && !this.latest?.localWaiting && this.latest?.match?.phase === "finished";
+  }
+
+  /** Who to list in the lobby: the split screen's party when the host sends it, else every human in the match. */
+  private party(snap: Snapshot | null): { name: string; operator: PlayerProfile["operator"] }[] {
+    if (snap?.localView?.party) return snap.localView.party;
+    return (snap?.profiles ?? []).filter((_, s) => snap?.present[s]);
+  }
+
+  /**
+   * Between matches (playtest 2026-12-08: the phone dropped out instead): a party lobby, pseudocode:
+   *   MATCH OVER, the countdown to the next match (or who starts it), the party on this screen with their operators,
+   *   your name (type and SAVE) and operator (arrows); both reach the room at once and are saved on this phone
+   */
+  private drawLobby(snap: Snapshot | null, profile: PlayerProfile, captain: boolean,
+    add: (cls: string, text: string) => HTMLDivElement, button: (text: string, action: () => void, cls?: string, parent?: HTMLElement) => HTMLButtonElement): void {
+    add("seat lobby-head", "MATCH OVER");
+    const next = snap?.match?.nextRoundIn;
+    if (next !== undefined) add("msg", next > 0 ? `Next match in ${Math.ceil(next)} s` : "Next match loading...");
+    else if (captain) button("REMATCH", () => this.transport.send({ t: "rematch" }), "go");
+    else add("msg", "Waiting for the next match");
+    const list = document.createElement("div"); list.className = "party"; this.card.append(list);
+    for (const member of this.party(snap)) {
+      const row = document.createElement("div"); row.className = "member";
+      row.textContent = `${member.name} · ${OPERATORS[member.operator]?.name ?? ""}`;
+      list.append(row);
+    }
+    const nameRow = document.createElement("div"); nameRow.className = "row"; this.card.append(nameRow);
+    const input = document.createElement("input");
+    input.className = "name"; input.maxLength = 20; input.value = this.sentName ?? profile.name; input.setAttribute("aria-label", "Your name");
+    const save = () => {
+      const name = input.value.trim();
+      if (!name || name === profile.name) { input.blur(); return; }
+      const next = { ...profile, name };
+      saveProfile(next);
+      this.sentName = name;
+      this.transport.send({ t: "profile", profile: next });
+      input.blur(); this.cardKey = "";
+    };
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+    nameRow.append(input);
+    button("SAVE", save, "", nameRow);
+    const opRow = document.createElement("div"); opRow.className = "row"; this.card.append(opRow);
+    button("◀", () => this.stepOperator(profile, -1), "arrow", opRow);
+    const op = document.createElement("div"); op.className = "who"; op.textContent = OPERATORS[profile.operator].name; opRow.append(op);
+    button("▶", () => this.stepOperator(profile, 1), "arrow", opRow);
+  }
+
   /** Knocked out: the arrows step your operator; the TV shows it on your next spawn (and it is saved here). */
   private stepOperator(cur: PlayerProfile, d: number): void {
-    const next = { ...cur, operator: nextOperator(cur.operator, d) };
+    // a name saved a moment ago may not be in the snapshot yet (the room spaces renames): send it, not the old one
+    if (this.sentName && cur.name === this.sentName) this.sentName = null;
+    const next = { ...cur, name: this.sentName ?? cur.name, operator: nextOperator(cur.operator, d) };
     saveProfile(next);
     this.transport.send({ t: "profile", profile: next });
   }

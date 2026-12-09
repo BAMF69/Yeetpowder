@@ -50,6 +50,18 @@ export function stepOperator(id: OperatorId, d: number): OperatorId {
   const k = Math.max(0, OPERATOR_IDS.indexOf(baseOf(id)));
   return withKit(OPERATOR_IDS[(k + d + OPERATOR_IDS.length) % OPERATOR_IDS.length], kitOf(id));
 }
+/**
+ * A bot's look (playtest 2026-12-08): an operator nobody else in the match is using, in a random kit or the
+ * model's own colours (null). When every operator is taken it may repeat one. `rand` is 0..1 (Math.random).
+ */
+export function pickBotOperator(taken: readonly OperatorId[], rand: () => number = Math.random): OperatorId {
+  const used = new Set(taken.map(baseOf));
+  const free = OPERATOR_IDS.filter((id) => !used.has(id));
+  const pool = free.length ? free : OPERATOR_IDS;
+  const base = pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))];
+  const kits: (KitId | null)[] = [null, ...KIT_IDS];
+  return withKit(base, kits[Math.min(kits.length - 1, Math.floor(rand() * kits.length))]);
+}
 /** Vanguard's old colour operators, which are kits now. */
 const LEGACY: Record<string, OperatorId> = { ember: "navy~orange", mint: "navy~green", violet: "navy~pink" };
 

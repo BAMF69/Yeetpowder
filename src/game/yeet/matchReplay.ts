@@ -111,7 +111,14 @@ export class MatchReplay {
     const sides = document.createElement("div");
     sides.className = "killcam-sides";
     sides.setAttribute("aria-hidden", "true");
-    this.overlay.append(sides, title);
+    // playtest 2026-12-08: a way out of the kill cam. Click or tap here; Space or the pad's A also skip (the worlds
+    // route the jump press to stop(), as the cursor is locked in play)
+    const skip = document.createElement("button");
+    skip.textContent = "Skip kill cam · Space / A";
+    skip.className = "bz-btn killcam-skip";
+    skip.style.cssText = "pointer-events:auto;font:inherit;padding:10px;position:absolute;bottom:25px;left:50%;transform:translateX(-50%)";
+    skip.onclick = (e) => { e.stopPropagation(); this.stop(); };
+    this.overlay.append(sides, title, skip);
   }
   showResult(frame: ReplayFrame, name: string, winners: readonly number[], done: () => void, localSlot?: number, operators?: ReplayClip["operators"]): void {
     const slot = winners[0] ?? Math.max(0, frame.actors.findIndex(Boolean));

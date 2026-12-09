@@ -17,7 +17,7 @@ import { makeCode, secureRandom, type ClientMsg, type NetInput, type ServerMsg, 
 import type { PlayerProfile } from "../../net/profile";
 import type { Room } from "../../net/room";
 import type { RoomOptions } from "../../net/roomOptions";
-import { tvHasSeat, TV_SILENT_S } from "../../net/tvCouch";
+import { phoneJson, tvHasSeat, TV_SILENT_S } from "../../net/tvCouch";
 import { parse, PREFIX, reasonFor } from "./peerLink";
 import { LocalListener } from "./localLink";
 import type { NetStatus } from "./transport";
@@ -83,7 +83,7 @@ export class TvHost {
     const conn = this.conns.get(slot)?.conn;
     if (!conn?.open) return;
     conn.send(JSON.stringify({ t: "joined", code: this.code, slot: actual, level: options.level, options, pad: true } satisfies ServerMsg));
-    conn.send(JSON.stringify(snap));
+    conn.send(phoneJson(snap));
   }
 
   rejectSeat(slot: number, reason: string): void {
@@ -94,7 +94,7 @@ export class TvHost {
 
   sendSnapshot(slot: number, snap: Snapshot): void {
     const conn = this.conns.get(slot)?.conn;
-    if (conn?.open) conn.send(JSON.stringify(snap));
+    if (conn?.open) conn.send(phoneJson(snap));
   }
 
   constructor(private readonly room: Room, local: boolean) {
@@ -115,7 +115,7 @@ export class TvHost {
   /** Every snapshot the TV takes goes to every phone (each shows its own slot's health and ammo). */
   broadcast(snap: Snapshot): void {
     if (!this.conns.size) return;
-    const json = JSON.stringify(snap);
+    const json = phoneJson(snap);
     for (const { conn } of this.conns.values()) if (conn.open) conn.send(json);
   }
 
@@ -205,7 +205,7 @@ export class TvHost {
     }
     seat.slot = slot; this.pending.delete(conn);
     send({ t: "joined", code: this.listener.code, slot, level: room.options.level, options: room.options, pad: true });
-    send({ ...room.snapshot(false), events: [] });
+    conn.send(phoneJson({ ...room.snapshot(false), events: [] }));
     this.onJoin(slot, room.profiles[slot]);
   }
 

@@ -804,6 +804,8 @@ export class YeetWorld implements World {
       this.vm.root.visible = this.body.root.visible = false;
       for (const op of this.others) op.root.visible = false;
       for (const view of this.views) view.fig.root.visible = false;
+      // effects keep ageing under the replay: the last tracers froze in the world otherwise (playtest 2026-12-08)
+      this.fx.update(realDt);
       this.hud.setVisible(false); this.cinema.update(realDt); return;
     }
     this.matchVoice();
@@ -822,6 +824,8 @@ export class YeetWorld implements World {
     this.touch?.holdMove(pl.stance || pl.hook >= 0);
     this.touch?.setZoneFires(pl.weapon === "copter"); // Gatling: hold anywhere on the right to fire, drag to aim
     if (!menuOpen && !this.cinema.killcam) this.mergeTouch(f);
+    // Space / pad A skips the kill cam (playtest 2026-12-08); the press is spent, so it is not also a spawn
+    if (this.cinema.killcam && shell.topId !== "pause" && shell.input.takePress("jump")) this.cinema.stop();
     menuOpen ||= shell.topId === "pause" || this.cinema.killcam;
     const padLook = shell.input.lookStick();
     const usingPad = !menuOpen && this.partySession?.input !== "keyboard" && this.partySession?.input !== "touch"
