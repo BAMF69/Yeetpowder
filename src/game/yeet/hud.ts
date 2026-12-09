@@ -96,6 +96,11 @@ export const HUD_CSS = `
 .yh { z-index: 5; }
 /* playtest 2026-12-09: the mouse-and-keyboard HUD is bigger (HUD_TUNING.pcScale) */
 .yh:not(.split):not(.touch):not(.pad) { --k: calc(var(--ui-scale, 1) * ${HUD_TUNING.pcScale}); --tk: calc(var(--ui-scale, 1) * var(--text-scale, 1) * ${HUD_TUNING.pcScale}); }
+/* the health plate twice that again on PC (HUD_TUNING.pcHpScale); its offsets stay put */
+.yh:not(.split):not(.touch):not(.pad) .yh-hp { --k: calc(var(--ui-scale, 1) * ${HUD_TUNING.pcScale} * ${HUD_TUNING.pcHpScale}); --tk: calc(var(--ui-scale, 1) * var(--text-scale, 1) * ${HUD_TUNING.pcScale} * ${HUD_TUNING.pcHpScale}); }
+/* narrow windows: less, so it never runs under the weapon plate; and the low-health grow stays small at this size */
+@media (max-width: 1280px) { .yh:not(.split):not(.touch):not(.pad) .yh-hp { --k: calc(var(--ui-scale, 1) * ${HUD_TUNING.pcScale} * 1.3); --tk: calc(var(--ui-scale, 1) * var(--text-scale, 1) * ${HUD_TUNING.pcScale} * 1.3); } }
+.yh:not(.split):not(.touch):not(.pad) .yh-hp.low { transform: scale(1.08); }
 /* HP under the crosshair, where the eyes are in a fight; colour follows the plate (cream, amber, pink) */
 .yh-xhp { position: absolute; left: 50%; top: calc(50% + 30px * var(--k)); width: calc(64px * var(--k)); height: calc(5px * var(--k));
   transform: translateX(-50%); background: rgba(10,10,12,.7); box-shadow: 0 0 0 1px rgba(0,0,0,.6); opacity: 0; transition: opacity .25s; }
