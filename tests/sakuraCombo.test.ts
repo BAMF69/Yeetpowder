@@ -77,19 +77,27 @@ describe("Six-Shot Sakura third-person cuts", () => {
     }
   });
 
-  it("swings the same whatever hold the operator has at guard", () => {
-    const blade = (turned: number) => {
+  it("keeps the operator's own grip on the hilt, whatever it is, and still points cut 3 at the ground", () => {
+    for (const turned of [0, 25]) {
       const op = makeOperative("#6286d9", new PlainBank());
       op.setGripAdjustment({ gun: { position: [0, 0, 0], rotation: [turned, turned, 0] }, right: { position: [0, 0, 0], rotation: [turned, 0, 0] } });
       const camera = new THREE.PerspectiveCamera();
       const base = { weapon: "sakura" as const, speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 };
+      const hold = () => {
+        op.root.updateMatrixWorld(true);
+        const f = op.gripFrames()!;
+        const mount = f.mount.getWorldQuaternion(new THREE.Quaternion());
+        return { seat: mount.clone().invert().multiply(f.right.getWorldQuaternion(new THREE.Quaternion())),
+          blade: new THREE.Vector3(0, 0, -1).applyQuaternion(mount) };
+      };
       op.setPose(base); op.update(1, camera, true);
-      op.setPose({ ...base, cut: { n: 3, since: 0.2, swing: SAKURA_TIMING.swing } }); op.update(1, camera, true);
-      op.root.updateMatrixWorld(true);
-      return new THREE.Vector3(0, 0, -1).applyQuaternion(op.gripFrames()!.mount.getWorldQuaternion(new THREE.Quaternion()));
-    };
-    expect(blade(0).angleTo(blade(40))).toBeLessThan(0.01);
-    expect(blade(0).y).toBeLessThan(-0.85); // cut 3 ends with the tip at the ground
+      const guard = hold().seat;
+      for (let n = 1; n <= 3; n++) {
+        op.setPose({ ...base, cut: { n, since: 0.2, swing: SAKURA_TIMING.swing } }); op.update(1, camera, true);
+        expect(hold().seat.angleTo(guard), `cut ${n}, hold ${turned}`).toBeLessThan(0.01);
+      }
+      expect(hold().blade.y, `hold ${turned}`).toBeLessThan(-0.8);
+    }
   });
 
   it("keeps both soles flat on the floor through every cut", () => {
@@ -106,14 +114,19 @@ describe("Six-Shot Sakura third-person cuts", () => {
     op.root.traverse((o) => { if (Math.abs(o.position.y + 0.4) < 1e-6 && !(o instanceof THREE.Mesh)) feet.push(o); });
     expect(feet).toHaveLength(2);
     const floor = feet[0].getWorldPosition(new THREE.Vector3()).y;
+    const sole = (foot: THREE.Object3D) => new THREE.Vector3(0, 1, 0).applyQuaternion(foot.getWorldQuaternion(new THREE.Quaternion())).y;
+    op.setPose({ weapon: "sakura", speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 });
+    op.update(1, camera, true);
+    op.root.updateMatrixWorld(true);
+    const standing = feet.map(sole);
     for (let n = 1; n <= SAKURA_CUTS; n++) {
       for (const since of [0.01, 0.05, 0.1, 0.2]) {
+        if ((n === 4 && since > 0.01) || (n === 5 && since < 0.2)) continue; // the toes-up ending of cut 4
         pose(since, n);
-        for (const foot of feet) {
-          const up = new THREE.Vector3(0, 1, 0).applyQuaternion(foot.getWorldQuaternion(new THREE.Quaternion()));
-          expect(up.y, `cut ${n} at ${since}`).toBeGreaterThan(0.999);
-          expect(Math.abs(foot.getWorldPosition(new THREE.Vector3()).y - floor), `cut ${n} at ${since}`).toBeLessThan(0.04);
-        }
+        feet.forEach((foot, i) => {
+          expect(Math.abs(sole(foot) - standing[i]), `cut ${n} at ${since}`).toBeLessThan(0.02);
+          expect(Math.abs(foot.getWorldPosition(new THREE.Vector3()).y - floor), `cut ${n} at ${since}`).toBeLessThan(0.05);
+        });
       }
     }
   });

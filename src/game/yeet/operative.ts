@@ -35,7 +35,8 @@ import { MaterialBank } from "./materials";
 import { buildMuzzleFlash } from "./muzzleFlash";
 import { POSE, blownHold, heroLandingBodyDrop, targetPose, type PoseInput, type PoseTargets, type V3 } from "./operativePose";
 import { ClipLayer } from "./clipLayer";
-import { sakuraArmJoints } from "./sakuraArm";
+import { sakuraArmJoints, type GuardArm } from "./sakuraArm";
+import { sakuraCutWeights } from "../../core/yeet/sakuraCombo";
 import { attachSkin, type Skin } from "./operativeSkin";
 import { applyKit } from "./kitColor";
 import { RagdollRig } from "./ragdollRig";
@@ -399,27 +400,27 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     wristEuler.set(...hand.rotation.map(THREE.MathUtils.degToRad) as V3);
     arm.wrist.quaternion.copy(parentWorld.multiply(referenceWorld).multiply(wristWorld.setFromEuler(wristEuler)));
   };
-  /** The right arm and the hand's hold on the Sakura at guard: where a chain starts from and returns to. */
-  let guardArm: { shoulder: THREE.Quaternion; bend: number; wrist: THREE.Quaternion; hilt: THREE.Quaternion } | null = null;
+  /** The right arm and the hand's hold on the Sakura at guard: what the cuts are solved from and return to. */
+  let guardArm: GuardArm | null = null;
   const jointTurn = new THREE.Quaternion();
   const swingSakura = (held: HeldGun, hand: HandAdjustment | undefined, cutting: boolean | undefined) => {
     if (input.weapon !== "sakura") { guardArm = null; return; }
-    const joints = cutting && input.cut ? sakuraArmJoints(input.cut.n, input.cut.since, input.cut.swing) : null;
-    if (!joints || !guardArm) {
-      if (!joints && !input.stance && !input.reload && !input.tumbling && !input.dead) {
-        guardArm = { shoulder: armR.shoulder.quaternion.clone(), bend: -armR.elbow.rotation.x, wrist: armR.wrist.quaternion.clone(),
-          hilt: held.mount.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(armR.wrist.getWorldQuaternion(wristWorld)) };
-      }
-      if (!joints) return;
+    const cut = cutting ? input.cut : undefined;
+    if (!guardArm || (!cut && !input.stance && !input.reload && !input.tumbling && !input.dead)) {
+      guardArm = {
+        shoulder: armR.shoulder.quaternion.clone(), bend: -armR.elbow.rotation.x, wrist: armR.wrist.quaternion.clone(),
+        hilt: held.mount.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(armR.wrist.getWorldQuaternion(wristWorld)),
+        at: armR.shoulder.position.clone(), upper: -armR.elbow.position.y, lower: -armR.wrist.position.y,
+      };
     }
-    const own = guardArm ?? joints, g = guardArm ? joints.guard : 0;
-    const hilt = joints.hilt.clone().slerp(own.hilt, g);
-    armR.shoulder.quaternion.copy(joints.shoulder).slerp(own.shoulder, g);
-    armR.elbow.rotation.set(-THREE.MathUtils.clamp(THREE.MathUtils.lerp(joints.bend, own.bend, g), 0.1, 2.55), joints.twist * (1 - g), 0);
-    armR.wrist.quaternion.copy(joints.wrist).slerp(own.wrist, g);
+    const joints = cut ? sakuraArmJoints(guardArm, cut.n, cut.since, cut.swing) : null;
+    if (!joints) return;
+    armR.shoulder.quaternion.copy(joints.shoulder).multiply(guardArm.shoulder);
+    armR.elbow.rotation.set(-THREE.MathUtils.clamp(guardArm.bend + joints.bend, 0.1, 2.55), joints.twist, 0);
+    armR.wrist.quaternion.copy(guardArm.wrist).multiply(jointTurn.setFromEuler(wristEuler.set(joints.flex, 0, joints.side)));
     armR.shoulder.updateMatrixWorld(true);
     // the sword goes where the hand is: turned as the hilt sits in it, then moved so the grip point is in the fist
-    const turn = armR.wrist.getWorldQuaternion(new THREE.Quaternion()).multiply(jointTurn.copy(hilt).invert())
+    const turn = armR.wrist.getWorldQuaternion(new THREE.Quaternion()).multiply(jointTurn.copy(guardArm.hilt).invert())
       .multiply(held.mount.quaternion.clone().invert());
     held.holder.quaternion.copy(held.holder.parent!.getWorldQuaternion(parentWorld).invert().multiply(turn));
     held.holder.updateMatrixWorld(true);
@@ -484,11 +485,16 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     legs.forEach((l, i) => {
       easeEuler(l.hip, t.legs[i].hip, legK);
       l.knee.rotation.x += (t.legs[i].knee - l.knee.rotation.x) * legK;
-      // a cut's soles stay flat: undo the leg's turns, leaving the foot only a share of the hips' yaw
+      // a cut's soles stay flat: undo the leg's turns, then the saved grip's foot correction (an operator's sole
+      // needs it). Cut 4 drops the correction and rocks back on its heels: toes up, kept on purpose (BAMF69)
       if (knees) {
         l.knee.rotation.x = knees[i];
+        const w = input.cut ? sakuraCutWeights(input.cut.n, input.cut.since, input.cut.swing) : null;
+        const toesUp = !w ? 0 : input.cut!.n === 4 ? w.to : input.cut!.n === 5 ? w.from : 0;
+        const fix = poseRotation(l.side === 1 ? "leftFoot" : "rightFoot");
         l.ankle.quaternion.copy(hips.quaternion).multiply(l.hip.quaternion).multiply(l.knee.quaternion).invert()
-          .multiply(footTurn.setFromAxisAngle(FOOT_UP, (t.hips ?? 0) * 0.4));
+          .multiply(footTurn.setFromAxisAngle(FOOT_UP, (t.hips ?? 0) * 0.4))
+          .multiply(footTurn.setFromEuler(wristEuler.set(fix[0] * (1 - toesUp), fix[1] * (1 - toesUp), fix[2] * (1 - toesUp))));
       }
       else easeEuler(l.ankle, poseRotation(l.side === 1 ? "leftFoot" : "rightFoot"), k);
     });
