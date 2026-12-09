@@ -681,7 +681,12 @@ body.yt-touch .tutorial-menu {
 .yp-title .press { font-family:"Saira Stencil One", system-ui, sans-serif; font-style:normal; font-weight:400; text-shadow:2px 2px 0 rgba(194,19,95,.85); }
 /* respawn screen: every operator at once (tap the portrait) */
 .rs-picker { position:absolute; inset:0; z-index:5; display:grid; place-items:center; background:rgba(11,9,8,.82); padding:2vmin; box-sizing:border-box; }
-.rs-pickgrid { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:1.2vmin; max-width:min(96vw, 60em); width:100%; max-height:92%; overflow:auto; }
+.rs-pickpanel { display:flex; flex-direction:column; align-items:center; gap:1.2vmin; max-width:min(96vw, 60em); width:100%; max-height:94%; overflow-x:hidden; overflow-y:auto; }
+.rs-pickgrid { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:1.2vmin; width:100%; }
+/* playtest 2026-12-08: a dotted line of bullet holes between the operators and their five colours */
+.rs-pickholes { display:flex; justify-content:space-around; align-items:center; width:100%; padding:.2em 0; }
+.rs-pickhole { width:min(3.4em, 8vmin); aspect-ratio:1; background-size:contain; background-repeat:no-repeat; background-position:center; flex:none; }
+.rs-pickconfirm { font-size:1.2em; padding:.5em 2.4em; margin-top:.6vmin; }
 .rs-pick { display:flex; flex-direction:column; align-items:center; gap:.2em; padding:.5em .3em; border:2px solid #3b2f2a; clip-path:var(--bz-chip-s);
   background:var(--bz-metal, var(--bz-speck)) 0 0 / 420px auto, rgba(22,17,15,.95); color:#f2e4c8; cursor:pointer; font:inherit; }
 .rs-pick .op-icon { width:min(4.6em, 12vmin); height:min(4.6em, 12vmin); }

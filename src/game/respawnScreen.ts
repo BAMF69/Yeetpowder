@@ -23,6 +23,10 @@ import { baseOf, KITS, kitOf, OPERATORS, playerProfile, withKit, type OperatorId
 import { icon } from "../shell/icons";
 import { kitChoices, OPERATOR_IDS, operatorGroup } from "../shell/portrait";
 import { operatorIcon } from "../shell/operatorIcons";
+import { bulletHoleUrl } from "./yeet/bulletHole";
+
+/** Bullet holes in the dotted line between the operators and their colours (picker). */
+const PICKER_HOLES = 11;
 import { menuType } from "../shell/menuType";
 import { shell } from "../shell/app";
 import { openRoomCodeEntry } from "../shell/iconMenus";
@@ -250,32 +254,55 @@ export class RespawnScreen {
     this.autoBtn?.setAttribute("aria-pressed", String(on));
   }
 
-  /** The full operator picker over the respawn screen: tap one to wear it, tap outside to close. */
+  /**
+   * The full operator picker over the respawn screen. Playtest 2026-12-08: picks are staged, not worn at once: the
+   * operator portraits, a dotted line of bullet holes, then the five colours of the staged operator (Original and the
+   * four kits), and CONFIRM wears the choice. Tapping outside (or B) closes without changing anything.
+   */
   private openPicker(): void {
     this.closePicker();
+    let pending: OperatorId = this.profile.operator;
     const veil = div("rs-picker");
     veil.dataset.screen = "respawn-operators";
-    const grid = div("rs-pickgrid", veil);
-    for (const id of OPERATOR_IDS) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = id === operatorGroup(this.profile.operator) ? "rs-pick on" : "rs-pick"; b.dataset.op = id;
-      b.append(operatorIcon(id), Object.assign(div("rs-pickname"), { textContent: OPERATORS[id].name }));
-      b.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this.setProfile({ ...this.profile, operator: withKit(id, kitOf(this.profile.operator)) }, true);
-        this.closePicker();
-      });
-      grid.append(b);
+    const panel = div("rs-pickpanel", veil);
+    panel.addEventListener("click", (e) => e.stopPropagation());
+    const grid = div("rs-pickgrid", panel);
+    const divider = div("rs-pickholes", panel);
+    divider.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < PICKER_HOLES; i++) {
+      const hole = div("rs-pickhole", divider);
+      hole.style.backgroundImage = bulletHoleUrl({ seed: 40 + i });
+      hole.style.transform = `rotate(${(i * 67) % 360}deg) scale(${0.75 + ((i * 37) % 10) / 40})`;
     }
-    // a second row: the colours the worn operator comes in
-    for (const id of kitChoices(this.profile.operator)) {
-      const kit = kitOf(id);
+    const kits = div("rs-pickgrid rs-pickkits", panel);
+    const confirm = document.createElement("button");
+    confirm.type = "button"; confirm.className = "rs-pickconfirm bz-btn"; confirm.dataset.item = "op-confirm";
+    confirm.textContent = "Confirm";
+    panel.append(confirm);
+    const pick = (id: OperatorId, label: string, on: boolean, choose: () => void): HTMLButtonElement => {
       const b = document.createElement("button");
-      b.type = "button"; b.className = id === this.profile.operator ? "rs-pick on" : "rs-pick";
-      b.dataset.op = id; b.append(operatorIcon(id), Object.assign(div("rs-pickname"), { textContent: kit ? KITS[kit].name : "Original" }));
-      b.addEventListener("click", (e) => { e.stopPropagation(); this.setProfile({ ...this.profile, operator: id }, true); this.closePicker(); });
-      grid.append(b);
-    }
+      b.type = "button"; b.className = on ? "rs-pick on" : "rs-pick"; b.dataset.op = id;
+      b.append(operatorIcon(id), Object.assign(div("rs-pickname"), { textContent: label }));
+      b.addEventListener("click", (e) => { e.stopPropagation(); choose(); });
+      return b;
+    };
+    const draw = (): void => {
+      const focused = (document.activeElement as HTMLElement | null)?.dataset.op;
+      grid.replaceChildren(...OPERATOR_IDS.map((id) => pick(id, OPERATORS[id].name, id === operatorGroup(pending),
+        () => { pending = withKit(id, kitOf(pending)); draw(); })));
+      kits.replaceChildren(...kitChoices(pending).map((id) => {
+        const kit = kitOf(id);
+        return pick(id, kit ? KITS[kit].name : "Original", id === pending, () => { pending = id; draw(); });
+      }));
+      // keep the pad's focus on the button it pressed, now redrawn
+      if (focused) panel.querySelector<HTMLElement>(`[data-op="${focused}"]`)?.focus({ preventScroll: true });
+    };
+    draw();
+    confirm.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (pending !== this.profile.operator) this.setProfile({ ...this.profile, operator: pending }, true);
+      this.closePicker();
+    });
     veil.addEventListener("click", () => this.closePicker());
     this.root.append(veil);
     this.picker = veil;
