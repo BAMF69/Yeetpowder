@@ -94,6 +94,33 @@ export const HUD_CSS = `
   --stamp: "Black Ops One", "Saira Stencil One", Impact, sans-serif;
   position: fixed; inset: var(--play-top, 0px) auto auto var(--play-left, 0px); width: var(--play-width, 100%); height: var(--play-height, 100%); pointer-events: none; color: var(--cream); font-family: var(--num); }
 .yh { z-index: 5; }
+/* playtest 2026-12-09: the mouse-and-keyboard HUD is bigger (HUD_TUNING.pcScale) */
+.yh:not(.split):not(.touch):not(.pad) { --k: calc(var(--ui-scale, 1) * ${HUD_TUNING.pcScale}); --tk: calc(var(--ui-scale, 1) * var(--text-scale, 1) * ${HUD_TUNING.pcScale}); }
+/* the health plate twice that again on PC (HUD_TUNING.pcHpScale); its offsets stay put */
+.yh:not(.split):not(.touch):not(.pad) .yh-hp { --k: calc(var(--ui-scale, 1) * ${HUD_TUNING.pcScale} * ${HUD_TUNING.pcHpScale}); --tk: calc(var(--ui-scale, 1) * var(--text-scale, 1) * ${HUD_TUNING.pcScale} * ${HUD_TUNING.pcHpScale}); }
+/* narrow windows: less, so it never runs under the weapon plate; and the low-health grow stays small at this size */
+@media (max-width: 1280px) { .yh:not(.split):not(.touch):not(.pad) .yh-hp { --k: calc(var(--ui-scale, 1) * ${HUD_TUNING.pcScale} * 1.3); --tk: calc(var(--ui-scale, 1) * var(--text-scale, 1) * ${HUD_TUNING.pcScale} * 1.3); } }
+.yh:not(.split):not(.touch):not(.pad) .yh-hp.low { transform: scale(1.08); }
+/* HP under the crosshair, where the eyes are in a fight; colour follows the plate (cream, amber, pink) */
+.yh-xhp { position: absolute; left: 50%; top: calc(50% + 30px * var(--k)); width: calc(64px * var(--k)); height: calc(5px * var(--k));
+  transform: translateX(-50%); background: rgba(10,10,12,.7); box-shadow: 0 0 0 1px rgba(0,0,0,.6); opacity: 0; transition: opacity .25s; }
+.yh-xhp.on { opacity: 1; }
+.yh-xhp b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--cream); transition: width .12s; }
+.yh-xhp i { position: absolute; top: 0; bottom: 0; background: #5dff8a; opacity: .55; }
+.yh-xhp.mid b, .yh-hp.mid .yh-rail b { background: linear-gradient(180deg, #ffd27a, #e09a2a); }
+.yh-hp.mid .val { color: #ffd27a; }
+.yh-xhp.low b { background: var(--pink); }
+.yh.touch .yh-xhp, .yh.pad .yh-xhp { display: none; }
+/* healing (playtest 2026-12-09: "needs an animation to show it is working"): green edges and plate pulse on each heal
+   tick, and the rail shows a green ghost of what the pack is filling */
+.yh-healfx { position: absolute; inset: 0; opacity: 0; transition: opacity .3s; box-shadow: inset 0 0 140px rgba(70,255,130,.38); }
+.yh-healfx.on { opacity: 1; animation: yh-healpulse ${TUNING.supplies.healTick}s ease-out infinite; }
+@keyframes yh-healpulse { 0% { box-shadow: inset 0 0 190px rgba(70,255,130,.6); } 100% { box-shadow: inset 0 0 110px rgba(70,255,130,.25); } }
+.yh-hp.healing { animation: yh-healglow ${TUNING.supplies.healTick}s ease-out infinite; }
+@keyframes yh-healglow { 0% { filter: drop-shadow(0 0 16px rgba(93,255,138,1)); } 100% { filter: drop-shadow(0 0 4px rgba(93,255,138,.5)); } }
+.yh-hp.healing .val, .yh-hp.healing .lbl, .yh-heal.on .k { color: #7dffa2; }
+.yh-rail i { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, #5dff8a 0 6px, #2fc463 6px 12px); opacity: .8; }
+.yh.rm .yh-healfx.on, .yh.rm .yh-hp.healing { animation: none; }
 .yh-duel-score { position:absolute; top:calc(10px + var(--st)); left:50%; transform:translateX(-50%);
   padding:.3em .8em; background:#18151dd9; font:700 1em var(--num); white-space:nowrap; }
 /* knockouts in a row, under the score; hidden below STREAK.showFrom */
@@ -399,6 +426,11 @@ export class YeetHud {
   private readonly hpVal: HTMLDivElement;
   private readonly hpFill: HTMLElement;
   private readonly heal: HTMLDivElement;
+  private readonly healFx: HTMLDivElement;
+  private readonly healGhost: HTMLElement;
+  private readonly xhp: HTMLDivElement;
+  private readonly xhpFill: HTMLElement;
+  private readonly xhpGhost: HTMLElement;
   private readonly pips: HTMLDivElement[] = [];
   private readonly healKey: HTMLDivElement;
   private readonly wedge: HTMLDivElement;
@@ -450,6 +482,7 @@ export class YeetHud {
     this.aimHud = new AimHud(this.root);
     this.wedge = el("yh-wedge", this.root);
     this.low = el("yh-low", this.root);
+    this.healFx = el("yh-healfx", this.root);
     this.root.append(this.aimHud.hip);
     if (import.meta.env.DEV) {
       this.listen(window, "storage", (event) => {
@@ -491,6 +524,12 @@ export class YeetHud {
     const rail = el("yh-rail", this.hp);
     this.hpFill = document.createElement("b");
     rail.append(this.hpFill);
+    this.healGhost = document.createElement("i");
+    rail.append(this.healGhost);
+    this.xhp = el("yh-xhp", this.root);
+    this.xhpFill = document.createElement("b");
+    this.xhpGhost = document.createElement("i");
+    this.xhp.append(this.xhpFill, this.xhpGhost);
     this.heal = el("yh-heal", this.hp);
     const pips = el("yh-pips", this.heal);
     for (let i = 0; i < TUNING.supplies.healthUses; i++) this.pips.push(el("yh-pip", pips));
@@ -763,15 +802,29 @@ export class YeetHud {
       this.hpFill.style.width = `${Math.ceil(hp * 100)}%`;
       const low = hp <= HUD_TUNING.lowHp && hp > 0;
       this.hp.classList.toggle("low", low);
+      const mid = !low && hp <= HUD_TUNING.midHp && hp > 0;
+      this.hp.classList.toggle("mid", mid);
+      this.xhp.classList.toggle("on", hp > 0 && hp < HUD_TUNING.crossHpBelow);
+      this.xhp.classList.toggle("low", low);
+      this.xhp.classList.toggle("mid", mid);
+      this.xhpFill.style.width = `${Math.ceil(hp * 100)}%`;
+      // healing: a green ghost from the current HP to full, filling in as the pack works
+      const applying = s.heal?.applying ?? 0;
+      const healing = applying > 0;
+      const ghost = healing ? `left:${Math.ceil(hp * 100)}%;width:${Math.max(0, 100 - Math.ceil(hp * 100))}%` : "display:none";
+      this.healGhost.style.cssText = this.xhpGhost.style.cssText = ghost;
+      this.hp.classList.toggle("healing", healing);
+      this.healFx.classList.toggle("on", healing);
       this.low.classList.toggle("on", low);
       this.root.classList.toggle("rm", s.reduceMotion);
-    } else this.low.classList.remove("on");
+    } else { this.low.classList.remove("on"); this.xhp.classList.remove("on"); this.healFx.classList.remove("on"); }
     this.heal.style.display = s.heal ? "block" : "none";
     if (s.heal) {
       const h = s.heal;
       this.pips.forEach((p, i) => p.classList.toggle("used", i >= h.uses));
       setText(this.healKey, h.applying > 0 ? `HEALING ${h.applying.toFixed(1)}S` : h.cooldown > 0 ? `HEAL ${Math.ceil(h.cooldown)}S` : "V · HEAL");
       this.heal.classList.toggle("ready", h.uses > 0 && h.applying === 0 && h.cooldown === 0);
+      this.heal.classList.toggle("on", h.applying > 0);
     }
     this.stamFill.style.width = `${Math.round(s.stamina * 100)}%`;
     this.stam.classList.toggle("winded", s.winded);
