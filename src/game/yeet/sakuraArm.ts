@@ -63,11 +63,20 @@ function arm(g: GuardArm, p: readonly number[]) {
   const upper = quat(p[0], p[1], p[2]).multiply(g.shoulder);
   const hand = upper.clone().multiply(quat(0, 0, 0).setFromEuler(new THREE.Euler(-bend, p[4] * R, 0)))
     .multiply(g.wrist).multiply(quat(p[5], 0, p[6]));
+  const fold = new THREE.Vector3(0, 0, 1).applyQuaternion(upper); // the way the forearm closes on the upper arm
   const elbow = new THREE.Vector3(0, -g.upper, 0).applyQuaternion(upper).add(g.at);
   const wrist = new THREE.Vector3(0, -g.lower, 0)
     .applyQuaternion(upper.multiply(quat(-bend / R, 0, 0))).add(elbow);
   const mount = hand.multiply(g.hilt.clone().invert());
-  return { elbow, wrist, axis: new THREE.Vector3(0, 0, -1).applyQuaternion(mount), edge: new THREE.Vector3(0, -1, 0).applyQuaternion(mount) };
+  return { fold, elbow, wrist, axis: new THREE.Vector3(0, 0, -1).applyQuaternion(mount), edge: new THREE.Vector3(0, -1, 0).applyQuaternion(mount) };
+}
+
+/** Which way an elbow may close (torso space): forward and in toward the chest. */
+const FOLD = new THREE.Vector3(1, 0, 1).normalize();
+
+/** How far an arm is from one a person could make: the elbow behind the shoulder, or folding out and back. */
+function backwards(g: GuardArm, r: { elbow: THREE.Vector3; fold: THREE.Vector3 }): number {
+  return 40 * Math.max(0, g.at.z + 0.03 - r.elbow.z) ** 2 + 12 * Math.max(0, 0.45 - r.fold.dot(FOLD)) ** 2;
 }
 
 /** How deep a point is inside the trunk or head (torso space). */
@@ -125,7 +134,7 @@ function solveCut(g: GuardArm, n: number, from: number[]): number[][] {
       c += 1.2 * quat(p[0], p[1], p[2]).angleTo(before) ** 2;
       let hit = inside(r.elbow, 0.07) + inside(mid.copy(r.elbow).lerp(r.wrist, 0.5), 0.06) + inside(r.wrist, 0.05);
       for (const d of [0.25, 0.5, 0.8]) hit += inside(mid.copy(r.wrist).addScaledVector(r.axis, d), 0.02);
-      return c + 60 * hit + 300 * hit * hit;
+      return c + 60 * hit + 300 * hit * hit + backwards(g, r);
     };
     const descend = (p: number[]) => {
       let c = cost(p);

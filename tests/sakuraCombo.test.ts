@@ -148,4 +148,26 @@ describe("Six-Shot Sakura third-person cuts", () => {
       }
     }
   });
+
+  it("never bends the arm backwards, on the code figure's arm or an operator's longer one", () => {
+    for (const long of [1, 1.12]) {
+      const op = makeOperative("#6286d9", new PlainBank());
+      const camera = new THREE.PerspectiveCamera();
+      const base = { weapon: "sakura" as const, speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 };
+      op.setPose(base); op.update(1, camera, true);
+      const elbow = op.gripFrames()!.right.parent!, shoulder = elbow.parent!;
+      elbow.position.multiplyScalar(long);
+      op.gripFrames()!.right.position.multiplyScalar(long);
+      for (let n = 1; n <= SAKURA_CUTS; n++) {
+        op.setPose({ ...base, cut: { n, since: SAKURA_TIMING.swing, swing: SAKURA_TIMING.swing } });
+        op.update(1, camera, true);
+        op.root.updateMatrixWorld(true);
+        const torso = shoulder.parent!;
+        const e = torso.worldToLocal(elbow.getWorldPosition(new THREE.Vector3()));
+        const fold = new THREE.Vector3(0, 0, 1).applyQuaternion(shoulder.quaternion);
+        expect(e.z - shoulder.position.z, `cut ${n}, arm x${long}`).toBeGreaterThan(-0.02);
+        expect((fold.x + fold.z) / Math.SQRT2, `cut ${n}, arm x${long}`).toBeGreaterThan(0.2);
+      }
+    }
+  });
 });
