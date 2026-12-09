@@ -383,7 +383,7 @@ export const TUNING = {
 
   /** Pick up a gun by walking within this distance of it (m, from your middle). */
   pickupRadius: 1.4,
-  supplies: { weaponRespawn: 6, grenadeRespawn: 45, healthRespawn: 60, healthUses: 3, applyTime: 3, healCooldown: 10 },
+  supplies: { weaponRespawn: 6, grenadeRespawn: 45, healthRespawn: 60, healthUses: 3, applyTime: 3, healCooldown: 10, healTick: 0.5 },
   sniperRecoil: { minDegrees: 145, maxDegrees: 255, backFallChance: 0.30 },
   boomstickSlug: { damage: 18, knockback: 2.2, range: 65 },
   shield: {

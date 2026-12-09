@@ -32,6 +32,16 @@ export const HUD_TUNING = {
   /** The speed readout appears above this many m/s and stays up for `speedHold` s after dropping below. */
   speedShow: 12,
   speedHold: 1.2,
+  /** Mouse-and-keyboard HUD size over the base (playtest 2026-12-09: "UI on PC needs to be bigger"). Multiplies
+   *  ui_scale; touch, split and phone-pad HUDs keep their own sizes. */
+  pcScale: 1.35,
+  /** The health plate on top of pcScale (BAMF69, 2026-12-09: "make the HP bar HUD 2x as big for the pc default"). */
+  pcHpScale: 2,
+  /** The small HP bar under the crosshair shows below this fraction (playtest 2026-12-09: "hard to keep track of
+   *  HP during fast paced combat"): eyes stay on the crosshair, so the health goes there too. */
+  crossHpBelow: 0.999,
+  /** Health at or below this fraction turns the bar amber (between it and lowHp). */
+  midHp: 0.6,
   /** Health at or below this fraction turns the readout pink. */
   lowHp: 0.35,
   /** Seconds a notice line under the crosshair stays. */

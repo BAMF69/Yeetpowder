@@ -428,6 +428,26 @@ export class YeetWorld implements World {
     if (!this.fps.locked && shell.top?.gameplay) this.fps.lock();
     shell.restoreGameFullscreen();
   };
+  /** Was the local player alive last frame (spawn = dead to alive). */
+  private wasAlive = true;
+  /** Heal ticks already played in this treatment (one per TUNING.supplies.healTick s). */
+  private healTicks = 0;
+
+  private captureMouseOnSpawn(): void {
+    const padOrTouch = this.touch !== null || this.partySession?.input === "gamepad" || this.partySession?.input === "touch"
+      || shell.input.lastDevice.startsWith("pad_");
+    if (this.fps.locked || padOrTouch || this.autoplay || this.editingGrips || !shell.top?.gameplay) return;
+    this.sound.resume();
+    this.fps.lock();
+  }
+
+  /** Healing sounds (playtest 2026-12-09, "needs sound"): a hiss as the pack opens, then a soft tick while it works. */
+  private healSounds(healing: number): void {
+    if (healing <= 0) { this.healTicks = 0; return; }
+    const done = Math.floor((TUNING.supplies.applyTime - healing) / TUNING.supplies.healTick);
+    if (done > this.healTicks) { this.healTicks = done; this.sound.play("heal_tick"); }
+  }
+
   private readonly onLockChange = () => {
     this.pendingTutorialPitch = 0;
     // Esc frees the mouse: open the pause menu so the game never runs on without you
@@ -1074,7 +1094,13 @@ export class YeetWorld implements World {
     this.sound.grenadeFuse(realDt, !matchFinished && pl.grenadeCook !== undefined ? pl.grenadeCook / TUNING.projectile.grenade.fuse : undefined);
     if (pl.grenadeCook === undefined) this.hud.clearNotice(shell.i18n.t("hud.grenadePrimed"));
     this.vm.setReload(this.editorReload?.primary ?? (pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0));
-    this.vm.setTreatment(pl.healing > 0);
+    this.vm.setTreatment(pl.healing > 0, pl.healing > 0 ? 1 - pl.healing / TUNING.supplies.applyTime : 0);
+    this.healSounds(pl.healing);
+    // playtest 2026-12-09: no "Click to play" after spawning. The SPAWN click or Space press is the gesture the
+    // browser wants for pointer lock; an auto-spawn has none, so the prompt stays as the fallback there.
+    const alive = pl.dead === 0;
+    if (alive && !this.wasAlive) this.captureMouseOnSpawn();
+    this.wasAlive = alive;
     const hpShown = !this.sim.level.infiniteHp;
     this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, pl.hp >= TUNING.player.hp, hpShown);
     if (this.vm.weapon !== pl.weapon) this.vm.show(pl.weapon);
@@ -2041,7 +2067,7 @@ export class YeetWorld implements World {
         break;
       case "heal": this.hud.notice(`+${Math.round(e.amount)} HEALTH`); this.sound.play("heal_done"); break;
       case "healthPack": this.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); this.hud.notice(shell.input.lastDevice === "pad_playstation" ? "TRIANGLE TO HEAL" : shell.input.lastDevice.startsWith("pad_") ? "Y TO HEAL" : this.touch ? "TAP + TO HEAL" : "V TO HEAL"); this.sound.play("popin"); break;
-      case "healing": this.hud.notice("HEALING"); break;
+      case "healing": this.hud.notice("HEALING"); this.sound.play("heal_start"); this.healTicks = 0; break;
       case "reload":
         if (!this.vm.usesTimedReloadSound(e.weapon)) this.sound.play(RELOAD_SOUND[e.weapon] ?? "reload");
         break;

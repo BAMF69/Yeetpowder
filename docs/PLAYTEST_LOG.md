@@ -375,6 +375,18 @@ Tasks created (ROADMAP):
 | Invisible wall on the edges of the roof | the hall's walls were solid far above their drawn height, including the one between hall and yard | that wall stops under the roof, so you can leave for the yard; the three outer walls have a 1 m parapet you can see |
 | Add a health spawn on the roof | levels allowed one health pack | a second one on the roof of both Industrial Yard maps |
 
+## Health pack feedback, mouse on spawn, bigger PC HUD (playtester, 2026-12-09)
+- "Health pack needs an animation to show it is working (and sound)": the pack only wobbled. Now it rises into view
+  with the cross toward you, is pressed in on every heal tick (`healPose.ts`, `TUNING.supplies.healTick` 0.5 s) and
+  lifts away at the end; the screen edges and the health plate pulse green on the same beat, and both HP bars show a
+  green ghost of what it is filling. Sounds: `heal_start` (a hiss as it opens) and `heal_tick`, from existing files.
+- "Remove click to play when spawning": spawning (the SPAWN click or Space) now captures the mouse. Browsers only allow
+  that right after a press, so an auto-spawn with no press still shows the prompt as the fallback.
+- "UI on PC needs to be bigger, hard to keep track of HP": the mouse-and-keyboard HUD is 1.35x (`HUD_TUNING.pcScale`,
+  on top of ui_scale), a small HP bar sits under the crosshair whenever you are hurt, and HP turns amber below 60 %.
+- Verified in Chromium: healing look (screenshot), bigger HUD, crosshair bar; spawn asks for the mouse. Not verified:
+  the mouse actually captured on spawn (the test browser refuses pointer lock even on a real click), the sounds by ear.
+
 ## Kill cam skip and the operator picker (BAMF69, 2026-12-08, late)
 - "There should be a button to skip kill cam": the kill cam had no way out (only the end-of-match replay did). It now
   has a "Skip kill cam · Space / A" button; Space or the pad's A also skip it (solo and rooms in YeetWorld, each

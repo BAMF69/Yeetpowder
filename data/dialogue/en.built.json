@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "220ed3ca8cca8741a6091da456f0a40fd29cdff55d0884b2205d04624c90c05b",
+ "source_sha256": "2b8a20f14c6003a9e9bae6e40b73cc11b4cff27f00ace999bf4d520e2dd77b8a",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -10673,6 +10673,18 @@
   },
   "heal_done": {
    "text": "[healed]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "heal_start": {
+   "text": "[health pack opens]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "heal_tick": {
+   "text": "[healing]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false

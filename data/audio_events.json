@@ -62,6 +62,8 @@
   "loaded": {"bus": "sfx", "files": ["sfx/snake/loaded_pistol.ogg"], "pitch_semitones": [-1, 1], "max_voices": 1, "caption": "[reloaded]"},
   "dry": {"bus": "sfx", "files": ["sfx/snake/dry_pistol.ogg"], "pitch_semitones": [-1, 1], "max_voices": 1, "cooldown_ms": 120, "caption": "[click: empty]"},
   "heal_done": {"bus": "sfx", "files": ["sfx/loaded.wav"], "pitch_semitones": [-1, 1], "max_voices": 1, "caption": "[healed]"},
+  "heal_start": {"bus": "sfx", "files": ["sfx/fizz_1.wav", "sfx/fizz_2.wav", "sfx/fizz_3.wav"], "pitch_semitones": [3, 5], "volume_db": [-3, -1], "max_voices": 1, "caption": "[health pack opens]"},
+  "heal_tick": {"bus": "sfx", "files": ["sfx/popin.wav"], "pitch_semitones": [4, 7], "volume_db": [-9, -7], "max_voices": 2, "caption": "[healing]"},
   "reload_shotgun": {"bus": "sfx", "files": ["sfx/snake/reload_shotgun.ogg"], "pitch_semitones": [-1, 1], "max_voices": 1, "caption": "[reloading]"},
   "reload_sniper": {"bus": "sfx", "files": ["sfx/snake/reload_sniper.ogg"], "pitch_semitones": [-1, 1], "max_voices": 1, "caption": "[reloading]"},
   "reload_copter": {"bus": "sfx", "files": ["sfx/snake/reload_copter.ogg"], "pitch_semitones": [-1, 1], "max_voices": 1, "caption": "[reloading]"},
