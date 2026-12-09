@@ -1,4 +1,5 @@
 // Presentation-only highlight playback; recorded transforms never feed the live simulation.
+import { SAKURA_TIMING } from "../../core/yeet/sakuraCombo";
 import { slashProgress, type PoseInput } from "./operativePose";
 import { blendGrip, THIRD_PERSON_GRIPS } from "./thirdPersonGrips";
 import { FIRST_PERSON_GRIPS } from "./firstPersonGrips";
@@ -52,6 +53,7 @@ export function replayPose(p: ReplayActor, time: number): PoseInput {
   return { weapon: p.weapon, speed: p.speed, onGround: p.ground, aim: p.aiming ? 1 : 0, pitch: p.pitch, fling: p.ground ? 0 : 1,
     tumbling: !!p.tumbling, dead: p.dead, kneel: 0, stance: p.weapon === "sakura" && !!p.stance,
     slash: p.slashAt === undefined ? 0 : slashProgress(p.weapon, time - p.slashAt),
+    cut: p.weapon === "sakura" && p.slashAt !== undefined && p.combo ? { n: p.combo, since: time - p.slashAt, swing: p.swing ?? SAKURA_TIMING.swing } : undefined,
     hook: p.weapon === "reaper" && !!p.hook, healing: !!p.healing };
 }
 

@@ -21,6 +21,7 @@
 //           2026-11-28 with Claude (Opus 5.5, claude-opus-5-5): setOperator: the chosen operator's own arms and legs
 //           (firstPersonSkin.ts) over the code-built ones, which still carry the poses
 // ---------------------------------------------------------------------------
+import { SAKURA_CUTS, SAKURA_TIMING, sakuraCutPose } from "../../core/yeet/sakuraCombo";
 import * as THREE from "three";
 import { firearmId, TUNING, type WeaponId } from "../../core/yeet/tuning";
 
@@ -73,6 +74,9 @@ const HOLD: Partial<Record<WeaponId, Hold>> = {
 const GLOVE_SCALE = 0.85;
 const SOLE = "#2b2d32";
 /** The right glove's turn in the hand (rad): fingers forward, the cuff angled back toward the sleeve. */
+/** A Sakura cut in view: hand metres per reach, and how much of the blade's turn the arm (from the shoulder) and the
+ *  wrist each take. Mostly arm: turning the wrist alone swung the blade out of frame. */
+const CUT_VIEW = { x: 0.05, y: 0.08, z: 0.08, out: 0.14, armYaw: 0.22, armPitch: 0.12, wristYaw: 0.4, wristPitch: 0.3, roll: 0.8 };
 const GLOVE_R_TILT = new THREE.Euler(0.45, Math.PI - 0.25, 0);
 const COPTER_REAR_GRIP = new THREE.Vector3(0.016, 0.012, 0.048);
 const COPTER_THUMB_UP = new THREE.Euler(0, Math.PI, -Math.PI / 2, "ZYX");
@@ -176,6 +180,8 @@ export class Viewmodel {
   /** Reload progress 0..1 (0 = not reloading): the gun dips and tilts. */
   private reloadP = 0;
   private swingT = 99;
+  /** Six-Shot Sakura's keyframed cut (core/yeet/sakuraCombo.ts): which, s since it began, s it takes. */
+  private cut = { n: 0, since: 99, swing: SAKURA_TIMING.swing };
   private swingDir = 1;
   private swingAmp = SWING.sakura;
   /** Hold-move poses, eased 0..1: the Sakura's reversed blade (dash stance) and the scythe pulled in (hook). */
@@ -351,11 +357,18 @@ export class Viewmodel {
   }
 
   /** A gunblade slash: the arm sweeps across (Sakura cuts alternate direction through a combo). */
-  slashed(weapon: WeaponId, combo: number): void {
+  /** Poses the Sakura `since` s into cut n (the lab scrubs with this; slashed() starts one). */
+  holdCut(n: number, since: number, swing = SAKURA_TIMING.swing): void {
+    this.cut = { n, since, swing };
+    this.swingT = 99;
+  }
+
+  slashed(weapon: WeaponId, combo: number, swing = SAKURA_TIMING.swing): void {
+    if (weapon === "sakura" && combo > 0) { this.holdCut((combo - 1) % SAKURA_CUTS + 1, 0, swing); return; }
     this.swingT = 0;
     if (weapon === "shield") { this.swingAmp = 0; return; }
     this.swingAmp = weapon === "reaper" ? SWING.reaper : weapon === "axe" ? SWING.axe : SWING.sakura;
-    this.swingDir = weapon === "sakura" && combo % 2 === 0 ? -1 : 1;
+    this.swingDir = 1;
   }
 
   /** The hold move's pose: "stance" (blade held backwards), "hook" (scythe wrapped round an enemy) or "none". */
@@ -464,7 +477,7 @@ export class Viewmodel {
 
   resetEditorMotion(): void {
     this.kickAmt = this.flashT = 0;
-    this.blowT = this.flingT = this.throwT = this.swingT = 99;
+    this.blowT = this.flingT = this.throwT = this.swingT = this.cut.since = 99;
   }
 
   private applyEditorRotation(object: THREE.Object3D, adjustment: HandAdjustment | undefined): void {
@@ -544,6 +557,11 @@ export class Viewmodel {
     hand.y += up * BLOW_UP + this.raisePose * RAISE.up + this.stancePose * STANCE.rise;
     if (this.current === "grenade" && !animation && this.fuseFlick < .23) hand.y += .09 * Math.sin(this.fuseFlick / .23 * Math.PI * 2);
     hand.z -= up * 0.05 + this.stancePose * STANCE.reach;
+    this.cut.since += dt;
+    const cut = this.current === "sakura" ? sakuraCutPose(this.cut.n, this.cut.since, this.cut.swing) : null;
+    if (cut) {
+      hand.x += cut.x * CUT_VIEW.x; hand.y += cut.y * CUT_VIEW.y; hand.z -= cut.z * CUT_VIEW.z + Math.min(1, Math.abs(cut.x) + Math.abs(cut.y)) * CUT_VIEW.out; // held out, so the ends stay in frame
+    }
     this.placeHand(hand);
     this.placeGunPivot(firearmId(this.current), aimNow, this.editorGrip?.gun);
     if (this.current === "shield") this.placeGunPivot("shield", aimNow, this.editorGrip?.shield);
@@ -573,6 +591,14 @@ export class Viewmodel {
       const sweep = this.swingT < SWING.time ? 1 - 2 * (k * k * (3 - 2 * k)) : -1 + (this.swingT - SWING.time) / SWING.back;
       this.armR.rotation.y += this.swingDir * sweep * this.swingAmp * 0.6;
       this.mount.rotation.z += this.swingDir * SWING.tilt * Math.sin(Math.PI * Math.min(1, this.swingT / (SWING.time + SWING.back)));
+    }
+    if (cut) {
+      const yaw = THREE.MathUtils.degToRad(cut.yaw), pitch = THREE.MathUtils.degToRad(cut.pitch);
+      this.armR.rotation.y -= yaw * CUT_VIEW.armYaw; // only the arm and blade turn: the camera never spins
+      this.armR.rotation.x += pitch * CUT_VIEW.armPitch;
+      this.mount.rotation.y -= yaw * CUT_VIEW.wristYaw;
+      this.mount.rotation.x += pitch * CUT_VIEW.wristPitch;
+      this.mount.rotation.z += THREE.MathUtils.degToRad(cut.roll) * CUT_VIEW.roll;
     }
     if (rocket && progress > 0) {
       const pivot = this.editorGrip?.right ? this.editorWrist.fromArray(this.editorGrip.right.position) : g.pivot.position;

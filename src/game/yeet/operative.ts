@@ -435,6 +435,9 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const degrees = adjustedGrip?.[key]?.rotation;
       return degrees ? [x + THREE.MathUtils.degToRad(degrees[0]), y + THREE.MathUtils.degToRad(degrees[1]), THREE.MathUtils.degToRad(degrees[2])] : [x, y, 0];
     };
+    body.rotation.y = t.spin ?? 0;
+    // a cut is keyframed, so the arms and blade take it as it is
+    const gunK = t.cutting ? 1 : k;
     easeEuler(torso, poseRotation("torso", t.lean, t.twist), k);
     easeEuler(head, poseRotation("head", -t.head), k); // negative X tips the face up
     legs.forEach((l, i) => {
@@ -489,7 +492,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
         THREE.MathUtils.lerp(basePitch, ROCKET_RELOAD_PITCH, present) + THREE.MathUtils.degToRad(rotation[0] - (presentation?.pitch ?? 0)),
         t.gun.rot[1] + THREE.MathUtils.degToRad(rotation[1] + (presentation?.yaw ?? 0) * (matchFirstPerson || rocket ? 1 : 0.68)),
         t.gun.rot[2] + THREE.MathUtils.degToRad(rotation[2] - (presentation?.roll ?? 0) * (matchFirstPerson || rocket ? 1 : 0.85)),
-      ], k);
+      ], gunK);
       if (launcherPivots && held.animation) {
         const right = adjustedGrip?.right;
         launcherTurn.setFromEuler(wristEuler.set(basePitch + THREE.MathUtils.degToRad(rotation[0]),
@@ -506,7 +509,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
         want.add(tmpA.copy(launcherPivot).applyQuaternion(launcherTurn))
           .sub(tmpB.copy(launcherPivot).applyQuaternion(held.holder.quaternion));
       }
-      p.lerp(want, k);
+      p.lerp(want, gunK);
       if (input.weapon === "copter" && !interrupted) drumGrip = held.mount.getObjectByName("magazine_grip");
     }
     body.updateMatrixWorld(true);

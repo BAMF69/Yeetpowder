@@ -11,6 +11,7 @@
 //           operativePose.ts); the rest are loop lengths picked to show the whole move once.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5) for the Animation Lab, 2026-11-27
 // ---------------------------------------------------------------------------
+import { SAKURA_CUTS, SAKURA_TIMING } from "../core/yeet/sakuraCombo";
 import { GET_UPS, getUpSeconds } from "../core/yeet/operatorMoves";
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import { heroLandingBodyDrop, type PoseInput } from "../game/yeet/operativePose";
@@ -66,6 +67,14 @@ const flings = (w: WeaponId) => w === "shotgun" || w === "rocket" || w === "axe"
 const fixed = (s: number) => () => s;
 /** The game's third-person tumble turns at the sim's decaying roll rate. */
 const tumblePitch = (t: number) => TUNING.tumble.roll * (1 - Math.exp(-0.8 * t)) / 0.8;
+
+/** Six-Shot Sakura's six cuts, one every `every` s, then back to guard. */
+function sakuraChain(id: string, name: string, every: number, swing: number, blurb: string): ProceduralEntry {
+  const at = (t: number) => { const n = Math.min(SAKURA_CUTS, Math.floor(t / every) + 1); return { n, since: t - (n - 1) * every, swing }; };
+  return { kind: "procedural", id, name, duration: fixed(SAKURA_CUTS * every + 1), thumbAt: 0.15, weapons: ["sakura"], blurb,
+    tp: (w, t) => ({ input: pose(w, { cut: at(t) }) }),
+    fp: { frame: (vm, _w, t) => { const c = at(t); vm.holdCut(c.n, c.since, c.swing); } } };
+}
 
 function flipEntry(id: string, name: string, pitch: number, roll: number): ProceduralEntry {
   return { kind: "procedural", id: `proc:${id}`, name, duration: () => TUNING.reaper.flipTime + 0.4,
@@ -164,6 +173,8 @@ export const PROCEDURAL: ProceduralEntry[] = [
     fp: { start: (vm, w) => vm.slashed(w, 1) } },
   { kind: "procedural", id: "proc:slash-back", name: "Slash (backhand)", duration: fixed(0.9), thumbAt: 0.3, weapons: ["sakura"],
     blurb: "The Sakura's alternate cut in a combo.", fp: { start: (vm, w) => vm.slashed(w, 2) } },
+  sakuraChain("proc:sakura-combo", "Sakura six-cut chain", 0.4, SAKURA_TIMING.swing, "All six cuts pressed in time; the last sweeps up and launches."),
+  sakuraChain("proc:sakura-ultra", "Sakura Ultraslash chain", TUNING.sakura.ultra.interval, TUNING.sakura.ultra.interval, "The same six cuts at ULTRASLASH speed."),
   { kind: "procedural", id: "proc:ultra", name: "Ultraslash", duration: fixed(1.2), thumbAt: 0.3, weapons: ["sakura"],
     blurb: "The bigger, slower sweep.", fp: { start: (vm) => vm.ultra() } },
   { kind: "procedural", id: "proc:throw", name: "Grenade throw", duration: fixed(1.2), thumbAt: 0.1, weapons: ["grenade"],

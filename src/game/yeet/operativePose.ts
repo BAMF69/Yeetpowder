@@ -14,6 +14,7 @@
 //           the figure's LEFT (it faces +Z). The gun holder is in torso space, metres, facing +Z (right hand at -X).
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { sakuraCutPose } from "../../core/yeet/sakuraCombo";
 import type { PlayerState } from "../../core/yeet/sim";
 import { getUpSeconds } from "../../core/yeet/operatorMoves";
 import { firearmId, TUNING, type WeaponId } from "../../core/yeet/tuning";
@@ -45,6 +46,8 @@ export interface PoseInput extends WeaponAnimationState {
   flip?: number;
   /** 0..1 through a gunblade slash (a forehand sweep, right to left), 0 = none. */
   slash?: number;
+  /** Six-Shot Sakura: which cut, s since it began and s it takes. Without it, `slash` poses the old sweep. */
+  cut?: { n: number; since: number; swing: number };
   /** Reaper's Kick has an enemy hooked: the gunblade turns on its side (as in first person). */
   hook?: boolean;
   healing?: boolean;
@@ -76,6 +79,10 @@ export interface PoseTargets {
   rightArm: "grip" | { shoulder: V3; elbow: number };
   /** The left hand has let go of the gun (thrown): ignore any saved grip for it. */
   loose?: boolean;
+  /** A turn of the whole body (rad), applied as given, never eased: a spin cut. */
+  spin?: number;
+  /** A keyframed cut is posing the blade: follow it exactly (easing would lag an ULTRASLASH). */
+  cutting?: boolean;
 }
 
 /** Pose numbers (presentation only: gameplay never reads them). */
@@ -102,6 +109,7 @@ export const POSE = {
   look: { head: 0.7, headMax: 0.75, lean: 0.18 }, // share of the look pitch the head and torso follow
   tuck: { thigh: -1.5, knee: 2.1, lean: 0.35 }, // knees to the chest through a flip
   // a forehand sweep: from the right (-X, rot y < 0) across to the left (+X); the torso turns with it
+  cut: { reach: [0.34, 0.34, 0.14] as V3, twist: 0.55 }, // metres per reach of a Sakura cut (core/yeet/sakuraCombo.ts)
   slash: { from: -1.5, to: 1.5, x: [-0.42, 0.32], y: 0.36, z: 0.34, twist: 0.55, pitch: 0.15, roll: 1.35 }, // roll lays the blade flat
 };
 
@@ -167,8 +175,19 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
   let gunRoll = 0;
   let twist = 0;
   // a gunblade slash: the blade sweeps across, right to left, the shoulders turning with it
+  const cut = p.weapon === "sakura" && p.cut ? sakuraCutPose(p.cut.n, p.cut.since, p.cut.swing) : null;
+  let spin = 0;
   const sl = p.slash ?? 0;
-  if (sl > 0 && (p.weapon === "reaper" || p.weapon === "sakura" || p.weapon === "axe")) {
+  if (cut) {
+    // the body faces +Z, so its right is -x and a turn to the right is a negative yaw
+    const c = POSE.cut, rad = Math.PI / 180;
+    gunPos = [POSE.blade.pos[0] - cut.x * c.reach[0], POSE.blade.pos[1] + cut.y * c.reach[1], POSE.blade.pos[2] + cut.z * c.reach[2]];
+    pitch = POSE.blade.pitch + cut.pitch * rad;
+    gunYaw = -cut.yaw * rad;
+    gunRoll = cut.roll * rad;
+    twist = -cut.twist * c.twist;
+    spin = -cut.spin * Math.PI * 2;
+  } else if (sl > 0 && (p.weapon === "reaper" || p.weapon === "sakura" || p.weapon === "axe")) {
     const s = POSE.slash;
     const e = sl * sl * (3 - 2 * sl);
     gunYaw = lerp(s.from, s.to, e);
@@ -270,7 +289,7 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
 
   if (p.healing) return { lean, twist, head, legs, gun: null,
     leftArm: { shoulder: [-1.1, 0, 0.15], elbow: -1.1 }, rightArm: { shoulder: [-1.1, 0, -0.15], elbow: -1.1 } };
-  return { lean, twist, head, legs, gun: { pos: gunPos, rot: [pitch, gunYaw, gunRoll] }, leftArm, rightArm: "grip", loose };
+  return { lean, twist, head, legs, gun: { pos: gunPos, rot: [pitch, gunYaw, gunRoll] }, leftArm, rightArm: "grip", loose, spin, cutting: !!cut };
 }
 
 /** Seconds a Boomstick fling pose lasts after the shot (rise, hold, fall). */
@@ -303,6 +322,7 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     ...weaponAnimationState(pl),
     stance: pl.weapon === "sakura" && pl.stance,
     slash: slashProgress(pl.weapon, simTime - pl.lastSlashAt),
+    cut: pl.weapon === "sakura" ? { n: pl.combo, since: simTime - pl.lastSlashAt, swing: pl.slashSwing } : undefined,
     speed: Math.hypot(pl.vel.x, pl.vel.z),
     onGround: pl.onGround,
     aim: pl.weapon === "shield" ? Number(pl.shielding || pl.slamAir || pl.slamLand) : aim,

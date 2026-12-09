@@ -2190,7 +2190,7 @@ export class YeetWorld implements World {
         break;
       case "ultraslash":
         this.gripUltraUntil = this.time + TUNING.sakura.ultra.interval;
-        this.vm.ultra();
+        this.vm.slashed("sakura", e.cut, TUNING.sakura.ultra.interval);
         this.slashTrail(e.round % 2 === 0);
         if (e.round === 1) {
           this.hud.pop("ULTRASLASH!", true);
@@ -2280,7 +2280,8 @@ export class YeetWorld implements World {
     if (!cut) return false;
     if (!animate) {
       this.gripSlashT = Infinity;
-      if (state === "ultra") this.vm.ultra();
+      if (state === "ultra" && weapon === "sakura") this.vm.slashed(weapon, 6, TUNING.sakura.ultra.interval);
+      else if (state === "ultra") this.vm.ultra();
       else this.vm.slashed(weapon, 0);
       return true;
     }

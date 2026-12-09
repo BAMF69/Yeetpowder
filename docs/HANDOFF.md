@@ -7,6 +7,12 @@
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-09: Sakura six-cut combo, branch feature/sakura-slash-combo
+- Six keyframed cuts on one continuous blade path (`src/core/yeet/sakuraCombo.ts`); the sixth launches
+  (`TUNING.sakura.launcher`). ULTRASLASH plays the last N cuts for N rounds. Lab: "Sakura six-cut chain".
+- The saved third-person Sakura "slash" grip no longer applies in play (fitted to the old single sweep).
+- Next: BAMF69 plays it and says which cuts to change. Not judged in motion in a real match, or in couch split.
+
 ## 2026-12-09: healing to free practice, playtest pass
 - Found in screenshots: after healing, the player can be facing a wall with no pickup in view, and the one hint fades.
 - Free practice now shows an arrow to the nearest gunblade not yet found, with a found count; once all three are

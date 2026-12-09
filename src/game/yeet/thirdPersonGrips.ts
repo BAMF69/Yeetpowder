@@ -12,7 +12,8 @@ export function calibratedGrip(input: PoseInput): GripAdjustment | null {
 export function blendGrip(presets: EditorPresets, input: PoseInput, stateOverride?: string): GripAdjustment | null {
   if (!input.weapon || input.dead || input.healing) return null;
   const id = input.weapon, aim = Math.max(0, Math.min(1, input.aim));
-  const state = stateOverride ?? (input.flip && id === "reaper" ? "reap" : input.hook ? "hook" : input.slash ? "slash" : input.stance ? "stance" : "");
+  // the saved Sakura slash grip was fitted to the old single sweep: the keyframed cuts pose the blade themselves
+  const state = stateOverride ?? (input.flip && id === "reaper" ? "reap" : input.hook ? "hook" : input.slash && !(id === "sakura" && input.cut) ? "slash" : input.stance ? "stance" : "");
   const ready = gripFor(presets, id, "ready", state);
   const aimed = gripFor(presets, id, "aimed", state);
   const out: GripAdjustment = {};

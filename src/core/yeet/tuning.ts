@@ -363,6 +363,8 @@ export const TUNING = {
   sakura: {
     slash: { damage: 18, range: 2.5, arc: (2 * Math.PI) / 3, recovery: 0.36, knockback: 4, lift: 1.5 },
     comboMax: 6,
+    /** The sixth cut (and an ULTRASLASH's last) sweeps up: lift m/s straight up, a little knockback away. */
+    launcher: { knockback: 4, lift: 13 },
     comboWindow: 0.65,
     lungeSpeed: 15, // m/s along the floor: ~4 m with ground friction
     finisherRange: 3,

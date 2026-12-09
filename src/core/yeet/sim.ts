@@ -1,3 +1,4 @@
+import { SAKURA_TIMING } from "./sakuraCombo";
 import { IndustrialYard, type YardState } from "./industrialYard";
 // ---------------------------------------------------------------------------
 // sim.ts
@@ -142,7 +143,7 @@ export type YeetEvent =
   | { type: "yeetreap"; dummy: number }
   | { type: "stance"; on: boolean }
   | { type: "dash" }
-  | { type: "ultraslash"; hits: number; round: number; last: boolean }
+  | { type: "ultraslash"; hits: number; round: number; last: boolean; cut: number }
   | { type: "pvpHit"; by: number; target: number; damage: number; at: Vec3; headshot?: true }
   /** A player knocked out another. `how`: the weapon, or "yeetreap", "blast", "bonk", "shark" (the kill feed's verb). */
   | { type: "pvpDown"; by: number; target: number; how?: string; weapon?: WeaponId; environment?: Vec3; headshot?: true }
@@ -245,6 +246,8 @@ export interface PlayerState {
   slashRecover: number;
   combo: number;
   lastSlashAt: number;
+  /** Six-Shot Sakura: s the current cut takes to swing (poses only; ULTRASLASH cuts are much quicker). */
+  slashSwing: number;
   /** How long F has been held (s); whether this hold already tried its move. */
   holdT: number;
   holdUsed: boolean;
@@ -428,7 +431,7 @@ export class YeetSim {
       overheated: false, yeeted: false, hp: t.player.hp, dead: 0, tumbling: 0, tumbleAge: 0, tumbleRoll: 0, getUp: 0, getUpId: -1, tumbleCause: "self",
       stamina: t.sprint.stamina, sprinting: false, winded: false, sprintRest: 0,
       mag: this.fullMags(), reloading: 0,
-      lastShotAt: -99, lastHitBy: -1, lastHitAt: -99, grenadeCd: 0, axeGrenades: t.axe.grenadeMag, axeGrenadeReload: 0, slashCd: 0, slashRecover: 0, combo: 0, lastSlashAt: -99,
+      lastShotAt: -99, lastHitBy: -1, lastHitAt: -99, grenadeCd: 0, axeGrenades: t.axe.grenadeMag, axeGrenadeReload: 0, slashCd: 0, slashRecover: 0, combo: 0, lastSlashAt: -99, slashSwing: SAKURA_TIMING.swing,
       holdT: 0, holdUsed: false, hook: -1, hookT: 0, stance: false, slashHit: -1,
       stanceDashed: false, ultraLeft: 0, ultraT: 0, ultraRound: 0,
       backflipAir: false, heroLand: 0,
@@ -1603,7 +1606,9 @@ export class YeetSim {
     const s = t.sakura.slash;
     pl.combo = this.time - pl.lastSlashAt <= t.sakura.comboWindow && pl.combo < t.sakura.comboMax ? pl.combo + 1 : 1;
     pl.lastSlashAt = this.time;
-    const hits = this.meleeHits(s.range, s.arc, s.damage, s.knockback, s.lift, ev);
+    pl.slashSwing = SAKURA_TIMING.swing;
+    const up = pl.combo === t.sakura.comboMax ? t.sakura.launcher : s;
+    const hits = this.meleeHits(s.range, s.arc, s.damage, up.knockback, up.lift, ev);
     pl.slashRecover = s.recovery;
     pl.slashCd = pl.combo === t.sakura.comboMax ? s.recovery * 1.6 : s.recovery; // the last cut of a full combo lingers
     ev.push({ type: "slash", weapon: "sakura", hits, reap: false, combo: pl.combo });
@@ -1804,9 +1809,13 @@ export class YeetSim {
     pl.vel.z += f.z * u.lunge;
     pl.vel.y = Math.max(pl.vel.y, 1);
     pl.onGround = false;
-    const hits = this.meleeHits(u.range, u.arc, u.damage, last ? u.lastKnockback : u.knockback, u.lift, ev);
+    // the flurry plays the combo's LAST cuts, one per round, so it is unbroken and always ends on the launcher
+    pl.combo = this.t.sakura.comboMax - pl.ultraLeft;
+    pl.lastSlashAt = this.time;
+    pl.slashSwing = u.interval;
+    const hits = this.meleeHits(u.range, u.arc, u.damage, last ? u.lastKnockback : u.knockback, last ? this.t.sakura.launcher.lift : u.lift, ev);
     pl.slashCd = this.t.sakura.slash.recovery;
-    ev.push({ type: "ultraslash", hits, round: pl.ultraRound, last });
+    ev.push({ type: "ultraslash", hits, round: pl.ultraRound, last, cut: pl.combo });
     if (last) this.startReload(ev);
   }
 

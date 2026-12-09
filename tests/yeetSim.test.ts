@@ -595,6 +595,21 @@ describe("gunblades (vertical slice)", () => {
     expect(combos).toEqual([1, 2, 3, 4, 5, 6, 1]);
   });
 
+  it("Six-Shot Sakura's sixth cut launches the target upward", () => {
+    const sim = duelDummy(SAKURA, 1.5);
+    sim.dummies[0].hp = 1e9;
+    const lifts: number[] = [];
+    for (let k = 0; k < 6; k++) {
+      for (let i = 0; i < 120 && sim.player.slashCd > 0; i++) sim.step(NO_INPUT);
+      sim.dummies[0].pos = vec(15, 0, sim.player.pos.z - 1.5);
+      sim.dummies[0].vel = vec();
+      slash(sim);
+      lifts.push(sim.dummies[0].vel.y);
+    }
+    expect(lifts[5]).toBeGreaterThan(8);
+    expect(Math.max(...lifts.slice(0, 5))).toBeLessThan(4);
+  });
+
   it("Sakura: firing mid-slash cancels the recovery and lunges you about 4 m forward", () => {
     const sim = duelDummy(SAKURA, 6);
     const z0 = sim.player.pos.z;
@@ -693,6 +708,7 @@ describe("gunblades (vertical slice)", () => {
     const cuts = ev.filter((e) => e.type === "ultraslash");
     expect(cuts.length).toBe(5);
     expect(cuts.at(-1)).toMatchObject({ last: true, round: 5 });
+    expect(cuts.map((e) => e.type === "ultraslash" && e.cut)).toEqual([2, 3, 4, 5, 6]); // the combo's last cuts
     expect(sim.player.mag.sakura).toBe(0);
     expect(sim.player.reloading).toBeGreaterThan(0);
   });

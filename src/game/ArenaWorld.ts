@@ -923,6 +923,8 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
         mine?.gun.slashed("shield", 1);
         this.sound.play(e.hits ? "bonk" : "swish");
       } else {
+        if (e.type === "ultraslash") mine?.gun.slashed("sakura", e.cut, TUNING.sakura.ultra.interval);
+        else if (e.weapon === "sakura") mine?.gun.slashed("sakura", e.combo);
         this.fx.slash(new THREE.Vector3(p.pos.x, p.pos.y + 1, p.pos.z));
         this.sound.play("swish");
       }
