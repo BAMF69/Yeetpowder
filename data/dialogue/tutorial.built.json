@@ -2,7 +2,7 @@
  "version": 1,
  "locale": "en",
  "built_by": "tools/audio/wavesmith/dialogue.py",
- "source_sha256": "8693306831115bc8b22c7ade7315f5afc21434bb5a4b5232d0d41b91632cffe8",
+ "source_sha256": "95a7ea4a88dfc7517264888fc68dd0d188e858319121529dff7e75b3b7258a3e",
  "style": {
   "max_chars_per_line": 40,
   "max_lines": 2,
@@ -15,12 +15,12 @@
    "speaker": "rex",
    "name": "Rex",
    "color": "#FF3FA4",
-   "text": "Yeetpowder was cheap. The Stuffers crammed it into old guns. The Smiths built gunblades around the kick. Pick one up to discover its moves.",
+   "text": "The Stuffers crammed yeetpowder into old guns. The Smiths adapted and built gunblades to harness the kick. Pick one up to discover its unique moves.",
    "kind": "line",
    "priority": 50,
    "interrupt": "lower",
    "cooldown_s": 0,
-   "duration_s": 8.688,
+   "duration_s": 9.25,
    "reveal_source": "text",
    "reveal": [
     {
@@ -578,23 +578,67 @@
     {
      "i": 138,
      "t": 8.625
+    },
+    {
+     "i": 139,
+     "t": 8.6875
+    },
+    {
+     "i": 140,
+     "t": 8.75
+    },
+    {
+     "i": 141,
+     "t": 8.8125
+    },
+    {
+     "i": 142,
+     "t": 8.875
+    },
+    {
+     "i": 143,
+     "t": 8.9375
+    },
+    {
+     "i": 144,
+     "t": 9.0
+    },
+    {
+     "i": 145,
+     "t": 9.0625
+    },
+    {
+     "i": 146,
+     "t": 9.125
+    },
+    {
+     "i": 147,
+     "t": 9.1875
     }
    ],
    "cues": [
     {
      "start": 0.0,
-     "end": 3.812,
+     "end": 2.938,
      "lines": [
-      "Yeetpowder was cheap.",
-      "The Stuffers crammed it into old guns."
+      "The Stuffers crammed",
+      "yeetpowder into old guns."
      ]
     },
     {
-     "start": 3.812,
-     "end": 8.688,
+     "start": 2.938,
+     "end": 6.688,
      "lines": [
-      "The Smiths built gunblades around the",
-      "kick. Pick one up to discover its moves."
+      "The Smiths adapted and built",
+      "gunblades to harness the kick."
+     ]
+    },
+    {
+     "start": 6.688,
+     "end": 9.25,
+     "lines": [
+      "Pick one up to",
+      "discover its unique moves."
      ]
     }
    ]
@@ -603,12 +647,12 @@
    "speaker": "rex",
    "name": "Rex",
    "color": "#FF3FA4",
-   "text": "Six-Shot Sakura. Ride the revolver’s kick into a lunge, then chain your slashes.",
+   "text": "Six-Shot Sakura. Ride the revolver’s kick into a lunge, then chain devastating slashes.",
    "kind": "line",
    "priority": 50,
    "interrupt": "lower",
    "cooldown_s": 0,
-   "duration_s": 5.0,
+   "duration_s": 5.438,
    "reveal_source": "text",
    "reveal": [
     {
@@ -930,6 +974,34 @@
     {
      "i": 79,
      "t": 4.9375
+    },
+    {
+     "i": 80,
+     "t": 5.0
+    },
+    {
+     "i": 81,
+     "t": 5.0625
+    },
+    {
+     "i": 82,
+     "t": 5.125
+    },
+    {
+     "i": 83,
+     "t": 5.1875
+    },
+    {
+     "i": 84,
+     "t": 5.25
+    },
+    {
+     "i": 85,
+     "t": 5.3125
+    },
+    {
+     "i": 86,
+     "t": 5.375
     }
    ],
    "cues": [
@@ -942,10 +1014,10 @@
     },
     {
      "start": 1.062,
-     "end": 5.0,
+     "end": 5.438,
      "lines": [
-      "Ride the revolver’s kick into a",
-      "lunge, then chain your slashes."
+      "Ride the revolver’s kick into a lunge,",
+      "then chain devastating slashes."
      ]
     }
    ]
@@ -1374,12 +1446,12 @@
    "speaker": "rex",
    "name": "Rex",
    "color": "#FF3FA4",
-   "text": "The Kaboomerax. One explosive wasn’t enough. Rocket-jump skyward, then grenade-slash into a forward somersault. Leave the blast behind you.",
+   "text": "The Kaboomerax. One explosive wasn’t enough. Rocket-jump skyward, then grenade-slash into a forward somersault, leaving a trail of explosions.",
    "kind": "line",
    "priority": 50,
    "interrupt": "lower",
    "cooldown_s": 0,
-   "duration_s": 8.688,
+   "duration_s": 8.875,
    "reveal_source": "text",
    "reveal": [
     {
@@ -1937,23 +2009,42 @@
     {
      "i": 138,
      "t": 8.625
+    },
+    {
+     "i": 139,
+     "t": 8.6875
+    },
+    {
+     "i": 140,
+     "t": 8.75
+    },
+    {
+     "i": 141,
+     "t": 8.8125
     }
    ],
    "cues": [
     {
      "start": 0.0,
-     "end": 4.125,
+     "end": 2.812,
      "lines": [
-      "The Kaboomerax. One explosive",
-      "wasn’t enough. Rocket-jump skyward,"
+      "The Kaboomerax.",
+      "One explosive wasn’t enough."
      ]
     },
     {
-     "start": 4.125,
-     "end": 8.688,
+     "start": 2.812,
+     "end": 7.0,
      "lines": [
-      "then grenade-slash into a forward",
-      "somersault. Leave the blast behind you."
+      "Rocket-jump skyward, then",
+      "grenade-slash into a forward somersault,"
+     ]
+    },
+    {
+     "start": 7.0,
+     "end": 8.875,
+     "lines": [
+      "leaving a trail of explosions."
      ]
     }
    ]

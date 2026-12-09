@@ -27,7 +27,6 @@ const LEDGE = TUTORIAL_LEDGE;
 const FIRST_DRILL: Record<Station, TutorialStep> = { sakura: "sakura-lunge", reaper: "reaper-flip", axe: "axe-rocket" };
 const HEALING_LESSON_HP = 15;
 const HEAL_COMPLETION_DELAY = 3;
-const LESSON_OFFER_SECONDS = 10;
 
 export function tutorialLevel() {
   const level = sandboxLevel();
@@ -38,8 +37,9 @@ export function tutorialLevel() {
   };
 }
 
-const onLedge = ({ x, y, z }: PlayerState["pos"]) => y === LEDGE.height
-  && x >= LEDGE.west && x <= LEDGE.east && z >= LEDGE.north && z <= LEDGE.south;
+// Height alone: nothing else in the room tops out at 5 m, and a body can rest on the lip with its centre
+// outside the ledge's footprint (playtest 2026-12-09: those landings were ignored).
+const onLedge = ({ y }: PlayerState["pos"]) => Math.abs(y - LEDGE.height) < 0.01;
 
 const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
 const difference = (a: Vec3, b: Vec3) => vec(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -58,7 +58,6 @@ export class QuickTutorial {
   private healthPack?: PickupState;
   private truckIndex = -1;
   private readonly discovered = new Set<Station>();
-  private latestDiscovery: { station: Station; expires: number } | null = null;
   private practiceUnlocked = false;
   ledgeCleared = false;
   includeShakeDrills = false;
@@ -101,11 +100,11 @@ export class QuickTutorial {
     return [...this.discovered];
   }
 
+  /** The lesson for whichever found gunblade is in hand, in practice or from inside another gunblade's lesson. */
   get lessonOffer(): Station | null {
-    const offer = this.latestDiscovery;
-    // A slow reader keeps the offer for as long as the new gunblade stays in their hand.
-    return this.step === "free-practice" && this.sim.player.dead === 0 && offer
-      && (this.sim.time < offer.expires || this.sim.player.weapon === offer.station) ? offer.station : null;
+    const { weapon, dead } = this.sim.player;
+    return this.practiceUnlocked && dead === 0 && isStation(weapon) && this.discovered.has(weapon) && weapon !== this.station
+      ? weapon : null;
   }
 
   /** The nearest gunblade pickup the player has not found yet, for the practice room's direction prompt. */
@@ -125,13 +124,12 @@ export class QuickTutorial {
   discover(weapon: WeaponId): Station | null {
     if (!this.practiceUnlocked || !isStation(weapon) || this.discovered.has(weapon)) return null;
     this.discovered.add(weapon);
-    this.latestDiscovery = { station: weapon, expires: this.sim.time + LESSON_OFFER_SECONDS };
     return weapon;
   }
 
   startStation(station: Station): boolean {
-    if (this.step !== "free-practice" || !this.discovered.has(station) || this.sim.player.dead > 0) return false;
-    this.latestDiscovery = null;
+    const open = this.step === "free-practice" || (this.station !== null && this.station !== station);
+    if (!open || !this.discovered.has(station) || this.sim.player.dead > 0) return false;
     this.startStep(FIRST_DRILL[station]);
     this.resetDrill();
     return true;
@@ -236,11 +234,8 @@ export class QuickTutorial {
         this.startStep(shot.aimed ? "launch" : "pistol-aim");
       }
     } else if (this.step === "launch") {
-      if (shot?.weapon === "shotgun" && !shot.aimed && before.pos.y < LEDGE.height && before.pitch < 0 && player.vel.y > 0) this.launched = true;
-      if (!before.onGround && player.onGround) {
-        if (this.launched && onLedge(player.pos)) this.startStep("dummy");
-        this.launched = false;
-      }
+      // However the shot was aimed, standing up there is what the lesson asks for.
+      if (player.onGround && onLedge(player.pos)) this.startStep("dummy");
     } else if (this.step === "dummy") {
       this.hitLedgeDummy ||= shot?.weapon === "shotgun" && events.some((e) => e.type === "hit" && e.dummy === 0);
       if (this.hitLedgeDummy && (dummy.down > 0 || (dummy.pos.y < LEDGE.height && !onLedge(dummy.pos)))) {

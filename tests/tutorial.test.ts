@@ -235,16 +235,29 @@ describe("Quick Tutorial", () => {
     expect(sim.player.owned).toContain("sakura");
     expect(sim.player.weapon).toBe("sakura");
     wait(1201);
-    expect(guide.lessonOffer).toBe("sakura"); // still in hand, so still offered
+    expect(guide.lessonOffer).toBe("sakura"); // offered for as long as it is in hand
     sim.player.weapon = "pistol";
     expect(guide.lessonOffer).toBeNull();
     expect(guide.availableLessons).toEqual(["sakura"]);
     expect(guide.startStation("sakura")).toBe(true);
+    expect(guide.lessonOffer).toBeNull(); // already in that lesson
     guide.skipStation();
     expect(guide.step).toBe("free-practice");
+    sim.player.weapon = "sakura";
+    expect(guide.lessonOffer).toBe("sakura"); // offered again, however long ago it was picked up
     expect(guide.startStation("sakura")).toBe(true);
     expect(sandboxLevel().startWeapons).toEqual(TUNING.weaponOrder);
     expect(sandboxLevel().arena.dummySpawns).toHaveLength(5);
+  });
+
+  it("counts any footing up on the ledge, including the lip and an aimed launch", () => {
+    const { sim, guide, wait, place } = run();
+    guide.startStep("launch");
+    place({ x: -7.75, y: 5, z: -16 }); // centre just past the east face; the body still rests on the ledge
+    wait(30);
+    expect(sim.player.pos.y).toBe(5);
+    expect(sim.player.onGround).toBe(true);
+    expect(guide.step).toBe("dummy");
   });
 
   it("points at the nearest gunblade not found yet until all three are found", () => {

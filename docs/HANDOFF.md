@@ -10,10 +10,11 @@
 ## 2026-12-09: healing to free practice, playtest pass
 - Found in screenshots: after healing, the player can be facing a wall with no pickup in view, and the one hint fades.
 - Free practice now shows an arrow to the nearest gunblade not yet found, with a found count; once all three are
-  found it points to the menu. A lesson offer lasts 10 s and now also stays while that gunblade is in hand.
+  found it points to the menu. Any found gunblade in hand offers its lesson (E, D-pad Right, tap), with no timeout.
   The desktop offer reads "Press E". Prompt and offer are stacked so they cannot overlap.
-- Rex's four drafts match the moves in the sim and are unchanged. No recordings yet: when approved, add
-  `gunblade-lore` and `discover-sakura/-reaper/-axe` to `data/tutorial_voice.json` with their audio events.
+- BAMF69's playtest: the old recorded opening plays again over the new sign; ledge landings on the lip or from an
+  aimed shot now count; their edits to three Rex drafts are in (still captions, not recorded).
+- Per-device voice lines are planned, not recorded: `docs/audio/TUTORIAL_SCRIPT.md`. Ask before spending credits.
 - Verified: check, 997 tests, smoke (optimizer ran), `node tools/test_tutorial_browser.mjs`; screenshots at
   1280x720, 844x390 and 667x375 (touch emulation); Quick Play visible in the phone pause menu with 3 lessons.
 - Not verified, needs a phone: shake permission, denial and button fallback, Sakura release timing, whether the
