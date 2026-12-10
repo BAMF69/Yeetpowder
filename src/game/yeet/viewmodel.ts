@@ -28,7 +28,7 @@ import { firearmId, TUNING, type WeaponId } from "../../core/yeet/tuning";
 const TUNING_ORDER = TUNING.weaponOrder;
 import { buildGlove } from "./glove";
 import type { GripAdjustment, HandAdjustment } from "./gripEditor";
-import { SAKURA_FOREARM, sakuraView } from "./sakuraView";
+import { sakuraView } from "./sakuraView";
 import { buildWeapon, hasWeaponArt, type WeaponAnimation, type WeaponAnimationState } from "./gunModels";
 import { reloadPose } from "./reloadPose";
 import { magazineReloadPresentation, pistolReloadPalmUp } from "./magazineAnimation";
@@ -187,7 +187,7 @@ export class Viewmodel {
   /** Six-Shot Sakura's keyframed cut (core/yeet/sakuraCombo.ts): which, s since it began, s it takes. */
   private cut = { n: 0, since: 99, swing: SAKURA_TIMING.swing };
   private swingDir = 1;
-  /** Which way the forearm runs in a Sakura cut (view space): as it did at guard, carried round with the sword. */
+  /** Which way the forearm runs in a Sakura cut (view space), from the third-person swing. */
   private sakuraReach: THREE.Vector3 | null = null;
   private swingAmp = SWING.sakura;
   /** Hold-move poses, eased 0..1: the Sakura's reversed blade (dash stance) and the scythe pulled in (hook). */
@@ -569,7 +569,7 @@ export class Viewmodel {
     const cut = this.current === "sakura"
       ? sakuraView(this.cut.n, this.cut.since, this.cut.swing, this.tmp2.copy(hand).add(SHOULDER_R), sword) : null;
     if (cut) hand.copy(cut.hand).sub(SHOULDER_R);
-    this.sakuraReach = cut ? SAKURA_FOREARM.clone().applyQuaternion(sword.clone().invert()).applyQuaternion(cut.sword) : null;
+    this.sakuraReach = cut ? cut.reach : null;
     this.placeHand(hand);
     if (this.current === "shield") this.placeGunPivot("shield", aimNow, this.editorGrip?.shield);
     if (this.equipment || this.treating) animation?.reset();
