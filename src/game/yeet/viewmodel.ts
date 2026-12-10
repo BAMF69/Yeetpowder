@@ -79,6 +79,8 @@ const SOLE = "#2b2d32";
  *  wrist each take. Mostly arm: turning the wrist alone swung the blade out of frame. */
 /** The handle's radius plus half the hand's thickness (m): the Sakura rests on the palm. */
 const SAKURA_PALM = 0.032;
+/** How far (m) the Sakura slides forward in the hand, so the fist sits on the handle clear of the tsuba. */
+const SAKURA_CHOKE = 0.05;
 const GLOVE_R_TILT = new THREE.Euler(0.45, Math.PI - 0.25, 0);
 const COPTER_REAR_GRIP = new THREE.Vector3(0.016, 0.012, 0.048);
 const COPTER_THUMB_UP = new THREE.Euler(0, Math.PI, -Math.PI / 2, "ZYX");
@@ -855,6 +857,7 @@ export class Viewmodel {
     const { pivot } = this.guns.get(id)!;
     pivot.position.set(0, 0, 0);
     if (adjustment) pivot.position.fromArray(adjustment.position);
+    if (id === "sakura") pivot.position.add(this.tmp2.set(0, 0, -SAKURA_CHOKE).applyQuaternion(pivot.quaternion));
     const hold = HOLD[id];
     if (hold?.aim) {
       this.qRest.setFromEuler(hold.tilt);

@@ -440,8 +440,15 @@ async function boot(): Promise<void> {
       fpCam.position.copy(FP_EYE);
       fpCam.rotation.set(lookPitch, Math.PI + lookYaw, 0, "YXZ");
     }
+    // an eye-view entry draws the third-person body through a camera in its head (just ahead of the face)
+    const shown = preview();
+    const eyes = r.actor === "body" && shown?.kind === "procedural" && !!shown.eyes;
+    if (eyes) {
+      fpCam.position.copy(FP_EYE).z += 0.14;
+      fpCam.rotation.set(lookPitch, Math.PI + lookYaw, 0, "YXZ");
+    }
     if (!r.fp) orbit.update();
-    renderer.render(scene, r.fp ? fpCam : tpCam);
+    renderer.render(scene, r.fp || eyes ? fpCam : tpCam);
     pane.tick(now, procWeapon());
     if (dur > 0) {
       if (document.activeElement !== scrub) scrub.value = String(Math.round((t / dur) * 1000));

@@ -54,6 +54,8 @@ export interface ProceduralEntry {
   shots?: Shots;
   fp?: FpDriver;
   blurb: string;
+  /** Shows the third-person body from its own eyes, as a first-person camera would see it. */
+  eyes?: boolean;
 }
 
 const BASE: PoseInput = { weapon: "pistol", speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 };
@@ -184,6 +186,8 @@ export const PROCEDURAL: ProceduralEntry[] = [
     blurb: "The Sakura's alternate cut in a combo.", fp: { start: (vm, w) => vm.slashed(w, 2) } },
   sakuraEndings(),
   sakuraChain("proc:sakura-combo", "Sakura six-cut chain", 0.4, SAKURA_TIMING.swing, "All six cuts pressed in time; the last spins up to high right and launches."),
+  { ...sakuraChain("proc:sakura-eyes", "Sakura chain, third person through the eyes", 0.4, SAKURA_TIMING.swing,
+    "The third-person six cuts seen from the operator's head."), eyes: true, fp: undefined },
   sakuraChain("proc:sakura-ultra", "Sakura Ultraslash chain", TUNING.sakura.ultra.interval, TUNING.sakura.ultra.interval, "The same six cuts at ULTRASLASH speed."),
   { kind: "procedural", id: "proc:ultra", name: "Ultraslash", duration: fixed(1.2), thumbAt: 0.3, weapons: ["sakura"],
     blurb: "The bigger, slower sweep.", fp: { start: (vm) => vm.ultra() } },
