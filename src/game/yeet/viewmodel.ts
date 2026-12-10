@@ -77,6 +77,8 @@ const SOLE = "#2b2d32";
 /** The right glove's turn in the hand (rad): fingers forward, the cuff angled back toward the sleeve. */
 /** A Sakura cut in view: hand metres per reach, and how much of the blade's turn the arm (from the shoulder) and the
  *  wrist each take. Mostly arm: turning the wrist alone swung the blade out of frame. */
+/** The way the Sakura arm reaches in view space: in from the bottom of the screen, so the elbow never crosses the view. */
+const SAKURA_FOREARM = new THREE.Vector3(-0.2, 0.3, -0.93).normalize();
 const GLOVE_R_TILT = new THREE.Euler(0.45, Math.PI - 0.25, 0);
 const COPTER_REAR_GRIP = new THREE.Vector3(0.016, 0.012, 0.048);
 const COPTER_THUMB_UP = new THREE.Euler(0, Math.PI, -Math.PI / 2, "ZYX");
@@ -709,7 +711,7 @@ export class Viewmodel {
     // the Sakura's fist is seated on the handle by rule (a saved offset can't follow the cuts); the grip editor
     // still shows its own numbers
     if (this.current === "sakura" && !this.previewGrip) {
-      const arm = this.mount.position.clone().applyQuaternion(this.mount.quaternion.clone().invert());
+      const arm = SAKURA_FOREARM.clone().applyQuaternion(this.mount.quaternion.clone().invert());
       for (const glove of [this.gloveR, this.pistolGlove]) {
         glove.position.copy(g.pivot.position);
         seatFist(glove, g.pivot.quaternion, arm);

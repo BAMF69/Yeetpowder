@@ -31,8 +31,8 @@ const WRIST_IN_GLOVE = new THREE.Vector3(0, 0, -0.075);
  * side, where the gun is) to bring the palm onto it.
  */
 const FLAT_HAND_SHIFT = new THREE.Vector3(0.03, -0.03, 0.02);
-/** The wrist for a hand wrapped round a handle: the handle lies under the palm, just short of the knuckles. */
-const WRIST_ON_HANDLE = new THREE.Vector3(0, 0.025, -0.062);
+/** The wrist for a hand wrapped round a handle: the handle sits at the middle of the curled fingers. */
+const WRIST_ON_HANDLE = new THREE.Vector3(0, 0.034, -0.082);
 /** Elbow hints in the viewmodel's space: out to the side and down. */
 /**
  * A pose that reaches past the model's arm stretches the upper arm and forearm (joint offsets lengthened, so the skin
@@ -270,6 +270,10 @@ class Arm {
       this.upper.getWorldPosition(this.s);
       this.axis.copy(wrist).sub(this.s);
     }
+    if (t.grip) {
+      this.holdStraight(t, wrist, a, b, view);
+      return;
+    }
     const d = Math.max(Math.abs(a - b) + 1e-4, Math.min(this.axis.length(), a + b - 1e-4));
     this.axis.normalize();
     this.pole.copy(poleView).transformDirection(view.matrixWorld);
@@ -280,6 +284,28 @@ class Arm {
     this.goal.copy(this.s).addScaledVector(this.axis, d);
     aim(this.fore, this.hand, this.goal);
     setWorldQuaternion(this.hand, t.glove.getWorldQuaternion(tq).multiply(this.handOffset));
+  }
+
+  /**
+   * A wrist that never bends or wrings: the forearm runs straight back from the knuckles and turns with the hand, and
+   * the shoulder (off screen) goes wherever that leaves it.
+   */
+  private holdStraight(t: ArmTarget, wrist: THREE.Vector3, a: number, b: number, view: THREE.Object3D): void {
+    const knuckles = new THREE.Vector3(0, 0, 1).applyQuaternion(t.glove.getWorldQuaternion(tq));
+    const elbow = wrist.clone().addScaledVector(knuckles, -b);
+    const shoulder = this.upper.getWorldPosition(new THREE.Vector3());
+    const moved = shoulder.clone().sub(elbow).setLength(a).add(elbow);
+    const from = view.worldToLocal(shoulder.clone());
+    this.part.root.position.add(view.worldToLocal(moved.clone()).sub(from));
+    this.part.root.updateMatrixWorld(true);
+    aim(this.upper, this.fore, elbow);
+    aim(this.fore, this.hand, wrist);
+    const target = t.glove.getWorldQuaternion(new THREE.Quaternion()).multiply(this.handOffset);
+    // what is left between the carried hand and the wanted one is roll: give it to the forearm
+    const left = target.clone().multiply(this.hand.getWorldQuaternion(new THREE.Quaternion()).invert());
+    const along = knuckles.clone().multiplyScalar(left.x * knuckles.x + left.y * knuckles.y + left.z * knuckles.z);
+    turnWorld(this.fore, new THREE.Quaternion(along.x, along.y, along.z, left.w).normalize());
+    setWorldQuaternion(this.hand, target);
   }
 }
 

@@ -12,14 +12,15 @@ import * as THREE from "three";
 import { SAKURA_CUTS, SAKURA_TIMING, sakuraCutWeights, sakuraSwingEase } from "../../core/yeet/sakuraCombo";
 
 type V3 = [number, number, number];
-/** Where the hand finishes on screen, and the blade's direction as third person has it: [right, up, forward]. */
+/** Where the hand finishes on screen, and the blade's direction: [right, up, forward]. 4 and 5 lean further across
+ *  than third person's so the angle reads from behind the hilt. */
 const ENDS: readonly { hand: V3; blade: V3 }[] = [
   { hand: [-0.1, -0.2, -0.52], blade: [-0.9, 0, 0.4] }, // 1: level, to the left
-  { hand: [0.27, -0.15, -0.52], blade: [0.9, 0.3, 0.25] }, // 2: out to the right
+  { hand: [0.15, -0.15, -0.56], blade: [0.9, 0.3, 0.25] }, // 2: out to the right
   { hand: [0.02, -0.12, -0.5], blade: [-0.25, -0.84, 0.48] }, // 3: tip to the ground
-  { hand: [0.22, -0.02, -0.55], blade: [0.25, 0.55, 0.8] }, // 4: up and forward
-  { hand: [0.08, -0.2, -0.52], blade: [0, -0.3, 0.95] }, // 5: chopped down the middle
-  { hand: [0.24, -0.05, -0.52], blade: [0.55, 0.8, 0.25] }, // 6: high right
+  { hand: [0.17, -0.12, -0.66], blade: [-0.6, 0.78, -0.15] }, // 4: up and back over to the left
+  { hand: [0.14, -0.15, -0.52], blade: [-0.7, -0.5, 0.5] }, // 5: chopped down across
+  { hand: [0.15, -0.09, -0.6], blade: [0.55, 0.8, 0.25] }, // 6: high right
 ];
 /** How far forward (m) the hand bows out on the way. */
 const BOW = 0.08;
