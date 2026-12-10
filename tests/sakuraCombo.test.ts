@@ -1,3 +1,4 @@
+import { blendGrip, THIRD_PERSON_GRIPS } from "../src/game/yeet/thirdPersonGrips";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { MaterialBank } from "../src/game/yeet/materials";
@@ -67,7 +68,6 @@ describe("Six-Shot Sakura third-person cuts", () => {
       return { tip: mount.localToWorld(new THREE.Vector3(0, 0, -0.8)), turn: mount.getWorldQuaternion(new THREE.Quaternion()) };
     };
     for (let n = 1; n <= SAKURA_CUTS; n++) {
-      if (n === 4) continue; // its swing waits until BAMF69 has approved the new ending pose (2026-12-09)
       for (const since of [0.02, 0.04, 0.06, 0.09, 0.12]) {
         const moving = at(n, since + 0.004).tip.sub(at(n, since - 0.004).tip);
         const { turn } = at(n, since);
@@ -194,5 +194,35 @@ describe("Six-Shot Sakura third-person cuts", () => {
     const late = seat((op) => { op.setPose(end); op.update(1, camera, true); op.setGripAdjustment(grip); op.setPose(end); op.update(1, camera, true); });
     expect(cold.angleTo(usual)).toBeLessThan(0.01);
     expect(late.angleTo(usual)).toBeLessThan(0.01);
+  });
+  it("turns the blade straight to each ending, without whipping about on the way", () => {
+    const camera = new THREE.PerspectiveCamera();
+    const base = { weapon: "sakura" as const, speed: 0, onGround: true, aim: 0, pitch: 0, fling: 0, tumbling: false, dead: false, kneel: 0 };
+    const grip = blendGrip(THIRD_PERSON_GRIPS, base)!;
+    for (const adjusted of [false, true]) {
+      const op = makeOperative("#6286d9", new PlainBank());
+      if (adjusted) op.setGripAdjustment(grip);
+      op.setPose(base);
+      op.update(1, camera, true);
+      for (let n = 1; n <= SAKURA_CUTS; n++) {
+        const blade = (since: number) => {
+          op.setPose({ ...base, cut: { n, since, swing: SAKURA_TIMING.swing } });
+          op.update(1, camera, true);
+          op.root.updateMatrixWorld(true);
+          const mount = op.gripFrames()!.mount;
+          const torso = op.gripFrames()!.right.parent!.parent!.parent!;
+          return new THREE.Vector3(0, 0, -1).applyQuaternion(mount.getWorldQuaternion(new THREE.Quaternion()))
+            .applyQuaternion(torso.getWorldQuaternion(new THREE.Quaternion()).invert());
+        };
+        let was = blade(0), travelled = 0;
+        const first = was.clone();
+        for (let since = 0.002; since <= SAKURA_TIMING.swing; since += 0.002) {
+          const now = blade(since);
+          travelled += now.angleTo(was);
+          was = now;
+        }
+        expect(travelled, `cut ${n}, saved grip ${adjusted}`).toBeLessThan(first.angleTo(was) * 1.5 + 0.5);
+      }
+    }
   });
 });
