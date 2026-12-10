@@ -31,8 +31,10 @@ const WRIST_IN_GLOVE = new THREE.Vector3(0, 0, -0.075);
  * side, where the gun is) to bring the palm onto it.
  */
 const FLAT_HAND_SHIFT = new THREE.Vector3(0.03, -0.03, 0.02);
-/** The most a wrist bends from its guard angle to bring the elbow back down the screen. */
-const WRIST_GIVE = 0.87;
+/** The share of a sword grip's roll the upper arm takes (off screen), so the elbow's skin does not wring. */
+const UPPER_ROLL = 0.6;
+/** How far the upper arm lines up behind the forearm in a sword grip (1: dead straight). */
+const UPPER_IN_LINE = 0.75;
 /** Elbow hints in the viewmodel's space: out to the side and down. */
 /**
  * A pose that reaches past the model's arm stretches the upper arm and forearm (joint offsets lengthened, so the skin
@@ -280,27 +282,31 @@ class Arm {
   }
 
   /**
-   * A sword leads the arm: the forearm runs `reach` from the wrist (bent back toward the shoulder by at most
-   * WRIST_GIVE), the hand keeps its grip, the forearm takes the roll, and the shoulder (off screen) goes along.
+   * A sword leads the arm: the forearm runs `reach` from the wrist, the hand keeps its grip, the arm takes the roll
+   * (part at the shoulder, the rest down the forearm), and the shoulder (off screen) goes along.
    */
   private holdSword(t: ArmTarget, reach: THREE.Vector3, wrist: THREE.Vector3, a: number, b: number, view: THREE.Object3D): void {
     const shoulder = this.upper.getWorldPosition(new THREE.Vector3());
     const run = reach.clone().transformDirection(view.matrixWorld);
-    const direct = wrist.clone().sub(shoulder).normalize();
-    const bend = run.angleTo(direct);
-    if (bend > 1e-4) run.applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(run, direct), Math.min(1, WRIST_GIVE / bend)));
     const elbow = wrist.clone().addScaledVector(run, -b);
-    const moved = shoulder.clone().sub(elbow).setLength(a).add(elbow);
+    // nearly straight behind the forearm, so no bent elbow comes into view
+    const back = shoulder.clone().sub(elbow).normalize().lerp(run.clone().negate(), UPPER_IN_LINE).normalize();
+    const moved = back.multiplyScalar(a).add(elbow);
     this.part.root.position.add(view.worldToLocal(moved.clone()).sub(view.worldToLocal(shoulder.clone())));
     this.part.root.updateMatrixWorld(true);
     aim(this.upper, this.fore, elbow);
     aim(this.fore, this.hand, wrist);
     const target = t.glove.getWorldQuaternion(new THREE.Quaternion()).multiply(this.handOffset);
-    // the roll between the carried hand and the held one belongs to the forearm, not the wrist
-    const left = target.clone().multiply(this.hand.getWorldQuaternion(new THREE.Quaternion()).invert());
-    const axis = wrist.clone().sub(elbow).normalize();
-    const along = axis.multiplyScalar(left.x * axis.x + left.y * axis.y + left.z * axis.z);
-    turnWorld(this.fore, new THREE.Quaternion(along.x, along.y, along.z, left.w).normalize());
+    // the roll between the carried hand and the held one, about the forearm
+    const roll = (): number => {
+      const q = target.clone().multiply(this.hand.getWorldQuaternion(new THREE.Quaternion()).invert());
+      const angle = 2 * Math.atan2(q.x * run.x + q.y * run.y + q.z * run.z, q.w);
+      return angle > Math.PI ? angle - Math.PI * 2 : angle < -Math.PI ? angle + Math.PI * 2 : angle;
+    };
+    const along = elbow.clone().sub(moved).normalize();
+    turnWorld(this.upper, new THREE.Quaternion().setFromAxisAngle(along, roll() * UPPER_ROLL));
+    aim(this.fore, this.hand, wrist);
+    turnWorld(this.fore, new THREE.Quaternion().setFromAxisAngle(run, roll()));
     setWorldQuaternion(this.hand, target);
   }
 }
