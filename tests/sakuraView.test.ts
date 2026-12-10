@@ -19,4 +19,17 @@ describe("Sakura cuts in first person", () => {
     }
   });
 
+
+  it("cuts in one flat arc with the edge leading", () => {
+    for (let n = 1; n <= SAKURA_CUTS; n++) {
+      const blade = (since: number) => new THREE.Vector3(0, 0, -1).applyQuaternion(at(n, since).sword);
+      const normal = blade(0).cross(blade(SAKURA_TIMING.swing)).normalize();
+      for (const since of [0.02, 0.04, 0.06, 0.09, 0.12]) {
+        expect(Math.abs(blade(since).dot(normal)), `cut ${n} leaves its plane at ${since}`).toBeLessThan(0.01);
+        const moving = blade(since + 0.002).sub(blade(since - 0.002)).normalize();
+        const edge = new THREE.Vector3(0, -1, 0).applyQuaternion(at(n, since).sword);
+        expect(edge.dot(moving), `cut ${n} at ${since}`).toBeGreaterThan(0.95);
+      }
+    }
+  });
 });

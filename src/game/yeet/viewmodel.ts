@@ -77,6 +77,8 @@ const SOLE = "#2b2d32";
 /** The right glove's turn in the hand (rad): fingers forward, the cuff angled back toward the sleeve. */
 /** A Sakura cut in view: hand metres per reach, and how much of the blade's turn the arm (from the shoulder) and the
  *  wrist each take. Mostly arm: turning the wrist alone swung the blade out of frame. */
+/** The handle's radius plus half the hand's thickness (m): the Sakura rests on the palm. */
+const SAKURA_PALM = 0.032;
 const GLOVE_R_TILT = new THREE.Euler(0.45, Math.PI - 0.25, 0);
 const COPTER_REAR_GRIP = new THREE.Vector3(0.016, 0.012, 0.048);
 const COPTER_THUMB_UP = new THREE.Euler(0, Math.PI, -Math.PI / 2, "ZYX");
@@ -748,7 +750,7 @@ export class Viewmodel {
     if (this.skin) {
       const right = this.pistolGlove.visible ? this.pistolGlove : this.gloveR;
       this.skin.update({
-        right: { visible: this.armR.visible && (this.gloveR.visible || this.pistolGlove.visible), shoulder: this.armR, glove: right, reach: this.sakuraReach },
+        right: { visible: this.armR.visible && (this.gloveR.visible || this.pistolGlove.visible), shoulder: this.armR, glove: right, reach: this.sakuraReach, lift: this.current === "sakura" ? SAKURA_PALM : 0 },
         left: { visible: this.armL.visible && this.gloveL.visible, shoulder: this.armL, glove: this.gloveL },
         legs: { visible: this.hips.visible, hips: this.hips, legs: this.legs },
       });

@@ -53,6 +53,8 @@ export interface ArmTarget {
   glove: THREE.Object3D;
   /** Which way the forearm should run (view space) while a held sword leads the arm; null: from the shoulder. */
   reach?: THREE.Vector3 | null;
+  /** How far (m) the hand sits back from the glove, off its palm: a handle then lies on the palm, not through it. */
+  lift?: number;
 }
 export interface FirstPersonTargets {
   right: ArmTarget;
@@ -238,7 +240,7 @@ class Arm {
     root.position.copy(shoulder).sub(at);
     root.updateMatrixWorld(true);
 
-    const wrist = t.glove.localToWorld(this.w.copy(this.wristInGlove));
+    const wrist = t.glove.localToWorld(this.w.copy(this.wristInGlove).setY(this.wristInGlove.y + (t.lift ?? 0)));
     this.upper.getWorldPosition(this.s);
     let a = this.upper.getWorldPosition(tv).distanceTo(this.fore.getWorldPosition(tv2));
     let b = this.fore.getWorldPosition(tv).distanceTo(this.hand.getWorldPosition(tv2));
