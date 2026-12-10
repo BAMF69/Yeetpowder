@@ -31,8 +31,8 @@ const WRIST_IN_GLOVE = new THREE.Vector3(0, 0, -0.075);
  * side, where the gun is) to bring the palm onto it.
  */
 const FLAT_HAND_SHIFT = new THREE.Vector3(0.03, -0.03, 0.02);
-/** The wrist for a hand wrapped round a handle: the handle sits at the middle of the curled fingers. */
-const WRIST_ON_HANDLE = new THREE.Vector3(0, 0.034, -0.082);
+/** The most a wrist bends from its guard angle to bring the elbow back down the screen. */
+const WRIST_GIVE = 0.87;
 /** Elbow hints in the viewmodel's space: out to the side and down. */
 /**
  * A pose that reaches past the model's arm stretches the upper arm and forearm (joint offsets lengthened, so the skin
@@ -51,8 +51,8 @@ export interface ArmTarget {
   shoulder: THREE.Object3D;
   /** The code glove: its frame is the hand's frame, its centre the fist. */
   glove: THREE.Object3D;
-  /** The fist is wrapped round a handle through the glove's centre (a sword): close the hand and set the palm on it. */
-  grip?: boolean;
+  /** Which way the forearm should run (view space) while a held sword leads the arm; null: from the shoulder. */
+  reach?: THREE.Vector3 | null;
 }
 export interface FirstPersonTargets {
   right: ArmTarget;
@@ -135,13 +135,6 @@ class Part {
 
   bone(name: string): THREE.Bone | undefined { return this.bones.get(name); }
 
-  /** This arm's meshes with the hand open and closed, so a hold can close it and open it again. */
-  private hands: { mesh: THREE.SkinnedMesh; open: THREE.BufferGeometry; closed: THREE.BufferGeometry }[] = [];
-
-  close(on: boolean): void {
-    for (const h of this.hands) h.mesh.geometry = on ? h.closed : h.open;
-  }
-
   /** Closes this arm's flat hand (fingerCurl.ts). Call in the bind pose, after the root is turned and scaled. */
   curlHand(side: "right" | "left"): void {
     const hand = this.bone(`${side}hand`), fore = this.bone(`${side}forearm`);
@@ -151,7 +144,6 @@ class Part {
       if (!(o instanceof THREE.SkinnedMesh) || !o.visible) return;
       let geo = curled.get(o.geometry);
       if (!geo) curled.set(o.geometry, geo = curlFingers(o, o.geometry, hand, fore, this.root));
-      this.hands.push({ mesh: o, open: o.geometry, closed: geo });
       o.geometry = geo;
     });
   }
@@ -206,7 +198,7 @@ class Arm {
   /** Where the wrist goes in glove space. */
   readonly wristInGlove = WRIST_IN_GLOVE.clone();
 
-  constructor(readonly part: Part, private readonly side: "right" | "left") {
+  constructor(readonly part: Part, side: "right" | "left") {
     const name = side === "right" ? "right" : "left";
     this.upper = part.bone(`${name}arm`)!;
     this.fore = part.bone(`${name}forearm`)!;
@@ -238,7 +230,6 @@ class Arm {
     root.visible = t.visible;
     if (!t.visible) return;
     this.part.reset();
-    if (this.side === "right") this.part.close(!!t.grip);
     // shoulder onto the viewmodel's shoulder (root is a child of `view`, unrotated but for the half turn)
     root.position.set(0, 0, 0);
     root.updateMatrixWorld(true);
@@ -247,7 +238,7 @@ class Arm {
     root.position.copy(shoulder).sub(at);
     root.updateMatrixWorld(true);
 
-    const wrist = t.glove.localToWorld(this.w.copy(t.grip ? WRIST_ON_HANDLE : this.wristInGlove));
+    const wrist = t.glove.localToWorld(this.w.copy(this.wristInGlove));
     this.upper.getWorldPosition(this.s);
     let a = this.upper.getWorldPosition(tv).distanceTo(this.fore.getWorldPosition(tv2));
     let b = this.fore.getWorldPosition(tv).distanceTo(this.hand.getWorldPosition(tv2));
@@ -270,8 +261,8 @@ class Arm {
       this.upper.getWorldPosition(this.s);
       this.axis.copy(wrist).sub(this.s);
     }
-    if (t.grip) {
-      this.holdStraight(t, wrist, a, b, view);
+    if (t.reach) {
+      this.holdSword(t, t.reach, wrist, a, b, view);
       return;
     }
     const d = Math.max(Math.abs(a - b) + 1e-4, Math.min(this.axis.length(), a + b - 1e-4));
@@ -287,23 +278,26 @@ class Arm {
   }
 
   /**
-   * A wrist that never bends or wrings: the forearm runs straight back from the knuckles and turns with the hand, and
-   * the shoulder (off screen) goes wherever that leaves it.
+   * A sword leads the arm: the forearm runs `reach` from the wrist (bent back toward the shoulder by at most
+   * WRIST_GIVE), the hand keeps its grip, the forearm takes the roll, and the shoulder (off screen) goes along.
    */
-  private holdStraight(t: ArmTarget, wrist: THREE.Vector3, a: number, b: number, view: THREE.Object3D): void {
-    const knuckles = new THREE.Vector3(0, 0, 1).applyQuaternion(t.glove.getWorldQuaternion(tq));
-    const elbow = wrist.clone().addScaledVector(knuckles, -b);
+  private holdSword(t: ArmTarget, reach: THREE.Vector3, wrist: THREE.Vector3, a: number, b: number, view: THREE.Object3D): void {
     const shoulder = this.upper.getWorldPosition(new THREE.Vector3());
+    const run = reach.clone().transformDirection(view.matrixWorld);
+    const direct = wrist.clone().sub(shoulder).normalize();
+    const bend = run.angleTo(direct);
+    if (bend > 1e-4) run.applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(run, direct), Math.min(1, WRIST_GIVE / bend)));
+    const elbow = wrist.clone().addScaledVector(run, -b);
     const moved = shoulder.clone().sub(elbow).setLength(a).add(elbow);
-    const from = view.worldToLocal(shoulder.clone());
-    this.part.root.position.add(view.worldToLocal(moved.clone()).sub(from));
+    this.part.root.position.add(view.worldToLocal(moved.clone()).sub(view.worldToLocal(shoulder.clone())));
     this.part.root.updateMatrixWorld(true);
     aim(this.upper, this.fore, elbow);
     aim(this.fore, this.hand, wrist);
     const target = t.glove.getWorldQuaternion(new THREE.Quaternion()).multiply(this.handOffset);
-    // what is left between the carried hand and the wanted one is roll: give it to the forearm
+    // the roll between the carried hand and the held one belongs to the forearm, not the wrist
     const left = target.clone().multiply(this.hand.getWorldQuaternion(new THREE.Quaternion()).invert());
-    const along = knuckles.clone().multiplyScalar(left.x * knuckles.x + left.y * knuckles.y + left.z * knuckles.z);
+    const axis = wrist.clone().sub(elbow).normalize();
+    const along = axis.multiplyScalar(left.x * axis.x + left.y * axis.y + left.z * axis.z);
     turnWorld(this.fore, new THREE.Quaternion(along.x, along.y, along.z, left.w).normalize());
     setWorldQuaternion(this.hand, target);
   }
@@ -381,8 +375,6 @@ export class FirstPersonSkin {
     const r = make("right");
     const l = make("left");
     const g = make("legs");
-    r.curlHand("right");
-    r.close(false);
     if (curlLeft) l.curlHand("left");
     this.right = Arm.valid(r, "right") ? new Arm(r, "right") : null;
     this.left = Arm.valid(l, "left") ? new Arm(l, "left") : null;

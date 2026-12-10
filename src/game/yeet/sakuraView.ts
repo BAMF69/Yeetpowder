@@ -1,10 +1,9 @@
 // ---------------------------------------------------------------------------
 // sakuraView.ts
 // Purpose : Six-Shot Sakura's cuts in first person: each ends with the blade pointing the way it does in third
-//           person (sakuraArm.ts ENDS), with the hand placed to stay in frame, and swings there edge first.
-//           Also seats the fist on the handle.
+//           person (sakuraArm.ts ENDS), with the hand placed to stay in frame. The hand keeps the player's grip on the
+//           handle (first-person grip editor) throughout; only the arm moves.
 // Usage   : const v = sakuraView(cut, since, swing, restHand, restSword)  // null: at guard
-//           seatFist(glove, sword, armToHand)
 // Notes   : View space: +x right, +y up, -z forward. "sword" is the gun-space turn: blade -Z, edge -Y.
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5), 2026-12-09
 // ---------------------------------------------------------------------------
@@ -24,30 +23,30 @@ const ENDS: readonly { hand: V3; blade: V3 }[] = [
 ];
 /** How far forward (m) the hand bows out on the way. */
 const BOW = 0.08;
-/** The part of a swing over which the edge rolls over from how the last cut left it. */
-const ROLL_IN = 0.3;
+/** The way the arm reaches at guard, view space: in from the bottom of the screen. */
+export const SAKURA_FOREARM = new THREE.Vector3(-0.2, 0.3, -0.93).normalize();
 
 export interface SwordPose { hand: THREE.Vector3; sword: THREE.Quaternion }
 
 const dir = ([r, u, f]: V3) => new THREE.Vector3(r, u, -f).normalize();
 
-/** A sword turn with the blade along `blade` and the edge as near `edge` as it can be. */
-function aim(blade: THREE.Vector3, edge: THREE.Vector3): THREE.Quaternion {
-  const z = blade.clone().negate();
-  const y = edge.clone().addScaledVector(blade, -edge.dot(blade)).normalize().negate();
-  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z));
+/**
+ * The sword turned so its blade runs along `blade`, rolled so the arm that holds it (as gripped at guard) comes in as
+ * nearly as it can from the bottom of the screen. The hand never moves on the handle.
+ */
+function aim(blade: THREE.Vector3, rest: THREE.Quaternion): THREE.Quaternion {
+  const sword = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1).applyQuaternion(rest), blade).multiply(rest);
+  const flat = (v: THREE.Vector3) => v.addScaledVector(blade, -v.dot(blade)).normalize();
+  const arm = flat(SAKURA_FOREARM.clone().applyQuaternion(rest.clone().invert()).applyQuaternion(sword));
+  const want = flat(SAKURA_FOREARM.clone());
+  const roll = Math.atan2(arm.clone().cross(want).dot(blade), arm.dot(want));
+  return new THREE.Quaternion().setFromAxisAngle(blade, roll).multiply(sword);
 }
 
 /** The moment `e` (0..1) of the way along cut n, which starts at `from`. */
-function along(n: number, e: number, from: SwordPose): SwordPose {
+function along(n: number, e: number, from: SwordPose, rest: THREE.Quaternion): SwordPose {
   const to = ENDS[n - 1];
-  const start = new THREE.Vector3(0, 0, -1).applyQuaternion(from.sword), end = dir(to.blade);
-  const turn = new THREE.Quaternion().setFromUnitVectors(start, end);
-  const bladeAt = (k: number) => start.clone().applyQuaternion(new THREE.Quaternion().slerp(turn, k));
-  const blade = bladeAt(e);
-  // the edge leads: it faces the way the tip is moving
-  const moving = bladeAt(Math.min(1, e + 0.02)).sub(bladeAt(Math.max(0, e - 0.02)));
-  const sword = from.sword.clone().slerp(aim(blade, moving), Math.min(1, e / ROLL_IN));
+  const sword = from.sword.clone().slerp(aim(dir(to.blade), rest), e);
   const hand = from.hand.clone().lerp(new THREE.Vector3(...to.hand), e);
   hand.z -= BOW * Math.sin(Math.PI * e);
   return { hand, sword };
@@ -59,22 +58,11 @@ export function sakuraView(cut: number, since: number, swing: number, restHand: 
   if (!w || cut > SAKURA_CUTS) return null;
   const rest: SwordPose = { hand: restHand.clone(), sword: restSword.clone() };
   let from = rest;
-  for (let n = 1; n < cut; n++) from = along(n, 1, from);
-  const pose = along(cut, sakuraSwingEase(since / (swing || SAKURA_TIMING.swing)), from);
+  for (let n = 1; n < cut; n++) from = along(n, 1, from, rest.sword);
+  const pose = along(cut, sakuraSwingEase(since / (swing || SAKURA_TIMING.swing)), from, rest.sword);
   // easing home after the hold
   pose.hand.lerp(rest.hand, w.guard);
   pose.sword.slerp(rest.sword, w.guard);
   return pose;
 }
 
-/**
- * Wraps the right fist round the handle: its knuckle row lies along the handle (thumb toward the blade) and its
- * knuckles carry on the way the arm is reaching. `sword` and `arm` are in the glove's parent space.
- */
-export function seatFist(glove: THREE.Object3D, sword: THREE.Quaternion, arm: THREE.Vector3): void {
-  const x = new THREE.Vector3(0, 0, -1).applyQuaternion(sword);
-  const z = arm.clone().addScaledVector(x, -arm.dot(x));
-  if (z.lengthSq() < 1e-6) z.set(0, -1, 0).applyQuaternion(sword);
-  z.normalize();
-  glove.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
-}

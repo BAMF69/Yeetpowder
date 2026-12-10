@@ -28,7 +28,7 @@ import { firearmId, TUNING, type WeaponId } from "../../core/yeet/tuning";
 const TUNING_ORDER = TUNING.weaponOrder;
 import { buildGlove } from "./glove";
 import type { GripAdjustment, HandAdjustment } from "./gripEditor";
-import { seatFist, sakuraView } from "./sakuraView";
+import { SAKURA_FOREARM, sakuraView } from "./sakuraView";
 import { buildWeapon, hasWeaponArt, type WeaponAnimation, type WeaponAnimationState } from "./gunModels";
 import { reloadPose } from "./reloadPose";
 import { magazineReloadPresentation, pistolReloadPalmUp } from "./magazineAnimation";
@@ -77,8 +77,6 @@ const SOLE = "#2b2d32";
 /** The right glove's turn in the hand (rad): fingers forward, the cuff angled back toward the sleeve. */
 /** A Sakura cut in view: hand metres per reach, and how much of the blade's turn the arm (from the shoulder) and the
  *  wrist each take. Mostly arm: turning the wrist alone swung the blade out of frame. */
-/** The way the Sakura arm reaches in view space: in from the bottom of the screen, so the elbow never crosses the view. */
-const SAKURA_FOREARM = new THREE.Vector3(-0.2, 0.3, -0.93).normalize();
 const GLOVE_R_TILT = new THREE.Euler(0.45, Math.PI - 0.25, 0);
 const COPTER_REAR_GRIP = new THREE.Vector3(0.016, 0.012, 0.048);
 const COPTER_THUMB_UP = new THREE.Euler(0, Math.PI, -Math.PI / 2, "ZYX");
@@ -185,6 +183,8 @@ export class Viewmodel {
   /** Six-Shot Sakura's keyframed cut (core/yeet/sakuraCombo.ts): which, s since it began, s it takes. */
   private cut = { n: 0, since: 99, swing: SAKURA_TIMING.swing };
   private swingDir = 1;
+  /** Which way the forearm runs in a Sakura cut (view space): as it did at guard, carried round with the sword. */
+  private sakuraReach: THREE.Vector3 | null = null;
   private swingAmp = SWING.sakura;
   /** Hold-move poses, eased 0..1: the Sakura's reversed blade (dash stance) and the scythe pulled in (hook). */
   private stancePose = 0;
@@ -565,6 +565,7 @@ export class Viewmodel {
     const cut = this.current === "sakura"
       ? sakuraView(this.cut.n, this.cut.since, this.cut.swing, this.tmp2.copy(hand).add(SHOULDER_R), sword) : null;
     if (cut) hand.copy(cut.hand).sub(SHOULDER_R);
+    this.sakuraReach = cut ? SAKURA_FOREARM.clone().applyQuaternion(sword.clone().invert()).applyQuaternion(cut.sword) : null;
     this.placeHand(hand);
     if (this.current === "shield") this.placeGunPivot("shield", aimNow, this.editorGrip?.shield);
     if (this.equipment || this.treating) animation?.reset();
@@ -708,18 +709,6 @@ export class Viewmodel {
         }
       }
     }
-    // the Sakura's fist is seated on the handle by rule (a saved offset can't follow the cuts); the grip editor
-    // still shows its own numbers
-    if (this.current === "sakura" && !this.previewGrip) {
-      const arm = SAKURA_FOREARM.clone().applyQuaternion(this.mount.quaternion.clone().invert());
-      for (const glove of [this.gloveR, this.pistolGlove]) {
-        glove.position.copy(g.pivot.position);
-        seatFist(glove, g.pivot.quaternion, arm);
-      }
-      this.editorWrist.copy(this.gloveR.position).applyQuaternion(this.mount.quaternion).add(this.mount.position);
-      this.sleeveR.scale.z = this.editorWrist.length();
-      this.sleeveR.quaternion.setFromUnitVectors(Z_AXIS, this.editorWrist.normalize());
-    }
     if (reloadingWithBothHands && this.current === "pistol" && this.gloveL.visible) {
       const palmUp = this.editorRotation.setFromAxisAngle(Z_AXIS, Math.PI).premultiply(this.armL.quaternion);
       this.gloveL.quaternion.slerp(palmUp, pistolReloadPalmUp(reload));
@@ -759,7 +748,7 @@ export class Viewmodel {
     if (this.skin) {
       const right = this.pistolGlove.visible ? this.pistolGlove : this.gloveR;
       this.skin.update({
-        right: { visible: this.armR.visible && (this.gloveR.visible || this.pistolGlove.visible), shoulder: this.armR, glove: right, grip: this.current === "sakura" },
+        right: { visible: this.armR.visible && (this.gloveR.visible || this.pistolGlove.visible), shoulder: this.armR, glove: right, reach: this.sakuraReach },
         left: { visible: this.armL.visible && this.gloveL.visible, shoulder: this.armL, glove: this.gloveL },
         legs: { visible: this.hips.visible, hips: this.hips, legs: this.legs },
       });
