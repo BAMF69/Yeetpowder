@@ -13,6 +13,7 @@ import * as THREE from "three";
 import { TUNING, type WeaponId } from "../core/yeet/tuning";
 import type { OperatorId } from "../net/profile";
 import { PIVOT } from "../game/yeet/figures";
+import { FIRST_PERSON_GRIPS } from "../game/yeet/firstPersonGrips";
 import { savedEditorPresets, type EditorPresets } from "../game/yeet/gripEditor";
 import { makeOperative, type Operative } from "../game/yeet/operative";
 import { Viewmodel } from "../game/yeet/viewmodel";
@@ -124,7 +125,7 @@ export class ProceduralView extends Replayer {
 
   /** Re-reads the first-person grip editor's saved fits (same browser storage as the in-game editor). */
   reloadGrips(): void {
-    const presets = savedEditorPresets(true);
+    const presets = savedEditorPresets(true, FIRST_PERSON_GRIPS); // what the game plays, unless this browser has edits
     const buckets = [presets, ...Object.values(presets.special ?? {})];
     this.grips = buckets.some(({ ready, aimed }) => Object.keys(ready).length || Object.keys(aimed).length) ? presets : null;
     this.invalidate();
@@ -170,6 +171,6 @@ export class ProceduralView extends Replayer {
 
   private applyGrip(aimed: boolean): void {
     const grip = this.useSavedGrips && this.grips ? (aimed ? this.grips.aimed : this.grips.ready)[this.vm.weapon] : undefined;
-    this.vm.setEditorGrip(grip ?? null); // null: the game's own hold
+    this.vm.setEditorGrip(grip ?? null, false); // null: the game's own hold; not a preview, so as in a match
   }
 }

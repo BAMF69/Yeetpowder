@@ -265,7 +265,7 @@ async function boot(): Promise<void> {
     $("hudName").textContent = entry.name;
     const weaponName = isClip && !weapon ? "no weapon" : TUNING.weapons[weapon ?? "pistol"].name;
     $("hudSub").textContent = `${sectionOf(entry)} · ${OPERATORS[state.operator].name} · ${weaponName}`;
-    $("gripState").textContent = fpView.hasSavedGrips ? "Saved first-person grips found in this browser." : "No saved first-person grips in this browser: the game's own holds show.";
+    $("gripState").textContent = fpView.hasSavedGrips ? "First-person grips as the game plays them (this browser's edits first)." : "No first-person grips: the built-in holds show.";
     const info = $("info");
     info.replaceChildren();
     const line = (label: string, value: string) => { const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = label + ": "; d.append(b, value); info.append(d); };

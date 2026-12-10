@@ -31,6 +31,8 @@ const WRIST_IN_GLOVE = new THREE.Vector3(0, 0, -0.075);
  * side, where the gun is) to bring the palm onto it.
  */
 const FLAT_HAND_SHIFT = new THREE.Vector3(0.03, -0.03, 0.02);
+/** The wrist for a hand wrapped round a handle: the handle lies under the palm, just short of the knuckles. */
+const WRIST_ON_HANDLE = new THREE.Vector3(0, 0.025, -0.062);
 /** Elbow hints in the viewmodel's space: out to the side and down. */
 /**
  * A pose that reaches past the model's arm stretches the upper arm and forearm (joint offsets lengthened, so the skin
@@ -49,6 +51,8 @@ export interface ArmTarget {
   shoulder: THREE.Object3D;
   /** The code glove: its frame is the hand's frame, its centre the fist. */
   glove: THREE.Object3D;
+  /** The fist is wrapped round a handle through the glove's centre (a sword): close the hand and set the palm on it. */
+  grip?: boolean;
 }
 export interface FirstPersonTargets {
   right: ArmTarget;
@@ -131,6 +135,13 @@ class Part {
 
   bone(name: string): THREE.Bone | undefined { return this.bones.get(name); }
 
+  /** This arm's meshes with the hand open and closed, so a hold can close it and open it again. */
+  private hands: { mesh: THREE.SkinnedMesh; open: THREE.BufferGeometry; closed: THREE.BufferGeometry }[] = [];
+
+  close(on: boolean): void {
+    for (const h of this.hands) h.mesh.geometry = on ? h.closed : h.open;
+  }
+
   /** Closes this arm's flat hand (fingerCurl.ts). Call in the bind pose, after the root is turned and scaled. */
   curlHand(side: "right" | "left"): void {
     const hand = this.bone(`${side}hand`), fore = this.bone(`${side}forearm`);
@@ -140,6 +151,7 @@ class Part {
       if (!(o instanceof THREE.SkinnedMesh) || !o.visible) return;
       let geo = curled.get(o.geometry);
       if (!geo) curled.set(o.geometry, geo = curlFingers(o, o.geometry, hand, fore, this.root));
+      this.hands.push({ mesh: o, open: o.geometry, closed: geo });
       o.geometry = geo;
     });
   }
@@ -194,7 +206,7 @@ class Arm {
   /** Where the wrist goes in glove space. */
   readonly wristInGlove = WRIST_IN_GLOVE.clone();
 
-  constructor(readonly part: Part, side: "right" | "left") {
+  constructor(readonly part: Part, private readonly side: "right" | "left") {
     const name = side === "right" ? "right" : "left";
     this.upper = part.bone(`${name}arm`)!;
     this.fore = part.bone(`${name}forearm`)!;
@@ -226,6 +238,7 @@ class Arm {
     root.visible = t.visible;
     if (!t.visible) return;
     this.part.reset();
+    if (this.side === "right") this.part.close(!!t.grip);
     // shoulder onto the viewmodel's shoulder (root is a child of `view`, unrotated but for the half turn)
     root.position.set(0, 0, 0);
     root.updateMatrixWorld(true);
@@ -234,7 +247,7 @@ class Arm {
     root.position.copy(shoulder).sub(at);
     root.updateMatrixWorld(true);
 
-    const wrist = t.glove.localToWorld(this.w.copy(this.wristInGlove));
+    const wrist = t.glove.localToWorld(this.w.copy(t.grip ? WRIST_ON_HANDLE : this.wristInGlove));
     this.upper.getWorldPosition(this.s);
     let a = this.upper.getWorldPosition(tv).distanceTo(this.fore.getWorldPosition(tv2));
     let b = this.fore.getWorldPosition(tv).distanceTo(this.hand.getWorldPosition(tv2));
@@ -342,6 +355,8 @@ export class FirstPersonSkin {
     const r = make("right");
     const l = make("left");
     const g = make("legs");
+    r.curlHand("right");
+    r.close(false);
     if (curlLeft) l.curlHand("left");
     this.right = Arm.valid(r, "right") ? new Arm(r, "right") : null;
     this.left = Arm.valid(l, "left") ? new Arm(l, "left") : null;

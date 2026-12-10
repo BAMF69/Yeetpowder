@@ -21,13 +21,14 @@
 //           2026-11-28 with Claude (Opus 5.5, claude-opus-5-5): setOperator: the chosen operator's own arms and legs
 //           (firstPersonSkin.ts) over the code-built ones, which still carry the poses
 // ---------------------------------------------------------------------------
-import { SAKURA_CUTS, SAKURA_TIMING, sakuraCutPose } from "../../core/yeet/sakuraCombo";
+import { SAKURA_CUTS, SAKURA_TIMING } from "../../core/yeet/sakuraCombo";
 import * as THREE from "three";
 import { firearmId, TUNING, type WeaponId } from "../../core/yeet/tuning";
 
 const TUNING_ORDER = TUNING.weaponOrder;
 import { buildGlove } from "./glove";
 import type { GripAdjustment, HandAdjustment } from "./gripEditor";
+import { seatFist, sakuraView } from "./sakuraView";
 import { buildWeapon, hasWeaponArt, type WeaponAnimation, type WeaponAnimationState } from "./gunModels";
 import { reloadPose } from "./reloadPose";
 import { magazineReloadPresentation, pistolReloadPalmUp } from "./magazineAnimation";
@@ -76,7 +77,6 @@ const SOLE = "#2b2d32";
 /** The right glove's turn in the hand (rad): fingers forward, the cuff angled back toward the sleeve. */
 /** A Sakura cut in view: hand metres per reach, and how much of the blade's turn the arm (from the shoulder) and the
  *  wrist each take. Mostly arm: turning the wrist alone swung the blade out of frame. */
-const CUT_VIEW = { x: 0.05, y: 0.08, z: 0.08, out: 0.14, armYaw: 0.22, armPitch: 0.12, wristYaw: 0.4, wristPitch: 0.3, roll: 0.8 };
 const GLOVE_R_TILT = new THREE.Euler(0.45, Math.PI - 0.25, 0);
 const COPTER_REAR_GRIP = new THREE.Vector3(0.016, 0.012, 0.048);
 const COPTER_THUMB_UP = new THREE.Euler(0, Math.PI, -Math.PI / 2, "ZYX");
@@ -558,12 +558,12 @@ export class Viewmodel {
     if (this.current === "grenade" && !animation && this.fuseFlick < .23) hand.y += .09 * Math.sin(this.fuseFlick / .23 * Math.PI * 2);
     hand.z -= up * 0.05 + this.stancePose * STANCE.reach;
     this.cut.since += dt;
-    const cut = this.current === "sakura" ? sakuraCutPose(this.cut.n, this.cut.since, this.cut.swing) : null;
-    if (cut) {
-      hand.x += cut.x * CUT_VIEW.x; hand.y += cut.y * CUT_VIEW.y; hand.z -= cut.z * CUT_VIEW.z + Math.min(1, Math.abs(cut.x) + Math.abs(cut.y)) * CUT_VIEW.out; // held out, so the ends stay in frame
-    }
-    this.placeHand(hand);
     this.placeGunPivot(firearmId(this.current), aimNow, this.editorGrip?.gun);
+    const sword = this.guns.get(firearmId(this.current))!.pivot.quaternion;
+    const cut = this.current === "sakura"
+      ? sakuraView(this.cut.n, this.cut.since, this.cut.swing, this.tmp2.copy(hand).add(SHOULDER_R), sword) : null;
+    if (cut) hand.copy(cut.hand).sub(SHOULDER_R);
+    this.placeHand(hand);
     if (this.current === "shield") this.placeGunPivot("shield", aimNow, this.editorGrip?.shield);
     if (this.equipment || this.treating) animation?.reset();
     else animation?.update(dt, reload, playCue, copterFiring);
@@ -593,12 +593,9 @@ export class Viewmodel {
       this.mount.rotation.z += this.swingDir * SWING.tilt * Math.sin(Math.PI * Math.min(1, this.swingT / (SWING.time + SWING.back)));
     }
     if (cut) {
-      const yaw = THREE.MathUtils.degToRad(cut.yaw), pitch = THREE.MathUtils.degToRad(cut.pitch);
-      this.armR.rotation.y -= yaw * CUT_VIEW.armYaw; // only the arm and blade turn: the camera never spins
-      this.armR.rotation.x += pitch * CUT_VIEW.armPitch;
-      this.mount.rotation.y -= yaw * CUT_VIEW.wristYaw;
-      this.mount.rotation.x += pitch * CUT_VIEW.wristPitch;
-      this.mount.rotation.z += THREE.MathUtils.degToRad(cut.roll) * CUT_VIEW.roll;
+      // the cut turns the blade itself: the arm's kicks stand aside
+      this.armR.rotation.set(0, 0, 0);
+      this.mount.quaternion.copy(cut.sword).multiply(sword.clone().invert());
     }
     if (rocket && progress > 0) {
       const pivot = this.editorGrip?.right ? this.editorWrist.fromArray(this.editorGrip.right.position) : g.pivot.position;
@@ -709,6 +706,18 @@ export class Viewmodel {
         }
       }
     }
+    // the Sakura's fist is seated on the handle by rule (a saved offset can't follow the cuts); the grip editor
+    // still shows its own numbers
+    if (this.current === "sakura" && !this.previewGrip) {
+      const arm = this.mount.position.clone().applyQuaternion(this.mount.quaternion.clone().invert());
+      for (const glove of [this.gloveR, this.pistolGlove]) {
+        glove.position.copy(g.pivot.position);
+        seatFist(glove, g.pivot.quaternion, arm);
+      }
+      this.editorWrist.copy(this.gloveR.position).applyQuaternion(this.mount.quaternion).add(this.mount.position);
+      this.sleeveR.scale.z = this.editorWrist.length();
+      this.sleeveR.quaternion.setFromUnitVectors(Z_AXIS, this.editorWrist.normalize());
+    }
     if (reloadingWithBothHands && this.current === "pistol" && this.gloveL.visible) {
       const palmUp = this.editorRotation.setFromAxisAngle(Z_AXIS, Math.PI).premultiply(this.armL.quaternion);
       this.gloveL.quaternion.slerp(palmUp, pistolReloadPalmUp(reload));
@@ -748,7 +757,7 @@ export class Viewmodel {
     if (this.skin) {
       const right = this.pistolGlove.visible ? this.pistolGlove : this.gloveR;
       this.skin.update({
-        right: { visible: this.armR.visible && (this.gloveR.visible || this.pistolGlove.visible), shoulder: this.armR, glove: right },
+        right: { visible: this.armR.visible && (this.gloveR.visible || this.pistolGlove.visible), shoulder: this.armR, glove: right, grip: this.current === "sakura" },
         left: { visible: this.armL.visible && this.gloveL.visible, shoulder: this.armL, glove: this.gloveL },
         legs: { visible: this.hips.visible, hips: this.hips, legs: this.legs },
       });
