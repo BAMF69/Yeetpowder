@@ -45,7 +45,7 @@ const ENDS: readonly { hand: [number, number, number]; blade: [number, number, n
   { hand: [-0.08, 0.3, 0.42], blade: [-0.9, 0.0, 0.4] }, // 1: level, to the left
   { hand: [0.42, 0.45, 0.25], blade: [0.9, 0.3, 0.25] }, // 2: arm out to the right
   { hand: [-0.02, 0.38, 0.42], blade: [-0.25, -0.84, 0.48] }, // 3: tip toward the ground, just clear of it
-  { hand: [0.42, 0.92, 0.22], blade: [0.35, 0.93, 0.05], elbow: 22, elbowAt: [0.17, 0.2, 0.14] }, // 4: arm reaching up overhead
+  { hand: [0.42, 0.92, 0.22], blade: [0.25, 0.55, 0.8], elbow: 22, elbowAt: [0.17, 0.2, 0.14] }, // 4: arm reaching up overhead
   { hand: [0.08, 0.24, 0.46], blade: [0.0, -0.3, 0.95] }, // 5: chopped down, pointing ahead
   { hand: [0.4, 0.68, 0.22], blade: [0.55, 0.8, 0.25] }, // 6: spinning rise, high right
 ];
