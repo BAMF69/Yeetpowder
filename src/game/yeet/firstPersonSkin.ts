@@ -34,7 +34,7 @@ const FLAT_HAND_SHIFT = new THREE.Vector3(0.03, -0.03, 0.02);
 /** The share of a sword grip's roll the upper arm takes (off screen), so the elbow's skin does not wring. */
 const UPPER_ROLL = 0.6;
 /** How far the upper arm lines up behind the forearm in a sword grip (1: dead straight). */
-const UPPER_IN_LINE = 0.75;
+const UPPER_IN_LINE = 0.3;
 /** Elbow hints in the viewmodel's space: out to the side and down. */
 /**
  * A pose that reaches past the model's arm stretches the upper arm and forearm (joint offsets lengthened, so the skin
