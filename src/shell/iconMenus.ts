@@ -2,7 +2,7 @@
 // iconMenus.ts
 // Purpose : The icon-first front end (approved mockup docs/mockups/menu-redesign.html, BAMF69 2026-11-26): the
 //           six-choice home screen and its submenus. Home: PLAY · Party · Solo · Couch · Settings · Operator.
-//           Party: Make · Join · Watch. Solo: Bots · Duel · Fight Back · Sandbox. Couch: 2 · 3 · 4 players · TV · Join
+//           Make goes straight to Make a room, then the lobby (roomLobby.ts). Solo: Bots · Duel · Fight Back · Sandbox. Couch: 2 · 3 · 4 players · TV · Join
 //           (phones join a TV by QR code, ADR 0010).
 //           Settings: Sound · Controls · Display · Access · Language · Credits. No screen offers more than six.
 // Usage   : shell.reset(iconMenus.home(shell))   (screens.menu() forwards here)
@@ -13,26 +13,23 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-26
 // ---------------------------------------------------------------------------
 import type { Screen, Shell } from "./app";
-import { roomInvite, roomPreferences } from "../game/net/roomPresentation";
 import { GAME_NAME } from "./meta";
 import { icon, mapScene } from "./icons";
 import { GridMenu, sr, bar, chip, goButton, group, pick, pictureTile, stepper, tile, toggle } from "./menuKit";
 import { el, tl, val } from "./ui";
 import { castToTv, enterParty, launchRoom, type RoomKind } from "./launch";
-import { localParty, type PartySession } from "../game/net/partySession";
+import { localParty } from "../game/net/partySession";
 import { canCast } from "../game/net/tvCast";
 import { scanQr } from "./qrScan";
-import { roomQrSvg } from "../game/net/roomQr";
-import LAN_HOSTS from "virtual:lan-hosts";
 import { roomOptions, type RoomOptions } from "../net/roomOptions";
-import { joinBase, padLink, tvOptions } from "../net/tvCouch";
+import { padLink, tvOptions } from "../net/tvCouch";
 import { settingsScreen } from "./settingsScreen";
 import { TABS } from "./settingsScreen";
 import { creditsScreen, title } from "./screens";
-import { DEFAULT_DRAFT, GOAL, MAP_FAMILIES, MODES, familyAllowed, levelFor, publicAllowed, settle, draftOptions, type Draft, type BotSkillPick } from "../net/roomSetup";
+import { DEFAULT_DRAFT, GOAL, MAP_FAMILIES, MODES, familyAllowed, levelFor, publicAllowed, settle, draftOptions, isPractice, PRACTICE_MAPS, BOT_LEVELS, pickSkill, skillOn, type Draft, type MapPick } from "../net/roomSetup";
 import { baseOf, OPERATORS, playerProfile, type OperatorId, kitOf, withKit } from "../net/profile";
 import { localProfile, saveProfile } from "../game/playerProfile";
-import { DISPLAY_CHOICES, DISPLAY_LABEL, INPUT_CHOICES, INPUT_LABEL, seatDisplay, seatInput, type SeatInput } from "../net/roomSeats";
+import { seatDisplay, seatInput } from "../net/roomSeats";
 import { cleanCode } from "../net/protocol";
 import { kitChoices, OPERATOR_IDS, livePortrait, operatorGroup } from "./portrait";
 import { menuType } from "./menuType";
@@ -69,7 +66,7 @@ function blastFx(id: string): HTMLElement {
 function uiArt(file: string): string { return `url("${new URL(`assets/ui/${file}`, document.baseURI).href}")`; }
 
 /** A full-window icon screen; render() rebuilds it and puts focus back on the same control. */
-function mkScreen(id: string, build: Build, extra: Partial<Screen> = {}): Screen {
+export function mkScreen(id: string, build: Build, extra: Partial<Screen> = {}): Screen {
   const root = el("section", "screen mk");
   root.dataset.screen = id;
   // Blast Zone (BAMF69, 2026-11-28): the hot pink burst behind every screen (ASSET_LOG A-0023), darkened by the CSS.
@@ -93,7 +90,7 @@ function mkScreen(id: string, build: Build, extra: Partial<Screen> = {}): Screen
 }
 
 /** Keeps typing in a text field from reaching the shell's global key handling (Escape still goes back). */
-function typingGuard(root: HTMLElement): void {
+export function typingGuard(root: HTMLElement): void {
   root.addEventListener("keydown", (e) => { if (e.key !== "Escape" && (e.target as HTMLElement).matches("input")) e.stopPropagation(); });
 }
 
@@ -112,7 +109,7 @@ export function home(shell: Shell, extras: (root: HTMLElement) => void = () => {
     const grid = el("div", "mk-grid mk-home");
     const play = tile(m, i, { id: "play", icon: "bolt", label: "mk.play", sub: "mk.play_sub", hero: true,
       accept: () => { shell.voice("menu_play"); shell.push(quickScreen(shell)); } });
-    const make = tile(m, i, { id: "make", label: "mk.start_lobby", accept: () => shell.push(makeLobby(shell)) });
+    const make = tile(m, i, { id: "make", label: "mk.start_lobby", accept: () => shell.push(roomSetup(shell, "create")) });
     const devices = el("div", "mk-lobby-devices");
     devices.append(icon("computer"), icon("pad"), icon("mobile"));
     make.el.prepend(devices);
@@ -150,81 +147,6 @@ function hub(shell: Shell, id: string, heading: string, cols: string, tiles: Par
     for (const t of tiles) grid.append(tile(m, shell.i18n, t).el);
     root.append(head.el, grid);
   }, { cancel: () => shell.back() });
-}
-
-export function makeLobby(shell: Shell): Screen {
-  return hub(shell, "make", "mk.make", "mk-cols-3 mk-rows-2", [
-    { id: "online", icon: "globe", label: "mk.online_room", accept: () => shell.push(roomSetup(shell, "create")) },
-    { id: "lan", icon: "screen", label: "mk.lan_room", accept: () => shell.push(roomSetup(shell, "create", 2, undefined, undefined, true)) },
-    { id: "couch", icon: "couch", label: "mk.same_device", accept: () => shell.push(couchHub(shell)) },
-    { id: "sandbox", icon: "cube", label: "mk.sandbox", accept: () => shell.push(practiceSetup(shell, "sandbox")) },
-    { id: "tutorial", icon: "target", label: "mk.tutorial", accept: () => shell.push(practiceSetup(shell, "tutorial")) },
-    { id: "solo", icon: "bot", label: "mk.practice_modes", accept: () => shell.push(soloHub(shell)) },
-  ]);
-}
-
-function choice<T extends string>(m: GridMenu, id: string, label: string, values: readonly T[],
-  labels: Record<T, string>, current: T, change: (value: T) => void): HTMLElement {
-  const wrap = el("label", "mk-room-choice");
-  const select = el("select");
-  select.setAttribute("aria-label", label);
-  for (const value of values) {
-    const option = el("option", "", labels[value]);
-    option.value = value; select.append(option);
-  }
-  select.value = current;
-  select.addEventListener("change", () => change(select.value as T));
-  const move = (by: number) => {
-    select.selectedIndex = (select.selectedIndex + by + values.length) % values.length;
-    change(select.value as T);
-  };
-  wrap.append(el("span", "", label), select);
-  return m.add({ id, el: wrap, accept: () => select.focus(), left: () => move(-1), right: () => move(1) }).el;
-}
-
-const CONNECTIONS = ["couch", "lan", "online"] as const;
-const CONNECTION_LABEL = { couch: "Same device", lan: "Local network", online: "Online" };
-const START_INPUTS = INPUT_CHOICES;
-
-function practiceSetup(shell: Shell, practice: "sandbox" | "tutorial"): Screen {
-  const i = shell.i18n, controller = new AbortController();
-  let connection: (typeof CONNECTIONS)[number] = "couch";
-  let players = 1, invincible = practice === "tutorial", sharedOutput = false;
-  let input: SeatInput = "auto";
-  let busy = false, handedOff = false, status = "";
-  const go = async () => {
-    if (busy) return;
-    busy = true; status = i.t("room.connecting"); screen.render?.();
-    const local = connection === "couch", lan = connection === "lan";
-    const options = roomOptions({ practice, invincible, capacity: local ? Math.max(players, 2) : 8 });
-    const result = await launchRoom(shell, local ? players === 1 ? "solo" : "couch" : "create",
-      { t: "create", options, display: sharedOutput ? "both" : "device" }, controller.signal,
-      local && players > 1 ? { players, keyboard: input !== "gamepad" } : undefined, { lan, input, sharedOutput });
-    if (result.ok) handedOff = true;
-    else { busy = false; status = result.reason; screen.render?.(); }
-  };
-  const screen = mkScreen(`setup-${practice}`, (root, m, s) => {
-    const head = bar(m, i, practice === "sandbox" ? "mk.sandbox" : "mk.tutorial", () => shell.back());
-    const list = el("div", "mk-group");
-    list.append(choice(m, "connection", "Connection", CONNECTIONS, CONNECTION_LABEL, connection, (v) => { connection = v; s.render?.(); }));
-    list.append(choice(m, "input", "Controls", START_INPUTS, INPUT_LABEL, input, (v) => { input = v; }));
-    if (connection === "couch") list.append(stepper(m, i, { id: "players", label: "mk.players", values: [1, 2, 3, 4], value: players,
-      onChange: (count) => { players = count; } }).el);
-    else {
-      const shared = chip(m, i, "host-screen", "screen", "mk.host_screen");
-      toggle(shared, sharedOutput, (on) => { sharedOutput = on; });
-      list.append(shared.el);
-    }
-    if (practice === "sandbox") {
-      const immune = chip(m, i, "invincibility", "lock", "mk.invincibility");
-      toggle(immune, invincible, (on) => { invincible = on; });
-      list.append(immune.el);
-    }
-    list.append(goButton(m, i, "mk.make", "plus", () => void go()).el);
-    if (status) list.append(val(status, "mk-status", "room.status"));
-    root.append(head.el, list);
-  }, { cancel: () => shell.back(), leave: () => { if (!handedOff) controller.abort(); } });
-  return screen;
 }
 
 export function soloHub(shell: Shell): Screen {
@@ -311,12 +233,11 @@ type SetupKind = "create" | "solo" | "couch" | "tv";
  * `onGo`: instead of starting a room, hand the finished options to this (the TV captain's phone menu: PadWorld
  * sends them to the TV, which switches map and rules without dropping anyone, ADR 0010).
  */
-export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?: (options: RoomOptions) => void, start?: RoomOptions, lan = false): Screen {
+export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?: (options: RoomOptions) => void, start?: RoomOptions): Screen {
   const i = shell.i18n;
   let draft: Draft = kind === "solo" ? { ...DEFAULT_DRAFT, family: "coliseum", capacity: 6, botSkill: "mixed" }
     : kind === "couch" || kind === "tv" ? { ...DEFAULT_DRAFT, family: "coliseum", botFill: kind === "couch" ? DEFAULT_DRAFT.botFill : false } : { ...DEFAULT_DRAFT };
   let keyboard = true, sharedOutput = false;
-  let input: SeatInput = "auto";
   let status = "";
   // couch and TV: how many bots (TV: 0-7 next to up to 4 phones; couch: fills seats up to 8), and the map size
   // (only a 2-player couch game without bots can use the small duel maps: they have two spawns)
@@ -325,18 +246,19 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
   if (start) {
     const family = MAP_FAMILIES.find((f) => start.level === f || start.level === `${f}-party`) ?? draft.family;
     draft = settle({ ...draft, family, mode: start.mode, scoreLimit: start.scoreLimit, lives: start.lives, minutes: start.minutes,
-      botSkill: start.botSkill ?? "mixed" });
+      botSkill: start.botSkill ?? "mixed", botMix: start.botMix ?? draft.botMix, dummies: start.dummies ?? "none" });
     bots = start.botCount ?? 0;
   }
   const controller = new AbortController();
   let busy = false, handedOff = false;
-  const titleKey = kind === "create" ? lan ? "mk.lan_room" : "mk.make_room" : kind === "solo" ? "mk.bots" : kind === "tv" ? "mk.tv" : "mk.couch";
+  const titleKey = kind === "create" ? "mk.make_room" : kind === "solo" ? "mk.bots" : kind === "tv" ? "mk.tv" : "mk.couch";
 
   const go = async () => {
     if (busy) return;
+    // the Tutorial is Rex's Quick Tutorial, a lesson for one: no room, no lobby
+    if (kind === "create" && draft.family === "tutorial") { handedOff = true; shell.startGame("tutorial"); return; }
     busy = true; status = i.t("room.connecting"); s.render?.();
     let options = draftOptions(draft);
-    if (lan) options = roomOptions({ ...options, visibility: "private" });
     if (kind === "tv") options = tvOptions({ ...options, botCount: bots });
     if (kind === "couch" && large) options = roomOptions({ ...options, level: levelFor(draft.family, 8) });
     if (onGo) { handedOff = true; onGo(options); return; }
@@ -349,7 +271,7 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
       return;
     }
     const result = await launchRoom(shell, kind as RoomKind, { t: "create", options, display: sharedOutput ? "both" : "device" }, controller.signal,
-      kind === "couch" ? { players: couchPlayers, keyboard } : undefined, { lan, input, sharedOutput });
+      kind === "couch" ? { players: couchPlayers, keyboard } : undefined, { sharedOutput });
     if (result.ok) { handedOff = true; return; }
     busy = false; status = result.reason; s.render?.();
   };
@@ -365,24 +287,31 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
     // left: the map pictures
     const maps = group(i, "mk.map");
     const mapGrid = el("div", "mk-maps");
-    const mapItems = MAP_FAMILIES.map((f) => {
+    // Make a room also offers the practice rooms: smaller pictures at the bottom right, apart from the match maps
+    const picks: readonly MapPick[] = kind === "create" ? [...MAP_FAMILIES, ...PRACTICE_MAPS] : MAP_FAMILIES;
+    const practiceGrid = el("div", "mk-practice-maps");
+    const mapItems = picks.map((f) => {
       const it = pictureTile(m, i, `map-${f}`, mapScene(f), `mk.map.${f}`, () => {});
       it.el.classList.toggle("mk-off", !familyAllowed(f, draft.mode));
-      mapGrid.append(it.el);
+      (isPractice(f) ? practiceGrid : mapGrid).append(it.el);
       return it;
     });
-    pick(mapItems, MAP_FAMILIES.indexOf(draft.family), (k) => { if (MAP_FAMILIES[k] !== draft.family) change({ family: MAP_FAMILIES[k] }); });
+    pick(mapItems, picks.indexOf(draft.family), (k) => {
+      // the Sandbox comes with its targets; leaving it takes them away again
+      if (picks[k] !== draft.family) change({ family: picks[k], dummies: picks[k] === "sandbox" ? "still" : draft.family === "sandbox" ? "none" : draft.dummies });
+    });
     maps.append(mapGrid);
 
-    // right: mode, then the counts, then the switches
-    const opts = group(i, "mk.mode");
+    // right: mode, then the counts, then the switches. Practice rooms have no match rules.
+    const practice = isPractice(draft.family);
+    const opts = group(i, practice ? undefined : "mk.mode");
     const modes = el("div", "mk-chips");
     const modeIcons = { kills: "skull", lives: "heart", timed: "clock", ringout: "ring" } as const;
     const modeItems = MODES.map((mode) => { const it = chip(m, i, `mode-${mode}`, modeIcons[mode], `mk.mode.${mode}`); modes.append(it.el); return it; });
     pick(modeItems, MODES.indexOf(draft.mode), (k) => { if (MODES[k] !== draft.mode) change({ mode: MODES[k] }); });
-    opts.append(modes);
+    if (!practice) opts.append(modes);
 
-    if (kind === "create") {
+    if (kind === "create" && draft.family !== "tutorial") {
       opts.append(stepper(m, i, { id: "players", label: "mk.players", values: [2, 3, 4, 5, 6, 7, 8], value: draft.capacity, people: true,
         onChange: (v) => change({ capacity: v }) }).el);
     } else if (kind === "couch" || kind === "tv") {
@@ -394,30 +323,54 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
         onChange: (v) => change({ capacity: v + 1 }) }).el);
     }
     const goal = GOAL[draft.mode];
-    opts.append(stepper(m, i, { id: "goal", label: "mk.goal", values: goal.values, value: draft[goal.key], icon: goal.icon,
+    if (!practice) opts.append(stepper(m, i, { id: "goal", label: "mk.goal", values: goal.values, value: draft[goal.key], icon: goal.icon,
       onChange: (v) => change({ [goal.key]: v }) }).el);
 
     const switches = el("div", "mk-chips");
-    if (kind === "create") {
-      opts.append(choice(m, "host-input", "Controls", START_INPUTS, INPUT_LABEL, input, (v) => { input = v; }));
-      const shared = chip(m, i, "host-screen", "screen", "mk.host_screen");
+    if (kind === "create" && draft.family !== "tutorial") {
+      const shared = chip(m, i, "host-screen", "screen", "mk.screen_only");
       toggle(shared, sharedOutput, (on) => { sharedOutput = on; });
       switches.append(shared.el);
     }
-    if (kind === "create" && !lan) {
+    if (kind === "create" && !practice) {
       const vis = [chip(m, i, "vis-private", "lock", "mk.code"), chip(m, i, "vis-public", "globe", "mk.open")];
       vis[1].el.classList.toggle("mk-off", !publicAllowed(draft));
       pick(vis, draft.visibility === "public" ? 1 : 0, (k) => { const v = k ? "public" : "private"; if (v !== draft.visibility) change({ visibility: v }); });
       switches.append(vis[0].el, vis[1].el);
     }
-    if (kind === "solo" || ((kind === "couch" || kind === "tv") && bots > 0)) {
-      const skills: BotSkillPick[] = ["easy", "medium", "hard", "mixed"];
-      const items = skills.map((k) => { const it = chip(m, i, `skill-${k}`, k === "mixed" ? "party" : "bot", `mk.skill.${k}`); switches.append(it.el); return it; });
-      pick(items, skills.indexOf(draft.botSkill), (k) => { draft.botSkill = skills[k]; });
-    } else if (kind === "create") {
+    if (kind === "create" && !practice) {
       const fill = chip(m, i, "botfill", "bot", "mk.botfill");
-      toggle(fill, draft.botFill, (on) => { if (on !== draft.botFill) change({ botFill: on }); });
+      // toggle() also reports the starting state: only a real change redraws
+      toggle(fill, draft.botFill, (on) => { if (on !== draft.botFill) change(on ? { botFill: true, dummies: "none" } : { botFill: false }); });
       switches.append(fill.el);
+    }
+    // the four skill boxes pop up under the switches once there are bots
+    const skillRow = el("div", "mk-chips mk-skills");
+    if (kind === "solo" || ((kind === "couch" || kind === "tv") && bots > 0) || (kind === "create" && !practice && draft.botFill)) {
+      for (const skill of [...BOT_LEVELS, "mixed"] as const) {
+        const it = chip(m, i, `skill-${skill}`, skill === "mixed" ? "party" : "bot", `mk.skill.${skill}`, () => change(pickSkill(draft, skill)));
+        it.el.setAttribute("aria-pressed", String(skillOn(draft, skill)));
+        skillRow.append(it.el);
+      }
+    }
+    // dummies on any map but the Tutorial; "Fight back" appears once they are on
+    if (kind !== "tv" && draft.family !== "tutorial") {
+      const dummies = chip(m, i, "dummies", "target", "mk.dummies");
+      toggle(dummies, draft.dummies !== "none", (on) => { if (on !== (draft.dummies !== "none")) {
+        // Make a room takes bots or dummies, not both
+        change(on ? { dummies: "still", ...(kind === "create" ? { botFill: false } : {}) } : { dummies: "none" });
+      } });
+      switches.append(dummies.el);
+      if (draft.dummies !== "none") {
+        const fight = chip(m, i, "dummies-fight", "skull", "mk.dummies_fight");
+        toggle(fight, draft.dummies === "fight", (on) => { if (on !== (draft.dummies === "fight")) change({ dummies: on ? "fight" : "still" }); });
+        switches.append(fight.el);
+      }
+    }
+    if (draft.family === "sandbox") {
+      const immune = chip(m, i, "invincibility", "lock", "mk.invincibility");
+      toggle(immune, draft.invincible, (on) => { draft.invincible = on; });
+      switches.append(immune.el);
     }
     if (kind === "couch" && couchPlayers === 2 && bots === 0 && draft.family !== "coliseum") {
       const size = [chip(m, i, "size-small", "person", "mk.small"), chip(m, i, "size-large", "party", "mk.large")];
@@ -433,7 +386,9 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
     }
     if (kind === "tv") draft.capacity = 8; // up to four phones plus the bots (tvOptions)
     opts.append(switches);
+    if (skillRow.childElementCount) opts.append(skillRow);
     if (status) opts.append(val(status, "mk-status", "room.status"));
+    if (practiceGrid.childElementCount) opts.append(practiceGrid);
     layout.append(maps, opts);
     root.append(head.el, layout);
   }, {
@@ -499,17 +454,18 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
   let code = cleanCode(roomCode);
   let localSplit = initialLocal;
   let stopScan: (() => void) | undefined;
-  const roles = ["play", "controller", "spectate"] as const;
-  let role: (typeof roles)[number] = spectate ? "spectate" : shell.params.has("controller") ? "controller" : "play";
-  let display = seatDisplay(shell.params.get("display"));
-  let input = seatInput(shell.params.get("input"));
+  // no choices here: a room code seats a player, a split screen's controller code makes this a controller
+  // (ControllerCodeError, launch.ts). Old links may still name a role, controls or screen.
+  const role = spectate ? "spectate" : shell.params.has("controller") ? "controller" : "play";
+  const display = seatDisplay(shell.params.get("display"));
+  const input = seatInput(shell.params.get("input"));
   let connection: "lan" | "online" = code.length === 4 && shell.params.has("lan") ? "lan" : "online";
   const sharedOutput = shell.params.has("shared");
   let focusCode = true;
-  const go = async () => {
+  const go = async (watch = role === "spectate") => {
     if (busy) return;
     if (code.length !== 4) { status = i.t("room.codeRequired"); s.render?.(); return; }
-    if (localSplit) {
+    if (localSplit && !watch) {
       // a fresh page, not an in-page switch: iOS offers "Undo Typing" on every shake while the typed code is in its
       // undo history (2026-11-29), which covered the controls during shake moves. Same-origin: stays in the home-screen app.
       handedOff = true;
@@ -517,8 +473,7 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
       return;
     }
     busy = true; status = i.t("room.connecting"); s.render?.();
-    const watching = role === "spectate";
-    const result = await launchRoom(shell, watching ? "spectate" : "join", { t: "join", code, spectate: watching,
+    const result = await launchRoom(shell, watch ? "spectate" : "join", { t: "join", code, spectate: watch,
       display: role === "controller" ? "shared" : display }, controller.signal, undefined,
       { lan: connection === "lan", input: role === "controller" ? "touch" : input, sharedOutput });
     if (result.ok) { handedOff = true; return; }
@@ -554,36 +509,10 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
       role === "spectate" ? "eye" : "door", () => void go());
     const actions = el("div", "mk-join-actions");
     body.append(boxes);
-    if (!tv && !sharedOutput) {
-      const choices = el("div", "mk-join-choices");
-      const iconRow = <T extends string>(id: string, label: string, values: readonly T[], names: Record<T, string>,
-        images: Record<T, string>, current: T, set: (v: T) => void) => {
-        const row = el("div", "mk-join-icons");
-        row.setAttribute("role", "group");
-        row.setAttribute("aria-label", label);
-        for (const value of values) {
-          const button = el("button", "mk-tile");
-          button.type = "button";
-          button.setAttribute("aria-pressed", String(value === current));
-          button.title = names[value];
-          button.append(icon(images[value]), el("span", "mk-join-label", names[value]));
-          row.append(m.add({ id: `${id}-${value}`, el: button, accept: () => { set(value); s.render?.(); } }).el);
-        }
-        return row;
-      };
-      choices.append(iconRow("join-role", "Join as", roles, { play: "Player", controller: "Controller", spectate: "Spectate" },
-        { play: "bolt", controller: "mobile", spectate: "eye" }, role, (v) => { role = v; }));
-      choices.append(iconRow("join-connection", "Connection", ["online", "lan"], { online: "Online", lan: "LAN" },
-        { online: "globe", lan: "screen" }, connection, (v) => { connection = v; }));
-      if (role === "play") {
-        const preferences = el("div", "mk-join-options");
-        preferences.append(choice(m, "join-input", "Controls", START_INPUTS, INPUT_LABEL, input, (v) => { input = v; }));
-        preferences.append(choice(m, "join-display", "Screen", DISPLAY_CHOICES, DISPLAY_LABEL, display, (v) => { display = v; }));
-        choices.append(preferences);
-      }
-      body.append(choices);
-    }
     actions.append(goItem.el);
+    if (!tv && !sharedOutput && role !== "spectate") {
+      actions.append(goButton(m, i, "mk.spectate", "eye", () => void go(true), "spectate").el);
+    }
     {
       stopScan?.();
       const scan = goButton(m, i, "mk.scan", "camera", () => {
@@ -605,100 +534,11 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
     });
   }, {
     cancel: () => shell.back(),
-    enter: () => { if (code.length === 4 && !shell.params.has("choose") && !initialLocal) void go(); },
+    enter: () => { if (code.length === 4 && !initialLocal) void go(); },
     leave: () => { stopScan?.(); if (!handedOff) controller.abort(); },
   });
   typingGuard(s.root);
   return s;
-}
-
-/** The invite is a normal online join link, using the same LAN address selection as the couch QR. */
-export function codeLobby(shell: Shell, session: PartySession, play: () => void): Screen {
-  const i = shell.i18n;
-  const { warning } = joinBase(location.href, LAN_HOSTS);
-  const invite = roomInvite(session.code, session.lan);
-  const qr = roomQrSvg(invite);
-  let handedOff = false, copied = false, starting = false, timer = 0;
-  let host = session.slot === (session.latest?.owner ?? 0);
-  let names: string[] = [];
-  let connectionError = "";
-  const screen = mkScreen("code-lobby", (root, menu) => {
-    const head = bar(menu, i, "room.lobby", () => shell.back());
-    if (host && !connectionError) {
-      const start = goButton(menu, i, "room.startMatch", "bolt", () => {
-        if (starting || session.transport.status !== "open") return;
-        starting = true;
-        screen.render?.();
-        session.transport.send({ t: "start" });
-      }, "start-match");
-      start.el.setAttribute("aria-disabled", String(starting));
-      start.el.classList.toggle("mk-off", starting);
-      head.right.append(start.el);
-    }
-
-    const panel = el("div", "mk-group mk-lobby");
-    const codeRow = el("div", "mk-code mk-lobby-code");
-    const code = document.createElement("input");
-    code.readOnly = true;
-    code.value = session.code;
-    code.setAttribute("aria-label", i.t("room.code"));
-    codeRow.append(code);
-    const copy = goButton(menu, i, copied ? "room.codeCopied" : "room.copyCode", "lock", () => {
-      const select = () => { code.focus(); code.select(); };
-      if (navigator.clipboard) void navigator.clipboard.writeText(session.code).then(() => {
-        copied = true;
-        screen.render?.();
-      }, select);
-      else select();
-    }, "copy-code");
-
-    const inviteLink = document.createElement("a");
-    inviteLink.href = invite;
-    inviteLink.target = "_blank";
-    inviteLink.rel = "noopener";
-    inviteLink.className = "mk-lobby-qr";
-    inviteLink.setAttribute("aria-label", i.t("room.scanToJoin"));
-    inviteLink.innerHTML = qr;
-    if (!qr) inviteLink.textContent = i.t("room.scanToJoin");
-
-    const status = val(connectionError || i.t(host ? "room.canStart" : "room.waitHost"), "mk-status");
-    status.setAttribute("role", "status");
-    panel.append(codeRow, inviteLink, tl(i, "room.scanToJoin", "mk-status"), copy.el, roomPreferences(session), status);
-    if (warning) panel.append(val(warning, "mk-status"));
-    if (names.length) panel.append(tl(i, "room.joinedPlayers", "mk-status", { names: names.join(", ") }));
-    root.append(head.el, panel);
-  }, {
-    cancel: () => shell.back(),
-    enter: () => {
-      timer = window.setInterval(() => {
-        if (session.transport.status !== "closed") return;
-        window.clearInterval(timer);
-        connectionError = session.transport.failReason || i.t("room.failed");
-        screen.render?.();
-      }, 250);
-      session.subscribe((message) => {
-        if (message.t !== "snap" || handedOff) return;
-        if (message.match?.launching || message.match?.phase === "playing") {
-          handedOff = true;
-          queueMicrotask(play);
-          return;
-        }
-        const nextHost = message.owner === session.slot;
-        const nextNames = message.present.flatMap((present, slot) => present ? [message.profiles?.[slot]?.name ?? `Player ${slot + 1}`] : []);
-        if (host === nextHost && names.join("\n") === nextNames.join("\n")) return;
-        host = nextHost;
-        names = nextNames;
-        starting = false;
-        screen.render?.();
-      });
-    },
-    leave: () => {
-      window.clearInterval(timer);
-      if (!handedOff) session.close();
-    },
-  });
-  typingGuard(screen.root);
-  return screen;
 }
 
 // ---- PLAY: Quick Play ---------------------------------------------------------------------------------------

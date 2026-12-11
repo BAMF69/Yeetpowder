@@ -74,17 +74,8 @@
 .room-view-choice { display:flex; gap:.35em; justify-content:flex-end; min-width:0; }
 .room-view-choice select { max-width:none; min-width:0; flex:1; }
 .room-view-choice button { color:#141416; background:#e8dcc4; border:0; padding:.1em .7em; font:inherit; cursor:pointer; }
-.mk-room-choice { display:flex; align-items:center; justify-content:space-between; gap:.6em; padding:.35em .6em; }
-.mk-room-choice select { max-width:60%; color:inherit; background:#211c1b; font:inherit; }
+.mk-join-actions { display:flex; justify-content:center; gap:.4em; }
 .mk-join-body { flex:1; min-height:0; display:grid; justify-items:center; align-content:center; gap:clamp(.35em,1.8vh,.8em); }
-.mk-join-choices { display:grid; gap:.35em; width:min(100%, 25em); }
-.mk-join-icons, .mk-join-options, .mk-join-actions { display:flex; justify-content:center; gap:.4em; }
-.mk-join-icons .mk-tile { flex:1 1 0; }
-.mk .mk-join-icons .mk-tile.item { gap:.14em; padding:.22em .35em; }
-.mk-join-icons .mk-tile .mk-icon { width:1.35em; height:1.35em; }
-.mk-join-label { color:#f2e4c8; font-weight:700; text-transform:uppercase; line-height:1; }
-.mk-join-options .mk-room-choice { flex:1 1 0; min-width:0; }
-.mk-join-options .mk-room-choice select { min-width:0; }
 body { user-select: none; -webkit-user-select: none; }
 input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-select: text; }
 
@@ -347,7 +338,31 @@ body.yt-touch .tutorial-menu {
   background:linear-gradient(115deg, var(--mk-pink), var(--mk-yellow)); color:#160c1c; cursor:pointer; }
 .mk-go .mk-icon { width:1.5em; height:1.5em; }
 .mk-goword { font-size:calc(1.3em * var(--text-scale)); font-weight:950; letter-spacing:.04em; }
-.mk-lobby { flex: 1; align-items: center; justify-content: safe center; overflow: auto; padding: .75em; }
+/* the room lobby: this screen's players around the join code; one column on a narrow screen, code first */
+.mk-lobby { flex:1; min-height:0; display:grid; grid-template-columns:1fr auto 1fr; gap:.8em; align-items:safe center; overflow:auto; padding:.5em; }
+.mk-lobby-middle { display:flex; flex-direction:column; align-items:center; gap:.4em; max-width:18rem; text-align:center; }
+.mk-lobby-side { display:flex; flex-direction:column; gap:.6em; align-items:center; min-width:0; }
+.mk-seat { display:flex; flex-direction:column; align-items:center; gap:.3em; width:min(100%, 15rem); padding:.5em; background:#141416cc; border:2px solid #f2e4c855; border-radius:8px; }
+.mk-seat-ops { display:flex; align-items:center; justify-content:space-between; gap:.4em; width:100%; }
+.mk-seat-device { text-transform:uppercase; font-size:.8em; opacity:.75; }
+.mk-seat-op { font-weight:700; text-align:center; }
+.mk-seat .mk-seat-icon { width:min(4.5em, 12vh); height:min(4.5em, 12vh); flex:none; }
+.mk-seat .mk-namechip { width:100%; }
+.mk-seat .mk-namechip input { width:100%; min-width:0; }
+.mk-seat-btn { display:flex; align-items:center; justify-content:center; gap:.4em; min-height:2.2em; padding:.2em .7em; color:#f2e4c8; background:#2b1821; border:2px solid #8c596c; font:inherit; text-transform:uppercase; cursor:pointer; }
+.mk-seat-btn .mk-icon { width:1.2em; height:1.2em; }
+.mk-seat-btn.focused, .mk-seat-btn:focus-visible { border-color:#ff56a2; }
+.mk-seat .mk-seat-btn { font-size:.85em; }
+.mk .mk-setup .mk-chip.item { width:auto; min-width:4.6em; padding:0 .5em; }
+.mk-practice-maps { display:grid; grid-template-columns:repeat(2, minmax(0, 9em)); grid-auto-rows:clamp(4.5em, 16vh, 7em); gap:.6em; justify-content:end; margin-top:auto; }
+/* the options column scrolls rather than squashing its rows; a sideways phone also gets smaller controls */
+.mk-setup > .mk-group:last-child { overflow-y:auto; }
+.mk-setup > .mk-group:last-child > * { flex-shrink:0; }
+@media (max-height:500px) {
+  .mk-setup > .mk-group:last-child { gap:.35em; font-size:.8em; }
+  .mk-practice-maps { grid-auto-rows:3.2em; }
+}
+@media (max-width:720px) { .mk-lobby { grid-template-columns:1fr 1fr; align-items:start; } .mk-lobby-middle { grid-column:1 / -1; grid-row:1; justify-self:center; } }
 .mk-lobby-code { width: min(100%, 16rem); flex: none; }
 .mk-code.mk-lobby-code input { box-sizing:border-box; width:100%; height:auto; padding:.24em .4em;
   font-size:clamp(1.4rem, 7vw, 2.5rem); line-height:1.2; letter-spacing:.15em; }

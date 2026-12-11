@@ -311,14 +311,33 @@ export async function watchQuick(signal: AbortSignal, offline = false, lan = fal
   }
 }
 
+/** This PC or a home-network address: a page served from one may have a match server beside it. */
+const privateHost = (host: string): boolean => /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/.test(host);
+
+async function connectLan(request: ClientMsg, signal: AbortSignal): Promise<PartySession> {
+  const session = await connect((receive) => new NetClient(partySocketUrl(), 0, receive), request, signal, 5000);
+  session.lan = true;
+  return session;
+}
+
+/**
+ * Players are never asked "online or LAN": online is tried first, and a page served from the home network falls
+ * back to the match server there when online is unavailable. `lan` is only set by an old ?lan=1 link.
+ */
 export async function connectParty(request: ClientMsg, signal: AbortSignal, offline = false, lan = false): Promise<PartySession> {
   if (request.t === "create" || request.t === "quick" || request.t === "join") request = { ...request, profile: request.profile ?? localProfile() };
-  if (lan) {
-    const session = await connect((receive) => new NetClient(partySocketUrl(), 0, receive), request, signal, 5000);
-    session.lan = true;
-    return session;
-  }
+  if (lan) return connectLan(request, signal);
   if (offline && request.t === "quick") return localParty();
+  try {
+    return await connectOnline(request, signal);
+  } catch (error) {
+    // the dev server's match server was already tried first (MATCH_SERVER); a built page has not tried it yet
+    if (signal.aborted || MATCH_SERVER || error instanceof ControllerCodeError || !privateHost(location.hostname)) throw error;
+    return connectLan(request, signal).catch(() => { throw error; });
+  }
+}
+
+async function connectOnline(request: ClientMsg, signal: AbortSignal): Promise<PartySession> {
   try {
     if (!MATCH_SERVER) throw new Error("no match server in this build");
     return await connect((receive) => new NetClient(partySocketUrl(), 0, receive), request, signal,

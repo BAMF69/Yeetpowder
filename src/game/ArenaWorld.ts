@@ -43,6 +43,7 @@ import { CopterCamera, drawnCameraArena } from "./yeet/copterCamera";
 import type { Arena } from "../core/yeet/arena";
 import { displayedSeats } from "../net/roomSeats";
 import { roomInvite, roomPreferences } from "./net/roomPresentation";
+import { DummyViews } from "./yeet/dummyViews";
 import { OnlineSplit, type SplitGuest } from "./net/onlineSplit";
 import { PartySession } from "./net/partySession";
 import { TvHost } from "./net/tvHost";
@@ -153,6 +154,7 @@ export class ArenaWorld implements World {
   /** The slot each view shows right now (couch: fixed; TV: joined phones). */
   private slots: number[] = [];
   private readonly actors: Operative[] = [];
+  private readonly dummyViews = new DummyViews(this.scene);
   private readonly room: Room | null;
   private readonly session: PartySession | null;
   private readonly tv: TvHost | null;
@@ -489,6 +491,7 @@ export class ArenaWorld implements World {
       op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp);
       op.update(dt, this.camera, false, op.root.visible && !localView ? this.weaponCue : undefined);
     });
+    this.dummyViews.update(dt, this.sim.dummies, this.camera);
     this.barkFrame();
     this.pickups.update(dt, this.sim.pickups); this.props.update(dt, this.projectileLaunchPoint); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
     const cooks = this.mode === "couch" && !this.finished

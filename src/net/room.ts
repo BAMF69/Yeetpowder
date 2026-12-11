@@ -123,7 +123,8 @@ export class Room {
 
   private fill(slot: number, bot = this.options.botFill): void {
     const was = !!this.bots[slot];
-    const skill: BotSkill = !this.options.botSkill || this.options.botSkill === "mixed" ? (slot % 2 ? "medium" : "easy") : this.options.botSkill;
+    const mix: readonly BotSkill[] = this.options.botMix ?? ["easy", "medium"];
+    const skill: BotSkill = !this.options.botSkill || this.options.botSkill === "mixed" ? mix[slot % mix.length] : this.options.botSkill;
     this.profiles[slot] = playerProfile({ name: `${skill[0].toUpperCase() + skill.slice(1)} bot ${slot + 1}`, operator: pickBotOperator(this.operatorsBesides(slot)) });
     this.bots[slot] = bot ? skill : null;
     this.brains[slot] = bot ? new BotBrain(TUNING, slot, skill, this.sim.level.seed * 101 + slot) : null;

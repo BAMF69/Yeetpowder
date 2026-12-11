@@ -26,8 +26,8 @@ async function enter(page, url = base) {
   await page.locator('[data-screen="title"]:not(.hidden) .press').click();
   await visible(page, "play").waitFor();
   await visible(page, "make").click();
-  await visible(page, "solo").click();
-  await visible(page, "tutorial").click();
+  await visible(page, "map-tutorial").click();
+  await visible(page, "go").click();
   await prompt(page, /Learn the basics/);
   await page.evaluate(async () => { window.tutorialTestGame = (await import("/src/main.ts")).game; });
   await prompt(page, /\(Destroy me to move on\)/);
