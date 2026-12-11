@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { Room } from "../src/net/room";
 import { roomLevel, roomOptions } from "../src/net/roomOptions";
-import { DEFAULT_DRAFT, draftOptions } from "../src/net/roomSetup";
+import { DEFAULT_DRAFT, draftOptions, pickSkill, skillOn } from "../src/net/roomSetup";
 
 describe("room dummies", () => {
   it("arenas have none unless asked for", () => {
@@ -25,5 +25,21 @@ describe("room dummies", () => {
     expect(roomLevel(sandbox).arena.dummySpawns.length).toBeGreaterThan(0);
     expect(roomLevel(roomOptions({ ...sandbox, dummies: "none" })).arena.dummySpawns).toHaveLength(0);
     expect(draftOptions({ ...DEFAULT_DRAFT, family: "tutorial" })).toMatchObject({ practice: "tutorial", invincible: true });
+  });
+});
+
+describe("bot skill boxes", () => {
+  it("starts Mix as easy and medium, then toggles skills in and out", () => {
+    let d = pickSkill({ botSkill: "hard", botMix: ["hard"] }, "mixed");
+    expect(d).toEqual({ botSkill: "mixed", botMix: ["easy", "medium"] });
+    d = pickSkill(d, "hard");
+    expect(d.botMix).toEqual(["easy", "medium", "hard"]);
+    d = pickSkill(pickSkill(pickSkill(d, "easy"), "medium"), "hard");
+    expect(d.botMix).toEqual(["hard"]); // the last one stays
+    expect(skillOn(d, "mixed") && skillOn(d, "hard") && !skillOn(d, "easy")).toBe(true);
+  });
+  it("seats bots from the chosen mix only", () => {
+    const room = new Room("ABCD", draftOptions({ ...DEFAULT_DRAFT, botSkill: "mixed", botMix: ["hard"] }));
+    expect(new Set(room.bots.filter(Boolean))).toEqual(new Set(["hard"]));
   });
 });

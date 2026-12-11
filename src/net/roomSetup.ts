@@ -43,10 +43,31 @@ export interface Draft {
   visibility: "private" | "public";
   botFill: boolean;
   botSkill: BotSkillPick;
+  /** The skills in play while botSkill is "mixed". */
+  botMix: BotLevel[];
+}
+
+export const BOT_LEVELS = ["easy", "medium", "hard"] as const;
+export type BotLevel = (typeof BOT_LEVELS)[number];
+
+/**
+ * A tap on one of the four skill boxes: Easy/Medium/Hard pick that one; Mix starts as Easy + Medium, and while it is
+ * on those three boxes switch skills in and out of the mix (the last one stays).
+ */
+export function pickSkill(d: Pick<Draft, "botSkill" | "botMix">, tapped: BotSkillPick): Pick<Draft, "botSkill" | "botMix"> {
+  if (tapped === "mixed") return { botSkill: "mixed", botMix: d.botSkill === "mixed" ? d.botMix : ["easy", "medium"] };
+  if (d.botSkill !== "mixed") return { botSkill: tapped, botMix: d.botMix };
+  const next = BOT_LEVELS.filter((k) => d.botMix.includes(k) !== (k === tapped));
+  return { botSkill: "mixed", botMix: next.length ? next : d.botMix };
+}
+
+/** Is this skill box lit? */
+export function skillOn(d: Pick<Draft, "botSkill" | "botMix">, box: BotSkillPick): boolean {
+  return d.botSkill === box || (d.botSkill === "mixed" && box !== "mixed" && d.botMix.includes(box));
 }
 
 export const DEFAULT_DRAFT: Draft = { family: "industrial", mode: "kills", capacity: 8, scoreLimit: 10, lives: 5, minutes: 5,
-  visibility: "private", botFill: true, botSkill: "mixed", dummies: "none", invincible: false };
+  visibility: "private", botFill: true, botSkill: "mixed", botMix: ["easy", "medium"], dummies: "none", invincible: false };
 
 /** The level a picture stands for: rooms over two seats need an eight-spawn layout. */
 export function levelFor(family: MapPick, capacity: number): LevelId {
@@ -82,7 +103,7 @@ export function draftOptions(d: Draft): RoomOptions {
   if (isPractice(s.family)) return roomOptions({ practice: s.family, capacity: s.capacity, invincible: s.invincible,
     dummies: s.family === "sandbox" ? s.dummies : undefined });
   return roomOptions({ level: levelFor(s.family, s.capacity), capacity: s.capacity, mode: s.mode, scoreLimit: s.scoreLimit,
-    lives: s.lives, minutes: s.minutes, visibility: s.visibility, botFill: s.botFill, botSkill: s.botSkill, dummies: s.dummies });
+    lives: s.lives, minutes: s.minutes, visibility: s.visibility, botFill: s.botFill, botSkill: s.botSkill, botMix: s.botMix, dummies: s.dummies });
 }
 
 // ---------------------------------------------------------------------------

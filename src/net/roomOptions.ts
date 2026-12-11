@@ -7,6 +7,8 @@ export type Dummies = "none" | "still" | "fight";
 export interface RoomOptions {
   waitForHost?: boolean;
   botSkill?: "mixed" | "easy" | "medium" | "hard";
+  /** With botSkill "mixed": the skills the bots take turns in. Unset: easy and medium. */
+  botMix?: ("easy" | "medium" | "hard")[];
   level: LevelId;
   practice?: "sandbox" | "tutorial";
   invincible?: boolean;
@@ -50,7 +52,9 @@ export function roomOptions(raw: Partial<RoomOptions> = {}): RoomOptions {
   const botCount = typeof p.botCount === "number" && Number.isFinite(p.botCount) ? integer(p.botCount, 0, 0, capacity - 1) : undefined;
   const botFill = botCount !== undefined ? botCount > 0 : typeof p.botFill === "boolean" ? p.botFill : true;
   if (mode === "ringout" && !levelById(level).water) level = capacity > 2 ? "island-party" : "island";
-  return { level, capacity, mode, visibility: p.visibility === "public" && capacity === 8 && botFill && mode !== "lives" && !targets ? "public" : "private",
+  const botMix = (["easy", "medium", "hard"] as const).filter((skill) => Array.isArray(p.botMix) && p.botMix.includes(skill));
+  const mixes = botMix.length > 0 && p.visibility !== "public" && !["easy", "medium", "hard"].includes(p.botSkill ?? "");
+  return { ...(mixes ? { botMix } : {}), level, capacity, mode, visibility: p.visibility === "public" && capacity === 8 && botFill && mode !== "lives" && !targets ? "public" : "private",
     ...(targets ? { dummies } : {}),
     botSkill: p.visibility === "public" ? "mixed" : ["easy", "medium", "hard"].includes(p.botSkill ?? "") ? p.botSkill : "mixed",
     botFill,

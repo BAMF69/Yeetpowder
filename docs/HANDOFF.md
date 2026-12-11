@@ -9,8 +9,9 @@
 
 ## 2026-12-10: simpler menus, branch feat/simple-menus (from main a761dfd)
 - Home Make goes straight to Make a room (no make menu, no LAN choice). Maps include Sandbox and Tutorial (Tutorial starts
-  the solo Quick Tutorial); Dummies / Fighting chips on any map (`RoomOptions.dummies`, drawn by `yeet/dummyViews.ts`).
-- Join is code, Join, Scan. A split screen's controller code makes you a controller. Role links (?spectate, ?controller) still work.
+  the solo Quick Tutorial); Sandbox and Tutorial sit small at the bottom right. Dummies chip on any map, "Fight back" appears once it is on
+  (`RoomOptions.dummies`, drawn by `yeet/dummyViews.ts`). Bots show Easy / Medium / Hard / Mix boxes (`RoomOptions.botMix`).
+- Join is code, Join, Spectate, Scan. A split screen's controller code makes you a controller. Role links (?spectate, ?controller) still work.
 - Lobby (`shell/roomLobby.ts`): QR in the middle, a name/operator card per device on this screen, Add player, Phone controller.
 - LAN is only a silent fallback (`connectParty`). Loading heading cycles `loading.fun1..12`.
 - Verified: check, tests, smoke menus and pseudo drives, headless lobby with two virtual pads through a three-way split.

@@ -354,7 +354,14 @@ body.yt-touch .tutorial-menu {
 .mk-seat-btn.focused, .mk-seat-btn:focus-visible { border-color:#ff56a2; }
 .mk-seat .mk-seat-btn { font-size:.85em; }
 .mk .mk-setup .mk-chip.item { width:auto; min-width:4.6em; padding:0 .5em; }
-.mk-maps-six { grid-template-columns:repeat(3, 1fr); }
+.mk-practice-maps { display:grid; grid-template-columns:repeat(2, minmax(0, 9em)); grid-auto-rows:clamp(4.5em, 16vh, 7em); gap:.6em; justify-content:end; margin-top:auto; }
+/* the options column scrolls rather than squashing its rows; a sideways phone also gets smaller controls */
+.mk-setup > .mk-group:last-child { overflow-y:auto; }
+.mk-setup > .mk-group:last-child > * { flex-shrink:0; }
+@media (max-height:500px) {
+  .mk-setup > .mk-group:last-child { gap:.35em; font-size:.8em; }
+  .mk-practice-maps { grid-auto-rows:3.2em; }
+}
 @media (max-width:720px) { .mk-lobby { grid-template-columns:1fr 1fr; align-items:start; } .mk-lobby-middle { grid-column:1 / -1; grid-row:1; justify-self:center; } }
 .mk-lobby-code { width: min(100%, 16rem); flex: none; }
 .mk-code.mk-lobby-code input { box-sizing:border-box; width:100%; height:auto; padding:.24em .4em;

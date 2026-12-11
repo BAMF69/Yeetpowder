@@ -26,7 +26,7 @@ import { padLink, tvOptions } from "../net/tvCouch";
 import { settingsScreen } from "./settingsScreen";
 import { TABS } from "./settingsScreen";
 import { creditsScreen, title } from "./screens";
-import { DEFAULT_DRAFT, GOAL, MAP_FAMILIES, MODES, familyAllowed, levelFor, publicAllowed, settle, draftOptions, isPractice, PRACTICE_MAPS, type Draft, type BotSkillPick, type MapPick } from "../net/roomSetup";
+import { DEFAULT_DRAFT, GOAL, MAP_FAMILIES, MODES, familyAllowed, levelFor, publicAllowed, settle, draftOptions, isPractice, PRACTICE_MAPS, BOT_LEVELS, pickSkill, skillOn, type Draft, type MapPick } from "../net/roomSetup";
 import { baseOf, OPERATORS, playerProfile, type OperatorId, kitOf, withKit } from "../net/profile";
 import { localProfile, saveProfile } from "../game/playerProfile";
 import { seatDisplay, seatInput } from "../net/roomSeats";
@@ -246,7 +246,7 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
   if (start) {
     const family = MAP_FAMILIES.find((f) => start.level === f || start.level === `${f}-party`) ?? draft.family;
     draft = settle({ ...draft, family, mode: start.mode, scoreLimit: start.scoreLimit, lives: start.lives, minutes: start.minutes,
-      botSkill: start.botSkill ?? "mixed", dummies: start.dummies ?? "none" });
+      botSkill: start.botSkill ?? "mixed", botMix: start.botMix ?? draft.botMix, dummies: start.dummies ?? "none" });
     bots = start.botCount ?? 0;
   }
   const controller = new AbortController();
@@ -287,13 +287,13 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
     // left: the map pictures
     const maps = group(i, "mk.map");
     const mapGrid = el("div", "mk-maps");
-    // Make a room also offers the practice rooms
+    // Make a room also offers the practice rooms: smaller pictures at the bottom right, apart from the match maps
     const picks: readonly MapPick[] = kind === "create" ? [...MAP_FAMILIES, ...PRACTICE_MAPS] : MAP_FAMILIES;
-    mapGrid.classList.toggle("mk-maps-six", picks.length > 4);
+    const practiceGrid = el("div", "mk-practice-maps");
     const mapItems = picks.map((f) => {
       const it = pictureTile(m, i, `map-${f}`, mapScene(f), `mk.map.${f}`, () => {});
       it.el.classList.toggle("mk-off", !familyAllowed(f, draft.mode));
-      mapGrid.append(it.el);
+      (isPractice(f) ? practiceGrid : mapGrid).append(it.el);
       return it;
     });
     pick(mapItems, picks.indexOf(draft.family), (k) => {
@@ -338,23 +338,30 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
       pick(vis, draft.visibility === "public" ? 1 : 0, (k) => { const v = k ? "public" : "private"; if (v !== draft.visibility) change({ visibility: v }); });
       switches.append(vis[0].el, vis[1].el);
     }
-    if (kind === "solo" || ((kind === "couch" || kind === "tv") && bots > 0)) {
-      const skills: BotSkillPick[] = ["easy", "medium", "hard", "mixed"];
-      const items = skills.map((k) => { const it = chip(m, i, `skill-${k}`, k === "mixed" ? "party" : "bot", `mk.skill.${k}`); switches.append(it.el); return it; });
-      pick(items, skills.indexOf(draft.botSkill), (k) => { draft.botSkill = skills[k]; });
-    } else if (kind === "create" && !practice) {
+    if (kind === "create" && !practice) {
       const fill = chip(m, i, "botfill", "bot", "mk.botfill");
+      // toggle() also reports the starting state: only a real change redraws
       toggle(fill, draft.botFill, (on) => { if (on !== draft.botFill) change({ botFill: on }); });
       switches.append(fill.el);
     }
-    // dummies on any map but the Tutorial: standing targets, or ones that shoot back
+    // the four skill boxes pop up under the switches once there are bots
+    const skillRow = el("div", "mk-chips mk-skills");
+    if (kind === "solo" || ((kind === "couch" || kind === "tv") && bots > 0) || (kind === "create" && !practice && draft.botFill)) {
+      for (const skill of [...BOT_LEVELS, "mixed"] as const) {
+        const it = chip(m, i, `skill-${skill}`, skill === "mixed" ? "party" : "bot", `mk.skill.${skill}`, () => change(pickSkill(draft, skill)));
+        it.el.setAttribute("aria-pressed", String(skillOn(draft, skill)));
+        skillRow.append(it.el);
+      }
+    }
+    // dummies on any map but the Tutorial; "Fight back" appears once they are on
     if (kind !== "tv" && draft.family !== "tutorial") {
-      const kinds = [["dummies", "target", "mk.dummies", "still"], ["dummies-fight", "skull", "mk.dummies_fight", "fight"]] as const;
-      for (const [id, glyph, label, value] of kinds) {
-        const it = chip(m, i, id, glyph, label);
-        // toggle() also reports the starting state: only a real change redraws
-        toggle(it, draft.dummies === value, (on) => { if (on !== (draft.dummies === value)) change({ dummies: on ? value : "none" }); });
-        switches.append(it.el);
+      const dummies = chip(m, i, "dummies", "target", "mk.dummies");
+      toggle(dummies, draft.dummies !== "none", (on) => { if (on !== (draft.dummies !== "none")) change({ dummies: on ? "still" : "none" }); });
+      switches.append(dummies.el);
+      if (draft.dummies !== "none") {
+        const fight = chip(m, i, "dummies-fight", "skull", "mk.dummies_fight");
+        toggle(fight, draft.dummies === "fight", (on) => { if (on !== (draft.dummies === "fight")) change({ dummies: on ? "fight" : "still" }); });
+        switches.append(fight.el);
       }
     }
     if (draft.family === "sandbox") {
@@ -376,7 +383,9 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
     }
     if (kind === "tv") draft.capacity = 8; // up to four phones plus the bots (tvOptions)
     opts.append(switches);
+    if (skillRow.childElementCount) opts.append(skillRow);
     if (status) opts.append(val(status, "mk-status", "room.status"));
+    if (practiceGrid.childElementCount) opts.append(practiceGrid);
     layout.append(maps, opts);
     root.append(head.el, layout);
   }, {
@@ -450,10 +459,10 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
   let connection: "lan" | "online" = code.length === 4 && shell.params.has("lan") ? "lan" : "online";
   const sharedOutput = shell.params.has("shared");
   let focusCode = true;
-  const go = async () => {
+  const go = async (watch = role === "spectate") => {
     if (busy) return;
     if (code.length !== 4) { status = i.t("room.codeRequired"); s.render?.(); return; }
-    if (localSplit) {
+    if (localSplit && !watch) {
       // a fresh page, not an in-page switch: iOS offers "Undo Typing" on every shake while the typed code is in its
       // undo history (2026-11-29), which covered the controls during shake moves. Same-origin: stays in the home-screen app.
       handedOff = true;
@@ -461,8 +470,7 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
       return;
     }
     busy = true; status = i.t("room.connecting"); s.render?.();
-    const watching = role === "spectate";
-    const result = await launchRoom(shell, watching ? "spectate" : "join", { t: "join", code, spectate: watching,
+    const result = await launchRoom(shell, watch ? "spectate" : "join", { t: "join", code, spectate: watch,
       display: role === "controller" ? "shared" : display }, controller.signal, undefined,
       { lan: connection === "lan", input: role === "controller" ? "touch" : input, sharedOutput });
     if (result.ok) { handedOff = true; return; }
@@ -499,6 +507,9 @@ export function joinScreen(shell: Shell, spectate: boolean, tv = false, roomCode
     const actions = el("div", "mk-join-actions");
     body.append(boxes);
     actions.append(goItem.el);
+    if (!tv && !sharedOutput && role !== "spectate") {
+      actions.append(goButton(m, i, "mk.spectate", "eye", () => void go(true), "spectate").el);
+    }
     {
       stopScan?.();
       const scan = goButton(m, i, "mk.scan", "camera", () => {
