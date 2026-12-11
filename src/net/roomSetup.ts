@@ -51,14 +51,14 @@ export const BOT_LEVELS = ["easy", "medium", "hard"] as const;
 export type BotLevel = (typeof BOT_LEVELS)[number];
 
 /**
- * A tap on one of the four skill boxes: Easy/Medium/Hard pick that one; Mix starts as Easy + Medium, and while it is
- * on those three boxes switch skills in and out of the mix (the last one stays).
+ * A tap on one of the four skill boxes: Easy/Medium/Hard pick that one; Mix lights Easy + Medium, and while it is on
+ * those three boxes switch skills in and out of the mix. Down to one skill, Mix goes off.
  */
 export function pickSkill(d: Pick<Draft, "botSkill" | "botMix">, tapped: BotSkillPick): Pick<Draft, "botSkill" | "botMix"> {
-  if (tapped === "mixed") return { botSkill: "mixed", botMix: d.botSkill === "mixed" ? d.botMix : ["easy", "medium"] };
+  if (tapped === "mixed") return { botSkill: "mixed", botMix: ["easy", "medium"] };
   if (d.botSkill !== "mixed") return { botSkill: tapped, botMix: d.botMix };
   const next = BOT_LEVELS.filter((k) => d.botMix.includes(k) !== (k === tapped));
-  return { botSkill: "mixed", botMix: next.length ? next : d.botMix };
+  return { botSkill: next.length === 1 ? next[0] : "mixed", botMix: next };
 }
 
 /** Is this skill box lit? */

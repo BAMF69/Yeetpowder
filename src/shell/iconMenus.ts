@@ -341,7 +341,7 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
     if (kind === "create" && !practice) {
       const fill = chip(m, i, "botfill", "bot", "mk.botfill");
       // toggle() also reports the starting state: only a real change redraws
-      toggle(fill, draft.botFill, (on) => { if (on !== draft.botFill) change({ botFill: on }); });
+      toggle(fill, draft.botFill, (on) => { if (on !== draft.botFill) change(on ? { botFill: true, dummies: "none" } : { botFill: false }); });
       switches.append(fill.el);
     }
     // the four skill boxes pop up under the switches once there are bots
@@ -356,7 +356,10 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
     // dummies on any map but the Tutorial; "Fight back" appears once they are on
     if (kind !== "tv" && draft.family !== "tutorial") {
       const dummies = chip(m, i, "dummies", "target", "mk.dummies");
-      toggle(dummies, draft.dummies !== "none", (on) => { if (on !== (draft.dummies !== "none")) change({ dummies: on ? "still" : "none" }); });
+      toggle(dummies, draft.dummies !== "none", (on) => { if (on !== (draft.dummies !== "none")) {
+        // Make a room takes bots or dummies, not both
+        change(on ? { dummies: "still", ...(kind === "create" ? { botFill: false } : {}) } : { dummies: "none" });
+      } });
       switches.append(dummies.el);
       if (draft.dummies !== "none") {
         const fight = chip(m, i, "dummies-fight", "skull", "mk.dummies_fight");

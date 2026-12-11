@@ -34,9 +34,9 @@ describe("bot skill boxes", () => {
     expect(d).toEqual({ botSkill: "mixed", botMix: ["easy", "medium"] });
     d = pickSkill(d, "hard");
     expect(d.botMix).toEqual(["easy", "medium", "hard"]);
-    d = pickSkill(pickSkill(pickSkill(d, "easy"), "medium"), "hard");
-    expect(d.botMix).toEqual(["hard"]); // the last one stays
-    expect(skillOn(d, "mixed") && skillOn(d, "hard") && !skillOn(d, "easy")).toBe(true);
+    d = pickSkill(pickSkill(d, "easy"), "medium");
+    expect(d.botSkill).toBe("hard"); // one skill left: Mix goes off
+    expect(!skillOn(d, "mixed") && skillOn(d, "hard") && !skillOn(d, "easy")).toBe(true);
   });
   it("seats bots from the chosen mix only", () => {
     const room = new Room("ABCD", draftOptions({ ...DEFAULT_DRAFT, botSkill: "mixed", botMix: ["hard"] }));
