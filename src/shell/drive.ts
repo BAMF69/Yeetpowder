@@ -138,11 +138,11 @@ class Driver {
     await this.screen("credits");
   }
 
-  /** Home -> Solo -> Fight Back (the old menu's Play). */
+  /** Straight into Fight Back (the old menu's Play): the menus no longer list it, Make a room has fighting dummies. */
   async playFightBack(): Promise<void> {
-    await this.choose("menu", "make");
-    await this.choose("make", "solo");
-    await this.choose("solo", "fight");
+    await waitFor("the home screen", () => this.shell.topId === "menu");
+    this.shell.worldOption = "";
+    this.shell.startGame("main");
   }
 
   /** Back (ui_cancel) until the home screen, through any hub on the way; a no-op on the home screen. */

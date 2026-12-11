@@ -19,7 +19,7 @@ import type { SeatInput } from "../net/roomSeats";
 import type { ClientMsg } from "../net/protocol";
 import { Log } from "../core/log";
 import { OnlineSplit } from "../game/net/onlineSplit";
-import { codeLobby } from "./iconMenus";
+import { codeLobby } from "./roomLobby";
 
 export type RoomKind = "quick" | "create" | "join" | "couch" | "spectate" | "solo" | "tv";
 export interface RoomPresentation { lan?: boolean; input?: SeatInput; sharedOutput?: boolean }
@@ -48,7 +48,7 @@ export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMs
     return { ok: true };
   }
   try {
-    if (kind === "create" && request.t === "create" && request.options?.visibility !== "public" && !request.options?.practice) {
+    if (kind === "create" && request.t === "create" && request.options?.visibility !== "public") {
       request = { ...request, options: { ...request.options, waitForHost: true } };
     }
     const session = await connectParty(request, signal, shell.params.has("offline"), presentation.lan);
@@ -74,7 +74,7 @@ export async function launchRoom(shell: Shell, kind: RoomKind, request: ClientMs
       return { ok: true };
     }
     const reason = error instanceof Error ? error.message : shell.i18n.t("room.failed");
-    return { ok: false, reason: presentation.lan ? `${reason} Open the game from the LAN host (npm run duel).` : reason };
+    return { ok: false, reason };
   }
 }
 

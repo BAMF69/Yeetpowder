@@ -109,7 +109,7 @@ export class OnlineSplit {
     this.setProfile(guest, { ...guest.profile, operator: stepOperator(guest.profile.operator, direction) });
   }
 
-  private setProfile(guest: SplitGuest, profile: PlayerProfile): void {
+  setProfile(guest: SplitGuest, profile: PlayerProfile): void {
     guest.profile = profile;
     if (guest.phone !== undefined) this.phoneLobby.setProfile(guest.phone, profile);
     if (guest.session?.watching) guest.session.updateClaimProfile(profile);

@@ -3,12 +3,15 @@ import { levelById, type LevelId } from "../core/yeet/levels";
 import { PARTY_LEVELS } from "../core/yeet/levelsParty";
 
 export type MatchMode = "kills" | "lives" | "timed" | "ringout";
+export type Dummies = "none" | "still" | "fight";
 export interface RoomOptions {
   waitForHost?: boolean;
   botSkill?: "mixed" | "easy" | "medium" | "hard";
   level: LevelId;
   practice?: "sandbox" | "tutorial";
   invincible?: boolean;
+  /** Target dummies on the map: standing ones, or ones that shoot back (Fight Back's). Unset: Sandbox has standing ones. */
+  dummies?: Dummies;
   capacity: number;
   visibility: "public" | "private";
   botFill: boolean;
@@ -31,7 +34,10 @@ const integer = (v: unknown, fallback: number, lo: number, hi: number) =>
 export function roomOptions(raw: Partial<RoomOptions> = {}): RoomOptions {
   const p = raw && typeof raw === "object" ? raw : {};
   const practice = p.practice === "sandbox" || p.practice === "tutorial" ? p.practice : undefined;
+  const dummies = p.dummies === "still" || p.dummies === "fight" || p.dummies === "none" ? p.dummies : undefined;
+  const targets = dummies === "still" || dummies === "fight";
   if (practice) return {
+    ...(dummies ? { dummies } : {}), ...(p.waitForHost === true ? { waitForHost: true } : {}),
     ...DEFAULT_ROOM, visibility: "private", capacity: integer(p.capacity, 4, 2, 8), level: "sandbox", botFill: false,
     practice, invincible: practice === "tutorial" || p.invincible === true,
   };
@@ -44,7 +50,8 @@ export function roomOptions(raw: Partial<RoomOptions> = {}): RoomOptions {
   const botCount = typeof p.botCount === "number" && Number.isFinite(p.botCount) ? integer(p.botCount, 0, 0, capacity - 1) : undefined;
   const botFill = botCount !== undefined ? botCount > 0 : typeof p.botFill === "boolean" ? p.botFill : true;
   if (mode === "ringout" && !levelById(level).water) level = capacity > 2 ? "island-party" : "island";
-  return { level, capacity, mode, visibility: p.visibility === "public" && capacity === 8 && botFill && mode !== "lives" ? "public" : "private",
+  return { level, capacity, mode, visibility: p.visibility === "public" && capacity === 8 && botFill && mode !== "lives" && !targets ? "public" : "private",
+    ...(targets ? { dummies } : {}),
     botSkill: p.visibility === "public" ? "mixed" : ["easy", "medium", "hard"].includes(p.botSkill ?? "") ? p.botSkill : "mixed",
     botFill,
     ...(p.waitForHost === true && p.visibility !== "public" ? { waitForHost: true } : {}),
@@ -56,16 +63,29 @@ export function quickOptions(level: LevelId = "industrial-party"): RoomOptions {
   return roomOptions({ ...DEFAULT_ROOM, level, capacity: 8, visibility: "public", botFill: true, mode: "kills" });
 }
 
+/** How many dummies an arena gets: the same five as Fight Back and the Sandbox. */
+const DUMMY_COUNT = 5;
+
+/** Dummies stand where pickups lie (reachable ground on every map), spread across the list; spawns if there are none. */
+function dummySpots<T extends { x: number; y: number; z: number }>(pickups: readonly T[], spawns: readonly T[]): T[] {
+  const spots = pickups.length ? pickups : spawns;
+  const n = Math.min(DUMMY_COUNT, spots.length);
+  return Array.from({ length: n }, (_, i) => ({ ...spots[Math.floor((i + 0.5) * spots.length / n)] }));
+}
+
 export function roomLevel(options: RoomOptions) {
   const level = levelById(options.level);
   if (options.practice) {
     level.name = options.practice === "tutorial" ? "Tutorial" : "Sandbox";
     level.invincible = !!options.invincible;
     level.spawns = Array.from({ length: options.capacity }, (_, i) => ({ x: (i % 4 - 1.5) * 2, y: 0, z: 14 + Math.floor(i / 4) * 2 }));
+    if (options.dummies === "none") level.arena.dummySpawns = [];
+    level.dummiesFight = options.dummies === "fight";
     return level;
   }
-  level.arena.dummySpawns = [];
-  level.dummiesFight = false;
+  const targets = options.dummies === "still" || options.dummies === "fight";
+  level.arena.dummySpawns = targets ? dummySpots(level.pickups.map((p) => p.pos), level.spawns ?? []) : [];
+  level.dummiesFight = options.dummies === "fight";
   level.infiniteHp = options.mode === "ringout";
   return level;
 }

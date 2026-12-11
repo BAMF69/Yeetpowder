@@ -205,6 +205,8 @@ export function creditsScreen(shell: Shell): Screen {
 
 /** Loading-screen tips: data/i18n loading.tip1..tip<count>; a new one every `every` s. */
 const LOADING_TIPS = { count: 12, every: 4.5 };
+/** The heading over the bar: data/i18n loading.fun1..fun<count>, a new one every `every` s (BAMF69, 2026-12-10). */
+const LOADING_FUN = { count: 12, every: 1.6 };
 
 export function loading(shell: Shell, key: GameKey): Screen {
   let fill: HTMLElement | null = null;
@@ -223,6 +225,13 @@ export function loading(shell: Shell, key: GameKey): Screen {
     tipAt = k;
     if (tip) tip.textContent = shell.i18n.t(`loading.tip${k + 1}`);
   };
+  let heading: HTMLElement | null = null;
+  // starts anywhere in the list and walks it, so a short load still differs from the last one
+  let funT = 0, funAt = Math.floor(Math.random() * LOADING_FUN.count);
+  const nextFun = () => {
+    funAt = (funAt + 1) % LOADING_FUN.count;
+    if (heading) heading.textContent = `${shell.i18n.t(`loading.fun${funAt + 1}`)}…`;
+  };
   const s = built("loading", "yp-loading", (root) => {
     // full-bleed art behind the bar, one of two pictures in turn (A-0023)
     root.style.backgroundImage = `url(assets/ui/${LOADING_ART[loadingTurn++ % LOADING_ART.length]})`;
@@ -234,10 +243,12 @@ export function loading(shell: Shell, key: GameKey): Screen {
     bar.append(fill);
     pct = val(`${Math.round(LOADING_BAR.start * 100)} %`, "muted");
     fill.style.width = `${Math.round(LOADING_BAR.start * 100)}%`;
-    p.append(tl(shell.i18n, "loading.title", "heading", {}, "div"), bar, pct);
+    heading = val("", "heading");
+    nextFun();
+    p.append(heading, bar, pct);
     const tipBox = el("div", "yp-tip");
     tipBox.append(tl(shell.i18n, "loading.tip_label", "yp-tiplabel", {}, "span"));
-    tip = el("span", "yp-tiptext");
+    tip = val("", "yp-tiptext");
     tipBox.append(tip);
     nextTip();
     root.append(p, tipBox); // the tip sits at the top of the screen, clear of the loading art (BAMF69, 2026-11-29)
@@ -254,6 +265,8 @@ export function loading(shell: Shell, key: GameKey): Screen {
     tick: (dt) => {
       t += dt;
       tipT += dt;
+      funT += dt;
+      if (funT >= LOADING_FUN.every) { funT = 0; nextFun(); }
       if (tipT >= LOADING_TIPS.every) { tipT = 0; nextTip(); }
       shown = loadingShown(shown, loaded, t);
       if (fill) fill.style.width = `${Math.round(shown * 100)}%`;

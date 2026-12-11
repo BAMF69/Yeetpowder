@@ -76,7 +76,8 @@ export function icon(name: string, cls = "mk-icon"): SVGSVGElement {
 export function hasIcon(name: string): boolean { return Object.hasOwn(ICONS, name); }
 
 /** Which picture a map's tile shows. Party layouts share their base map's picture. */
-export function sceneKind(level: LevelId | string): "coliseum" | "island" | "industrial" | "junkyard" | "duel" {
+export function sceneKind(level: LevelId | string): "coliseum" | "island" | "industrial" | "junkyard" | "duel" | "sandbox" | "tutorial" {
+  if (level === "sandbox" || level === "tutorial") return level;
   if (level.startsWith("island")) return "island";
   if (level.startsWith("industrial")) return "industrial";
   if (level.startsWith("junkyard")) return "junkyard";
@@ -89,6 +90,8 @@ const SCENES: Record<ReturnType<typeof sceneKind>, string> = {
   island: `<rect width="160" height="100" fill="#2b74a8"/><ellipse cx="80" cy="58" rx="52" ry="22" fill="#e3c27e"/><ellipse cx="80" cy="54" rx="34" ry="13" fill="#4f9a55"/><path d="M118 82l6-12 6 12z" fill="#cfd8e2"/><path d="M30 26c10-4 20 4 30 0" stroke="#ffffff55" stroke-width="2" fill="none"/>`,
   industrial: `<rect width="160" height="100" fill="#3a4555"/><rect y="70" width="160" height="30" fill="#55606e"/><rect x="14" y="44" width="40" height="26" fill="#d9534f"/><rect x="58" y="50" width="34" height="20" fill="#e0a04a"/><rect x="100" y="12" width="5" height="58" fill="#ffd84a"/><rect x="100" y="12" width="46" height="5" fill="#ffd84a"/><rect x="138" y="17" width="2" height="18" fill="#cfd8e2"/>`,
   junkyard: `<rect width="160" height="100" fill="#4a3b2d"/><rect y="72" width="160" height="28" fill="#6b5640"/><rect x="18" y="56" width="44" height="16" rx="4" fill="#5d8aa8"/><rect x="24" y="42" width="40" height="14" rx="4" fill="#a85d5d"/><rect x="92" y="52" width="48" height="20" rx="3" fill="#7a7f6a"/><circle cx="104" cy="74" r="5" fill="#222"/><circle cx="130" cy="74" r="5" fill="#222"/>`,
+  sandbox: `<rect width="160" height="100" fill="#4b6a8a"/><rect y="66" width="160" height="34" fill="#c9a96a"/><rect x="22" y="48" width="30" height="24" fill="#d9534f"/><rect x="36" y="34" width="22" height="22" fill="#f0c04a"/><circle cx="108" cy="50" r="22" fill="#f2e4c8"/><circle cx="108" cy="50" r="13" fill="#d9534f"/><circle cx="108" cy="50" r="5" fill="#f2e4c8"/>`,
+  tutorial: `<rect width="160" height="100" fill="#3b2f55"/><rect y="70" width="160" height="30" fill="#55476e"/><rect x="34" y="22" width="92" height="48" rx="6" fill="#ff4fa3"/><rect x="76" y="70" width="8" height="18" fill="#f2e4c8"/><path d="M60 46h30l-8-10h10l16 16-16 16H82l8-10H60z" fill="#fff"/>`,
   duel: `<rect width="160" height="100" fill="#26303f"/><rect y="66" width="160" height="34" fill="#3d4a5c"/><rect x="20" y="40" width="26" height="26" fill="#5a6b80"/><rect x="114" y="40" width="26" height="26" fill="#5a6b80"/><circle cx="58" cy="56" r="7" fill="#6286d9"/><circle cx="102" cy="56" r="7" fill="#f3a36c"/>`,
 };
 
