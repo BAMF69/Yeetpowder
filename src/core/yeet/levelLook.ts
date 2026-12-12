@@ -51,6 +51,16 @@ LOOKS.junkyard = {
 LOOKS["junkyard-party"] = LOOKS.junkyard;
 // Coliseum: hot, bleached midday (board 02): a high white-gold sun (short, hard shadows), a pale washed-out sky and a
 // sandy haze at the horizon.
+// Industrial yard (no board of its own, Claude's pick): a cool, hazy overcast day over concrete and steel, a softer sun
+// and more sky light so the shadows stay shallow and the steel reads blue-grey.
+LOOKS.industrial = {
+  background: "#aab6bf",
+  fog: { colour: "#c0c7c9", near: 60, far: 250 },
+  hemi: { sky: "#cfd8e0", ground: "#4e4a44", intensity: 1.2 },
+  sun: { colour: "#eef0f2", intensity: 2.3, position: [38, 56, -22] },
+  sky: { top: "#7d92a6", mid: "#aab7c0", horizon: "#c0c7c9", glow: "#f4f0e4", cloud: "#e8ecf0" },
+};
+LOOKS["industrial-party"] = LOOKS.industrial;
 LOOKS.coliseum = {
   background: "#cfe0ea",
   fog: { colour: "#e4d6b8", near: 70, far: 280 },
