@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Level } from "../../core/yeet/levels";
+import { levelLookFor, type LevelLook } from "../../core/yeet/levelLook";
 import { DIRT_TINT, TERRAIN, terrainHighSwap, terrainMaterial, type HighTerrainKind, type TerrainKind } from "./terrainMaterials";
 import { highSurfaces } from "./surfaceTextures";
 import { buildIslandShore } from "./islandShore";
@@ -33,14 +34,42 @@ const LOOK: { prefix: string; kind: TerrainKind; tint: string; high?: HighTerrai
  * Outdoor haze for a camera `height` m above the floor: the usual 70-260 m on the ground, pushed out as you climb
  * so the Gatling Copter looks down on the yard and the land round it instead of a grey wall (camera far follows).
  */
-export function hazeFor(height: number): { near: number; far: number } {
+export function hazeFor(height: number, base: { near: number; far: number } = { near: 70, far: 260 }): { near: number; far: number } {
   const h = Math.max(0, height - 10);
-  return { near: 70 + h * 1.6, far: 260 + h * 4 };
+  return { near: base.near + h * 1.6, far: base.far + h * 4 };
 }
 
 export function surroundingsLook(level: Pick<Level, "id" | "outdoor" | "water">): { kind: TerrainKind; tint: string; high?: HighTerrainKind } | null {
   if (!level.outdoor || level.water) return null;
   return LOOK.find((l) => level.id.startsWith(l.prefix)) ?? { kind: "sand", tint: "#a89474" };
+}
+
+/**
+ * A gradient sky for levels with a `sky` look (levelLook.ts): top to middle to horizon by height, plus a warm glow round
+ * the sun. Vertex colours only, no texture. Radius 240 sits inside the camera's 300 m far plane; it ignores fog and depth
+ * and draws first, so everything else paints over it. The horizon colour is the fog colour, so distant haze melts into it.
+ */
+function buildSkyDome(sky: NonNullable<LevelLook["sky"]>, sun: LevelLook["sun"]): THREE.Mesh {
+  const geometry = new THREE.SphereGeometry(240, 48, 24);
+  const position = geometry.getAttribute("position");
+  const top = new THREE.Color(sky.top), mid = new THREE.Color(sky.mid), horizon = new THREE.Color(sky.horizon), glow = new THREE.Color(sky.glow);
+  const toSun = new THREE.Vector3(...sun.position).normalize();
+  const colors = new Float32Array(position.count * 3);
+  const c = new THREE.Color(), dir = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    dir.fromBufferAttribute(position, i).normalize();
+    const h = Math.max(0, dir.y); // 0 at the horizon, 1 straight up
+    if (h < 0.35) c.copy(horizon).lerp(mid, h / 0.35); else c.copy(mid).lerp(top, Math.min(1, (h - 0.35) / 0.65));
+    const toward = Math.max(0, dir.dot(toSun));
+    c.lerp(glow, Math.min(0.85, Math.pow(toward, 14) * 0.5 + Math.pow(toward, 220) * 0.6)); // a wide warm halo and a small bright core
+    c.toArray(colors, i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  const dome = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false }));
+  dome.name = "surroundings:sky";
+  dome.renderOrder = -1000;
+  dome.frustumCulled = false;
+  return dome;
 }
 
 function buildHorizon(level: Pick<Level, "id" | "water">): THREE.BufferGeometry {
@@ -136,6 +165,8 @@ export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" 
     clouds.name = "surroundings:clouds";
     group.add(horizon, clouds);
   }
+  const levelLook = levelLookFor(level.id);
+  if (level.outdoor && levelLook.sky) group.add(buildSkyDome(levelLook.sky, levelLook.sun));
   const look = surroundingsLook(level);
   let showHigh: ((high: boolean) => void) | null = null;
   if (look) {

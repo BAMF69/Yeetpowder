@@ -30,6 +30,7 @@ import { combatAimAssist, combatShake, combatShakeLook, combatSight, sakuraCombo
 import { TUNING, firearmId } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { buildSurroundings } from "./yeet/surroundings";
+import { levelLookFor } from "../core/yeet/levelLook";
 import { SceneryViews } from "./yeet/scenery";
 import { Room } from "../net/room";
 import { trackLocalWeaponKos } from "./weaponKos";
@@ -269,9 +270,11 @@ export class ArenaWorld implements World {
     if (this.tv) { const tv = this.tv; this.stopCastReport = reportTvCode(() => tv.code); }
     this.canvas = document.querySelector("#game canvas") as HTMLElement;
     this.controls = this.onlineSplit ? new CouchControls(this.canvas, this.onlineSplit.keyboard) : this.mode === "couch" ? new CouchControls(this.canvas, (source as CouchSetup).keyboard) : null;
-    this.scene.background = new THREE.Color("#8ec5e8"); this.scene.fog = new THREE.Fog("#b8d8ec", 90, 260);
-    this.scene.add(new THREE.HemisphereLight("#d6e2ef", "#4a3f33", 1.3));
-    const sun = new THREE.DirectionalLight("#fff1dc", 2.3); sun.position.set(30, 60, 18); this.scene.add(sun);
+    const look = levelLookFor(this.sim.level.id);
+    this.scene.background = new THREE.Color(look.background);
+    this.scene.fog = new THREE.Fog(look.fog.colour, Math.max(90, look.fog.near), look.fog.far);
+    this.scene.add(new THREE.HemisphereLight(look.hemi.sky, look.hemi.ground, look.hemi.intensity * 1.24));
+    const sun = new THREE.DirectionalLight(look.sun.colour, look.sun.intensity); sun.position.set(...look.sun.position); this.scene.add(sun);
     this.roomView = buildRoom(this.sim.arena); this.scene.add(this.roomView.group);
     this.props = buildProps(this.sim.level, this.sim.explosives, this.sim.projectiles); this.scene.add(this.props.group);
     this.surroundings = buildSurroundings(this.sim.level); this.scene.add(this.surroundings.group);

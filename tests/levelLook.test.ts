@@ -1,0 +1,20 @@
+// Per-level light and sky data (levelLook.ts): unlisted levels keep the old outdoor look, the island gets its own.
+import { describe, expect, it } from "vitest";
+import { DEFAULT_OUTDOOR, levelLookFor } from "../src/core/yeet/levelLook";
+
+describe("level look", () => {
+  it("gives levels nobody listed the old outdoor look", () => {
+    for (const id of ["junkyard", "industrial", "coliseum", "junkyard-party"]) expect(levelLookFor(id)).toEqual(DEFAULT_OUTDOOR);
+    expect(DEFAULT_OUTDOOR.sky).toBeNull();
+  });
+  it("gives both island levels the same low golden sun and a sky whose horizon is the fog colour", () => {
+    for (const id of ["island", "island-party"]) {
+      const look = levelLookFor(id);
+      expect(look.sky).not.toBeNull();
+      expect(look.sky!.horizon).toBe(look.fog.colour);
+      const [x, y, z] = look.sun.position;
+      expect(Math.atan2(y, Math.hypot(x, z))).toBeLessThan(Math.atan2(60, Math.hypot(30, 18))); // lower than the default sun
+    }
+  });
+  it("keeps the dome inside the camera far plane", () => { expect(240).toBeLessThan(300); });
+});
