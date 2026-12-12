@@ -952,13 +952,23 @@
   ],
   "sfx": [
     {
-      "event": "footstep",
-      "label": "Footsteps (per surface: sand, metal, concrete)",
+      "event": "step_sand",
+      "label": "Footsteps on sand",
+      "for": "walk, run"
+    },
+    {
+      "event": "step_metal",
+      "label": "Footsteps on metal",
+      "for": "walk, run"
+    },
+    {
+      "event": "step_concrete",
+      "label": "Footsteps on concrete",
       "for": "walk, run"
     },
     {
       "event": "jump",
-      "label": "Jump scuff",
+      "label": "Jump scuff (dropped: operator grunt covers it)",
       "for": "jump"
     },
     {
@@ -973,12 +983,12 @@
     },
     {
       "event": "land",
-      "label": "Soft landing",
+      "label": "Soft landing (plays the body-fall thud)",
       "for": "land"
     },
     {
       "event": "land_heavy",
-      "label": "Hero-landing impact",
+      "label": "Hero-landing impact (plays the body-fall thud)",
       "for": "hero_land"
     },
     {
@@ -1013,7 +1023,7 @@
     },
     {
       "event": "standup",
-      "label": "Cloth / gear rustle getting up",
+      "label": "Cloth / gear rustle getting up (dropped: sounded like static)",
       "for": "stand ups"
     },
     {
@@ -1113,7 +1123,7 @@
     },
     {
       "event": "pump",
-      "label": "Shotgun pump / rack",
+      "label": "Shotgun pump / rack (dropped: sounded like static)",
       "for": "shotgun fire"
     },
     {
@@ -1188,12 +1198,12 @@
     },
     {
       "event": "holster",
-      "label": "Holster",
+      "label": "Holster (dropped: sounded like static; the click plays)",
       "for": "weapon switch"
     },
     {
       "event": "draw",
-      "label": "Draw",
+      "label": "Draw (dropped: sounded like static; the click plays)",
       "for": "weapon switch"
     },
     {

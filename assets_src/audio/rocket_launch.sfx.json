@@ -1,0 +1,15 @@
+{
+ "tool": "sfx_synth",
+ "name": "rocket_launch",
+ "params": {
+  "wave": "noise",
+  "freq": 520.0,
+  "slide": 0.6,
+  "attack": 0.03,
+  "sustain": 0.25,
+  "decay": 0.3,
+  "lowpass": 3200,
+  "highpass": 160,
+  "volume": 0.38
+ }
+}

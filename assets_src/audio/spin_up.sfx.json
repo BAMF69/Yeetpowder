@@ -1,0 +1,16 @@
+{
+ "tool": "sfx_synth",
+ "name": "spin_up",
+ "params": {
+  "wave": "saw",
+  "freq": 90.0,
+  "slide": 1.8,
+  "vibrato_depth": 0.3,
+  "vibrato_rate": 22,
+  "attack": 0.05,
+  "sustain": 0.45,
+  "decay": 0.1,
+  "lowpass": 1800,
+  "volume": 0.3
+ }
+}

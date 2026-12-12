@@ -7,6 +7,18 @@
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-12: sound gaps, branch sound/gaps (from main 7e300e3)
+- Footsteps are Dryoma's free pack (A-0056: sand <- Dirt, concrete <- Floor, metal <- Tiles; `tools/audio/prepare_freesteps.py`).
+  Synthesized (A-0055, 0 credits): shield block, Gatling spin up and down, grenade pin, casing, rocket launch whoosh. Landings play the body-fall thud
+  (soft is 12 dB down). BAMF69 hated the synthesized noise sweeps, so jump, get-up, holster, draw and pump
+  are gone (the rocket whoosh stays: BAMF69 said it is the one place that sound makes sense); weapon switch is the old click. Do not bring noise-sweep sounds back.
+- Cadence and cues: `src/core/movementSounds.ts` (tests), numbers `data/movement_sounds.json`; played by
+  `src/game/yeet/movementSounds.ts` and `gunSounds.ts` in YeetWorld and ArenaWorld. `?moves=off` mutes body sounds.
+- Not needed: jump and get-up grunts (operator barks), reload parts (every gun has a real recording).
+- Listening page: captures/sound-gaps/index.html (gitignored), with all 8 pack surfaces to swap.
+- Verified: check, tests, smoke. Not verified: anyone listening to the new footsteps, a real couch match, phones.
+- Not done: wind_fall, other players' weapon switch, placeholder A-0001/A-0009 replacements.
+
 ## 2026-12-10: simpler menus, branch feat/simple-menus (from main a761dfd)
 - Home Make goes straight to Make a room (no make menu, no LAN choice). Maps include Sandbox and Tutorial (Tutorial starts
   the solo Quick Tutorial); Sandbox and Tutorial sit small at the bottom right. Make a room takes bots or dummies, not both; "Fight back" appears once dummies are on

@@ -94,6 +94,14 @@
 
 - Atkinson Hyperlegible, Copyright 2020 Braille Institute of America, Inc. (SIL Open Font License 1.1) (license: OFL-1.1; source: https://github.com/googlefonts/atkinson-hyperlegible)
 
+## Footsteps on sand (Dirt), concrete (Floor) and metal (Tiles): 4 clips each
+
+- Dryoma, Footsteps sounds (license: Author's terms on the page: "You can use the sounds for commercial and non-commercial projects." No licence file in the zip.; source: Dryoma, "Footsteps sounds", https://dryoma.itch.io/footsteps-sounds (free); modified)
+
+## Gun detail sounds: shield block, Gatling spin up and down, grenade pin, shell casing, rocket launch whoosh (11 WAVs, 6 events)
+
+- none (license: Own work (procedural synthesis, no samples); source: Made in code: tools/audio/yeet_sounds.py with the kit's Wavesmith synth)
+
 ## Gun sounds: gunshots and reload handling (19 OGGs)
 
 - Gun sounds by SnakeF8 (F8 Studios), Snake's Authentic Gun Sounds packs (credit not required, given with thanks). (license: Store-page terms: "All sounds can be used commercially, and credit is not needed"; docs/licenses/A-0027.txt; source: https://f8studios.itch.io/snakes-authentic-gun-sounds ; https://f8studios.itch.io/snakes-second-authentic-gun-sounds-pack; modified)

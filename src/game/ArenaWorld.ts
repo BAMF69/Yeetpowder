@@ -64,6 +64,8 @@ import { PickupViews } from "./yeet/pickups";
 import { Effects } from "./yeet/effects";
 import { YeetSound } from "./yeet/sound";
 import { Barks } from "./yeet/barks";
+import { MovementSounds } from "./yeet/movementSounds";
+import { GunSounds } from "./yeet/gunSounds";
 import { falloffDb } from "../core/soundFalloff";
 import { loadVinishVfx, disposeVinishVfx } from "./yeet/vinishVfx";
 import { loadTerrainTextures } from "./yeet/terrainMaterials";
@@ -168,6 +170,8 @@ export class ArenaWorld implements World {
   private readonly rolls: number[] = [];
   private readonly sound: YeetSound;
   private readonly barks: Barks;
+  private readonly moves: MovementSounds;
+  private readonly gunSounds: GunSounds;
   private readonly fx: Effects;
   private readonly pickups: PickupViews;
   private readonly props: ReturnType<typeof buildProps>;
@@ -240,6 +244,8 @@ export class ArenaWorld implements World {
     if (this.onlineSplit) this.onlineSplit.openQrOnEntry = false;
     this.sound = new YeetSound(this.session?.dropIn === true);
     this.barks = new Barks(this.sound);
+    this.moves = new MovementSounds(this.sound);
+    this.gunSounds = new GunSounds(this.sound);
     this.mode = this.session ? "spectator" : "tv" in source ? "tv" : "couch";
     this.mixed = this.mode === "couch" && (source as CouchSetup).mixed === true;
     this.couchLobby = this.mixed;
@@ -492,7 +498,7 @@ export class ArenaWorld implements World {
       op.update(dt, this.camera, false, op.root.visible && !localView ? this.weaponCue : undefined);
     });
     this.dummyViews.update(dt, this.sim.dummies, this.camera);
-    this.barkFrame();
+    this.barkFrame(dt);
     this.pickups.update(dt, this.sim.pickups); this.props.update(dt, this.projectileLaunchPoint); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
     const cooks = this.mode === "couch" && !this.finished
       ? this.sim.players.slice(0, this.count).flatMap(p => p.grenadeCook === undefined ? [] : [p.grenadeCook]) : [];
@@ -912,6 +918,10 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       this.fx.explosion(new THREE.Vector3(e.at.x, e.at.y, e.at.z), e.type === "blast" ? e.radius : TUNING.explosive[e.kind].radius * 0.7);
       this.sound.play("kaboom");
     }
+    if (e.type === "pvpHit" && e.damage === 0) {
+      const t = this.sim.players[e.target];
+      if (t) this.sound.play("shield_block", this.viewOf(e.target) ? 0 : falloffDb(Math.min(...this.views.map((v) => Math.hypot(t.pos.x - v.camera.position.x, t.pos.y - v.camera.position.y, t.pos.z - v.camera.position.z)))));
+    }
     if (e.type === "pvpHit") {
       this.actors[e.target]?.flash(); this.fx.puff(new THREE.Vector3(e.at.x, e.at.y, e.at.z));
       const shooter = this.viewOf(e.by);
@@ -935,7 +945,9 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       const muzzle = e.weapon === "copter" ? this.actors[e.p]?.muzzleWorld(e.weapon, new THREE.Vector3()) : null;
       for (const t of e.tracers) this.fx.tracer(muzzle ?? new THREE.Vector3(t.from.x, t.from.y, t.from.z), new THREE.Vector3(t.to.x, t.to.y, t.to.z), t.hit);
       this.sound.play(e.weapon === "rocket" ? "rocket_backblast" : SHOT_SOUND[e.weapon]);
+      if (mine) this.gunSounds.fired(e.weapon);
     }
+    if (e.type === "switch" && mine) this.gunSounds.switched();
     if (e.type === "axeCanisterCue") this.sound.play(e.sound);
     if (e.type === "grenadeSlash" && e.p !== undefined) {
       this.actors[e.p]?.fireAlternate("axe");
@@ -955,6 +967,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     }
     if (!mine) return;
     if (e.type === "grenadePrimed") {
+      this.gunSounds.pinPulled();
       mine.gun.primeGrenade();
       mine.hud.notice(shell.i18n.t("hud.grenadePrimed"));
     }
@@ -973,15 +986,18 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
 
   /** Barks on the shared screen: the seats in these views at full volume, everyone else by distance from the
    *  nearest of them. Nobody barks while only watching (the title screen's backdrop match). */
-  private barkFrame(): void {
+  private barkFrame(dt: number): void {
     if (!this.slots.length) return;
-    this.barks.update(this.sim.players.flatMap((body, slot) => {
+    const players = this.sim.players.flatMap((body, slot) => {
       if (!this.active[slot] || body.swallowed) return [];
       const own = this.slots.includes(slot);
       const away = own ? 0 : Math.min(...this.views.map((v) => Math.hypot(body.pos.x - v.camera.position.x,
         body.pos.y - v.camera.position.y, body.pos.z - v.camera.position.z)));
       return [{ slot, body, own, operator: this.profile(slot).operator, falloffDb: own ? 0 : falloffDb(away) }];
-    }));
+    });
+    this.barks.update(players);
+    this.moves.update(players, dt, this.sim.level.id);
+    this.gunSounds.update();
   }
 
   private cycle(dir: number): void {

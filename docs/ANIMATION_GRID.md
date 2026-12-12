@@ -95,7 +95,7 @@ from this hold's own aim pose.
 | `slash_back` Backhand slash (left to right) | reaper, sakura, axe | Stable Sword Outward Slash <sub>Outward Slashing With A Sword Standing Stable</sub> `ok` | no | none | swish, shing |
 | `slash_heavy` Heavy overhead chop (axe) | axe | Great Sword Slash <sub>Great Sword Downward Slash</sub> `ok` / Standing Melee Attack Downward <sub>Downward Attack With Axe</sub> `ok` | no | none | swish, thwack |
 | `slash_air` Jumping slash | reaper, sakura, axe | Great Sword Jump Attack <sub>Great Sword Jump Attack From Run</sub> `ok` / Sword And Shield Attack <sub>Sword And Shield Jump Attack</sub> `ok` | no | none | swish, shing |
-| `block` Shield block | shield | Sword And Shield Block <sub>Sword And Shield Idle To Block</sub> `ok` / Sword And Shield Block Idle <sub>Sword And Shield Block Idle</sub> `ok` | no | code: shield raised | **shield_block** |
+| `block` Shield block | shield | Sword And Shield Block <sub>Sword And Shield Idle To Block</sub> `ok` / Sword And Shield Block Idle <sub>Sword And Shield Block Idle</sub> `ok` | no | code: shield raised | shield_block |
 
 ### Flip
 
@@ -110,10 +110,10 @@ from this hold's own aim pose.
 
 | Clip | Weapons | Mixamo search | Loop | Now | Sounds |
 |---|---|---|---|---|---|
-| `fire_pistol` Fire (pistol, upper body) | pistol, shield, sakura | Shooting Gun <sub>Shooting Handgun</sub> `ok` / Shooting <sub>Firing A Gun</sub> `ok` | no | code: recoil kick | pea, revolver, **casing** |
-| `fire_rifle` Fire (long gun, upper body) | shotgun, sniper | Firing Rifle <sub>Firing A Rifle While Standing</sub> `ok` | no | code: recoil kick | boom, krak, **casing**, **pump** |
-| `fire_heavy` Fire (minigun / launcher) | copter, rocket, axe | same as `fire_rifle` | no | code: recoil kick | brrt, **spin_up**, **spin_down**, **rocket_launch** |
-| `throw` Grenade throw | grenade | Throw <sub>Throwing An Object From A Standard Pose</sub> `ok` / Run And Throw Grenade <sub>Throw Grenade While Running</sub> `ok` | no | code: arm swing | lob, **pin_pull** |
+| `fire_pistol` Fire (pistol, upper body) | pistol, shield, sakura | Shooting Gun <sub>Shooting Handgun</sub> `ok` / Shooting <sub>Firing A Gun</sub> `ok` | no | code: recoil kick | pea, revolver, casing |
+| `fire_rifle` Fire (long gun, upper body) | shotgun, sniper | Firing Rifle <sub>Firing A Rifle While Standing</sub> `ok` | no | code: recoil kick | boom, krak, casing, **pump** |
+| `fire_heavy` Fire (minigun / launcher) | copter, rocket, axe | same as `fire_rifle` | no | code: recoil kick | brrt, spin_up, spin_down, rocket_launch |
+| `throw` Grenade throw | grenade | Throw <sub>Throwing An Object From A Standard Pose</sub> `ok` / Run And Throw Grenade <sub>Throw Grenade While Running</sub> `ok` | no | code: arm swing | lob, pin_pull |
 
 ### Reload
 
@@ -122,7 +122,7 @@ from this hold's own aim pose.
 | `reload_pistol` Reload: Pea Pistol / shield (1.0 s; Mixamo has no standing pistol reload) | pistol, shield | Reloading <sub>Gun Reload While Walking</sub> `ok` | no | code: first-person only | **mag_out**, **mag_in**, **slide**, loaded |
 | `reload_shotgun` Reload: Boomstick (1.4 s, break-open; Mixamo has no shotgun reload) | shotgun | same as `reload_sniper` | no | code: first-person only | **break_open**, **shell_in**, **break_close** |
 | `reload_sniper` Reload: Spin Doctor (1.8 s, bolt) | sniper | Reloading <sub>Reloading Rifle While Standing</sub> `ok` / Reload <sub>Walk While Reloading Rifle</sub> `ok` | no | code: first-person only | **mag_out**, **mag_in**, **bolt** |
-| `reload_copter` Reload: Gatling Copter (3 s, belt) | copter | same as `reload_sniper` | no | code: first-person only | **belt_out**, **belt_in**, **spin_down** |
+| `reload_copter` Reload: Gatling Copter (3 s, belt) | copter | same as `reload_sniper` | no | code: first-person only | **belt_out**, **belt_in**, spin_down |
 | `reload_rocket` Reload: Rocket Launcher / Kaboomerax (1.6 s) | rocket, axe | same as `reload_sniper` | no | code: first-person only | **rocket_load**, loaded |
 | `reload_reaper` Reload: Reaper's Kick (1.8 s) | reaper | same as `reload_pistol` | no | code: first-person only | **mag_out**, **mag_in**, shing |
 | `reload_sakura` Reload: Six-Shot Sakura spin-reload (1.2 s) | sakura | same as `reload_pistol` | no | code: spin in first person | **cylinder_spin**, loaded |
@@ -137,26 +137,19 @@ from this hold's own aim pose.
 
 ## Sound effects
 
-23 of 51 exist (`data/audio_events.json`). In the action tables, sounds in **bold** are
+32 of 53 exist (`data/audio_events.json`). In the action tables, sounds in **bold** are
 still needed.
 
 | Event | Sound | Used by | Status |
 |---|---|---|---|
-| `footstep` | Footsteps (per surface: sand, metal, concrete) | walk, run | **needed** |
-| `jump` | Jump scuff | jump | **needed** |
+| `jump` | Jump scuff (dropped: operator grunt covers it) | jump | **needed** |
 | `grunt_jump` | Jump grunt (voice) | jump | **needed** |
 | `wind_fall` | Wind while falling far | fall, launch | **needed** |
-| `land` | Soft landing | land | **needed** |
-| `land_heavy` | Hero-landing impact | hero_land | **needed** |
-| `standup` | Cloth / gear rustle getting up | stand ups | **needed** |
+| `land` | Soft landing (plays the body-fall thud) | land | **needed** |
+| `land_heavy` | Hero-landing impact (plays the body-fall thud) | hero_land | **needed** |
+| `standup` | Cloth / gear rustle getting up (dropped: sounded like static) | stand ups | **needed** |
 | `grunt_standup` | Getting-up grunt (voice) | stand ups | **needed** |
-| `shield_block` | Bullet off the shield | block | **needed** |
-| `spin_up` | Minigun spin-up | copter fire | **needed** |
-| `spin_down` | Minigun spin-down | copter fire, reload | **needed** |
-| `rocket_launch` | Rocket launch whoosh | rocket / axe fire | **needed** |
-| `pin_pull` | Grenade pin pull | throw | **needed** |
-| `casing` | Shell casing tinkle | pistol, rifle fire | **needed** |
-| `pump` | Shotgun pump / rack | shotgun fire | **needed** |
+| `pump` | Shotgun pump / rack (dropped: sounded like static) | shotgun fire | **needed** |
 | `mag_out` | Magazine out | pistol, sniper, reaper reload | **needed** |
 | `mag_in` | Magazine in | pistol, sniper, reaper reload | **needed** |
 | `slide` | Slide release | pistol reload | **needed** |
@@ -168,8 +161,11 @@ still needed.
 | `belt_in` | Ammo belt in | copter reload | **needed** |
 | `rocket_load` | Rocket slid into tube | rocket / axe reload | **needed** |
 | `cylinder_spin` | Revolver cylinder spin | sakura reload | **needed** |
-| `holster` | Holster | weapon switch | **needed** |
-| `draw` | Draw | weapon switch | **needed** |
+| `holster` | Holster (dropped: sounded like static; the click plays) | weapon switch | **needed** |
+| `draw` | Draw (dropped: sounded like static; the click plays) | weapon switch | **needed** |
+| `step_sand` | Footsteps on sand | walk, run | have |
+| `step_metal` | Footsteps on metal | walk, run | have |
+| `step_concrete` | Footsteps on concrete | walk, run | have |
 | `thud` | Body hits the ground | deaths, tumbles | have |
 | `whistle` | Flying through the air | launch | have |
 | `tumble` | Tumbling | tumbles | have |
@@ -179,15 +175,21 @@ still needed.
 | `swish` | Blade swish | slashes, flips | have |
 | `shing` | Blade ring / clash | slashes | have |
 | `thwack` | Melee hit | slashes, flip kick | have |
+| `shield_block` | Bullet off the shield | block | have |
 | `wup` | Flip whoosh | flips | have |
 | `pea` | Pea Pistol shot | pistol fire | have |
 | `revolver` | Sakura shot | sakura fire | have |
 | `boom` | Boomstick shot | shotgun fire | have |
 | `krak` | Spin Doctor shot | sniper fire | have |
 | `brrt` | Gatling burst | copter fire | have |
+| `spin_up` | Minigun spin-up | copter fire | have |
+| `spin_down` | Minigun spin-down | copter fire, reload | have |
+| `rocket_launch` | Rocket launch whoosh | rocket / axe fire | have |
 | `kaboom` | Rocket blast | rocket hit | have |
 | `grenade_blast` | Grenade blast | grenade | have |
 | `lob` | Grenade throw | throw | have |
+| `pin_pull` | Grenade pin pull | throw | have |
+| `casing` | Shell casing tinkle | pistol, rifle fire | have |
 | `dry` | Dry fire click | empty mag | have |
 | `reload` | Generic reload (today: every gun) | reloads | have |
 | `loaded` | Ready ding / clack | reload end | have |

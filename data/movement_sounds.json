@@ -1,0 +1,18 @@
+{
+ "_about": "Body sounds in a match (footsteps, jump, landings, getting up). Read by src/core/movementSounds.ts. Tune here, no rebuild of sounds needed. All dB are offsets from the event's own volume; the player's own body stays well under the guns.",
+ "own_db": -7,
+ "others_db": -3,
+ "others_min_db": -16,
+ "max_others": 3,
+ "stride_m": { "walk": 1.5, "run": 2.4, "sprint": 3.0 },
+ "speed_bands": { "min": 1.4, "walk_below": 4.5, "sprint_above": 9 },
+ "step_db": { "walk": -4, "run": 0, "sprint": 2 },
+ "land": { "min_speed": 4.5, "heavy_speed": 14, "soft_db": -12, "heavy_db": 0 },
+ "surfaces": {
+  "default": "concrete",
+  "sand": ["island", "coliseum"],
+  "concrete": ["sandbox", "fight", "duel"],
+  "metal_above": { "industrial": 2.2, "junkyard": 1.6 },
+  "ground": { "industrial": "concrete", "junkyard": "sand" }
+ }
+}

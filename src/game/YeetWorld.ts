@@ -98,6 +98,8 @@ import { KILLCAM, captureReplayFrame, captureReplaySounds, type ReplayFrame, typ
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
 import { Barks } from "./yeet/barks";
+import { MovementSounds } from "./yeet/movementSounds";
+import { GunSounds } from "./yeet/gunSounds";
 import { OPERATORS, type OperatorId, type PlayerProfile, OPERATOR_IDS } from "../net/profile";
 import { readAuto, RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
@@ -311,6 +313,8 @@ export class YeetWorld implements World {
   private readonly fx: Effects;
   private readonly sound = new YeetSound();
   private readonly barks = new Barks(this.sound);
+  private readonly moves = new MovementSounds(this.sound);
+  private readonly gunSounds = new GunSounds(this.sound);
   private readonly hud: YeetHud;
   /** DEBUG ?hud-demo: sample HUD feedback every 2 s (stamps, feed, notice, hit), for checking the look in play. */
   private readonly hudDemo = shell.params.has("hud-demo");
@@ -1071,7 +1075,7 @@ export class YeetWorld implements World {
     // the first-person grip editor fits the code hands: it wears an operator's arms only when one is picked in it
     if (!this.editingFirstPerson || this.editorOperator) this.vm.setOperator(myOperator);
     this.others.forEach((op, i) => { const profile = this.link?.profiles[i]; if (profile) op.setOperator(profile.operator); });
-    if (!this.autoplay && !this.editingGrips) this.barkFrame(myOperator);
+    if (!this.autoplay && !this.editingGrips) this.barkFrame(myOperator, dt);
     if (pl.swallowed) { this.vm.root.visible = false; this.body.root.visible = false; }
     this.drawBalls();
     if (this.pickupCount !== this.sim.pickups.length) {
@@ -1941,6 +1945,7 @@ export class YeetWorld implements World {
         this.sound.play("fizz", e.weapon === "pistol" || e.weapon === "shotgun" ? -8 : 0);
         this.body.fire(e.weapon); // seen when the camera is out (pops, tumbles)
         this.sound.play(e.weapon === "rocket" && this.vm.hasAnimatedRocket ? "rocket_backblast" : FIRE_SOUND[e.weapon]);
+        this.gunSounds.fired(e.weapon);
         this.shake.addTrauma(w.trauma * (e.aimed ? 0.6 : 1));
         // every gun but the Gatling Copter knocks you out of zoom (playtest 3)
         if (e.aimed && e.weapon !== "copter") this.aimKnock = AIM_KNOCK;
@@ -2037,7 +2042,7 @@ export class YeetWorld implements World {
         this.vm.setHold("none");
         this.vm.show(e.weapon);
         if (this.sandboxWeaponSelect) this.sandboxWeaponSelect.value = String(TUNING.weaponOrder.indexOf(e.weapon));
-        this.sound.play("click");
+        this.gunSounds.switched(); // the old gun goes away, then the new one comes up
         break;
       case "tumble":
         this.hud.pop("WHOA!", true);
@@ -2110,6 +2115,7 @@ export class YeetWorld implements World {
         this.vm.show(pl.weapon);
         break;
       case "grenadePrimed":
+        this.gunSounds.pinPulled();
         this.vm.primeGrenade();
         this.hud.notice(shell.i18n.t("hud.grenadePrimed"));
         break;
@@ -2497,13 +2503,16 @@ export class YeetWorld implements World {
   }
 
   /** Who may bark this frame: you, and the other players by how far away they are (yeet/barks.ts). */
-  private barkFrame(myOperator: OperatorId): void {
+  private barkFrame(myOperator: OperatorId, dt: number): void {
     const me = this.link?.slot ?? 0, eye = this.camera.position;
-    this.barks.update(this.sim.players.flatMap((body, slot) => (this.link && !this.link.active[slot]) || body.swallowed ? [] : [{
+    const players = this.sim.players.flatMap((body, slot) => (this.link && !this.link.active[slot]) || body.swallowed ? [] : [{
       slot, body, own: slot === me,
       operator: slot === me ? myOperator : this.link?.profiles[slot]?.operator ?? "navy",
       falloffDb: slot === me ? 0 : falloffDb(Math.hypot(body.pos.x - eye.x, body.pos.y - eye.y, body.pos.z - eye.z)),
-    }]));
+    }]);
+    this.barks.update(players);
+    this.moves.update(players, dt, this.sim.level.id);
+    this.gunSounds.update();
   }
 
   /** "Taken down!" when you are knocked out, "Respawn!" when you are back (solo, bots and rooms alike). */
@@ -2828,7 +2837,8 @@ export class YeetWorld implements World {
     if (e.type === "pvpHit") {
       if (e.damage === 0) {
         if (e.target === me) this.hud.pop("SHIELD BLOCK");
-        if (e.target === me || e.by === me) this.sound.play("bonk");
+        const away = this.sim.players[e.target]?.pos;
+        if (away) this.sound.play("shield_block", e.target === me ? 0 : falloffDb(Math.hypot(away.x - this.camera.position.x, away.y - this.camera.position.y, away.z - this.camera.position.z)));
         return;
       }
       if (e.target === me) {
