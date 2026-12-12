@@ -1,0 +1,12 @@
+{
+  "_about": "Where tools/audio/soundboard.py finds sounds. Add your branch here when you make audition takes: ref (a git ref, read without checking it out), path (folder in that ref), kind (game = the shipped sounds; candidate = takes to audition), label (shown on the board), approved (file names the owner already approved).",
+  "sources": [
+    { "ref": "origin/main", "path": "public/assets/audio", "kind": "game", "label": "in game (main)" },
+    { "ref": "origin/codex/sound-audition", "path": "sound-shopping", "kind": "candidate", "label": "ElevenLabs library picks (codex/sound-audition)",
+      "approved": ["S09_metal_01.wav", "S09_metal_02.wav", "S09_metal_03.wav", "S09_metal_04.wav"] },
+    { "ref": "origin/audio/jam-scripts", "path": "assets_src/audio/sfx/elevenlabs-jam/takes", "kind": "candidate", "label": "jam batch: generated effects (audio/jam-scripts)" },
+    { "ref": "origin/audio/jam-scripts", "path": "assets_src/audio/ambience/takes", "kind": "candidate", "label": "jam batch: ambience loops (audio/jam-scripts)" },
+    { "ref": "origin/audio/jam-scripts", "path": "assets_src/voice/announcer", "kind": "candidate", "label": "jam batch: new announcer lines (audio/jam-scripts)",
+      "only": ["map_", "mode_", "yotm_far", "yotm_high", "yotm_blast", "yotm_shark", "yotm_bot", "yotm_any"] }
+  ]
+}
