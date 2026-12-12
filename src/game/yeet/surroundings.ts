@@ -111,7 +111,9 @@ function buildCloudDome(sky: NonNullable<LevelLook["sky"]>): { mesh: THREE.Mesh;
   texture.wrapS = THREE.RepeatWrapping;
   // the band covers 8 to 60 degrees above the horizon: thin streaks at low angles, none straight overhead
   const geometry = new THREE.SphereGeometry(230, 48, 12, 0, Math.PI * 2, Math.PI * 0.28, Math.PI * 0.2);
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false }));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  // The clouds are transparent, so they draw after the solid things; with the depth test on, a wall or a building in front of
+  // them hides them (it was off at first, and the clouds were painted over the industrial hall's outer wall).
   mesh.name = "surroundings:wispy-clouds";
   mesh.renderOrder = -999;
   mesh.frustumCulled = false;
