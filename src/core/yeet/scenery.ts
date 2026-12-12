@@ -131,6 +131,15 @@ export const SCENERY_ART = {
   metalDebris: art("community/metal-debris", [-0.945, -0.178, -0.95], [1.886, 0.335, 1.891], "none"),
   // Decimated to 5,000 triangles in Blender. Four corner legs are solid (you can run between them under the bridge);
   // the bridge, rails and hook are drawn over the play space.
+  // ---- 2026-12-12 Coliseum batch (BAMF69's stone statues, banner, bronze torch and column): drawn only, never solid.
+  // Every model faces +z (its front and the torch's open bowl), so a placement turned by yaw = azimuth + pi faces the arena. ----
+  statueLegionaryA: art("community/statue-legionary-a", [-0.646, -0.951, -0.421], [1.286, 1.896, 0.85], "none"),
+  statueLegionaryB: art("community/statue-legionary-b", [-0.906, -0.951, -0.514], [1.798, 1.893, 1.029], "none"),
+  statueSpartan: art("community/statue-spartan", [-0.603, -0.952, -0.358], [1.217, 1.902, 0.716], "none"),
+  statueGladiator: art("community/statue-gladiator", [-0.328, -0.95, -0.69], [0.654, 1.897, 1.388], "none"),
+  bannerFlag: art("community/banner-flag", [-0.95, -0.871, -0.078], [1.902, 1.752, 0.126], "none"),
+  bronzeTorch: art("community/bronze-torch", [-0.415, -0.949, -0.645], [0.81, 1.892, 1.278], "none"),
+  marbleColumn: art("community/marble-column", [-0.16, -0.498, -0.156], [0.318, 0.996, 0.312], "none"),
   gantryCrane: art("community/gantry-crane", [-0.501, -0.216, -0.344], [1.009, 0.433, 0.689], [
     [-0.5, -0.216, -0.322, -0.414, 0.12, -0.225], [0.414, -0.216, -0.322, 0.5, 0.12, -0.225],
     [-0.5, -0.216, 0.225, -0.414, 0.12, 0.324], [0.414, -0.216, 0.225, 0.5, 0.12, 0.324], ...GANTRY_TOP]),
@@ -158,6 +167,8 @@ export interface SceneryPlacement {
   /** An explosive's hazard kind: its first collider becomes the hazard box (hazards.ts). */
   prop?: ExplosiveKind;
   craneCargo?: boolean;
+  /** Extra turn in radians about +Y on top of `quarter`, for decor only (renderer; colliders stay quarter-turned). */
+  yaw?: number;
   /**
    * Draw this model instead of `art`, scaled uniformly to art's height and centred on its footprint: colliders,
    * hazards and yard behaviour all still come from `art` (a visual swap, e.g. the mixed-bed tank over the cyclone

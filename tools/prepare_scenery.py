@@ -102,6 +102,21 @@ JUNKYARD = {
     'gantry-crane': ('Industrial Gantry Crane', 'Gantry_Crane_20261212_blender_decimated_5000.glb', 1024, 'decimated from 9,986 to 5,000 triangles in Blender 5.3 (Decimate, collapse; UVs and materials kept)'),
 }
 SOURCE_FILE = {name: f'{JUNKYARD_DIR}/{v[1]}' for name, v in JUNKYARD.items()}
+# The same day's Coliseum batch (BAMF69's new assets, backups folder "coliseum"): four stone-coloured statues for the top of
+# the outer wall, a Corinthian column, a banner and a bronze wall torch. Not remeshed here: BAMF69 delivered them at
+# 1,000-2,500 triangles. Sources in COLISEUM_DIR; they share the JUNKYARD handling below.
+COLISEUM_DIR = 'coliseum-2026-12-12'
+COLISEUM = {
+    'statue-legionary-a': ('Anachonic Roman Legionary 03 (stone statue)', 'Meshy_AI_Anachonic_Roman_Legionary_03_20261212_texture_remesh_tri_stone.glb', 1024, 'delivered at 2,458 triangles, recoloured as stone by BAMF69'),
+    'statue-legionary-b': ('Anachonic Roman Legionary (stone statue)', 'Meshy_AI_Anachonicroman_Legionary_20261212_texture_remesh_tri_stone.glb', 1024, 'delivered at 2,490 triangles, recoloured as stone by BAMF69'),
+    'statue-spartan': ('Anachonic Spartan Warrior (stone statue)', 'Meshy_AI_Anachonic_Spartan_Warrior_20261212_texture_remesh_tri_stone.glb', 1024, 'delivered at 2,478 triangles, recoloured as stone by BAMF69'),
+    'statue-gladiator': ('Rocket Gladiator (stone statue)', 'Meshy_AI_Rocket_Gladiator_20261212_texture_remesh_tri_stone.glb', 1024, 'delivered at 2,416 triangles, recoloured as stone by BAMF69'),
+    'banner-flag': ('Flag (red banner)', 'Meshy_AI_Flag_20261212_texture_remesh_tri.glb', 1024, 'remeshed by BAMF69 (1,000 triangles)'),
+    'bronze-torch': ('Greek Key Bronze Torch', 'Meshy_AI_Greek_Key_Bronze_Torch_20261212_texture_remesh_tri.glb', 1024, 'remeshed by BAMF69 (999 triangles)'),
+    'marble-column': ('Corinthian column (Meshy "model")', 'Meshy_AI_model_20261212_texture.glb', 1024, 'not remeshed (1,056 triangles)'),
+}
+JUNKYARD.update(COLISEUM)
+SOURCE_FILE.update({name: f'{COLISEUM_DIR}/{v[1]}' for name, v in COLISEUM.items()})
 CONTAINER_TASK = '01a2134c-c1d3-740b-aa90-cff9faabcd7c'
 TEXTURE = {'fuel-drum': 512}  # ADDITIONS add theirs below
 # metal/roughness and emissive maps: 512 px halves GPU memory per model with no visible loss at arena distances
@@ -222,7 +237,7 @@ def main():
         if name in JUNKYARD:
             row.update({'aiAssisted': 'pre-generated', 'termsUrl': MESHY_TERMS, 'originalDownload': JUNKYARD[name][1],
                         'reviewed': JUNKYARD_REVIEWED,
-                        'evidence': 'BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release.'})
+                        'evidence': 'BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release.'})
         elif name in ADDITIONS:
             row.update({'aiAssisted': 'pre-generated', 'termsUrl': MESHY_TERMS, 'originalDownload': ADDITIONS[name][1],
                         'reviewed': ADDITIONS_REVIEWED,

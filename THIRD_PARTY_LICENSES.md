@@ -11,7 +11,7 @@
 - **CC BY 4.0; docs/licenses/vinish-CC-BY-4.0.txt**: A-0016 (public/assets/vfx/vinish/), A-0017 (public/assets/audio/sfx/vinish/), A-0019 (public/assets/models/scenery/vinish/)
 - **CC0 1.0 (13 models; docs/licenses/CC0-1.0.txt); CC BY 4.0 for the container (docs/licenses/vinish-CC-BY-4.0.txt)**: A-0026 (public/assets/models/scenery/community/; originals assets_src/approved-art/scenery/)
 - **CC0 1.0 (docs/licenses/CC0-1.0.txt), stated by BAMF69 2026-12-06**: A-0046 (public/assets/models/scenery/community/{stone-brazier,roman-aqueduct,metal-locker,scrap-pile,seagull,chimney-factory,brick-factory,mixed-bed-tank,samovar,lighthouse,fishing-boat}.glb; originals assets_src/approved-art/scenery/)
-- **CC0 1.0 (docs/licenses/CC0-1.0.txt), stated by BAMF69 2026-12-12**: A-0060 (public/assets/models/scenery/community/{car-crusher,lattice-tower,fenced-substation,grinder-station,rock-crusher,sunken-containers,yellow-container,recycling-shredder,transformer-box,junk-container,dumpster,rusty-staircase,rubble-heap,metal-debris,gantry-crane}.glb; originals assets_src/approved-art/scenery/junkyard-2026-12-12/)
+- **CC0 1.0 (docs/licenses/CC0-1.0.txt), stated by BAMF69 2026-12-12**: A-0060 (public/assets/models/scenery/community/{car-crusher,lattice-tower,fenced-substation,grinder-station,rock-crusher,sunken-containers,yellow-container,recycling-shredder,transformer-box,junk-container,dumpster,rusty-staircase,rubble-heap,metal-debris,gantry-crane}.glb; originals assets_src/approved-art/scenery/junkyard-2026-12-12/), A-0061 (public/assets/models/scenery/community/{statue-legionary-a,statue-legionary-b,statue-spartan,statue-gladiator,marble-column,banner-flag,bronze-torch}.glb; originals assets_src/approved-art/scenery/coliseum-2026-12-12/)
 - **CC0 1.0 Universal; docs/licenses/CC0-1.0.txt**: A-0018 (public/assets/textures/terrain/)
 - **CC0 1.0 Universal; docs/licenses/CC0-1.0.txt; user-supplied provenance**: A-0022 (public/assets/models/approved/)
 - **CC0 1.0 Universal; included archive License.txt**: A-0004 (public/assets/models/quaternius/modular_men/Swat.gltf; License.txt)
@@ -1345,7 +1345,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_1987_Big_MAC_Car_Crusher_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Crimson_Lattice_Tower_20261212_texture_remesh_tri.glb",
@@ -1366,7 +1366,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Crimson_Lattice_Tower_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Fenced_Electrical_Substation_20261212_texture_remesh_tri.glb",
@@ -1387,7 +1387,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Fenced_Electrical_Substation_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Industrial_Grinder_Station_20261212_texture_remesh_tri.glb",
@@ -1408,7 +1408,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Industrial_Grinder_Station_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_industrial_rock_crusher_3d_20261212_image-to-3d-texture_remesh_tri.glb",
@@ -1429,7 +1429,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_industrial_rock_crusher_3d_20261212_image-to-3d-texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Low_Poly_Sunken_Containers_20261212_texture.glb",
@@ -1450,7 +1450,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Low_Poly_Sunken_Containers_20261212_texture.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Rustic_Yellow_Container_20261212_texture_remesh_tri.glb",
@@ -1471,7 +1471,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Rustic_Yellow_Container_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Rusty_Recycling_Shredder_20261212_texture_remesh_tri.glb",
@@ -1492,7 +1492,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Rusty_Recycling_Shredder_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Weathered_Transformer_Station_20261212_texture_remesh_tri.glb",
@@ -1513,7 +1513,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Weathered_Transformer_Station_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Industrial_Junkyard_Container_20261212_texture_remesh_tri.glb",
@@ -1534,7 +1534,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Industrial_Junkyard_Container_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Rusted_Dumpster_Sub_30K_20261212_texture_remesh_tri.glb",
@@ -1555,7 +1555,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Rusted_Dumpster_Sub_30K_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Rusty_Staircase_20261212_texture_remesh_tri.glb",
@@ -1576,7 +1576,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Rusty_Staircase_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_Urban_Ruins_20261212_texture_remesh_tri.glb",
@@ -1597,7 +1597,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_Urban_Ruins_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Meshy_AI_metal_debris_for_loot_20261212_texture_remesh_tri.glb",
@@ -1618,7 +1618,7 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Meshy_AI_metal_debris_for_loot_20261212_texture_remesh_tri.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "sourceFile": "assets_src/approved-art/scenery/junkyard-2026-12-12/Gantry_Crane_20261212_blender_decimated_5000.glb",
@@ -1639,7 +1639,154 @@ The game's visible Credits screen includes these attributions, generated from AS
       "termsUrl": "https://www.meshy.ai/terms-of-use",
       "originalDownload": "Gantry_Crane_20261212_blender_decimated_5000.glb",
       "reviewed": "2026-12-12",
-      "evidence": "BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+    },
+    {
+      "sourceFile": "assets_src/approved-art/scenery/coliseum-2026-12-12/Meshy_AI_Anachonic_Roman_Legionary_03_20261212_texture_remesh_tri_stone.glb",
+      "runtimeFile": "public/assets/models/scenery/community/statue-legionary-a.glb",
+      "sourceBytes": 13849636,
+      "sourceSha256": "8fc2d3f39544c125f1826e3821dd0d15b6786dc14cf6cc9523d8fa0c7cd7e2b6",
+      "bytes": 599408,
+      "sha256": "3a8062d0fd60309be4f69c1ed674dc2b34600f68717fb461fab7897e2474eb49",
+      "title": "Anachonic Roman Legionary 03 (stone statue)",
+      "author": "pending (Meshy community listing)",
+      "source": "https://www.meshy.ai/ (community listing URL pending)",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "\"Anachonic Roman Legionary 03 (stone statue)\" (Meshy community, creator pending), CC0 1.0",
+      "triangles": 2458,
+      "modification": "delivered at 2,458 triangles, recoloured as stone by BAMF69; base colour resized to 1024 px JPEG, other maps to 512 px. Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.",
+      "aiAssisted": "pre-generated",
+      "termsUrl": "https://www.meshy.ai/terms-of-use",
+      "originalDownload": "Meshy_AI_Anachonic_Roman_Legionary_03_20261212_texture_remesh_tri_stone.glb",
+      "reviewed": "2026-12-12",
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+    },
+    {
+      "sourceFile": "assets_src/approved-art/scenery/coliseum-2026-12-12/Meshy_AI_Anachonicroman_Legionary_20261212_texture_remesh_tri_stone.glb",
+      "runtimeFile": "public/assets/models/scenery/community/statue-legionary-b.glb",
+      "sourceBytes": 13240632,
+      "sourceSha256": "25195ebbc3f3a520e33e034a5c458bf77de5c4044df3b982972bec37ae32833b",
+      "bytes": 580040,
+      "sha256": "6a2940c432dc8b9f8d5788901f414d94a5e1515b3ec4ec7b2292641d0dc8fcf6",
+      "title": "Anachonic Roman Legionary (stone statue)",
+      "author": "pending (Meshy community listing)",
+      "source": "https://www.meshy.ai/ (community listing URL pending)",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "\"Anachonic Roman Legionary (stone statue)\" (Meshy community, creator pending), CC0 1.0",
+      "triangles": 2490,
+      "modification": "delivered at 2,490 triangles, recoloured as stone by BAMF69; base colour resized to 1024 px JPEG, other maps to 512 px. Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.",
+      "aiAssisted": "pre-generated",
+      "termsUrl": "https://www.meshy.ai/terms-of-use",
+      "originalDownload": "Meshy_AI_Anachonicroman_Legionary_20261212_texture_remesh_tri_stone.glb",
+      "reviewed": "2026-12-12",
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+    },
+    {
+      "sourceFile": "assets_src/approved-art/scenery/coliseum-2026-12-12/Meshy_AI_Anachonic_Spartan_Warrior_20261212_texture_remesh_tri_stone.glb",
+      "runtimeFile": "public/assets/models/scenery/community/statue-spartan.glb",
+      "sourceBytes": 13837308,
+      "sourceSha256": "7dbcf5246d3d6805c77b9db39860728cacab37b3c7a9f42aaeff1af5014bd6b2",
+      "bytes": 580364,
+      "sha256": "1dd9efb2ea97f3002d31c4f2547e3f2de8c8804a8f835053917c5dc13d0f3e0b",
+      "title": "Anachonic Spartan Warrior (stone statue)",
+      "author": "pending (Meshy community listing)",
+      "source": "https://www.meshy.ai/ (community listing URL pending)",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "\"Anachonic Spartan Warrior (stone statue)\" (Meshy community, creator pending), CC0 1.0",
+      "triangles": 2478,
+      "modification": "delivered at 2,478 triangles, recoloured as stone by BAMF69; base colour resized to 1024 px JPEG, other maps to 512 px. Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.",
+      "aiAssisted": "pre-generated",
+      "termsUrl": "https://www.meshy.ai/terms-of-use",
+      "originalDownload": "Meshy_AI_Anachonic_Spartan_Warrior_20261212_texture_remesh_tri_stone.glb",
+      "reviewed": "2026-12-12",
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+    },
+    {
+      "sourceFile": "assets_src/approved-art/scenery/coliseum-2026-12-12/Meshy_AI_Rocket_Gladiator_20261212_texture_remesh_tri_stone.glb",
+      "runtimeFile": "public/assets/models/scenery/community/statue-gladiator.glb",
+      "sourceBytes": 13602404,
+      "sourceSha256": "b17972607d483c72991c742c5a02e87ca0cf1af005b6f6dc72510c389db01416",
+      "bytes": 607456,
+      "sha256": "4efe3392b408356e7f99d197f247068695e99634b69f5fd36b05cac162a1ea7b",
+      "title": "Rocket Gladiator (stone statue)",
+      "author": "pending (Meshy community listing)",
+      "source": "https://www.meshy.ai/ (community listing URL pending)",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "\"Rocket Gladiator (stone statue)\" (Meshy community, creator pending), CC0 1.0",
+      "triangles": 2416,
+      "modification": "delivered at 2,416 triangles, recoloured as stone by BAMF69; base colour resized to 1024 px JPEG, other maps to 512 px. Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.",
+      "aiAssisted": "pre-generated",
+      "termsUrl": "https://www.meshy.ai/terms-of-use",
+      "originalDownload": "Meshy_AI_Rocket_Gladiator_20261212_texture_remesh_tri_stone.glb",
+      "reviewed": "2026-12-12",
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+    },
+    {
+      "sourceFile": "assets_src/approved-art/scenery/coliseum-2026-12-12/Meshy_AI_Flag_20261212_texture_remesh_tri.glb",
+      "runtimeFile": "public/assets/models/scenery/community/banner-flag.glb",
+      "sourceBytes": 31424340,
+      "sourceSha256": "881cec802ca9edec949b5d5db279f14b70b208c1d73a871ba3f9301bf541d107",
+      "bytes": 283824,
+      "sha256": "669a0db8a453b15229e79aa081a3a6d2cb312b397fe3f209e4cb187d32c4768c",
+      "title": "Flag (red banner)",
+      "author": "pending (Meshy community listing)",
+      "source": "https://www.meshy.ai/ (community listing URL pending)",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "\"Flag (red banner)\" (Meshy community, creator pending), CC0 1.0",
+      "triangles": 1000,
+      "modification": "remeshed by BAMF69 (1,000 triangles); base colour resized to 1024 px JPEG, other maps to 512 px. Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.",
+      "aiAssisted": "pre-generated",
+      "termsUrl": "https://www.meshy.ai/terms-of-use",
+      "originalDownload": "Meshy_AI_Flag_20261212_texture_remesh_tri.glb",
+      "reviewed": "2026-12-12",
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+    },
+    {
+      "sourceFile": "assets_src/approved-art/scenery/coliseum-2026-12-12/Meshy_AI_Greek_Key_Bronze_Torch_20261212_texture_remesh_tri.glb",
+      "runtimeFile": "public/assets/models/scenery/community/bronze-torch.glb",
+      "sourceBytes": 13279940,
+      "sourceSha256": "9086b2ecca43463bd3bfe4d6d7234a1fb1b770872d1919f3bebf6abc4c4e7656",
+      "bytes": 409124,
+      "sha256": "348a7dcc3ee3951cefa238dd32b6587b027bcf0c331a99459fa4cfab43bed59c",
+      "title": "Greek Key Bronze Torch",
+      "author": "pending (Meshy community listing)",
+      "source": "https://www.meshy.ai/ (community listing URL pending)",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "\"Greek Key Bronze Torch\" (Meshy community, creator pending), CC0 1.0",
+      "triangles": 999,
+      "modification": "remeshed by BAMF69 (999 triangles); base colour resized to 1024 px JPEG, other maps to 512 px. Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.",
+      "aiAssisted": "pre-generated",
+      "termsUrl": "https://www.meshy.ai/terms-of-use",
+      "originalDownload": "Meshy_AI_Greek_Key_Bronze_Torch_20261212_texture_remesh_tri.glb",
+      "reviewed": "2026-12-12",
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
+    },
+    {
+      "sourceFile": "assets_src/approved-art/scenery/coliseum-2026-12-12/Meshy_AI_model_20261212_texture.glb",
+      "runtimeFile": "public/assets/models/scenery/community/marble-column.glb",
+      "sourceBytes": 6315388,
+      "sourceSha256": "f16d7f818e468429e3e11242416f5b6fc17264825552884f52ff064b29b78186",
+      "bytes": 287768,
+      "sha256": "b4070fdeebd3c318a671a7bb9ce24dbc7419b8bcca2101dce1356f996b270751",
+      "title": "Corinthian column (Meshy \"model\")",
+      "author": "pending (Meshy community listing)",
+      "source": "https://www.meshy.ai/ (community listing URL pending)",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "\"Corinthian column (Meshy \"model\")\" (Meshy community, creator pending), CC0 1.0",
+      "triangles": 1056,
+      "modification": "not remeshed (1,056 triangles); base colour resized to 1024 px JPEG, other maps to 512 px. Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.",
+      "aiAssisted": "pre-generated",
+      "termsUrl": "https://www.meshy.ai/terms-of-use",
+      "originalDownload": "Meshy_AI_model_20261212_texture.glb",
+      "reviewed": "2026-12-12",
+      "evidence": "BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release."
     },
     {
       "runtimeFile": "public/assets/models/scenery/community/pressurized-tank.glb",

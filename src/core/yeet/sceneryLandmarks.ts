@@ -12,11 +12,12 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5); 2026-12-06 scenic additions.
 // ---------------------------------------------------------------------------
 import { ISLAND_WATER } from "./levelsOutdoor";
-import { SCENERY_ART, decor, place, sceneryTop, type SceneryPlacement } from "./scenery";
+import { SCENERY_ART, decor, place, sceneryTop, type SceneryId, type SceneryPlacement } from "./scenery";
 
 /** Real-world scales (metres per model unit) for the additions. */
 export const LANDMARK = {
   locker: 1, brazier: 1.6, aqueduct: 70, brickFactory: 15, chimneyFactory: 19, scrapPile: 26, seaHead: 16, boat: 4, lighthouse: 22, gull: 0.8,
+  statue: 3.6, column: 5, banner: 3, torch: 1.5,
 } as const;
 const LOCKER_W = SCENERY_ART.locker.size[0] * LANDMARK.locker, LOCKER_D = SCENERY_ART.locker.size[2] * LANDMARK.locker;
 
@@ -51,9 +52,32 @@ export function roomScenery(id: string): SceneryPlacement[] {
   }
 }
 
-/** Braziers on the outer wall's top (12 m) at the four diagonals, between the stairs (on the axes) and every pickup. */
+/** Drawn only, turned by `yaw` radians (azimuths that are not quarter turns). */
+const turned = (art: SceneryId, x: number, y: number, z: number, scale: number, yaw: number): SceneryPlacement =>
+  ({ ...decor(art, x, y, z, scale), yaw });
+/** A point on the Coliseum wall at azimuth `a` (radians from +z toward +x) and radius `r`, facing the arena (every model's front is +z). */
+const onWall = (art: SceneryId, a: number, r: number, y: number, scale: number): SceneryPlacement =>
+  turned(art, Math.sin(a) * r, y, Math.cos(a) * r, scale, a + Math.PI);
+const deg = (d: number) => d * Math.PI / 180;
+const WALL_TOP = 12, WALL_IN = 50, WALL_MID = 51; // m: the outer wall is the annulus r 50-52, 12 m high (levelColiseum.ts)
+const STATUES: SceneryId[] = ["statueLegionaryA", "statueSpartan", "statueLegionaryB", "statueGladiator"];
+
+/**
+ * The Coliseum's dressing (BAMF69, 2026-12-12): braziers on the outer wall's top (12 m) at the four diagonals, eight stone statues
+ * on the wall top between the stairs and the braziers, a pair of columns flanking each stairway's top, a banner hanging under
+ * each brazier and bronze torches on the inner face. All drawn only: the wall top is a 2 m ring you can land on, and these stay clear of it.
+ */
 export function coliseumScenery(): SceneryPlacement[] {
   const out: SceneryPlacement[] = [];
+  for (let k = 0; k < 8; k++) out.push(onWall(STATUES[k % 4], deg(22.5 + 45 * k), WALL_MID, WALL_TOP, LANDMARK.statue));
+  for (let k = 0; k < 4; k++) for (const s of [-1, 1]) {
+    out.push(onWall("marbleColumn", deg(90 * k + 6 * s), WALL_MID, WALL_TOP, LANDMARK.column));
+    out.push(onWall("bronzeTorch", deg(90 * k + 14 * s), WALL_IN - SCENERY_ART.bronzeTorch.size[2] * LANDMARK.torch / 2 - 0.02, 8, LANDMARK.torch));
+  }
+  // the banner's top edge is the wall top. The drawn wall's inner face is stepped (1 m chords), up to ~1 m inside r = 50 on the
+  // diagonals, so the banner hangs 1.2 m out from r = 50 there to stay in front of every step.
+  const bannerY = WALL_TOP - SCENERY_ART.bannerFlag.size[1] * LANDMARK.banner;
+  for (let k = 0; k < 4; k++) out.push(onWall("bannerFlag", deg(45 + 90 * k), WALL_IN - 1.2, bannerY, LANDMARK.banner));
   for (let i = 0; i < 4; i++) {
     const a = (i + 0.5) * Math.PI / 2;
     out.push(decor("brazier", Math.sin(a) * 51, 12, Math.cos(a) * 51, LANDMARK.brazier, i));

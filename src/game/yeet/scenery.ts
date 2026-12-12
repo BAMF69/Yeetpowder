@@ -453,7 +453,7 @@ function gullPose(g: Gull, t: number): void {
 export function placementMatrix(p: SceneryPlacement, layer: number): THREE.Matrix4 {
   const base = SCENERY_ART[p.art], a = SCENERY_ART[p.look ?? p.art];
   const centre = new THREE.Matrix4().makeTranslation(-(a.min[0] + a.size[0] / 2), -a.min[1] + layer * a.size[1], -(a.min[2] + a.size[2] / 2));
-  const turn = new THREE.Matrix4().makeRotationY(p.quarter * Math.PI / 2);
+  const turn = new THREE.Matrix4().makeRotationY(p.quarter * Math.PI / 2 + (p.yaw ?? 0));
   // a look matches the base model's height (uniform scale), standing centred on the same footprint
   const s = p.scale * base.size[1] / a.size[1];
   const scale = new THREE.Matrix4().makeScale(s, s, s);
