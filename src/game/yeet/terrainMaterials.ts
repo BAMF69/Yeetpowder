@@ -27,6 +27,8 @@ export const HIGH_TERRAIN = {
   junkyard_fence: { tile: 2.8, normal: 1, metal: 0.45, tint: "#ffffff" },
   coliseum_sand: { tile: 8, normal: 0.8, metal: 0, tint: "#ffffff" },
   coliseum_sandstone: { tile: 4, normal: 1, metal: 0, tint: "#ffffff" },
+  island_sand: { tile: 8, normal: 0.7, metal: 0, tint: "#ffffff" },
+  island_rock: { tile: 3, normal: 1, metal: 0, tint: "#ffffff" },
 } as const;
 export type HighTerrainKind = keyof typeof HIGH_TERRAIN;
 type AnyKind = TerrainKind | HighTerrainKind;

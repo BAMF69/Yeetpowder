@@ -13,6 +13,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Level } from "../../core/yeet/levels";
 import { DIRT_TINT, TERRAIN, terrainHighSwap, terrainMaterial, type HighTerrainKind, type TerrainKind } from "./terrainMaterials";
 import { highSurfaces } from "./surfaceTextures";
+import { buildIslandShore } from "./islandShore";
 import { buildGroundDecals } from "./groundDecals";
 
 /** Plane size (m; wide enough that the haze, pushed out with height by hazeFor, hides its edge) and how far under the floor top it lies. */
@@ -157,8 +158,11 @@ export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" 
   // tire tracks and pink stains on the level's own ground (junkyard and coliseum): hidden until Textures is High
   const decals = buildGroundDecals(level);
   if (decals) group.add(decals.mesh);
-  return { group, textures: (views) => { const high = highSurfaces(views); showHigh?.(high); decals?.show(high); }, dispose: () => {
+  const shore = buildIslandShore(level); // Shark Island's shallows and wet foot (High only)
+  if (shore) group.add(shore.group);
+  return { group, textures: (views) => { const high = highSurfaces(views); showHigh?.(high); decals?.show(high); shore?.show(high); }, dispose: () => {
     decals?.dispose();
+    shore?.dispose();
     group.removeFromParent();
     for (const child of group.children) {
       const mesh = child as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
