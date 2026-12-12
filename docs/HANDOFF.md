@@ -13,8 +13,8 @@
   when `highSurfaces()` says so, loads them on demand, and puts the old ones back. Used by `room.ts` (paints `dirt`,
   `rustSheet`, `sandstone`, new `arenaSand` for the Coliseum floor only; the island keeps `sand`) and `surroundings.ts`
   (`textures(views)`, called beside `room.textures` in both worlds). On weak GPUs only the colour map swaps.
-- Decals ship to everyone: `groundMarks.ts` places whole track images (`Skid`: loop, arc, swerve, straight) and stain
-  cells; `groundDecals.ts` draws them (art preloaded by `loadTerrainTextures`). No tracks in the Coliseum. Prep tool:
+- Decals are High-only too (BAMF69's call): `groundDecals.ts` `show(high)` fetches and draws on first High, hidden otherwise. `groundMarks.ts` places whole track images (`Skid`: loop, arc, swerve, straight) and stain
+  cells. No tracks in the Coliseum. Prep tool:
   `python tools/art/prepare_level_textures.py` (sources in `assets_src/textures/level/`; A-0058 ids renumbered from
   A-0055/6 after main took those for sound). The code-painted sandstone stays as the Performance look.
 - Verified: check, tests, smoke on Junkyard, Junkyard Party and Coliseum at High and Performance (software renderer, which

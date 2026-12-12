@@ -6,7 +6,7 @@
 import { loadImageSoft } from "./assetFetch";
 import * as THREE from "three";
 import { renderBudget } from "../../core/quality";
-import { disposeDecalArt, loadDecalArt } from "./groundDecals";
+import { disposeDecalArt } from "./groundDecals";
 
 export const TERRAIN = {
   sand: { tile: 8, normal: 0.2, metal: 0, tint: "#ffe7b5" },
@@ -59,8 +59,7 @@ export function terrainMaterial(kind: AnyKind, tint = "#ffffff"): THREE.MeshStan
 }
 
 export function loadTerrainTextures(): Promise<void> {
-  // the level decals (tire tracks, stains) ride along: every world already awaits this before its first frame
-  return loading ??= Promise.all([loadDecalArt(), ...(Object.keys(TERRAIN) as TerrainKind[]).flatMap((kind) =>
+  return loading ??= Promise.all([...(Object.keys(TERRAIN) as TerrainKind[]).flatMap((kind) =>
     (renderBudget.lowDetail ? ["color"] as Slot[] : ["color", "normal", "roughness"] as Slot[]).map(async (slot) => {
       const texture = map(kind, slot);
       const image = await loadImageSoft(`assets/textures/terrain/${kind}_${slot}.jpg`, "terrain");

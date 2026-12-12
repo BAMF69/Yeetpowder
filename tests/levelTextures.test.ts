@@ -8,6 +8,7 @@ vi.mock("../src/game/yeet/assetFetch", () => ({ loadImageSoft: async () => ({ wi
 const { HIGH_TERRAIN, TERRAIN, terrainHighSwap, terrainMaterial, disposeTerrainTextures } = await import("../src/game/yeet/terrainMaterials");
 const { renderBudget } = await import("../src/core/quality");
 const { levelById } = await import("../src/core/yeet/levels");
+const { buildGroundDecals } = await import("../src/game/yeet/groundDecals");
 
 /** Width and height of a JPEG (its SOF marker) or a WebP (VP8 / VP8L / VP8X header). */
 function dimensions(file: string): { w: number; h: number } {
@@ -91,6 +92,15 @@ describe("the High swap", () => {
       expect(mat.roughness).toBe(0.92);
       mat.dispose();
     } finally { renderBudget.lowDetail = false; disposeTerrainTextures(); }
+  });
+  it("keeps the decals hidden, and undrawn, unless High is on", () => {
+    expect(buildGroundDecals(levelById("island"))).toBeNull();
+    const decals = buildGroundDecals(levelById("junkyard"))!;
+    expect(decals.mesh.visible).toBe(false);
+    decals.show(false); // Performance: nothing downloads or draws (a canvas would throw here: this is Node)
+    expect(decals.mesh.visible).toBe(false);
+    expect(decals.mesh.material.map).toBeNull();
+    decals.dispose();
   });
   it("is declared by the levels that use it: dirt, fence, sandstone and the coliseum floor are their own paints", () => {
     const paints = (id: string) => new Set(levelById(id).arena.boxes.map((b) => b.paint));

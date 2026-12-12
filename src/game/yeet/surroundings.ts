@@ -154,10 +154,10 @@ export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" 
     ground.name = "surroundings:ground";
     group.add(ground);
   }
-  // tire tracks, scratched rings and pink stains on the level's own ground (junkyard and coliseum)
+  // tire tracks and pink stains on the level's own ground (junkyard and coliseum): hidden until Textures is High
   const decals = buildGroundDecals(level);
   if (decals) group.add(decals.mesh);
-  return { group, textures: (views) => showHigh?.(highSurfaces(views)), dispose: () => {
+  return { group, textures: (views) => { const high = highSurfaces(views); showHigh?.(high); decals?.show(high); }, dispose: () => {
     decals?.dispose();
     group.removeFromParent();
     for (const child of group.children) {
