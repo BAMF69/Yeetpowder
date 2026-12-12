@@ -64,6 +64,7 @@ import { PickupViews } from "./yeet/pickups";
 import { Effects } from "./yeet/effects";
 import { YeetSound } from "./yeet/sound";
 import { Barks } from "./yeet/barks";
+import { MovementSounds } from "./yeet/movementSounds";
 import { falloffDb } from "../core/soundFalloff";
 import { loadVinishVfx, disposeVinishVfx } from "./yeet/vinishVfx";
 import { loadTerrainTextures } from "./yeet/terrainMaterials";
@@ -168,6 +169,7 @@ export class ArenaWorld implements World {
   private readonly rolls: number[] = [];
   private readonly sound: YeetSound;
   private readonly barks: Barks;
+  private readonly moves: MovementSounds;
   private readonly fx: Effects;
   private readonly pickups: PickupViews;
   private readonly props: ReturnType<typeof buildProps>;
@@ -240,6 +242,7 @@ export class ArenaWorld implements World {
     if (this.onlineSplit) this.onlineSplit.openQrOnEntry = false;
     this.sound = new YeetSound(this.session?.dropIn === true);
     this.barks = new Barks(this.sound);
+    this.moves = new MovementSounds(this.sound);
     this.mode = this.session ? "spectator" : "tv" in source ? "tv" : "couch";
     this.mixed = this.mode === "couch" && (source as CouchSetup).mixed === true;
     this.couchLobby = this.mixed;
@@ -492,7 +495,7 @@ export class ArenaWorld implements World {
       op.update(dt, this.camera, false, op.root.visible && !localView ? this.weaponCue : undefined);
     });
     this.dummyViews.update(dt, this.sim.dummies, this.camera);
-    this.barkFrame();
+    this.barkFrame(dt);
     this.pickups.update(dt, this.sim.pickups); this.props.update(dt, this.projectileLaunchPoint); this.scenery.update(dt); this.fx.update(dt); this.sound.update(shell.settings.audio);
     const cooks = this.mode === "couch" && !this.finished
       ? this.sim.players.slice(0, this.count).flatMap(p => p.grenadeCook === undefined ? [] : [p.grenadeCook]) : [];
@@ -973,15 +976,17 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
 
   /** Barks on the shared screen: the seats in these views at full volume, everyone else by distance from the
    *  nearest of them. Nobody barks while only watching (the title screen's backdrop match). */
-  private barkFrame(): void {
+  private barkFrame(dt: number): void {
     if (!this.slots.length) return;
-    this.barks.update(this.sim.players.flatMap((body, slot) => {
+    const players = this.sim.players.flatMap((body, slot) => {
       if (!this.active[slot] || body.swallowed) return [];
       const own = this.slots.includes(slot);
       const away = own ? 0 : Math.min(...this.views.map((v) => Math.hypot(body.pos.x - v.camera.position.x,
         body.pos.y - v.camera.position.y, body.pos.z - v.camera.position.z)));
       return [{ slot, body, own, operator: this.profile(slot).operator, falloffDb: own ? 0 : falloffDb(away) }];
-    }));
+    });
+    this.barks.update(players);
+    this.moves.update(players, dt, this.sim.level.id);
   }
 
   private cycle(dir: number): void {

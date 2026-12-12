@@ -290,7 +290,7 @@ export class YeetSound {
   }
 
   /** offsetDb: extra gain (e.g. falloffDb(distance) for a sound far from the listener); -Infinity skips it. */
-  play(name: string, offsetDb = 0): PlayResult | undefined {
+  play(name: string, offsetDb = 0, caption = true): PlayResult | undefined {
     if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return;
     if (!this.openingSpectator && !name.startsWith("vo_")) offsetDb += this.fadeDb(); // the match fades in; the announcer never does
     const played = this.player.play(name, undefined, offsetDb);
@@ -298,7 +298,7 @@ export class YeetSound {
     for (const layer of LAYERS[name] ?? []) this.player.play(layer, undefined, offsetDb); // no caption: the key's covers it
     // sound captions (Settings: access.captions_sfx, off by default; SOP-20), throttled per sound
     const now = performance.now();
-    if (now - (this.captionAt.get(name) ?? -1e9) >= CAPTION_EVERY * 1000) {
+    if (caption && now - (this.captionAt.get(name) ?? -1e9) >= CAPTION_EVERY * 1000) { // your own body needs none
       this.captionAt.set(name, now);
       shell.subtitles.caption(name);
     }

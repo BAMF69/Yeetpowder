@@ -1,0 +1,15 @@
+{
+ "tool": "sfx_synth",
+ "name": "land_2",
+ "params": {
+  "wave": "noise",
+  "freq": 99.0,
+  "slide": -1.2,
+  "sustain": 0.015,
+  "decay": 0.11,
+  "punch": 0.5,
+  "lowpass": 1500,
+  "highpass": 90,
+  "volume": 0.38
+ }
+}

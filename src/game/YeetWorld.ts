@@ -98,6 +98,7 @@ import { KILLCAM, captureReplayFrame, captureReplaySounds, type ReplayFrame, typ
 import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
 import { Barks } from "./yeet/barks";
+import { MovementSounds } from "./yeet/movementSounds";
 import { OPERATORS, type OperatorId, type PlayerProfile, OPERATOR_IDS } from "../net/profile";
 import { readAuto, RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
@@ -311,6 +312,7 @@ export class YeetWorld implements World {
   private readonly fx: Effects;
   private readonly sound = new YeetSound();
   private readonly barks = new Barks(this.sound);
+  private readonly moves = new MovementSounds(this.sound);
   private readonly hud: YeetHud;
   /** DEBUG ?hud-demo: sample HUD feedback every 2 s (stamps, feed, notice, hit), for checking the look in play. */
   private readonly hudDemo = shell.params.has("hud-demo");
@@ -1071,7 +1073,7 @@ export class YeetWorld implements World {
     // the first-person grip editor fits the code hands: it wears an operator's arms only when one is picked in it
     if (!this.editingFirstPerson || this.editorOperator) this.vm.setOperator(myOperator);
     this.others.forEach((op, i) => { const profile = this.link?.profiles[i]; if (profile) op.setOperator(profile.operator); });
-    if (!this.autoplay && !this.editingGrips) this.barkFrame(myOperator);
+    if (!this.autoplay && !this.editingGrips) this.barkFrame(myOperator, dt);
     if (pl.swallowed) { this.vm.root.visible = false; this.body.root.visible = false; }
     this.drawBalls();
     if (this.pickupCount !== this.sim.pickups.length) {
@@ -2037,7 +2039,8 @@ export class YeetWorld implements World {
         this.vm.setHold("none");
         this.vm.show(e.weapon);
         if (this.sandboxWeaponSelect) this.sandboxWeaponSelect.value = String(TUNING.weaponOrder.indexOf(e.weapon));
-        this.sound.play("click");
+        this.sound.play("holster", -3, false); // the old gun goes away, then the new one comes up
+        window.setTimeout(() => this.sound.play("draw", -3, false), 110);
         break;
       case "tumble":
         this.hud.pop("WHOA!", true);
@@ -2497,13 +2500,15 @@ export class YeetWorld implements World {
   }
 
   /** Who may bark this frame: you, and the other players by how far away they are (yeet/barks.ts). */
-  private barkFrame(myOperator: OperatorId): void {
+  private barkFrame(myOperator: OperatorId, dt: number): void {
     const me = this.link?.slot ?? 0, eye = this.camera.position;
-    this.barks.update(this.sim.players.flatMap((body, slot) => (this.link && !this.link.active[slot]) || body.swallowed ? [] : [{
+    const players = this.sim.players.flatMap((body, slot) => (this.link && !this.link.active[slot]) || body.swallowed ? [] : [{
       slot, body, own: slot === me,
       operator: slot === me ? myOperator : this.link?.profiles[slot]?.operator ?? "navy",
       falloffDb: slot === me ? 0 : falloffDb(Math.hypot(body.pos.x - eye.x, body.pos.y - eye.y, body.pos.z - eye.z)),
-    }]));
+    }]);
+    this.barks.update(players);
+    this.moves.update(players, dt, this.sim.level.id);
   }
 
   /** "Taken down!" when you are knocked out, "Respawn!" when you are back (solo, bots and rooms alike). */

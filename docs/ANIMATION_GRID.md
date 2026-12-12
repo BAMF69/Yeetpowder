@@ -49,10 +49,10 @@ from this hold's own aim pose.
 
 | Clip | Weapons | Mixamo search | Loop | Now | Sounds |
 |---|---|---|---|---|---|
-| `jump` Jump take-off | all | Jump <sub>Jump In Place</sub> `ok` | no | code: airborne pose | **jump**, **grunt_jump** |
+| `jump` Jump take-off | all | Jump <sub>Jump In Place</sub> `ok` | no | code: airborne pose | jump, **grunt_jump** |
 | `fall` Falling loop | all | Falling Idle <sub>Mid-Air Falling Idle</sub> `ok` | yes | code: airborne pose | **wind_fall** |
-| `land` Land (soft) | all | Falling To Landing <sub>Landing From Falling Idle</sub> `ok` | no | code: landing squash | **land** |
-| `hero_land` Hero landing (knee + fist; Mixamo has no superhero landing) | all | Hard Landing <sub>Mid-Air Falling To A Hard Landing</sub> `ok` | no | code: kneel pose | **land_heavy**, thud |
+| `land` Land (soft) | all | Falling To Landing <sub>Landing From Falling Idle</sub> `ok` | no | code: landing squash | land |
+| `hero_land` Hero landing (knee + fist; Mixamo has no superhero landing) | all | Hard Landing <sub>Mid-Air Falling To A Hard Landing</sub> `ok` | no | code: kneel pose | land_heavy, thud |
 | `launch` Recoil launch fling | shotgun, rocket, axe | Flying <sub>Flying Idle</sub> `ok` | no | code: fling pose | whistle |
 
 ### Tumble
@@ -67,9 +67,9 @@ from this hold's own aim pose.
 
 | Clip | Weapons | Mixamo search | Loop | Now | Sounds |
 |---|---|---|---|---|---|
-| `stand_back` Stand up from lying on back | all | Getting Up <sub>Getting Up From Back</sub> `ok` / Stand Up <sub>Standing Up From Back</sub> `ok` | no | none (snaps upright) | **standup**, **grunt_standup** |
-| `stand_front` Stand up from lying face down | all | Getting Up <sub>Getting Up From Stomach</sub> `ok` / Standing Up <sub>Standing Up From Lying On Stomach</sub> `ok` | no | none (snaps upright) | **standup**, **grunt_standup** |
-| `kipup` Kip-up (showy stand up) | all | Kip Up <sub>Male Kip Up To Standing</sub> `ok` | no | none | swish, **standup** |
+| `stand_back` Stand up from lying on back | all | Getting Up <sub>Getting Up From Back</sub> `ok` / Stand Up <sub>Standing Up From Back</sub> `ok` | no | none (snaps upright) | standup, **grunt_standup** |
+| `stand_front` Stand up from lying face down | all | Getting Up <sub>Getting Up From Stomach</sub> `ok` / Standing Up <sub>Standing Up From Lying On Stomach</sub> `ok` | no | none (snaps upright) | standup, **grunt_standup** |
+| `kipup` Kip-up (showy stand up) | all | Kip Up <sub>Male Kip Up To Standing</sub> `ok` | no | none | swish, standup |
 
 ### Death
 
@@ -126,7 +126,7 @@ from this hold's own aim pose.
 | `reload_rocket` Reload: Rocket Launcher / Kaboomerax (1.6 s) | rocket, axe | same as `reload_sniper` | no | code: first-person only | **rocket_load**, loaded |
 | `reload_reaper` Reload: Reaper's Kick (1.8 s) | reaper | same as `reload_pistol` | no | code: first-person only | **mag_out**, **mag_in**, shing |
 | `reload_sakura` Reload: Six-Shot Sakura spin-reload (1.2 s) | sakura | same as `reload_pistol` | no | code: spin in first person | **cylinder_spin**, loaded |
-| `draw` Weapon switch (holster / draw) | all | Drawing Gun <sub>Drawing Gun From Lower Back</sub> `ok` / Rifle Pull Out <sub>Pulling Out Rifle</sub> `ok` | no | code: drop and raise | **holster**, **draw** |
+| `draw` Weapon switch (holster / draw) | all | Drawing Gun <sub>Drawing Gun From Lower Back</sub> `ok` / Rifle Pull Out <sub>Pulling Out Rifle</sub> `ok` | no | code: drop and raise | holster, draw |
 
 ### Extra
 
@@ -137,18 +137,13 @@ from this hold's own aim pose.
 
 ## Sound effects
 
-23 of 51 exist (`data/audio_events.json`). In the action tables, sounds in **bold** are
+32 of 53 exist (`data/audio_events.json`). In the action tables, sounds in **bold** are
 still needed.
 
 | Event | Sound | Used by | Status |
 |---|---|---|---|
-| `footstep` | Footsteps (per surface: sand, metal, concrete) | walk, run | **needed** |
-| `jump` | Jump scuff | jump | **needed** |
 | `grunt_jump` | Jump grunt (voice) | jump | **needed** |
 | `wind_fall` | Wind while falling far | fall, launch | **needed** |
-| `land` | Soft landing | land | **needed** |
-| `land_heavy` | Hero-landing impact | hero_land | **needed** |
-| `standup` | Cloth / gear rustle getting up | stand ups | **needed** |
 | `grunt_standup` | Getting-up grunt (voice) | stand ups | **needed** |
 | `shield_block` | Bullet off the shield | block | **needed** |
 | `spin_up` | Minigun spin-up | copter fire | **needed** |
@@ -168,14 +163,19 @@ still needed.
 | `belt_in` | Ammo belt in | copter reload | **needed** |
 | `rocket_load` | Rocket slid into tube | rocket / axe reload | **needed** |
 | `cylinder_spin` | Revolver cylinder spin | sakura reload | **needed** |
-| `holster` | Holster | weapon switch | **needed** |
-| `draw` | Draw | weapon switch | **needed** |
+| `step_sand` | Footsteps on sand | walk, run | have |
+| `step_metal` | Footsteps on metal | walk, run | have |
+| `step_concrete` | Footsteps on concrete | walk, run | have |
+| `jump` | Jump scuff | jump | have |
+| `land` | Soft landing | land | have |
+| `land_heavy` | Hero-landing impact | hero_land | have |
 | `thud` | Body hits the ground | deaths, tumbles | have |
 | `whistle` | Flying through the air | launch | have |
 | `tumble` | Tumbling | tumbles | have |
 | `bonk` | Bonk | knockdown | have |
 | `ouch` | Hurt voice | hits | have |
 | `ko` | KO | deaths | have |
+| `standup` | Cloth / gear rustle getting up | stand ups | have |
 | `swish` | Blade swish | slashes, flips | have |
 | `shing` | Blade ring / clash | slashes | have |
 | `thwack` | Melee hit | slashes, flip kick | have |
@@ -191,6 +191,8 @@ still needed.
 | `dry` | Dry fire click | empty mag | have |
 | `reload` | Generic reload (today: every gun) | reloads | have |
 | `loaded` | Ready ding / clack | reload end | have |
+| `holster` | Holster | weapon switch | have |
+| `draw` | Draw | weapon switch | have |
 | `popin` | Spawn pop | spawn | have |
 | `crowd_cheer` | Crowd cheer | taunt, win | have |
 

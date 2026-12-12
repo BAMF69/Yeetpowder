@@ -1,0 +1,16 @@
+{
+ "tool": "sfx_synth",
+ "name": "step_metal_3",
+ "params": {
+  "wave": "square",
+  "freq": 684.0,
+  "slide": -0.9,
+  "duty": 0.12,
+  "sustain": 0.006,
+  "decay": 0.085,
+  "punch": 0.5,
+  "lowpass": 4600,
+  "highpass": 420,
+  "volume": 0.22
+ }
+}

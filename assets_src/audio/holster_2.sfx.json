@@ -1,0 +1,15 @@
+{
+ "tool": "sfx_synth",
+ "name": "holster_2",
+ "params": {
+  "wave": "noise",
+  "freq": 441.6,
+  "slide": -1.1,
+  "sustain": 0.02,
+  "decay": 0.085,
+  "punch": 0.6,
+  "lowpass": 2400,
+  "highpass": 200,
+  "volume": 0.3
+ }
+}

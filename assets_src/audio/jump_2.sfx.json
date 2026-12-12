@@ -1,0 +1,15 @@
+{
+ "tool": "sfx_synth",
+ "name": "jump_2",
+ "params": {
+  "wave": "noise",
+  "freq": 616.0,
+  "slide": 0.9,
+  "attack": 0.01,
+  "sustain": 0.03,
+  "decay": 0.1,
+  "lowpass": 2800,
+  "highpass": 280,
+  "volume": 0.28
+ }
+}

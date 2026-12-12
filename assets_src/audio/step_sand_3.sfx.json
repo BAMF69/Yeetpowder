@@ -1,0 +1,15 @@
+{
+ "tool": "sfx_synth",
+ "name": "step_sand_3",
+ "params": {
+  "wave": "noise",
+  "freq": 425.6,
+  "slide": -0.6,
+  "attack": 0.012,
+  "sustain": 0.018,
+  "decay": 0.1,
+  "lowpass": 1700,
+  "highpass": 260,
+  "volume": 0.3
+ }
+}

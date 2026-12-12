@@ -952,8 +952,18 @@
   ],
   "sfx": [
     {
-      "event": "footstep",
-      "label": "Footsteps (per surface: sand, metal, concrete)",
+      "event": "step_sand",
+      "label": "Footsteps on sand",
+      "for": "walk, run"
+    },
+    {
+      "event": "step_metal",
+      "label": "Footsteps on metal",
+      "for": "walk, run"
+    },
+    {
+      "event": "step_concrete",
+      "label": "Footsteps on concrete",
       "for": "walk, run"
     },
     {
