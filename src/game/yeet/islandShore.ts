@@ -7,7 +7,7 @@
 // Notes   : The shallows art is one round ring (a hole in the middle). A square island cannot wear a round ring, so each
 //           piece of land gets a strip whose UVs walk the ring's radial profile: inner edge on the land's outline, outer
 //           edge `width` m out, rounded at the corners; the angle it samples drifts along the edge so the foam rim is not
-//           one repeated line. The ring floats 7 cm over the water (the water is see-through and writes depth, so a ring
+//           one repeated line. The ring floats 10 cm over the water (the water is see-through and writes depth, so a ring
 //           under it would be mostly hidden). Wet bands are quads on the vertical faces between a little under the water
 //           and 0.8 m over it (the strips are 4 x 1 m, teal at the bottom). The duel island's four platforms are drawn as
 //           sea-stack models (levelArt.ts) that carry their own waterline, so they get a ring but no band. Caustics
@@ -21,7 +21,7 @@ import { loadImageSoft } from "./assetFetch";
 
 /** The ring art's radial profile: where its hole ends and where it has faded out (fractions of the image width). */
 const RING_UV = { inner: 0.245, outer: 0.495 } as const;
-const RING_LIFT = 0.07;
+const RING_LIFT = 0.1;
 const BAND = { below: 0.2, height: 1, tileWidth: 4, out: 0.02 } as const;
 const STEP = 0.5; // m between samples along an edge
 
@@ -103,8 +103,11 @@ export function buildIslandShore(level: Pick<Level, "id" | "arena" | "water">): 
     .setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     .setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   ringGeometry.setIndex(indices);
+  // The ring is 10 cm over the water, which a depth buffer cannot tell apart from the water from high up (the 4 km sea
+  // plane forces a far plane that thins the depth steps): it flickered in and out (BAMF69, 2026-12-12). A big unit offset
+  // pulls it toward the camera by whole depth steps, so it always wins.
   const ringMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.8,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60 });
   const ring = new THREE.Mesh(ringGeometry, ringMaterial);
   ring.name = "island-shallows";
   ring.renderOrder = 1;
