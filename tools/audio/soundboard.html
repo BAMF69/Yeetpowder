@@ -22,7 +22,10 @@
   details.group { margin:14px 0; border:1px solid var(--line); border-radius:6px; background:var(--panel) }
   details.group > summary { cursor:pointer; padding:10px 14px; font-weight:700; font-size:15px }
   .slot { border-top:1px solid var(--line); padding:8px 14px }
-  .slot h3 { margin:2px 0 6px; font-size:14px; color:var(--pink) }
+  .slot h3 { margin:2px 0 2px; font-size:14px; color:var(--pink) }
+  .slot h3 .cat { color:var(--muted); font-weight:400; font-size:12px; margin-left:8px }
+  .usage { color:#c9ccd3; font-size:12.5px; margin:0 0 6px } .usage b { color:var(--aud); font-weight:600 }
+  button#openAll, button#closeAll { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 8px; cursor:pointer }
   .row { display:grid; grid-template-columns:34px minmax(180px,1.3fr) minmax(150px,1fr) 190px minmax(200px,2fr); gap:8px; align-items:center; padding:3px 0 }
   .row.cand .name::before { content:"candidate · "; color:var(--aud); font-size:11px }
   .play { width:30px; height:26px; border:0; border-radius:4px; background:var(--pink); color:#fff; cursor:pointer; font-weight:700 }
@@ -40,9 +43,14 @@
   <h1>Yeetpowder soundboard</h1>
   <div class="bar">
     <label>Status <select id="fStatus"><option value="">all</option></select></label>
+    <label>Category <select id="fCat"><option value="">all</option></select></label>
     <label>Source <select id="fSource"><option value="">all</option></select></label>
-    <label>Search <input id="fText" type="search" placeholder="name, event or note"></label>
+    <label>Show <select id="fKind"><option value="">everything</option><option value="game">in the game files</option><option value="candidate">candidates only</option><option value="contested">events with candidates</option></select></label>
+    <label>Search <input id="fText" type="search" placeholder="name, event, use or note"></label>
     <label><input id="fNotes" type="checkbox"> only with notes</label>
+    <label>Group by <select id="gBy"><option value="category">category</option><option value="status">status</option><option value="source">source</option><option value="none">no groups</option></select></label>
+    <label>Sort <select id="sBy"><option value="event">event name</option><option value="name">file name</option><option value="status">status</option><option value="candidates">most candidates first</option><option value="changed">recently changed</option></select></label>
+    <button id="openAll" type="button">expand all</button><button id="closeAll" type="button">collapse all</button>
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
     <span id="save">loading…</span>
   </div>
@@ -52,6 +60,7 @@
 <script>
 const $ = (s) => document.querySelector(s);
 const cls = (s) => s.replace(/ /g, "-");
+const openGroups = new Set(["Gunshots"]);
 let data, decisions = { sounds: {} }, saveTimer = 0, current = null;
 
 function stateOf(s) { const d = decisions.sounds[s.id] || {}; return { status: d.status || s.status, note: d.note ?? "" }; }
@@ -110,35 +119,64 @@ function row(s) {
 }
 
 function render() {
-  const fs = $("#fStatus").value, fsrc = $("#fSource").value, q = $("#fText").value.toLowerCase(), notes = $("#fNotes").checked;
+  const fs = $("#fStatus").value, fsrc = $("#fSource").value, fcat = $("#fCat").value, kind = $("#fKind").value;
+  const q = $("#fText").value.toLowerCase(), notes = $("#fNotes").checked, gBy = $("#gBy").value, sBy = $("#sBy").value;
+  const filtering = !!(fs || fsrc || fcat || kind || q || notes);
+  const contested = new Set(data.sounds.filter((s) => s.kind === "candidate").map((s) => s.slot));
   const groups = new Map();
   for (const s of data.sounds) {
     const st = stateOf(s);
     if (fs && st.status !== fs) continue;
     if (fsrc && s.source !== fsrc) continue;
+    if (fcat && s.category !== fcat) continue;
+    if (kind === "game" && s.kind !== "game") continue;
+    if (kind === "candidate" && s.kind !== "candidate") continue;
+    if (kind === "contested" && !contested.has(s.slot)) continue;
     if (notes && !st.note) continue;
-    if (q && !(s.name + " " + s.slot + " " + s.events.join(" ") + " " + st.note).toLowerCase().includes(q)) continue;
-    if (!groups.has(s.group)) groups.set(s.group, new Map());
-    const slots = groups.get(s.group);
+    if (q && !(s.name + " " + s.slot + " " + s.events.join(" ") + " " + (s.usage || "") + " " + st.note).toLowerCase().includes(q)) continue;
+    const g = gBy === "status" ? st.status : gBy === "source" ? s.source : gBy === "none" ? "All sounds" : s.category || "Other";
+    if (!groups.has(g)) groups.set(g, new Map());
+    const slots = groups.get(g);
     if (!slots.has(s.slot)) slots.set(s.slot, []);
     slots.get(s.slot).push(s);
   }
-  const order = ["Sound effects", "New sounds (no event in the game yet)", "Announcer", "Music", "Tutorial narration"];
-  const keys = [...groups.keys()].sort((a, b) => (order.indexOf(a) + 1 || 50) - (order.indexOf(b) + 1 || 50) || a.localeCompare(b));
+  const order = gBy === "status" ? data.statuses : gBy === "category" ? data.categories : [];
+  const keys = [...groups.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  const changedAt = (s) => (decisions.sounds[s.id] || {}).changed || "";
+  const slotKey = {
+    event: (n) => [n],
+    name: (n, it) => [it[0].name],
+    status: (n, it) => [Math.min(...it.map((s) => data.statuses.indexOf(stateOf(s).status))), n],
+    candidates: (n, it) => [-it.filter((s) => s.kind === "candidate").length, n],
+    changed: (n, it) => [it.map(changedAt).sort().pop() ? "0" + (9e15 - Date.parse(it.map(changedAt).sort().pop())) : "1", n],
+  }[sBy];
+  const cmp = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; };
   const list = $("#list"); list.textContent = "";
   for (const g of keys) {
     const slots = groups.get(g);
     const det = document.createElement("details"); det.className = "group";
-    det.open = g === "Sound effects" || g.startsWith("New sounds") || !!(fs || fsrc || q || notes);
+    det.open = filtering || keys.length <= 3 || openGroups.has(g);
+    det.ontoggle = () => det.open ? openGroups.add(g) : openGroups.delete(g);
     const sum = document.createElement("summary");
     const n = [...slots.values()].reduce((a, b) => a + b.length, 0);
     const cand = [...slots.values()].flat().filter((s) => s.kind === "candidate").length;
     sum.textContent = `${g} — ${n} sound${n === 1 ? "" : "s"}${cand ? `, ${cand} candidate${cand === 1 ? "" : "s"}` : ""}`;
     det.append(sum);
-    for (const slot of [...slots.keys()].sort()) {
+    const names = [...slots.keys()].map((n) => [n, slots.get(n).sort((a, b) => (a.kind === "game" ? 0 : 1) - (b.kind === "game" ? 0 : 1) || a.name.localeCompare(b.name))]);
+    names.sort((a, b) => cmp(slotKey(a[0], a[1]), slotKey(b[0], b[1])));
+    for (const [slot, items] of names) {
       const box = document.createElement("div"); box.className = "slot";
-      const items = slots.get(slot).sort((a, b) => (a.kind === "game" ? 0 : 1) - (b.kind === "game" ? 0 : 1) || a.name.localeCompare(b.name));
-      const h = document.createElement("h3"); h.textContent = slot; box.append(h);
+      const h = document.createElement("h3"); h.textContent = slot;
+      if (gBy !== "category" && items[0].category) { const c = document.createElement("span"); c.className = "cat"; c.textContent = items[0].category; h.append(c); }
+      box.append(h);
+      const ref = items.find((s) => s.usage) || {};
+      if (ref.usage || (ref.plays_with || []).length) {
+        const u = document.createElement("div"); u.className = "usage";
+        u.innerHTML = "<b>Used for:</b> ";
+        u.append(ref.usage || "");
+        if ((ref.plays_with || []).length) { const b = document.createElement("b"); b.textContent = " Also plays at the same moment: "; u.append(b, ref.plays_with.join("; ")); }
+        box.append(u);
+      }
       for (const s of items) box.append(row(s));
       det.append(box);
     }
@@ -162,7 +200,10 @@ function counts() {
   if (local) { const l = JSON.parse(local); Object.assign(decisions.sounds, l.sounds || {}); localStorage.removeItem("yp-soundboard"); save(); }
   for (const s of data.statuses) $("#fStatus").add(new Option(s, s));
   for (const s of [...new Set(data.sounds.map((s) => s.source))]) $("#fSource").add(new Option(s, s));
-  for (const id of ["#fStatus", "#fSource", "#fText", "#fNotes"]) $(id).addEventListener("input", render);
+  for (const c of data.categories) if (data.sounds.some((s) => s.category === c)) $("#fCat").add(new Option(c, c));
+  for (const id of ["#fStatus", "#fSource", "#fCat", "#fKind", "#fText", "#fNotes", "#gBy", "#sBy"]) $(id).addEventListener("input", render);
+  $("#openAll").onclick = () => document.querySelectorAll("details.group").forEach((d) => d.open = true);
+  $("#closeAll").onclick = () => document.querySelectorAll("details.group").forEach((d) => d.open = false);
   $("#save").textContent = "choices save to decisions.json";
   counts(); render();
 })();
