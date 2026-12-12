@@ -30,7 +30,7 @@ import { combatAimAssist, combatShake, combatShakeLook, combatSight, sakuraCombo
 import { TUNING, firearmId } from "../core/yeet/tuning";
 import { shieldStatus } from "../core/yeet/equipment";
 import { buildSurroundings } from "./yeet/surroundings";
-import { levelLookFor } from "../core/yeet/levelLook";
+import { levelLookFor, underRoof } from "../core/yeet/levelLook";
 import { SceneryViews } from "./yeet/scenery";
 import { Room } from "../net/room";
 import { trackLocalWeaponKos } from "./weaponKos";
@@ -272,7 +272,8 @@ export class ArenaWorld implements World {
     this.controls = this.onlineSplit ? new CouchControls(this.canvas, this.onlineSplit.keyboard) : this.mode === "couch" ? new CouchControls(this.canvas, (source as CouchSetup).keyboard) : null;
     const look = levelLookFor(this.sim.level.id);
     this.scene.background = new THREE.Color(look.background);
-    this.scene.fog = new THREE.Fog(look.fog.colour, Math.max(90, look.fog.near), look.fog.far);
+    this.fogBase = { near: Math.max(90, look.fog.near), far: look.fog.far };
+    this.scene.fog = new THREE.Fog(look.fog.colour, this.fogBase.near, this.fogBase.far);
     this.scene.add(new THREE.HemisphereLight(look.hemi.sky, look.hemi.ground, look.hemi.intensity * 1.24));
     const sun = new THREE.DirectionalLight(look.sun.colour, look.sun.intensity); sun.position.set(...look.sun.position); this.scene.add(sun);
     this.roomView = buildRoom(this.sim.arena); this.scene.add(this.roomView.group);
@@ -831,6 +832,17 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     return this.room?.heldInput(slot) ?? this.session?.latest?.held?.[slot] ?? NO_INPUT;
   }
 
+  private fogBase = { near: 90, far: 260 };
+
+  /** Before drawing from `camera`: under a roof (the industrial hall) the outdoor haze and the sky are off, as in YeetWorld. */
+  private hazeFor(camera: THREE.Camera): void {
+    const fog = this.scene.fog;
+    if (!(fog instanceof THREE.Fog)) return;
+    const inside = underRoof(this.sim.arena.boxes, camera.position);
+    fog.near = inside ? 900 : this.fogBase.near; fog.far = inside ? 2400 : this.fogBase.far;
+    this.surroundings.setIndoors(inside);
+  }
+
   render(renderer: THREE.WebGLRenderer): void {
     if (this.fpsOn) { renderer.info.autoReset = false; this.perf.tris = renderer.info.render.triangles; this.perf.ratio = renderer.getPixelRatio(); renderer.info.reset(); }
     const size = renderer.getSize(new THREE.Vector2());
@@ -839,6 +851,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       this.camera.aspect = size.x / size.y; this.camera.fov = splitFov(TUNING.aim.hipFov, this.camera.aspect); this.camera.updateProjectionMatrix();
       for (const view of this.views) { view.gun.root.visible = false; view.guide.root.visible = false; }
       if (this.cinema.playing) this.actors.forEach((op) => op.root.visible = false);
+      this.hazeFor(this.camera);
       renderer.render(this.scene, this.camera); return;
     }
     // Clear the unused fourth quadrant in a three-player game, including after scene changes.
@@ -853,6 +866,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       if (view.replay?.playing) {
         this.actors.forEach(op => { op.root.visible = false; });
         this.views.forEach(other => { other.gun.root.visible = other.guide.root.visible = false; });
+        this.hazeFor(view.camera);
         renderer.render(this.scene, view.camera);
         return;
       }
@@ -866,6 +880,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
         other.guide.root.visible = u === v && p.weapon === "grenade" && this.heldOf(slot).aiming;
       });
       this.actors.forEach((op, index) => op.setTargetGlow(view.copter.blend > 0.15 && index !== slot && this.sim.players[index].dead === 0));
+      this.hazeFor(view.camera);
       renderer.render(this.scene, view.camera);
       this.actors.forEach(op => op.setTargetGlow(false));
     });
