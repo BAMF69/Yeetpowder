@@ -129,6 +129,9 @@ SOUNDS = {
                  "sustain": 0.45, "decay": 0.1, "lowpass": 1800, "volume": 0.3}, [1.0]),
     "spin_down": ({"wave": "saw", "freq": 340, "slide": -1.5, "vibrato_depth": 0.3, "vibrato_rate": 20, "attack": 0.02,
                    "sustain": 0.5, "decay": 0.3, "lowpass": 1800, "volume": 0.28}, [1.0]),
+    # a rocket leaves the tube: a rushing whoosh under the backblast (the one noise sound BAMF69 kept: it is what a rocket is)
+    "rocket_launch": ({"wave": "noise", "freq": 520, "slide": 0.6, "attack": 0.03, "sustain": 0.25, "decay": 0.3,
+                       "lowpass": 3200, "highpass": 160, "volume": 0.38}, [1.0]),
     # grenade: the pin slides out
     "pin_pull": ({"wave": "square", "freq": 1900, "slide": -0.2, "duty": 0.15, "sustain": 0.012, "decay": 0.07,
                   "punch": 0.5, "lowpass": 6500, "highpass": 900, "volume": 0.26}, [1.0, 1.1, 0.92]),

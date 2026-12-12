@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // gunSounds.ts
 // Purpose : The small sounds around a shot: the shell casing, the grenade
-//           pin, and the Gatling's wind-up and wind-down; and the click when you change weapon. They play a
+//           pin, the rocket's launch whoosh, and the Gatling's wind-up and wind-down; and the click when you change weapon. They play a
 //           beat after (or before) the shot, so a short queue holds them; update() sends each when due.
 // Usage   : const gun = new GunSounds(sound); gun.fired(weapon) on your own shot; gun.pinPulled(); gun.switched();
 //           each frame gun.update() (game time never stalls it: it uses the wall clock like the rest of the sound).
@@ -16,6 +16,7 @@ import type { YeetSound } from "./sound";
 const AFTER_SHOT: Partial<Record<WeaponId, readonly (readonly [string, number, number])[]>> = {
   pistol: [["casing", 0.28, -8]],
   sniper: [["casing", 0.45, -7]],
+  rocket: [["rocket_launch", 0, -3]],
 };
 
 /** After this long without a Gatling round, the barrels wind down. */

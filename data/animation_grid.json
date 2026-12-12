@@ -1093,7 +1093,7 @@
     },
     {
       "event": "rocket_launch",
-      "label": "Rocket launch whoosh (dropped: sounded like static)",
+      "label": "Rocket launch whoosh",
       "for": "rocket / axe fire"
     },
     {

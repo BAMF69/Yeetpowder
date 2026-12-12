@@ -20,10 +20,12 @@ describe("gun sounds", () => {
     r.at(0.4);
     expect(names(r)).toEqual(["casing"]);
   });
-  it("the shotgun and rocket add nothing (a pump and a whoosh were tried and dropped)", () => {
+  it("the rocket's whoosh plays with the shot; the shotgun adds nothing (a pump was tried and dropped)", () => {
     const r = rig();
-    r.gun.fired("shotgun"); r.gun.fired("rocket"); r.at(2);
+    r.gun.fired("shotgun"); r.at(2);
     expect(names(r)).toEqual([]);
+    r.gun.fired("rocket");
+    expect(names(r)).toEqual(["rocket_launch"]);
   });
   it("the Gatling winds up once, stays quiet while firing, and winds down after it stops", () => {
     const r = rig();

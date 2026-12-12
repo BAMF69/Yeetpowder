@@ -98,7 +98,7 @@
 
 - Dryoma, Footsteps sounds (license: Author's terms on the page: "You can use the sounds for commercial and non-commercial projects." No licence file in the zip.; source: Dryoma, "Footsteps sounds", https://dryoma.itch.io/footsteps-sounds (free); modified)
 
-## Gun detail sounds: shield block, Gatling spin up and down, grenade pin, shell casing (10 WAVs, 5 events)
+## Gun detail sounds: shield block, Gatling spin up and down, grenade pin, shell casing, rocket launch whoosh (11 WAVs, 6 events)
 
 - none (license: Own work (procedural synthesis, no samples); source: Made in code: tools/audio/yeet_sounds.py with the kit's Wavesmith synth)
 

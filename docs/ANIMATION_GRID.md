@@ -112,7 +112,7 @@ from this hold's own aim pose.
 |---|---|---|---|---|---|
 | `fire_pistol` Fire (pistol, upper body) | pistol, shield, sakura | Shooting Gun <sub>Shooting Handgun</sub> `ok` / Shooting <sub>Firing A Gun</sub> `ok` | no | code: recoil kick | pea, revolver, casing |
 | `fire_rifle` Fire (long gun, upper body) | shotgun, sniper | Firing Rifle <sub>Firing A Rifle While Standing</sub> `ok` | no | code: recoil kick | boom, krak, casing, **pump** |
-| `fire_heavy` Fire (minigun / launcher) | copter, rocket, axe | same as `fire_rifle` | no | code: recoil kick | brrt, spin_up, spin_down, **rocket_launch** |
+| `fire_heavy` Fire (minigun / launcher) | copter, rocket, axe | same as `fire_rifle` | no | code: recoil kick | brrt, spin_up, spin_down, rocket_launch |
 | `throw` Grenade throw | grenade | Throw <sub>Throwing An Object From A Standard Pose</sub> `ok` / Run And Throw Grenade <sub>Throw Grenade While Running</sub> `ok` | no | code: arm swing | lob, pin_pull |
 
 ### Reload
@@ -137,7 +137,7 @@ from this hold's own aim pose.
 
 ## Sound effects
 
-31 of 53 exist (`data/audio_events.json`). In the action tables, sounds in **bold** are
+32 of 53 exist (`data/audio_events.json`). In the action tables, sounds in **bold** are
 still needed.
 
 | Event | Sound | Used by | Status |
@@ -149,7 +149,6 @@ still needed.
 | `land_heavy` | Hero-landing impact (plays the body-fall thud) | hero_land | **needed** |
 | `standup` | Cloth / gear rustle getting up (dropped: sounded like static) | stand ups | **needed** |
 | `grunt_standup` | Getting-up grunt (voice) | stand ups | **needed** |
-| `rocket_launch` | Rocket launch whoosh (dropped: sounded like static) | rocket / axe fire | **needed** |
 | `pump` | Shotgun pump / rack (dropped: sounded like static) | shotgun fire | **needed** |
 | `mag_out` | Magazine out | pistol, sniper, reaper reload | **needed** |
 | `mag_in` | Magazine in | pistol, sniper, reaper reload | **needed** |
@@ -185,6 +184,7 @@ still needed.
 | `brrt` | Gatling burst | copter fire | have |
 | `spin_up` | Minigun spin-up | copter fire | have |
 | `spin_down` | Minigun spin-down | copter fire, reload | have |
+| `rocket_launch` | Rocket launch whoosh | rocket / axe fire | have |
 | `kaboom` | Rocket blast | rocket hit | have |
 | `grenade_blast` | Grenade blast | grenade | have |
 | `lob` | Grenade throw | throw | have |

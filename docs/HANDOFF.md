@@ -9,9 +9,9 @@
 
 ## 2026-12-12: sound gaps, branch sound/gaps (from main 7e300e3)
 - Footsteps are Dryoma's free pack (A-0056: sand <- Dirt, concrete <- Floor, metal <- Tiles; `tools/audio/prepare_freesteps.py`).
-  Synthesized (A-0055, 0 credits): shield block, Gatling spin up and down, grenade pin, casing. Landings play the body-fall thud
-  (soft is 12 dB down). BAMF69 hated the synthesized noise sweeps, so jump, get-up, holster, draw, pump and the rocket whoosh
-  are gone; weapon switch is the old click. Do not bring noise-sweep sounds back.
+  Synthesized (A-0055, 0 credits): shield block, Gatling spin up and down, grenade pin, casing, rocket launch whoosh. Landings play the body-fall thud
+  (soft is 12 dB down). BAMF69 hated the synthesized noise sweeps, so jump, get-up, holster, draw and pump
+  are gone (the rocket whoosh stays: BAMF69 said it is the one place that sound makes sense); weapon switch is the old click. Do not bring noise-sweep sounds back.
 - Cadence and cues: `src/core/movementSounds.ts` (tests), numbers `data/movement_sounds.json`; played by
   `src/game/yeet/movementSounds.ts` and `gunSounds.ts` in YeetWorld and ArenaWorld. `?moves=off` mutes body sounds.
 - Not needed: jump and get-up grunts (operator barks), reload parts (every gun has a real recording).

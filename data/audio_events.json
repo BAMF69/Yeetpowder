@@ -46,6 +46,7 @@
   "shield_block": {"bus": "sfx", "files": ["sfx/shield_block_1.wav", "sfx/shield_block_2.wav", "sfx/shield_block_3.wav"], "pitch_semitones": [-1, 1], "max_voices": 3, "cooldown_ms": 60, "caption": "[shield blocks a shot]", "directional": true},
   "spin_up": {"bus": "sfx", "files": ["sfx/spin_up.wav"], "pitch_semitones": [0, 0], "max_voices": 1, "caption": "[Gatling spinning up]"},
   "spin_down": {"bus": "sfx", "files": ["sfx/spin_down.wav"], "pitch_semitones": [0, 0], "max_voices": 1},
+  "rocket_launch": {"bus": "sfx", "files": ["sfx/rocket_launch.wav"], "pitch_semitones": [-1, 1], "max_voices": 2, "cooldown_ms": 120},
   "pin_pull": {"bus": "sfx", "files": ["sfx/pin_pull_1.wav", "sfx/pin_pull_2.wav", "sfx/pin_pull_3.wav"], "pitch_semitones": [-1, 1], "max_voices": 2, "cooldown_ms": 150},
   "casing": {"bus": "sfx", "files": ["sfx/casing_1.wav", "sfx/casing_2.wav", "sfx/casing_3.wav"], "pitch_semitones": [-2, 2], "volume_db": [-3, 0], "max_voices": 3, "cooldown_ms": 120},
   "step_sand": {"bus": "sfx", "files": ["sfx/steps/step_sand_1.ogg", "sfx/steps/step_sand_2.ogg", "sfx/steps/step_sand_3.ogg", "sfx/steps/step_sand_4.ogg"], "pitch_semitones": [-1.5, 1.5],
