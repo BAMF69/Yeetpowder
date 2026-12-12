@@ -108,7 +108,12 @@ function blockVariety(material: THREE.MeshStandardMaterial | THREE.MeshLambertMa
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
 uniform float uBlockVariety;
-float blockHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
+float blockHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float blotchNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(blockHash(vec3(i, 1.0)), blockHash(vec3(i + vec2(1.0, 0.0), 1.0)), f.x),
+             mix(blockHash(vec3(i + vec2(0.0, 1.0), 1.0)), blockHash(vec3(i + 1.0, 1.0)), f.x), f.y);
+}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
       if (uBlockVariety > 0.5) {
         vec2 tileId = floor(vMapUv);
@@ -123,6 +128,17 @@ float blockHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))
         else if (h > 0.72 && h <= 0.90) tone = vec3(0.80, 0.66, 0.50);   // browner
         else if (h > 0.90) tone = vec3(0.55, 0.45, 0.36);                // dark brown
         diffuseColor.rgb *= tone * (0.92 + 0.14 * j);
+        // old pink powder splatted on the stone: ragged, see-through, dusty blotches, one candidate per 1.3 tile cell
+        vec2 g = vMapUv * 0.77;
+        vec2 cell = floor(g);
+        float spot = blockHash(vec3(cell, 11.0));
+        if (spot > 0.72) {
+          vec2 c = cell + 0.25 + 0.5 * vec2(blockHash(vec3(cell, 12.0)), blockHash(vec3(cell, 13.0)));
+          float d = length(g - c) / (0.18 + 0.2 * blockHash(vec3(cell, 14.0)));
+          d += (blotchNoise(g * 9.0) - 0.5) * 0.7;
+          float blob = 1.0 - smoothstep(0.55, 1.0, d);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.20, 0.30), blob * 0.42);
+        }
       }`);
   };
   material.customProgramCacheKey = () => "blockVariety";
