@@ -97,6 +97,32 @@ export const SCENERY_ART = {
   samovar: art("community/samovar", [-0.503, -0.95, -0.62], [1.006, 1.898, 1.236], "none"),
   fishingBoat: art("community/fishing-boat", [-0.952, -0.377, -0.315], [1.902, 0.753, 0.634], "none"),
   lighthouse: art("community/lighthouse", [-0.191, -0.475, -0.191], [0.381, 0.949, 0.383], "none"),
+  // ---- 2026-12-12 junkyard batch (CC0 Meshy community; BAMF69 picked 15 of 20 staged models). Bounds are measured from
+  // the staged files by tools/prepare_scenery.py's sources; scales in sceneryJunkyard.ts give the real-world size. ----
+  // Landmarks, one per map: the trailer crusher's bed is solid, its two tall posts are drawn over the play space.
+  carCrusher: art("community/car-crusher", [-0.951, -0.575, -0.401], [1.894, 1.144, 0.802], [0.95, 0.5, 0.85]),
+  // A skyline piece: far too tall to stand under, so it is only ever decor.
+  latticeTower: art("community/lattice-tower", [-0.274, -0.954, -0.144], [0.548, 1.904, 0.286], "none"),
+  // The fenced yard is walk-through wire; the hut and transformer in it are the solid part.
+  fencedSubstation: art("community/fenced-substation", [-0.952, -0.34, -0.534], [1.901, 0.607, 1.067], [0.8, 1, 0.6]),
+  grinderStation: art("community/grinder-station", [-0.689, -0.564, -0.949], [1.372, 1.11, 1.899], [0.85, 0.55, 0.9]),
+  rockCrusher: art("community/rock-crusher", [-0.95, -0.84, -0.644], [1.9, 1.681, 1.288], [0.85, 0.75, 0.85]),
+  // Ready for 2-3 uses each.
+  sunkenContainers: art("community/sunken-containers", [-0.478, -0.242, -0.471], [0.953, 0.487, 0.938], [0.85, 0.8, 0.85]),
+  yellowContainer: art("community/yellow-container", [-1.0, -0.475, -0.42], [2.0, 0.952, 0.834], [1, 1, 1]),
+  recyclingShredder: art("community/recycling-shredder", [-0.937, -0.615, -0.444], [1.873, 1.231, 0.885], [0.9, 0.95, 0.9]),
+  transformerBox: art("community/transformer-box", [-0.908, -0.951, -0.721], [1.814, 1.898, 1.439], [0.9, 0.8, 0.9]),
+  // BAMF69's remeshes for 2-3 uses (1,500-2,500 triangles each). The staircase and the debris are drawn only.
+  junkContainer: art("community/junk-container", [-0.952, -0.285, -0.589], [1.9, 0.567, 1.19], [0.9, 0.8, 0.85]),
+  dumpster: art("community/dumpster", [-0.95, -0.726, -0.632], [1.899, 1.445, 1.262], [1, 0.95, 0.95]),
+  rustyStaircase: art("community/rusty-staircase", [-0.311, -0.762, -0.951], [0.624, 1.521, 1.902], "none"),
+  rubbleHeap: art("community/rubble-heap", [-0.861, -0.616, -0.951], [1.723, 1.205, 1.897], [0.7, 0.5, 0.7]),
+  metalDebris: art("community/metal-debris", [-0.945, -0.178, -0.95], [1.886, 0.335, 1.891], "none"),
+  // Decimated to 5,000 triangles in Blender. Four corner legs are solid (you can run between them under the bridge);
+  // the bridge, rails and hook are drawn over the play space.
+  gantryCrane: art("community/gantry-crane", [-0.501, -0.216, -0.344], [1.009, 0.433, 0.689], [
+    [-0.5, -0.216, -0.322, -0.414, 0.12, -0.225], [0.414, -0.216, -0.322, 0.5, 0.12, -0.225],
+    [-0.5, -0.216, 0.225, -0.414, 0.12, 0.324], [0.414, -0.216, 0.225, 0.5, 0.12, 0.324]]),
 } as const satisfies Record<string, SceneryArt>;
 export type SceneryId = keyof typeof SCENERY_ART;
 
