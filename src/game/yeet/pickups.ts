@@ -18,6 +18,7 @@ import { buildWeapon } from "./gunModels";
 import { MaterialBank } from "./materials";
 import { buildHealthPack } from "./healthPack";
 import { renderBudget } from "../../core/quality";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const LOOK: Record<WeaponId | "health", { color: string; size: [number, number, number] }> = {
   shield: { color: "#48d6fa", size: [0.5, 0.8, 0.1] },
@@ -105,10 +106,12 @@ export class PickupViews {
       pad.rotation.x = Math.PI / 2; pad.position.y = 0.05;
       // the beam: a wide faint column and a thin hot core, both brightest at the foot and fading to nothing at the top
       const beamMats: THREE.MeshBasicMaterial[] = [];
-      const beams = [{ r0: 0.42, r1: 0.28, c: color, a: 0.3 }, { r0: 0.1, r1: 0.06, c: hot, a: 0.45 }].map((b) => {
+      // each column is several nested shells of low alpha, so the light is densest down the middle and feathers to nothing
+      // at the edge instead of ending in a hard line (BAMF69, 2026-12-12)
+      const beams = [{ r0: 0.5, r1: 0.34, c: color, a: 0.075, layers: low ? 3 : 6 }, { r0: 0.12, r1: 0.07, c: hot, a: 0.16, layers: low ? 2 : 3 }].map((b) => {
         const mat = additive(b.c, 1, true, THREE.NormalBlending);
         beamMats.push(mat);
-        const mesh = new THREE.Mesh(this.geo(fadeColumn(b.r0, b.r1, spec.beam, b.a)), mat);
+        const mesh = new THREE.Mesh(this.geo(featheredColumn(b.r0, b.r1, spec.beam, b.a, b.layers)), mat);
         mesh.position.y = spec.beam / 2;
         return mesh;
       });
@@ -266,6 +269,18 @@ function fadeColumn(radiusBottom: number, radiusTop: number, height: number, alp
   }
   g.setAttribute("color", new THREE.BufferAttribute(colors, 4));
   return g;
+}
+
+/** A fadeColumn made of `layers` nested shells (radius from a quarter of the full size up to it), so its alpha builds up toward the middle. One mesh. */
+function featheredColumn(radiusBottom: number, radiusTop: number, height: number, alpha: number, layers: number): THREE.BufferGeometry {
+  const shells: THREE.BufferGeometry[] = [];
+  for (let j = 0; j < layers; j++) {
+    const s = 0.2 + 0.8 * (j + 1) / layers;
+    shells.push(fadeColumn(radiusBottom * s, radiusTop * s, height, alpha));
+  }
+  const merged = mergeGeometries(shells)!;
+  for (const g of shells) g.dispose();
+  return merged;
 }
 
 /** A flat disc whose vertex alpha fades from the middle to nothing at the rim (lay it with rotation.x = -PI/2). */

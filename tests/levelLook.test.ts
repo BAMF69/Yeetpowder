@@ -4,7 +4,7 @@ import { DEFAULT_OUTDOOR, levelLookFor } from "../src/core/yeet/levelLook";
 
 describe("level look", () => {
   it("gives levels nobody listed the old outdoor look", () => {
-    for (const id of ["junkyard", "industrial", "coliseum", "junkyard-party"]) expect(levelLookFor(id)).toEqual(DEFAULT_OUTDOOR);
+    for (const id of ["industrial", "coliseum", "industrial-party"]) expect(levelLookFor(id)).toEqual(DEFAULT_OUTDOOR);
     expect(DEFAULT_OUTDOOR.sky).toBeNull();
   });
   it("gives both island levels the same low golden sun and a sky whose horizon is the fog colour", () => {
@@ -14,6 +14,13 @@ describe("level look", () => {
       expect(look.sky!.horizon).toBe(look.fog.colour);
       const [x, y, z] = look.sun.position;
       expect(Math.atan2(y, Math.hypot(x, z))).toBeLessThan(Math.atan2(60, Math.hypot(30, 18))); // lower than the default sun
+    }
+  });
+  it("gives the junkyards a dusty amber look of their own, haze colour at the horizon", () => {
+    for (const id of ["junkyard", "junkyard-party"]) {
+      const look = levelLookFor(id);
+      expect(look).not.toEqual(DEFAULT_OUTDOOR);
+      expect(look.sky!.horizon).toBe(look.fog.colour);
     }
   });
   it("keeps the dome inside the camera far plane", () => { expect(240).toBeLessThan(300); });

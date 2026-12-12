@@ -40,6 +40,15 @@ const LOOKS: Record<string, Partial<LevelLook>> = {
   },
 };
 LOOKS["island-party"] = LOOKS.island;
+// Junkyard: a hazy, dusty late afternoon (board 01): a warm amber sun, pale dusty sky, tan haze that thickens the distance.
+LOOKS.junkyard = {
+  background: "#bfc4bf",
+  fog: { colour: "#d6c6a6", near: 55, far: 230 },
+  hemi: { sky: "#d8d4c4", ground: "#5a4634", intensity: 1.05 },
+  sun: { colour: "#ffdca8", intensity: 2.5, position: [48, 44, 30] },
+  sky: { top: "#6d9bc0", mid: "#b8c6c8", horizon: "#d6c6a6", glow: "#ffe0b0", cloud: "#f2e6d2" },
+};
+LOOKS["junkyard-party"] = LOOKS.junkyard;
 
 /** The look for a level id; anything unlisted gets the default outdoor look. */
 export function levelLookFor(id: string): LevelLook {
