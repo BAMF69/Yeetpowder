@@ -6,7 +6,7 @@
 ## Now (max 3 items)
 Chosen by BAMF69 on 2026-12-07 at the greenlight. Details and sizes: `docs/PRODUCTION.md`.
 - [ ] **Animations**: movement, jumps and landings, hits, knockouts and weapon handling on the third-person operators; fix the floating rocket-launcher hand and the pinched Reaper wrist | Done when: BAMF69 watches a match as spectator and in replays and nothing reads as a code pose or a broken grip
-- [ ] **Level design and polish**: Industrial Yard, Junkyard, Shark Island, Coliseum: routes, sightlines, crowding with eight, less bare floor and flat surfaces | Done when: BAMF69 plays each arena with others and signs it off
+- [ ] **Level design and polish**: Industrial Yard, Junkyard, Shark Island, Coliseum: routes, sightlines, crowding with eight, less bare floor and flat surfaces (2026-12-12: Junkyard and Coliseum ground, fence, sandstone and decals wired from A-0058, High textures only; branch art/level-look; Coliseum's stepped ring shape and the section C pieces still open) | Done when: BAMF69 plays each arena with others and signs it off
 - [ ] **Sound**: missing effects now in (A-0055, branch sound/gaps); BAMF69 listens in a couch match for what is missing or out of balance | Done when: BAMF69 plays a couch match with sound up and names nothing missing or out of balance
 
 ## Next

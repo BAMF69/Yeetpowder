@@ -18,14 +18,14 @@ import * as THREE from "three";
 import type { Arena, Box } from "../../core/yeet/arena";
 import { disposePaint, paintedTexture, type PaintKind } from "./paint";
 import { disposeSurfaces, highSurfaces, loadSurface } from "./surfaceTextures";
-import { TERRAIN, terrainMaterial, disposeTerrainTextures, type TerrainKind } from "./terrainMaterials";
+import { DIRT_TINT, TERRAIN, terrainHighSwap, terrainMaterial, disposeTerrainTextures, type HighTerrainKind, type TerrainKind } from "./terrainMaterials";
 import { batchStaticMeshes } from "./staticBatch";
 type SurfaceKind = PaintKind | TerrainKind;
 
 /** Metres per texture repeat, per surface. */
 const TILE: Partial<Record<SurfaceKind, number>> = {
   sand: TERRAIN.sand.tile, rock: TERRAIN.rock.tile, asphalt: TERRAIN.asphalt.tile, corrugated: TERRAIN.corrugated.tile,
-  concrete: TERRAIN.concrete.tile, floor: TERRAIN.concrete.tile, ceiling: 3, crate: 1.6, steel: 2, hazard: 0.8, band: 2, light: 1,
+  concrete: TERRAIN.concrete.tile, sandstone: 4, floor: TERRAIN.concrete.tile, ceiling: 3, crate: 1.6, steel: 2, hazard: 0.8, band: 2, light: 1,
 };
 const BAND = { bottom: 1.15, top: 1.6, inset: 0.02 }; // the orange wall stripe (m above the floor)
 const HAZARD_H = 0.45; // hazard trim round the foot of tall blocks
@@ -49,13 +49,18 @@ function blockKind(b: Box): PaintKind {
 const FITTED = new Set<PaintKind>(["crate", "steel", "light"]);
 
 /** A box's own paint (Box.paint, the outdoor levels): which painted surface it uses and the colour it is tinted. */
-const PAINTS: Record<NonNullable<Box["paint"]>, { kind: SurfaceKind; tint: string }> = {
+const PAINTS: Record<NonNullable<Box["paint"]>, { kind: SurfaceKind; tint: string; high?: HighTerrainKind }> = {
   sand: { kind: "sand", tint: "#ffffff" },
   rock: { kind: "rock", tint: "#ffffff" },
   asphalt: { kind: "asphalt", tint: "#ffffff" },
   corrugated: { kind: "corrugated", tint: "#ffffff" },
   container: { kind: "corrugated", tint: "#6b8b86" },
   concrete: { kind: "concrete", tint: "#e3d9c3" },
+  // `high`: the generated maps (A-0058) that replace this look when Textures is High; the look here is Performance
+  dirt: { kind: "sand", tint: DIRT_TINT, high: "junkyard_dirt" },
+  rustSheet: { kind: "corrugated", tint: "#b4785c", high: "junkyard_fence" },
+  sandstone: { kind: "sandstone", tint: "#ffffff", high: "coliseum_sandstone" },
+  arenaSand: { kind: "sand", tint: "#ffffff", high: "coliseum_sand" },
 };
 
 /** Copies of a texture across a face `size` metres wide: the nearest whole number to size / tile, at least one. */
@@ -121,17 +126,21 @@ export function buildRoom(arena: Arena, opts: { cutaway?: boolean; replaceBoxes?
     material: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial; kind: PaintKind;
     painted: THREE.Texture | null; high?: THREE.Texture; asked?: boolean;
   }[] = [];
+  // materials that swap to a generated High map (terrainHighSwap), each a `show(high)` to call every frame
+  const swaps: ((high: boolean) => void)[] = [];
   let disposed = false;
-  const mat = (kind: SurfaceKind, tint = "#ffffff"): THREE.Material => {
-    let m = mats.get(kind + tint);
+  const mat = (kind: SurfaceKind, tint = "#ffffff", high?: HighTerrainKind): THREE.Material => {
+    const key = kind + tint + (high ?? ""); // the same look with and without a High map are different materials
+    let m = mats.get(key);
     if (!m) {
       // light panels glow, and the ceiling (facing away from every light) shows as painted: both unlit
       const terrain = kind === "floor" ? "concrete" : kind;
       m = terrain in TERRAIN ? terrainMaterial(terrain as TerrainKind, kind === "floor" ? "#a0a29f" : tint) : kind === "light" || kind === "ceiling"
         ? new THREE.MeshBasicMaterial({ map: paintedTexture(kind as PaintKind), color: tint })
         : new THREE.MeshStandardMaterial({ map: paintedTexture(kind as PaintKind), color: tint, roughness: 0.92, metalness: kind === "steel" ? 0.15 : 0 });
-      mats.set(kind + tint, m);
-      if (!(terrain in TERRAIN)) {
+      mats.set(key, m);
+      if (high) swaps.push(terrainHighSwap(m as THREE.MeshStandardMaterial | THREE.MeshLambertMaterial, high));
+      else if (!(terrain in TERRAIN)) {
         const material = m as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
         surfaces.push({ material, kind: kind as PaintKind, painted: material.map });
       }
@@ -139,14 +148,14 @@ export function buildRoom(arena: Arena, opts: { cutaway?: boolean; replaceBoxes?
     return m;
   };
   /** Adds a textured box (world-space min/max) to the group. */
-  const addBox = (min: THREE.Vector3, max: THREE.Vector3, kind: SurfaceKind, shadows: { cast: boolean; receive: boolean }, tint?: string) => {
+  const addBox = (min: THREE.Vector3, max: THREE.Vector3, kind: SurfaceKind, shadows: { cast: boolean; receive: boolean }, tint?: string, high?: HighTerrainKind) => {
     const size = new THREE.Vector3().subVectors(max, min);
     const center = new THREE.Vector3().addVectors(min, max).multiplyScalar(0.5);
     const geo = new THREE.BoxGeometry(size.x, size.y, size.z);
     if (FITTED.has(kind as PaintKind)) fittedUVs(geo, size, TILE[kind] ?? 1);
     else worldUVs(geo, center, TILE[kind] ?? 1);
     geos.push(geo);
-    const mesh = new THREE.Mesh(geo, mat(kind, tint));
+    const mesh = new THREE.Mesh(geo, mat(kind, tint, high));
     mesh.position.copy(center);
     mesh.castShadow = shadows.cast;
     mesh.receiveShadow = shadows.receive;
@@ -166,7 +175,7 @@ export function buildRoom(arena: Arena, opts: { cutaway?: boolean; replaceBoxes?
     const own = b.paint ? PAINTS[b.paint] : null;
     if (own) {
       // the outdoor levels' own surfaces: no orange band, door or hazard trim (those belong to the indoor rooms)
-      addBox(min, max, own.kind, { cast: b.kind === "block", receive: true }, own.tint);
+      addBox(min, max, own.kind, { cast: b.kind === "block", receive: true }, own.tint, own.high);
     } else if (b.kind === "floor") {
       addBox(min, max, "floor", { cast: false, receive: true });
     } else if (b.kind === "ceiling") {
@@ -194,6 +203,7 @@ export function buildRoom(arena: Arena, opts: { cutaway?: boolean; replaceBoxes?
   if (!opts.replaceBoxes) geos.push(...batchStaticMeshes(group));
   const textures = (views: number) => {
     const high = highSurfaces(views);
+    for (const show of swaps) show(high);
     for (const s of surfaces) {
       if (high && !s.asked) {
         s.asked = true;

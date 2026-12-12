@@ -16,7 +16,7 @@ import * as THREE from "three";
 import { installedIosApp } from "../modelLoader";
 
 export type PaintKind =
-  | "concrete" | "floor" | "ceiling" | "crate" | "steel" | "hazard" | "band" | "light"
+  | "concrete" | "sandstone" | "floor" | "ceiling" | "crate" | "steel" | "hazard" | "band" | "light"
   | "navy" | "leather" | "gunmetal" | "wood" | "blade" | "wrap" | "bone"
   | "fabric" | "vest" | "skin" | "hair" | "face";
 
@@ -86,6 +86,54 @@ const painters: Record<PaintKind, (g: CanvasRenderingContext2D, r: () => number)
     // a faint form-work seam
     g.fillStyle = "rgba(40,40,40,0.25)";
     g.fillRect(0, SIZE - 2, SIZE, 2);
+  },
+  /**
+   * Coliseum stone (mood board: warm cut sandstone, chipped edges, dark mortar). 4 courses of 32 px, blocks 64 px long
+   * and staggered, so one tile is 4 m square at room.ts's TILE.sandstone: blocks 2 m x 1 m. Drawn twice across the
+   * seam so the tile wraps.
+   */
+  sandstone(g, r) {
+    const COURSES = 4, H = SIZE / COURSES, W = 64;
+    const tones = ["#d9bf8c", "#cfb07a", "#e0c897", "#c6a56f", "#d4b883"];
+    g.fillStyle = "#8a6b45"; // the mortar shows wherever a block does not cover
+    g.fillRect(0, 0, SIZE, SIZE);
+    for (let row = 0; row < COURSES; row++) {
+      const shift = row % 2 ? W / 2 : 0;
+      for (let col = -1; col < SIZE / W + 1; col++) {
+        const x = col * W + shift, y = row * H;
+        const tone = tones[Math.floor(r() * tones.length)];
+        for (const wrap of [0, -SIZE, SIZE]) {
+          if (x + wrap + W < 0 || x + wrap > SIZE) continue;
+          g.fillStyle = tone;
+          g.fillRect(x + wrap + 1, y + 1, W - 2, H - 2);
+          g.fillStyle = "rgba(255,240,200,0.28)"; // sun-catching top edge
+          g.fillRect(x + wrap + 1, y + 1, W - 2, 2);
+          g.fillStyle = "rgba(70,45,20,0.30)"; // shaded underside
+          g.fillRect(x + wrap + 1, y + H - 4, W - 2, 3);
+        }
+      }
+    }
+    mottle(g, r, 10, 0.32, "#9c7a4c", "#f0dcae");
+    mottle(g, r, 32, 0.18, "#8a6a3e", "#e8d3a2");
+    speckle(g, r, 700, "#5a4020", 0.45);
+    // water-stain streaks and a few hairline cracks
+    g.save();
+    g.lineCap = "round";
+    for (let i = 0; i < 7; i++) {
+      const x = r() * SIZE, y = r() * SIZE, len = 8 + r() * 18;
+      g.strokeStyle = "rgba(80,52,24,0.16)";
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y + len); g.stroke();
+    }
+    for (let i = 0; i < 5; i++) {
+      let x = r() * SIZE, y = r() * SIZE;
+      g.strokeStyle = "rgba(50,32,14,0.5)";
+      g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, y);
+      for (let s = 0; s < 4; s++) { x += (r() - 0.5) * 9; y += 3 + r() * 5; g.lineTo(x, y); }
+      g.stroke();
+    }
+    g.restore();
   },
   floor(g, r) {
     g.fillStyle = "#4f5152";
