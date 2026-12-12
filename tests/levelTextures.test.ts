@@ -99,7 +99,7 @@ describe("the High swap", () => {
     expect(decals.mesh.visible).toBe(false);
     decals.show(false); // Performance: nothing downloads or draws (a canvas would throw here: this is Node)
     expect(decals.mesh.visible).toBe(false);
-    expect(decals.mesh.material.map).toBeNull();
+    expect((decals.mesh.material as THREE.MeshLambertMaterial).map).toBeNull();
     decals.dispose();
   });
   it("is declared by the levels that use it: dirt, fence, sandstone and the coliseum floor are their own paints", () => {

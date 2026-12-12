@@ -81,14 +81,29 @@ export function paintMarks(g: CanvasRenderingContext2D, marks: GroundMarks): voi
   if (sheet) {
     const { w, h } = size(sheet);
     const cw = w / STAIN_GRID.cols, ch = h / STAIN_GRID.rows;
+    // the dusty copy of the sheet: sand-coloured dust laid over the pink, same shapes (built once, only if a stain wants it)
+    let dustySheet: CanvasImageSource | null = null;
+    const dusty = (): CanvasImageSource => {
+      if (dustySheet) return dustySheet;
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const cg = c.getContext("2d");
+      if (!cg) return (dustySheet = sheet);
+      cg.drawImage(sheet, 0, 0, w, h);
+      cg.globalCompositeOperation = "source-atop";
+      cg.fillStyle = "rgba(196,160,112,0.62)";
+      cg.fillRect(0, 0, w, h);
+      return (dustySheet = c);
+    };
     for (const s of marks.stains) {
       const sx = (s.cell % STAIN_GRID.cols) * cw, sy = Math.floor(s.cell / STAIN_GRID.cols) * ch;
       const across = s.r * 2, down = across * ch / cw; // keep the cell's own shape
       g.save();
       g.translate(s.x, s.z);
       g.rotate(s.turn);
+      g.globalAlpha = s.alpha;
       // a pixel in from each cell edge, so a neighbour's splat never bleeds in
-      g.drawImage(sheet, sx + 1, sy + 1, cw - 2, ch - 2, -across / 2, -down / 2, across, down);
+      g.drawImage(s.dusty ? dusty() : sheet, sx + 1, sy + 1, cw - 2, ch - 2, -across / 2, -down / 2, across, down);
       g.restore();
     }
   }

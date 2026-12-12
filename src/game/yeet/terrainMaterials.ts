@@ -96,6 +96,39 @@ export function loadHighTerrain(kind: HighTerrainKind): Promise<boolean> {
  * `show(true)` starts the download; the swap happens once it arrives, and back when High goes off. It only touches the
  * material when the answer changes (each change recompiles the shader once: a normal map appears or goes).
  */
+/**
+ * Sandstone blocks that differ (BAMF69, 2026-12-12: "too uniform"): the texture is 4 courses of 2 blocks per tile, odd
+ * courses shifted half a block, so this shader finds each block's cell, hashes it (with the tile it sits in) and tints it
+ * darker, redder or browner, a few nearly black-brown. Switched off (uniform 0) whenever the painted Performance look shows.
+ */
+function blockVariety(material: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial): { set(on: boolean): void } {
+  const on = { value: 0 };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uBlockVariety = on;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>
+uniform float uBlockVariety;
+float blockHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+      if (uBlockVariety > 0.5) {
+        vec2 tileId = floor(vMapUv);
+        vec2 f = fract(vMapUv);
+        float row = floor(f.y * 4.0);
+        float col = floor(fract(f.x + 0.25 * mod(row, 2.0)) * 2.0); // odd courses are shifted half a block
+        float h = blockHash(vec3(tileId * 4.0 + vec2(col, row), row * 2.0 + col));
+        float j = blockHash(vec3(tileId + 7.0, row * 2.0 + col + 3.0));
+        vec3 tone = vec3(1.0);
+        if (h > 0.30 && h <= 0.50) tone = vec3(0.70, 0.67, 0.64);        // darker
+        else if (h > 0.50 && h <= 0.72) tone = vec3(1.0, 0.74, 0.62);    // redder
+        else if (h > 0.72 && h <= 0.90) tone = vec3(0.80, 0.66, 0.50);   // browner
+        else if (h > 0.90) tone = vec3(0.55, 0.45, 0.36);                // dark brown
+        diffuseColor.rgb *= tone * (0.92 + 0.14 * j);
+      }`);
+  };
+  material.customProgramCacheKey = () => "blockVariety";
+  return { set(v) { const next = v ? 1 : 0; if (on.value !== next) { on.value = next; } } };
+}
+
 export function terrainHighSwap(material: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial, kind: HighTerrainKind): (high: boolean) => void {
   const spec = HIGH_TERRAIN[kind];
   // Weak GPUs (lowDetail) load only the colour map (loadHighTerrain), so only the colour may swap: a normal or roughness
@@ -109,7 +142,9 @@ export function terrainHighSwap(material: THREE.MeshStandardMaterial | THREE.Mes
     roughness: standard?.roughness ?? 1, metalness: standard?.metalness ?? 0,
   };
   let asked = false, ready = false, showing = false;
+  const variety = kind === "coliseum_sandstone" ? blockVariety(material) : null;
   return (high) => {
+    variety?.set(high && ready);
     if (high && !asked) {
       asked = true;
       void loadHighTerrain(kind).then((ok) => { ready = ok; });
