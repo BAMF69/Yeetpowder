@@ -15,7 +15,7 @@ export function coliseumLevel(): Level {
       if (gap > 0) { add(-x, -gap); add(gap, x); } else add(-x, x);
     }
   };
-  annulus(0, 52, 0, "sand");
+  annulus(0, 52, 0, "arenaSand");
   annulus(32, 38, 2, "sandstone");
   annulus(38, 44, 4, "sandstone");
   annulus(44, 50, 6, "sandstone");

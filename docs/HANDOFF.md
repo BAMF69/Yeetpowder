@@ -7,12 +7,23 @@
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
 
-## 2026-12-12: level textures delivered, branch art/level-look
-- Junkyard and Coliseum art from `docs/LEVEL_TEXTURE_BRIEF.md` sections A and B is in `assets_src/textures/level/`
-  (A-0058, Meshy nano-banana, 48 credits): dirt, fence, sand and sandstone with normal and roughness maps, four tire-track
-  decals, one pink-stain sheet. Nothing is wired into the game yet; `docs/LEVEL_TEXTURE_HANDOFF.md` has the file notes,
-  the weak spots and a ready prompt for the level agent. Section C (rust plate, brass trim, wall panel, banner) is not started.
-- Verified: check, 1012 tests; 2x2 tiling previews by eye. Not verified: any of it in the game.
+## 2026-12-12: level textures wired in, branch art/level-look (merged main 8cfcc2a)
+- BAMF69's Junkyard and Coliseum art (A-0058) is in the game. Ground, fence and sandstone maps show only when Textures is
+  High (their call; Performance keeps the old look): `terrainHighSwap` in `terrainMaterials.ts` swaps a material's maps
+  when `highSurfaces()` says so, loads them on demand, and puts the old ones back. Used by `room.ts` (paints `dirt`,
+  `rustSheet`, `sandstone`, new `arenaSand` for the Coliseum floor only; the island keeps `sand`) and `surroundings.ts`
+  (`textures(views)`, called beside `room.textures` in both worlds). On weak GPUs only the colour map swaps.
+- Decals ship to everyone: `groundMarks.ts` places whole track images (`Skid`: loop, arc, swerve, straight) and stain
+  cells; `groundDecals.ts` draws them (art preloaded by `loadTerrainTextures`). No tracks in the Coliseum. Prep tool:
+  `python tools/art/prepare_level_textures.py` (sources in `assets_src/textures/level/`; A-0058 ids renumbered from
+  A-0055/6 after main took those for sound). The code-painted sandstone stays as the Performance look.
+- Verified: check, tests, smoke on Junkyard, Junkyard Party and Coliseum at High and Performance (software renderer, which
+  is the weak-GPU path: it caught a black-sandstone bug, fixed and tested), plus a real-GPU browser look at both levels.
+- Not verified: phones, TVs, split screen by eye, frame time with the extra High maps and decal canvas (1.5 M-pixel limit
+  kept; no GPU measurement), Textures = Auto on each device tier.
+- Open: the Coliseum's rings are 1 m collision strips, so they look stepped from above (a smooth shell would change what
+  you collide with: BAMF69's call). Brief section C (rust plate, brass, wall panel, banner) is not started. Known art limits
+  are in A-0058's notes. Normal strengths (`HIGH_TERRAIN`) were set by eye, not measured.
 
 ## 2026-12-12: sound gaps, branch sound/gaps (from main 7e300e3)
 - Footsteps are Dryoma's free pack (A-0056: sand <- Dirt, concrete <- Floor, metal <- Tiles; `tools/audio/prepare_freesteps.py`).

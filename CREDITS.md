@@ -122,6 +122,10 @@
 
 - Recorded in scenery-sources.json (license: Project's own; source: Modelled in Blender by tools/blender/make_pressure_tank.py on 2026-12-04, replacing the Meshy export BAMF69 supplied on 2026-12-03; modified)
 
+## Junkyard and Coliseum level textures: tiling dirt, corrugated fence, arena sand and sandstone blocks (colour, normal, roughness, 1024 px); four tire-track decals; one pink-stain decal sheet
+
+- none required (license: Meshy Terms of Service: paid-plan customers own their output, as read for A-0051 (2026-09-19, 3.2); not re-read for this row; source: Meshy image-to-image (model nano-banana), run by Claude for BAMF69 on BAMF69's Meshy Pro plan through the Meshy API, with the three level mood boards (docs/concept/level-moodboards/) as the style reference; prompts in docs/LEVEL_TEXTURE_BRIEF.md, with the changed wording for the tire tracks and fence in docs/LEVEL_TEXTURE_HANDOFF.md; made with AI assistance (pre-generated); modified)
+
 ## Kaboomerax canister reload audio
 
 - — (license: Project's own; source: Original Wavesmith recipes in tools/audio/yeet_sounds.py; made with AI assistance (pre-generated); modified)
@@ -129,6 +133,10 @@
 ## Layered Pea Pistol and Boomstick
 
 - SnakeF8 credited under A-0027 (license: Same source terms as A-0001 and A-0027; source: Original procedural effects (A-0001) mixed with SnakeF8 9mm and 20-gauge recordings (A-0027); modified)
+
+## Level ground and stone look: sandstone block texture, junkyard dirt, rust fence tint, tire tracks, Coliseum sand scratches, pink Yeetpowder stains
+
+- none (license: Own work (procedural); A-0018 maps are CC0; source: Painted in code, seeded; matched to BAMF69's level mood boards (2026-12-12))
 
 ## Logo / title art (RETIRED 2026-11-27: superseded by A-0023 bg_metal.webp, the same design)
 

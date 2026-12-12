@@ -33,7 +33,9 @@ export interface Box {
     /** Junkyard fence: corrugated sheet gone to rust. */
     | "rustSheet"
     /** Coliseum stone: warm cut sandstone blocks (paint.ts), not the grey slab of "concrete". */
-    | "sandstone";
+    | "sandstone"
+    /** Coliseum arena floor: looks like "sand" at Performance, the generated arena sand at High (the island keeps plain "sand"). */
+    | "arenaSand";
 }
 
 export type PropKind = "car" | "truck" | "tank" | "drum" | "machine" | "door" | "hidden" | "scenery";

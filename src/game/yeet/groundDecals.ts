@@ -1,99 +1,65 @@
 // ---------------------------------------------------------------------------
 // groundDecals.ts
-// Purpose : Paints a level's ground marks (src/core/yeet/groundMarks.ts: tire tracks, scratched rings, pink Yeetpowder
-//           stains, soft patches) onto one transparent canvas and lays it on the floor as a decal.
+// Purpose : Lays a level's ground marks (src/core/yeet/groundMarks.ts) on the floor as one transparent decal: BAMF69's
+//           tire-track images, the pink-stain sheet (A-0058) and soft light/dark patches that break up the texture repeat.
 // Usage   : const d = buildGroundDecals(level); if (d) scene.add(d.mesh); ... d.dispose()
 //           (surroundings.ts does this for every outdoor level, so solo, couch and spectator worlds all get it)
-// Notes   : The canvas is drawn in WORLD METRES (a transform maps metres to pixels), so widths read as real tyre
-//           and stain sizes. A lit Lambert material, so shadows and sunlight still fall on it; polygonOffset plus a
-//           3 cm lift, like the lane paint (props.ts), so weak tablet depth buffers do not make it fight the floor.
-//           Resolution drops on weak GPUs (renderBudget.lowDetail). Strokes are broken into worn chunks of random
-//           strength, never one clean line. Seeded (stain.seed), so the same pixels every launch.
+//           await loadDecalArt() in a world's load() (terrainMaterials.loadTerrainTextures does it for you)
+// Notes   : One canvas drawn in WORLD METRES (a transform maps metres to pixels), so every image is placed at its real
+//           size. It is drawn once without the images (patches only) when the level is built, and again when they have
+//           loaded. A lit Lambert material, so shadows and sunlight still fall on it; polygonOffset plus a 3 cm lift, like
+//           the lane paint (props.ts), so weak tablet depth buffers do not make it fight the floor. Images are shipped at
+//           1024 px, or 512 px on weak GPUs (renderBudget.lowDetail). If an image will not load, that mark is left out and
+//           the bare ground shows: never a placeholder. Decals ship to everyone, not only High (small, and they replace
+//           the hand-drawn strokes BAMF69 rejected; the High/Performance split is for the tiling ground maps).
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5), 2026-12-12
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
-import { groundMarksFor, type GroundMarks, type Stain, type Track } from "../../core/yeet/groundMarks";
+import { groundMarksFor, type GroundMarks, type SkidKind } from "../../core/yeet/groundMarks";
 import type { Level } from "../../core/yeet/levels";
 import { renderBudget } from "../../core/quality";
 import { installedIosApp } from "../modelLoader";
+import { loadImageSoft } from "./assetFetch";
 
-/** Pixels per metre: 10 cm per pixel is plenty for a 30 cm tyre, 5 cm is crisper where the budget allows. */
+/** Pixels per metre: 10 cm per pixel is plenty for a 25 cm tyre, 5 cm is crisper where the budget allows. */
 const PX_PER_M = { full: 20, low: 8 } as const;
 /** Longest canvas side (px): the 100 m Party yard would otherwise be a 16 MB texture. */
 const MAX_SIDE = 1536;
-/** The Yeetpowder pink (the title art's blast colour), as r,g,b. */
-const PINK = "255,95,170";
 const LIFT = 0.03;
+/** The stain sheet is a 3 x 2 grid of cells (decal_pink_stain: 2048 x 1024 at source). */
+const STAIN_GRID = { cols: 3, rows: 2 } as const;
 
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+type ArtName = SkidKind | "stain";
+const FILES: Record<ArtName, string> = {
+  arc: "decal_tire_tracks_arc", loop: "decal_tire_tracks_loop", straight: "decal_tire_tracks_straight",
+  swerve: "decal_tire_tracks_swerve", stain: "decal_pink_stain",
+};
+const art = new Map<ArtName, CanvasImageSource>();
+let loading: Promise<void> | undefined;
+
+/** Fetches the five decal images (once). A failed one is logged by loadImageSoft and left out. */
+export function loadDecalArt(): Promise<void> {
+  return loading ??= Promise.all((Object.keys(FILES) as ArtName[]).map(async (name) => {
+    const suffix = renderBudget.lowDetail ? "_512" : "";
+    const image = await loadImageSoft(`assets/textures/decals/${FILES[name]}${suffix}.webp`, "decals");
+    if (image) art.set(name, image as CanvasImageSource);
+  })).then(() => {});
 }
 
-/** A tyre path in worn chunks: a soft shoulder, the dark track, then a broken tread line, each chunk a bit different. */
-function drawTrack(g: CanvasRenderingContext2D, t: Track, rand: () => number): void {
-  g.lineCap = "round";
-  g.lineJoin = "round";
-  for (let i = 0; i + 1 < t.pts.length;) {
-    const end = Math.min(t.pts.length - 1, i + 3 + Math.floor(rand() * 5));
-    const wear = (0.55 + rand() * 0.45) * t.strength;
-    const stroke = (width: number, colour: string, alpha: number, dash?: number[]) => {
-      g.setLineDash(dash ?? []);
-      g.strokeStyle = `rgba(${colour},${(alpha * wear).toFixed(3)})`;
-      g.lineWidth = width;
-      g.beginPath();
-      g.moveTo(t.pts[i].x, t.pts[i].z);
-      for (let k = i + 1; k <= end; k++) g.lineTo(t.pts[k].x, t.pts[k].z);
-      g.stroke();
-    };
-    stroke(t.width * 2.4, "232,196,156", 0.16); // loosened dirt either side
-    stroke(t.width, "52,30,16", 0.34); // the pressed track
-    stroke(t.width * 0.7, "30,16,8", 0.3, [t.width * 0.5, t.width * 0.45]); // tread blocks
-    i = end;
-  }
-  g.setLineDash([]);
+export function disposeDecalArt(): void {
+  art.clear();
+  loading = undefined;
 }
 
-/** One splash of Yeetpowder: a soft pink pool, a lumpy core, throw-off streaks and droplets. */
-function drawStain(g: CanvasRenderingContext2D, s: Stain): void {
-  const rand = rng(s.seed);
-  const pool = g.createRadialGradient(s.x, s.z, 0, s.x, s.z, s.r * 1.25);
-  pool.addColorStop(0, `rgba(${PINK},0.5)`);
-  pool.addColorStop(0.55, `rgba(${PINK},0.26)`);
-  pool.addColorStop(1, `rgba(${PINK},0)`);
-  g.fillStyle = pool;
-  g.beginPath(); g.arc(s.x, s.z, s.r * 1.25, 0, Math.PI * 2); g.fill();
-  for (let i = 0, n = 7 + Math.floor(rand() * 5); i < n; i++) { // the lumpy core
-    const a = rand() * Math.PI * 2, d = rand() * s.r * 0.5;
-    g.fillStyle = `rgba(${PINK},${(0.18 + rand() * 0.22).toFixed(2)})`;
-    g.beginPath(); g.arc(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, s.r * (0.18 + rand() * 0.3), 0, Math.PI * 2); g.fill();
-  }
-  g.lineCap = "round";
-  for (let i = 0, n = 9 + Math.floor(rand() * 8); i < n; i++) { // streaks thrown outward
-    const a = rand() * Math.PI * 2, from = s.r * (0.3 + rand() * 0.4), len = s.r * (0.5 + rand() * 1.1);
-    g.strokeStyle = `rgba(255,130,195,${(0.2 + rand() * 0.3).toFixed(2)})`;
-    g.lineWidth = 0.03 + rand() * 0.07;
-    g.beginPath();
-    g.moveTo(s.x + Math.cos(a) * from, s.z + Math.sin(a) * from);
-    g.lineTo(s.x + Math.cos(a) * (from + len), s.z + Math.sin(a) * (from + len));
-    g.stroke();
-  }
-  for (let i = 0, n = 16 + Math.floor(rand() * 14); i < n; i++) { // droplets
-    const a = rand() * Math.PI * 2, d = s.r * (0.5 + rand() * 1.3);
-    g.fillStyle = `rgba(255,115,185,${(0.3 + rand() * 0.4).toFixed(2)})`;
-    g.beginPath(); g.arc(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, 0.03 + rand() * 0.1, 0, Math.PI * 2); g.fill();
-  }
-}
+const size = (image: CanvasImageSource): { w: number; h: number } => {
+  const i = image as { width: number; height: number };
+  return { w: i.width, h: i.height };
+};
 
 /** Paints marks onto `g`, whose transform already maps metres to pixels. Exported for the tests and a preview page. */
 export function paintMarks(g: CanvasRenderingContext2D, marks: GroundMarks): void {
-  const rand = rng(0xd1a7);
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high"; // a 1024 px image drawn about 90 px wide: the plain filter would alias the thin tracks
   for (const p of marks.patches) { // soft light and dark blotches first, under everything
     const grad = g.createRadialGradient(p.x, p.z, 0, p.x, p.z, p.r);
     const colour = p.tone > 0 ? "255,232,196" : "40,22,10";
@@ -102,8 +68,32 @@ export function paintMarks(g: CanvasRenderingContext2D, marks: GroundMarks): voi
     g.fillStyle = grad;
     g.beginPath(); g.arc(p.x, p.z, p.r, 0, Math.PI * 2); g.fill();
   }
-  for (const t of marks.tracks) drawTrack(g, t, rand);
-  for (const s of marks.stains) drawStain(g, s);
+  for (const s of marks.skids) {
+    const image = art.get(s.kind);
+    if (!image) continue;
+    g.save();
+    g.globalAlpha = s.strength;
+    g.translate(s.x, s.z);
+    g.rotate(s.rot);
+    g.scale(s.flip ? -1 : 1, 1);
+    g.drawImage(image, -s.across / 2, -s.along / 2, s.across, s.along);
+    g.restore();
+  }
+  const sheet = art.get("stain");
+  if (sheet) {
+    const { w, h } = size(sheet);
+    const cw = w / STAIN_GRID.cols, ch = h / STAIN_GRID.rows;
+    for (const s of marks.stains) {
+      const sx = (s.cell % STAIN_GRID.cols) * cw, sy = Math.floor(s.cell / STAIN_GRID.cols) * ch;
+      const across = s.r * 2, down = across * ch / cw; // keep the cell's own shape
+      g.save();
+      g.translate(s.x, s.z);
+      g.rotate(s.turn);
+      // a pixel in from each cell edge, so a neighbour's splat never bleeds in
+      g.drawImage(sheet, sx + 1, sy + 1, cw - 2, ch - 2, -across / 2, -down / 2, across, down);
+      g.restore();
+    }
+  }
 }
 
 export function buildGroundDecals(level: Pick<Level, "id" | "arena" | "pickups" | "outdoor" | "water">): { mesh: THREE.Mesh; dispose(): void } | null {
@@ -114,13 +104,19 @@ export function buildGroundDecals(level: Pick<Level, "id" | "arena" | "pickups" 
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(w * ppm);
   canvas.height = Math.ceil(h * ppm);
-  const g = canvas.getContext("2d");
+  const g = canvas.getContext("2d", { willReadFrequently: installedIosApp() });
   if (!g) return null; // no canvas: the bare ground is fine
-  g.setTransform(canvas.width / w, 0, 0, canvas.height / h, -marks.x0 * canvas.width / w, -marks.z0 * canvas.height / h);
-  paintMarks(g, marks);
-  g.setTransform(1, 0, 0, 1, 0, 0);
   // Same upload rule as paint.ts: the installed iOS app cannot take a canvas straight into WebGL.
-  const texture = installedIosApp()
+  const readBack = installedIosApp();
+  const draw = (): void => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.setTransform(canvas.width / w, 0, 0, canvas.height / h, -marks.x0 * canvas.width / w, -marks.z0 * canvas.height / h);
+    paintMarks(g, marks);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  };
+  draw();
+  const texture = readBack
     ? new THREE.DataTexture(g.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)
     : new THREE.CanvasTexture(canvas);
   if (texture instanceof THREE.DataTexture) {
@@ -132,6 +128,14 @@ export function buildGroundDecals(level: Pick<Level, "id" | "arena" | "pickups" 
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   texture.needsUpdate = true;
+  let disposed = false;
+  // the images arrive during the world's load(); draw again with them and upload the new pixels
+  void loadDecalArt().then(() => {
+    if (disposed) return;
+    draw();
+    if (texture instanceof THREE.DataTexture) (texture.image.data as Uint8ClampedArray).set(g.getImageData(0, 0, canvas.width, canvas.height).data);
+    texture.needsUpdate = true;
+  });
   const geometry = new THREE.PlaneGeometry(w, h);
   const material = new THREE.MeshLambertMaterial({
     map: texture, transparent: true, depthWrite: false,
@@ -143,5 +147,5 @@ export function buildGroundDecals(level: Pick<Level, "id" | "arena" | "pickups" 
   mesh.receiveShadow = true;
   mesh.name = "surroundings:ground-decals";
   mesh.renderOrder = 1;
-  return { mesh, dispose() { mesh.removeFromParent(); geometry.dispose(); material.dispose(); texture.dispose(); } };
+  return { mesh, dispose() { disposed = true; mesh.removeFromParent(); geometry.dispose(); material.dispose(); texture.dispose(); } };
 }
