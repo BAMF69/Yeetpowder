@@ -49,6 +49,15 @@ LOOKS.junkyard = {
   sky: { top: "#6d9bc0", mid: "#b8c6c8", horizon: "#d6c6a6", glow: "#ffe0b0", cloud: "#f2e6d2" },
 };
 LOOKS["junkyard-party"] = LOOKS.junkyard;
+// Coliseum: hot, bleached midday (board 02): a high white-gold sun (short, hard shadows), a pale washed-out sky and a
+// sandy haze at the horizon.
+LOOKS.coliseum = {
+  background: "#cfe0ea",
+  fog: { colour: "#e4d6b8", near: 70, far: 280 },
+  hemi: { sky: "#e6e2d2", ground: "#6b5640", intensity: 1.0 },
+  sun: { colour: "#fff0d0", intensity: 2.8, position: [22, 72, 16] },
+  sky: { top: "#7fb0d4", mid: "#c4d8e2", horizon: "#e4d6b8", glow: "#fff0c8", cloud: "#fff8ec" },
+};
 
 /** The look for a level id; anything unlisted gets the default outdoor look. */
 export function levelLookFor(id: string): LevelLook {
