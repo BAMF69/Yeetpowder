@@ -1,7 +1,7 @@
 # Level textures: delivered, and what to wire in
 
 Written 2026-12-12 after the image pass for `docs/LEVEL_TEXTURE_BRIEF.md` sections A and B. Section C is not started.
-Logged as **A-0056** in `docs/ASSET_LOG.md`.
+Logged as **A-0058** in `docs/ASSET_LOG.md`.
 
 ## What is in `assets_src/textures/level/`
 They live in a subfolder on purpose: `tools/art/prepare_surfaces.py` turns every `*.png` directly in
@@ -43,7 +43,7 @@ blueprint"; the fence added "small flecks only, no large bare patches, no seams 
 Wire BAMF69's new level textures into the game. Read docs/LEVEL_TEXTURE_HANDOFF.md and docs/LEVEL_TEXTURE_BRIEF.md
 first. Start from the latest origin/main (git fetch; stop and tell BAMF69 if behind), one task per branch.
 
-Sources are in assets_src/textures/level/ (logged as A-0056). Do not generate anything and do not spend Meshy credits.
+Sources are in assets_src/textures/level/ (logged as A-0058). Do not generate anything and do not spend Meshy credits.
 
 1. Ask BAMF69 one question before deleting any code: should the new maps ship to everyone (512 px, replacing the code
    paint), or only the High textures setting with the code paint staying as Performance? Recommend everyone.
@@ -74,7 +74,7 @@ Sources are in assets_src/textures/level/ (logged as A-0056). Do not generate an
    and a stain, the fence, the Coliseum sand floor, and the sandstone tiers. Look for visible repeat blotches, seams
    at tile edges, a pink tint in any ground, and decals in the wrong colour or with white edges.
 
-5. Update docs/ASSET_LOG.md (A-0056 "Notes": where each file now ships), docs/ROADMAP.md and docs/HANDOFF.md.
+5. Update docs/ASSET_LOG.md (A-0058 "Notes": where each file now ships), docs/ROADMAP.md and docs/HANDOFF.md.
    Commit and push to your branch, never to main.
 
 Report what you could not verify (phones, performance on a weak GPU, split-screen by eye).

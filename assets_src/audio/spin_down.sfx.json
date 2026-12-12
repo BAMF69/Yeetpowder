@@ -1,0 +1,16 @@
+{
+ "tool": "sfx_synth",
+ "name": "spin_down",
+ "params": {
+  "wave": "saw",
+  "freq": 340.0,
+  "slide": -1.5,
+  "vibrato_depth": 0.3,
+  "vibrato_rate": 20,
+  "attack": 0.02,
+  "sustain": 0.5,
+  "decay": 0.3,
+  "lowpass": 1800,
+  "volume": 0.28
+ }
+}

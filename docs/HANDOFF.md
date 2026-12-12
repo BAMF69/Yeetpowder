@@ -9,10 +9,22 @@
 
 ## 2026-12-12: level textures delivered, branch art/level-look
 - Junkyard and Coliseum art from `docs/LEVEL_TEXTURE_BRIEF.md` sections A and B is in `assets_src/textures/level/`
-  (A-0056, Meshy nano-banana, 48 credits): dirt, fence, sand and sandstone with normal and roughness maps, four tire-track
+  (A-0058, Meshy nano-banana, 48 credits): dirt, fence, sand and sandstone with normal and roughness maps, four tire-track
   decals, one pink-stain sheet. Nothing is wired into the game yet; `docs/LEVEL_TEXTURE_HANDOFF.md` has the file notes,
   the weak spots and a ready prompt for the level agent. Section C (rust plate, brass trim, wall panel, banner) is not started.
 - Verified: check, 1012 tests; 2x2 tiling previews by eye. Not verified: any of it in the game.
+
+## 2026-12-12: sound gaps, branch sound/gaps (from main 7e300e3)
+- Footsteps are Dryoma's free pack (A-0056: sand <- Dirt, concrete <- Floor, metal <- Tiles; `tools/audio/prepare_freesteps.py`).
+  Synthesized (A-0055, 0 credits): shield block, Gatling spin up and down, grenade pin, casing, rocket launch whoosh. Landings play the body-fall thud
+  (soft is 12 dB down). BAMF69 hated the synthesized noise sweeps, so jump, get-up, holster, draw and pump
+  are gone (the rocket whoosh stays: BAMF69 said it is the one place that sound makes sense); weapon switch is the old click. Do not bring noise-sweep sounds back.
+- Cadence and cues: `src/core/movementSounds.ts` (tests), numbers `data/movement_sounds.json`; played by
+  `src/game/yeet/movementSounds.ts` and `gunSounds.ts` in YeetWorld and ArenaWorld. `?moves=off` mutes body sounds.
+- Not needed: jump and get-up grunts (operator barks), reload parts (every gun has a real recording).
+- Listening page: captures/sound-gaps/index.html (gitignored), with all 8 pack surfaces to swap.
+- Verified: check, tests, smoke. Not verified: anyone listening to the new footsteps, a real couch match, phones.
+- Not done: wind_fall, other players' weapon switch, placeholder A-0001/A-0009 replacements.
 
 ## 2026-12-10: simpler menus, branch feat/simple-menus (from main a761dfd)
 - Home Make goes straight to Make a room (no make menu, no LAN choice). Maps include Sandbox and Tutorial (Tutorial starts

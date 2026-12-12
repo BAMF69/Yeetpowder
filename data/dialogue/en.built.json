@@ -10833,6 +10833,12 @@
    "min_s": 1.0,
    "directional": false
   },
+  "shield_block": {
+   "text": "[shield blocks a shot]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": true
+  },
   "shing": {
    "text": "[blade hits]",
    "priority": 30,
@@ -10857,6 +10863,12 @@
    "min_s": 1.0,
    "directional": false
   },
+  "spin_up": {
+   "text": "[Gatling spinning up]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
   "splat": {
    "text": "[splat]",
    "priority": 30,
@@ -10865,6 +10877,24 @@
   },
   "sputter": {
    "text": "[engine sputters]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "step_concrete": {
+   "text": "[footsteps]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "step_metal": {
+   "text": "[metal footsteps]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "step_sand": {
+   "text": "[footsteps]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false
