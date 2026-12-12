@@ -50,8 +50,9 @@ const FITTED = new Set<PaintKind>(["crate", "steel", "light"]);
 
 /** A box's own paint (Box.paint, the outdoor levels): which painted surface it uses and the colour it is tinted. */
 const PAINTS: Record<NonNullable<Box["paint"]>, { kind: SurfaceKind; tint: string; high?: HighTerrainKind }> = {
-  sand: { kind: "sand", tint: "#ffffff" },
-  rock: { kind: "rock", tint: "#ffffff" },
+  // sand and rock are Shark Island's (both island levels, nothing else); `high` is A-0059
+  sand: { kind: "sand", tint: "#ffffff", high: "island_sand" },
+  rock: { kind: "rock", tint: "#ffffff", high: "island_rock" },
   asphalt: { kind: "asphalt", tint: "#ffffff" },
   corrugated: { kind: "corrugated", tint: "#ffffff" },
   container: { kind: "corrugated", tint: "#6b8b86" },

@@ -37,6 +37,7 @@ import { Shake } from "../core/shake";
 import { rayArena, type Arena } from "../core/yeet/arena";
 import { AUTOPLAY_SECONDS, autoplayStep } from "../core/yeet/autoplay";
 import { levelById } from "../core/yeet/levels";
+import { levelLookFor, underRoof } from "../core/yeet/levelLook";
 import { parseMatch } from "../core/yeet/matchSetup";
 import { buildProps } from "./yeet/props";
 import { NO_INPUT, PLAYER_CODE, YeetSim, downFor, type PlayerState, type TaggedEvent, type YeetEvent, type YeetInput } from "../core/yeet/sim";
@@ -510,7 +511,8 @@ export class YeetWorld implements World {
     this.camera.add(this.vm.root);
 
     // cool fluorescent fill from above, warm bounce from the floor, and one overhead key for shadows
-    this.scene.add(new THREE.HemisphereLight("#d6e2ef", "#4a3f33", 1.05));
+    const hemi = new THREE.HemisphereLight("#d6e2ef", "#4a3f33", 1.05);
+    this.scene.add(hemi);
     const sun = new THREE.DirectionalLight("#f3f1e6", 1.7);
     sun.position.set(6, 30, 4);
     sun.castShadow = true;
@@ -526,10 +528,14 @@ export class YeetWorld implements World {
     if (this.sim.level.outdoor) {
       // open sky (Shark Island, the Industrial yard, the Junkyard): blue above, light haze, a stronger sun that
       // covers the whole level with its shadows
-      this.scene.background = new THREE.Color("#8ec5e8");
-      this.scene.fog = new THREE.Fog("#b8d8ec", 70, 260);
-      sun.intensity = 2.3;
-      sun.position.set(30, 60, 18);
+      const look = levelLookFor(this.sim.level.id); // the level's time of day (core/yeet/levelLook.ts)
+      this.scene.background = new THREE.Color(look.background);
+      this.scene.fog = new THREE.Fog(look.fog.colour, look.fog.near, look.fog.far);
+      this.fogBase = { near: look.fog.near, far: look.fog.far };
+      hemi.color.set(look.hemi.sky); hemi.groundColor.set(look.hemi.ground); hemi.intensity = look.hemi.intensity;
+      sun.color.set(look.sun.colour);
+      sun.intensity = look.sun.intensity;
+      sun.position.set(...look.sun.position);
       sc.left = sc.bottom = -70;
       sc.right = sc.top = 70;
       sc.far = 180;
@@ -1092,8 +1098,12 @@ export class YeetWorld implements World {
     });
     this.levelArt?.update(dt);
     if (this.sim.level.outdoor && this.scene.fog instanceof THREE.Fog) {
-      const haze = hazeFor(this.camera.position.y);
-      this.scene.fog.near = haze.near; this.scene.fog.far = haze.far;
+      const haze = hazeFor(this.camera.position.y, this.fogBase);
+      // under a roof (the industrial hall) the outdoor haze and sky are off; the fog eases away and back over about 0.3 s
+      const inside = underRoof(this.sim.arena.boxes, this.camera.position);
+      this.indoorK = Math.min(1, Math.max(0, this.indoorK + (inside ? 1 : -1) * dt / 0.3));
+      this.surroundings.setIndoors(this.indoorK > 0.5);
+      this.scene.fog.near = haze.near + (900 - haze.near) * this.indoorK; this.scene.fog.far = haze.far + (2400 - haze.far) * this.indoorK;
       if (Math.abs(this.camera.far - Math.max(300, haze.far + 40)) > 1) { this.camera.far = Math.max(300, haze.far + 40); this.applyFov(); }
     }
     // the barrels and the chop only while it really fires (not on an empty or reloading gun)
@@ -2320,6 +2330,11 @@ export class YeetWorld implements World {
     this.gripCopyBody = null;
     copy.done();
   }
+
+  /** The level's own fog distances (levelLook.ts), which the haze stretches as the camera climbs. */
+  private fogBase = { near: 70, far: 260 };
+  /** 0 outdoors, 1 under a roof: how far the haze has eased away. */
+  private indoorK = 0;
 
   private placeCamera(dt: number): void {
     if (shell.params.has("mapview")) {
