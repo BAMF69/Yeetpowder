@@ -17,7 +17,7 @@ type CarId = keyof typeof CAR;
 export const PILE = 2.4, OIL_DRUM = 1.15, CRANE = 9, SKIP = 1.33;
 /** Real-world scales for the 2026-12-12 batch (metres per model unit; the models are normalised to ~2 units). */
 export const YARD = {
-  gantry: 11, crusher: 3, substation: 4.2, grinder: 3, rockCrusher: 2.2, sunken: 6, yellow: 3.05, shredder: 2.2, transformer: 1.8,
+  gantry: 44, crusher: 3, substation: 4.2, grinder: 3, rockCrusher: 2.2, sunken: 10, yellow: 3.05, shredder: 1.5, transformer: 1.8,
   junkContainer: 3.1, dumpster: 1.3, rubble: 2.4, debris: 2.4,
 } as const;
 const ORDER: CarId[] = ["wreckedCar", "charredCar", "wreckedCar", "charredCar"];
@@ -100,13 +100,16 @@ function court(cx: number, cz: number, sx: number, sz: number, theme: "crane" | 
  */
 function machinery(): SceneryPlacement[] {
   return [
-    place("gantryCrane", 9, 0, -40, YARD.gantry), place("carCrusher", -31, 0, -4, YARD.crusher),
+    // the gantry straddles the north fence (z = -50): two legs inside the yard, two outside, the bridge 19 m up over the wall
+    place("gantryCraneFence", 0, 0, -50, YARD.gantry), place("carCrusher", -31, 0, -4, YARD.crusher),
     place("fencedSubstation", 28, 0, 5, YARD.substation), place("grinderStation", 6, 0, 27, YARD.grinder, 1),
     place("rockCrusher", -3, 0, 24, YARD.rockCrusher),
-    place("sunkenContainers", -12, 0, -40, YARD.sunken), place("sunkenContainers", 14, 0, 42, YARD.sunken, 1),
+    // sunk into the ground beyond the walls, drawn big enough that its containers match the yard's (6 m long)
+    decor("sunkenContainers", -31, 0, -58, YARD.sunken), decor("sunkenContainers", 33, 0, 58, YARD.sunken, 1),
     place("yellowContainer", -10, 0, 29, YARD.yellow), place("yellowContainer", 38, 0, -16, YARD.yellow, 1),
     place("recyclingShredder", 12, 0, -29, YARD.shredder), place("recyclingShredder", -19, 0, 38, YARD.shredder, 2),
-    place("transformerBox", -38, 0, 12, YARD.transformer), place("transformerBox", 37, 0, 30, YARD.transformer),
+    // against the walls, not in the middle of the map
+    place("transformerBox", -48.5, 0, 12, YARD.transformer, 1), place("transformerBox", 48.5, 0, 30, YARD.transformer, 3),
     place("junkContainer", -40, 0, -18, YARD.junkContainer), place("junkContainer", 13, 0, 22, YARD.junkContainer, 1),
     place("dumpster", -11, 0, 5, YARD.dumpster), place("dumpster", 7, 0, -5, YARD.dumpster, 1), place("dumpster", 31, 0, -37, YARD.dumpster),
     place("rubbleHeap", 19, 0, 1, YARD.rubble), place("rubbleHeap", -24, 0, -1, YARD.rubble),

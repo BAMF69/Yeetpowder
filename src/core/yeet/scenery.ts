@@ -123,6 +123,9 @@ export const SCENERY_ART = {
   gantryCrane: art("community/gantry-crane", [-0.501, -0.216, -0.344], [1.009, 0.433, 0.689], [
     [-0.5, -0.216, -0.322, -0.414, 0.12, -0.225], [0.414, -0.216, -0.322, 0.5, 0.12, -0.225],
     [-0.5, -0.216, 0.225, -0.414, 0.12, 0.324], [0.414, -0.216, 0.225, 0.5, 0.12, 0.324]]),
+  // The same model straddling a fence at quarter 0: only the +z legs (inside the yard) are solid; the others stand beyond the wall.
+  gantryCraneFence: art("community/gantry-crane", [-0.501, -0.216, -0.344], [1.009, 0.433, 0.689], [
+    [-0.5, -0.216, 0.225, -0.414, 0.12, 0.324], [0.414, -0.216, 0.225, 0.5, 0.12, 0.324]]),
 } as const satisfies Record<string, SceneryArt>;
 export type SceneryId = keyof typeof SCENERY_ART;
 

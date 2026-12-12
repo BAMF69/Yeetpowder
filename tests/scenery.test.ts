@@ -40,7 +40,8 @@ describe("reviewed scenery and playable routes", () => {
   });
   it("ships every catalogued model with verified provenance: vinish originals byte-for-byte, community remeshes credited", () => {
     const manifest = JSON.parse(readFileSync("docs/licenses/scenery-sources.json", "utf8"));
-    expect(manifest.assets).toHaveLength(Object.keys(SCENERY_ART).length);
+    // one file can back two catalog entries (the gantry crane has a fence variant with fewer solid legs)
+    expect(manifest.assets).toHaveLength(new Set(Object.values(SCENERY_ART).map((a) => a.file)).size);
     const files = new Set(Object.values(SCENERY_ART).map((a) => `public/assets/models/scenery/${a.file}.glb`));
     for (const a of manifest.assets) {
       expect(files.has(a.runtimeFile), a.runtimeFile).toBe(true);
