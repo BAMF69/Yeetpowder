@@ -88,6 +88,8 @@ DELIVERY = {
     "last_life_1": "SMUG", "last_life_2": "SMUG", "last_life_3": "SMUG", "last_life_4": "SMUG", "last_life_5": "SMUG",
     "last_life_6": "SMUG", "last_life_7": "SMUG", "last_life_8": "SMUG", "player_joined_a": "HYPE", "player_joined_b": "HYPE",
     "player_left_a": "SMUG", "player_left_b": "SMUG",
+    # jam batch (docs/audio/JAM_AUDIO_SCRIPT.md part 3, 2026-12-12): arena intros, mode intros, Yeet of the Match calls
+    "map_coliseum_a": "HYPE", "map_coliseum_b": "HYPE", "map_island_a": "HYPE", "map_island_b": "SMUG", "map_industrial_a": "HYPE", "map_industrial_b": "HYPE", "map_junkyard_a": "SMUG", "map_junkyard_b": "HYPE", "mode_kills": "HYPE", "mode_lives": "HYPE", "mode_timed": "HYPE", "mode_ringout": "HYPE", "yotm_far_a": "HYPE", "yotm_far_b": "HYPE", "yotm_high_a": "HYPE", "yotm_blast_a": "HYPE", "yotm_blast_b": "SMUG", "yotm_shark_a": "SMUG", "yotm_bot_a": "SMUG", "yotm_any_a": "HYPE", "yotm_any_b": "SMUG", "yotm_any_c": "HYPE",
 }
 # What the voice is given instead of the subtitle text: spelling for pronunciation, or tags mid-line
 SPOKEN = {
