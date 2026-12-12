@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Level } from "../../core/yeet/levels";
+import { renderBudget } from "../../core/quality";
 import { levelLookFor, type LevelLook } from "../../core/yeet/levelLook";
 import { DIRT_TINT, TERRAIN, terrainHighSwap, terrainMaterial, type HighTerrainKind, type TerrainKind } from "./terrainMaterials";
 import { highSurfaces } from "./surfaceTextures";
@@ -70,6 +71,51 @@ function buildSkyDome(sky: NonNullable<LevelLook["sky"]>, sun: LevelLook["sun"])
   dome.renderOrder = -1000;
   dome.frustumCulled = false;
   return dome;
+}
+
+/** Periodic value noise (period `w` x `h` lattice cells), so the cloud sheet wraps round the sky without a seam. */
+function tileNoise(x: number, y: number, w: number, h: number, seed: number): number {
+  const hash = (i: number, j: number) => { const n = Math.sin(((i % w + w) % w) * 127.1 + ((j % h + h) % h) * 311.7 + seed * 74.7) * 43758.5453; return n - Math.floor(n); };
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  return hash(i, j) * (1 - u) * (1 - v) + hash(i + 1, j) * u * (1 - v) + hash(i, j + 1) * (1 - u) * v + hash(i + 1, j + 1) * u * v;
+}
+
+/**
+ * Wispy high clouds: a sky-wide sheet of streaks, stretched sideways and thinning to nothing at the horizon and straight
+ * overhead. One small canvas texture (made once, 256 x 64 on weak GPUs) on a transparent dome just inside the sky; it
+ * drifts slowly. Returns the mesh and a per-frame drift call.
+ */
+function buildCloudDome(sky: NonNullable<LevelLook["sky"]>): { mesh: THREE.Mesh; drift(seconds: number): void; dispose(): void } {
+  const W = renderBudget.lowDetail ? 256 : 512, H = W / 4;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const g = canvas.getContext("2d")!;
+  const image = g.createImageData(W, H);
+  const [r, gr, b] = new THREE.Color(sky.cloud).multiplyScalar(255).toArray().map(Math.round);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      // four octaves, stretched 4:1 sideways: streaks, not puffs
+      let n = 0, amp = 0.5, f = 1;
+      for (let o = 0; o < 4; o++, amp /= 2, f *= 2) n += amp * tileNoise(x / W * 6 * f, y / H * 6 * f * 0.5, 6 * f, 3 * f, o + 1);
+      const band = Math.sin(Math.PI * y / H); // thins at both edges of the sheet
+      const wisp = Math.min(1, Math.max(0, (n - 0.46) / 0.22));
+      const a = wisp * wisp * (3 - 2 * wisp) * band * 0.8;
+      const k = (y * W + x) * 4;
+      image.data[k] = r; image.data[k + 1] = gr; image.data[k + 2] = b; image.data[k + 3] = Math.round(a * 255);
+    }
+  }
+  g.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  // the band covers 8 to 60 degrees above the horizon: thin streaks at low angles, none straight overhead
+  const geometry = new THREE.SphereGeometry(230, 48, 12, 0, Math.PI * 2, Math.PI * 0.28, Math.PI * 0.2);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false }));
+  mesh.name = "surroundings:wispy-clouds";
+  mesh.renderOrder = -999;
+  mesh.frustumCulled = false;
+  return { mesh, drift: (seconds) => { mesh.rotation.y = seconds * 0.004; }, dispose: () => { geometry.dispose(); (mesh.material as THREE.Material).dispose(); texture.dispose(); } };
 }
 
 function buildHorizon(level: Pick<Level, "id" | "water">): THREE.BufferGeometry {
@@ -167,6 +213,8 @@ export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" 
   }
   const levelLook = levelLookFor(level.id);
   if (level.outdoor && levelLook.sky) group.add(buildSkyDome(levelLook.sky, levelLook.sun));
+  const wisps = level.outdoor && levelLook.sky ? buildCloudDome(levelLook.sky) : null;
+  if (wisps) group.add(wisps.mesh);
   const look = surroundingsLook(level);
   let showHigh: ((high: boolean) => void) | null = null;
   if (look) {
@@ -191,7 +239,8 @@ export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" 
   if (decals) group.add(decals.mesh);
   const shore = buildIslandShore(level); // Shark Island's shallows and wet foot (High only)
   if (shore) group.add(shore.group);
-  return { group, textures: (views) => { const high = highSurfaces(views); showHigh?.(high); decals?.show(high); shore?.show(high); }, dispose: () => {
+  return { group, textures: (views) => { const high = highSurfaces(views); showHigh?.(high); decals?.show(high); shore?.show(high); wisps?.drift(performance.now() / 1000); }, dispose: () => {
+    wisps?.dispose();
     decals?.dispose();
     shore?.dispose();
     group.removeFromParent();

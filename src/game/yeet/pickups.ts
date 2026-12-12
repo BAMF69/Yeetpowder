@@ -39,10 +39,10 @@ export const RARITY: Record<WeaponId | "health", 0 | 1 | 2 | 3> = {
 };
 /** Per rarity: beam height (m), number of light pulses, sparkles, and how white-hot the beam's core is (0 to 1). */
 export const TIERS = [
-  { beam: 10, pulses: 1, sparkles: 6, hot: 0.12 },
-  { beam: 14, pulses: 1, sparkles: 10, hot: 0.18 },
-  { beam: 18, pulses: 2, sparkles: 14, hot: 0.25 },
-  { beam: 24, pulses: 3, sparkles: 20, hot: 0.32 },
+  { beam: 10, pulses: 1, sparkles: 6, hot: 0.05 },
+  { beam: 14, pulses: 1, sparkles: 10, hot: 0.08 },
+  { beam: 18, pulses: 2, sparkles: 14, hot: 0.11 },
+  { beam: 24, pulses: 3, sparkles: 20, hot: 0.15 },
 ] as const;
 const PULSE_PERIOD = 1.9; // s for a light pulse to run from the pad outward and fade
 const BURST = 0.55; // s a taking or returning burst lasts
@@ -94,17 +94,19 @@ export class PickupViews {
       const root = new THREE.Group();
       root.position.set(p.pos.x, p.pos.y, p.pos.z);
       const live = new THREE.Group();
-      const additive = (c: THREE.Color, opacity: number, vertexColors = false) => {
-        const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexColors });
+      // `blending`: the beams use ordinary alpha, so overlapping light stays the gun's colour and see-through instead of
+      // adding up to white (BAMF69, 2026-12-12: too bright, lost its colour); the pad, pulses and sparkles add, but dim
+      const additive = (c: THREE.Color, opacity: number, vertexColors = false, blending: THREE.Blending = THREE.AdditiveBlending) => {
+        const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity, depthWrite: false, blending, side: THREE.DoubleSide, vertexColors });
         this.mats.push(m);
         return m;
       };
-      const pad = new THREE.Mesh(padGeo, additive(color, 0.95));
+      const pad = new THREE.Mesh(padGeo, additive(color, 0.6));
       pad.rotation.x = Math.PI / 2; pad.position.y = 0.05;
       // the beam: a wide faint column and a thin hot core, both brightest at the foot and fading to nothing at the top
       const beamMats: THREE.MeshBasicMaterial[] = [];
-      const beams = [{ r0: 0.42, r1: 0.28, c: color, a: 0.55 }, { r0: 0.1, r1: 0.06, c: hot, a: 0.7 }].map((b) => {
-        const mat = additive(b.c, 1, true);
+      const beams = [{ r0: 0.42, r1: 0.28, c: color, a: 0.3 }, { r0: 0.1, r1: 0.06, c: hot, a: 0.45 }].map((b) => {
+        const mat = additive(b.c, 1, true, THREE.NormalBlending);
         beamMats.push(mat);
         const mesh = new THREE.Mesh(this.geo(fadeColumn(b.r0, b.r1, spec.beam, b.a)), mat);
         mesh.position.y = spec.beam / 2;
@@ -112,13 +114,13 @@ export class PickupViews {
       });
       let glow: THREE.Mesh | null = null;
       if (!low) {
-        glow = new THREE.Mesh(glowGeo, additive(color, 0.6, true));
+        glow = new THREE.Mesh(glowGeo, additive(color, 0.4, true));
         glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03;
         live.add(glow);
       }
       // light pulses running out from the pad: more of them on rarer guns, staggered so they chase each other
       const pulses = Array.from({ length: spec.pulses }, (_, k) => {
-        const mat = additive(hot, 0.8);
+        const mat = additive(hot, 0.55);
         const mesh = new THREE.Mesh(ringGeo, mat);
         mesh.rotation.x = Math.PI / 2; mesh.position.y = 0.06;
         live.add(mesh);
@@ -138,7 +140,7 @@ export class PickupViews {
       const pointsGeo = this.geo(new THREE.BufferGeometry());
       pointsGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
       pointsGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-      const pointsMat = new THREE.PointsMaterial({ map: dotTexture, size: 0.2, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      const pointsMat = new THREE.PointsMaterial({ map: dotTexture, size: 0.15, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
       this.mats.push(pointsMat);
       const points = new THREE.Points(pointsGeo, pointsMat);
       points.frustumCulled = false;
@@ -188,13 +190,12 @@ export class PickupViews {
       if (here) {
         v.gun.rotation.y = t * 1.8;
         v.gun.position.y = 0.9 + Math.sin(t * 2.4 + i) * 0.12;
-        const breathe = 0.85 + 0.15 * Math.sin(t * 3 + i);
-        for (const m of v.beamMats) m.opacity = breathe;
+        for (const m of v.beamMats) m.opacity = 0.85 + 0.15 * Math.sin(t * 3 + i); // a slow shimmer
         if (v.glow) { v.glow.scale.setScalar(0.9 + 0.12 * Math.sin(t * 2 + i)); }
         for (const pulse of v.pulses) {
           const k = (t / PULSE_PERIOD + pulse.offset + i * 0.17) % 1;
           pulse.mesh.scale.setScalar(0.55 + k * 1.15);
-          pulse.mat.opacity = 0.85 * (1 - k) * (1 - k);
+          pulse.mat.opacity = 0.6 * (1 - k) * (1 - k);
         }
       }
       // sparkles: rise from the pad, drift round, fade in and out; on a burst they fly outward instead
@@ -210,7 +211,8 @@ export class PickupViews {
         v.positions[k * 3 + 1] = 0.15 + u * rise + (bursting ? burstK * 0.6 : 0);
         v.positions[k * 3 + 2] = Math.sin(a) * r;
         const fade = Math.sin(Math.PI * u) * (bursting ? 1 - burstK * 0.6 : 1) * (here || bursting ? 1 : 0);
-        v.colors[k * 3] = v.color.r * fade; v.colors[k * 3 + 1] = v.color.g * fade; v.colors[k * 3 + 2] = v.color.b * fade;
+        const dim = 0.6; // sparkles add together, so keep each one soft
+        v.colors[k * 3] = v.color.r * fade * dim; v.colors[k * 3 + 1] = v.color.g * fade * dim; v.colors[k * 3 + 2] = v.color.b * fade * dim;
       }
       v.points.geometry.attributes.position.needsUpdate = true;
       v.points.geometry.attributes.color.needsUpdate = true;
@@ -219,7 +221,7 @@ export class PickupViews {
       if (bursting) {
         const grow = v.burstKind === "taken" ? 0.7 + burstK * 2.6 : 2.6 - burstK * 1.9; // out on taking, in on returning
         v.burstRing.scale.setScalar(grow);
-        v.burstMat.opacity = 0.95 * (1 - burstK);
+        v.burstMat.opacity = 0.6 * (1 - burstK);
       }
     });
   }

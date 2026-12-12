@@ -19,7 +19,7 @@ export interface LevelLook {
   /** `position` is where the sun stands (the world's lighting aims it at the origin): lower is a longer shadow. */
   sun: { colour: string; intensity: number; position: [number, number, number] };
   /** A gradient dome (top, middle, horizon, and the sun's glow), or null for the flat sky. */
-  sky: { top: string; mid: string; horizon: string; glow: string } | null;
+  sky: { top: string; mid: string; horizon: string; glow: string; cloud: string } | null;
 }
 
 export const DEFAULT_OUTDOOR: LevelLook = {
@@ -36,7 +36,7 @@ const LOOKS: Record<string, Partial<LevelLook>> = {
     fog: { colour: "#cfe6df", near: 90, far: 300 },
     hemi: { sky: "#8fcfe0", ground: "#7a6544", intensity: 1.05 },
     sun: { colour: "#ffcf94", intensity: 2.6, position: [72, 36, 40] },
-    sky: { top: "#2a7fb5", mid: "#6fc0d8", horizon: "#cfe6df", glow: "#ffd89a" },
+    sky: { top: "#2a7fb5", mid: "#6fc0d8", horizon: "#cfe6df", glow: "#ffd89a", cloud: "#fff3e0" },
   },
 };
 LOOKS["island-party"] = LOOKS.island;
