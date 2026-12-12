@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yeetpowder soundboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Written with Claude (Opus 5.5, claude-opus-5-5). Built by tools/audio/soundboard.py; data in sounds.json, choices in decisions.json. -->
+<style>
+  :root { --bg:#14161b; --panel:#1d2027; --line:#2c303a; --text:#ecedf0; --muted:#9097a4; --pink:#e8478b;
+          --game:#3aa676; --ok:#4f8ef0; --no:#d0534f; --aud:#d9a53a; }
+  * { box-sizing:border-box }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--text) }
+  header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:12px 20px }
+  h1 { font-size:18px; margin:0 0 8px }
+  .bar { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center }
+  .bar label { color:var(--muted) } select, input[type=search] { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 6px }
+  .counts { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; color:var(--muted) }
+  .pill { padding:1px 8px; border-radius:10px; font-size:12px; color:#111; font-weight:600 }
+  .s-in-game { background:var(--game) } .s-approved-for-replacement { background:var(--ok) } .s-rejected { background:var(--no) } .s-auditioning { background:var(--aud) }
+  #save { margin-left:auto; color:var(--muted) }
+  main { padding:8px 20px 60px; max-width:1300px }
+  details.group { margin:14px 0; border:1px solid var(--line); border-radius:6px; background:var(--panel) }
+  details.group > summary { cursor:pointer; padding:10px 14px; font-weight:700; font-size:15px }
+  .slot { border-top:1px solid var(--line); padding:8px 14px }
+  .slot h3 { margin:2px 0 6px; font-size:14px; color:var(--pink) }
+  .row { display:grid; grid-template-columns:34px minmax(180px,1.3fr) minmax(150px,1fr) 190px minmax(200px,2fr); gap:8px; align-items:center; padding:3px 0 }
+  .row.cand .name::before { content:"candidate · "; color:var(--aud); font-size:11px }
+  .play { width:30px; height:26px; border:0; border-radius:4px; background:var(--pink); color:#fff; cursor:pointer; font-weight:700 }
+  .play.on { background:#fff; color:var(--pink) }
+  .name { overflow-wrap:anywhere } .src { color:var(--muted); font-size:12px; overflow-wrap:anywhere }
+  .row select { width:100% } .row select.st-in-game { border-color:var(--game) } .row select.st-approved-for-replacement { border-color:var(--ok) }
+  .row select.st-rejected { border-color:var(--no) } .row select.st-auditioning { border-color:var(--aud) }
+  textarea { width:100%; min-height:26px; height:26px; resize:vertical; background:#15171c; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:3px 6px; font:inherit }
+  .auto { color:var(--muted); font-size:11px }
+  .changed { outline:1px dashed var(--pink) }
+</style>
+</head>
+<body>
+<header>
+  <h1>Yeetpowder soundboard</h1>
+  <div class="bar">
+    <label>Status <select id="fStatus"><option value="">all</option></select></label>
+    <label>Source <select id="fSource"><option value="">all</option></select></label>
+    <label>Search <input id="fText" type="search" placeholder="name, event or note"></label>
+    <label><input id="fNotes" type="checkbox"> only with notes</label>
+    <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+    <span id="save">loading…</span>
+  </div>
+  <div class="counts" id="counts"></div>
+</header>
+<main id="list"></main>
+<script>
+const $ = (s) => document.querySelector(s);
+const cls = (s) => s.replace(/ /g, "-");
+let data, decisions = { sounds: {} }, saveTimer = 0, current = null;
+
+function stateOf(s) { const d = decisions.sounds[s.id] || {}; return { status: d.status || s.status, note: d.note ?? "" }; }
+
+function save() {
+  $("#save").textContent = "saving…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const r = await fetch("decisions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(decisions) });
+      if (!r.ok) throw new Error(r.status);
+      $("#save").textContent = "saved to decisions.json " + new Date().toLocaleTimeString();
+    } catch (e) {
+      localStorage.setItem("yp-soundboard", JSON.stringify(decisions));
+      $("#save").textContent = "NOT saved to file (server down?): kept in this browser";
+    }
+  }, 400);
+}
+
+function set(s, key, value) {
+  const d = decisions.sounds[s.id] || (decisions.sounds[s.id] = { name: s.name, source: s.source });
+  d[key] = value; d.changed = new Date().toISOString();
+  if (key === "status" && value === s.status && !d.note) delete decisions.sounds[s.id];
+  save(); counts();
+}
+
+function play(s, btn) {
+  if (current) { current.audio.pause(); current.btn.classList.remove("on"); current.btn.textContent = "▶"; }
+  if (current && current.btn === btn) { current = null; return; }
+  const audio = new Audio(s.file); audio.volume = +$("#vol").value;
+  audio.onended = () => { btn.classList.remove("on"); btn.textContent = "▶"; current = null; };
+  audio.play(); btn.classList.add("on"); btn.textContent = "■"; current = { audio, btn };
+}
+
+function row(s) {
+  const st = stateOf(s);
+  const el = document.createElement("div");
+  el.className = "row" + (s.kind === "candidate" ? " cand" : "");
+  el.dataset.id = s.id;
+  const btn = document.createElement("button"); btn.className = "play"; btn.textContent = "▶"; btn.title = "Play";
+  btn.onclick = () => play(s, btn);
+  const name = document.createElement("div"); name.className = "name"; name.textContent = s.name;
+  const src = document.createElement("div"); src.className = "src";
+  src.textContent = s.source + (s.events.length ? " · event " + s.events.join(", ") : "");
+  const sel = document.createElement("select");
+  for (const v of data.statuses) sel.add(new Option(v, v, false, v === st.status));
+  sel.className = "st-" + cls(st.status);
+  sel.onchange = () => { sel.className = "st-" + cls(sel.value); set(s, "status", sel.value); };
+  const noteBox = document.createElement("div");
+  const ta = document.createElement("textarea"); ta.placeholder = "Useful for something else? Notes…"; ta.value = st.note;
+  ta.oninput = () => set(s, "note", ta.value);
+  noteBox.append(ta);
+  if (s.auto_note) { const a = document.createElement("div"); a.className = "auto"; a.textContent = s.auto_note; noteBox.append(a); }
+  el.append(btn, name, src, sel, noteBox);
+  return el;
+}
+
+function render() {
+  const fs = $("#fStatus").value, fsrc = $("#fSource").value, q = $("#fText").value.toLowerCase(), notes = $("#fNotes").checked;
+  const groups = new Map();
+  for (const s of data.sounds) {
+    const st = stateOf(s);
+    if (fs && st.status !== fs) continue;
+    if (fsrc && s.source !== fsrc) continue;
+    if (notes && !st.note) continue;
+    if (q && !(s.name + " " + s.slot + " " + s.events.join(" ") + " " + st.note).toLowerCase().includes(q)) continue;
+    if (!groups.has(s.group)) groups.set(s.group, new Map());
+    const slots = groups.get(s.group);
+    if (!slots.has(s.slot)) slots.set(s.slot, []);
+    slots.get(s.slot).push(s);
+  }
+  const order = ["Sound effects", "New sounds (no event in the game yet)", "Announcer", "Music", "Tutorial narration"];
+  const keys = [...groups.keys()].sort((a, b) => (order.indexOf(a) + 1 || 50) - (order.indexOf(b) + 1 || 50) || a.localeCompare(b));
+  const list = $("#list"); list.textContent = "";
+  for (const g of keys) {
+    const slots = groups.get(g);
+    const det = document.createElement("details"); det.className = "group";
+    det.open = g === "Sound effects" || g.startsWith("New sounds") || !!(fs || fsrc || q || notes);
+    const sum = document.createElement("summary");
+    const n = [...slots.values()].reduce((a, b) => a + b.length, 0);
+    const cand = [...slots.values()].flat().filter((s) => s.kind === "candidate").length;
+    sum.textContent = `${g} — ${n} sound${n === 1 ? "" : "s"}${cand ? `, ${cand} candidate${cand === 1 ? "" : "s"}` : ""}`;
+    det.append(sum);
+    for (const slot of [...slots.keys()].sort()) {
+      const box = document.createElement("div"); box.className = "slot";
+      const items = slots.get(slot).sort((a, b) => (a.kind === "game" ? 0 : 1) - (b.kind === "game" ? 0 : 1) || a.name.localeCompare(b.name));
+      const h = document.createElement("h3"); h.textContent = slot; box.append(h);
+      for (const s of items) box.append(row(s));
+      det.append(box);
+    }
+    list.append(det);
+  }
+  if (!keys.length) list.textContent = "Nothing matches the filters.";
+}
+
+function counts() {
+  const c = Object.fromEntries(data.statuses.map((s) => [s, 0]));
+  for (const s of data.sounds) c[stateOf(s).status]++;
+  $("#counts").innerHTML = data.statuses.map((s) => `<span><span class="pill s-${cls(s)}">${s}</span> ${c[s]}</span>`).join("")
+    + `<span>· ${Object.values(decisions.sounds).filter((d) => d.note).length} with notes</span>`;
+}
+
+(async () => {
+  data = await (await fetch("sounds.json", { cache: "no-store" })).json();
+  try { decisions = await (await fetch("decisions.json", { cache: "no-store" })).json(); } catch { }
+  decisions.sounds ||= {};
+  const local = localStorage.getItem("yp-soundboard");
+  if (local) { const l = JSON.parse(local); Object.assign(decisions.sounds, l.sounds || {}); localStorage.removeItem("yp-soundboard"); save(); }
+  for (const s of data.statuses) $("#fStatus").add(new Option(s, s));
+  for (const s of [...new Set(data.sounds.map((s) => s.source))]) $("#fSource").add(new Option(s, s));
+  for (const id of ["#fStatus", "#fSource", "#fText", "#fNotes"]) $(id).addEventListener("input", render);
+  $("#save").textContent = "choices save to decisions.json";
+  counts(); render();
+})();
+</script>
+</body>
+</html>
