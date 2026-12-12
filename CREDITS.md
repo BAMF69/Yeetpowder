@@ -66,6 +66,10 @@
 
 - none specified (license: AI-generated reference; no third-party model license granted or assumed; source: Built-in OpenAI image generation, based on docs/concept/keyframes/01-shotgun-start.png)
 
+## Coliseum scenery (7 GLBs): four stone statues (two Roman legionaries, a Spartan warrior, a rocket gladiator), a Corinthian column, a red banner, a bronze wall torch
+
+- Coliseum dressing from the Meshy community (CC0), optimized for Yeetpowder. (license: CC0 1.0 (docs/licenses/CC0-1.0.txt), stated by BAMF69 2026-12-12; source: Meshy community downloads (BAMF69's backups folder "coliseum", 2026-12-12); download names and hashes: docs/licenses/scenery-sources.json; made with AI assistance (pre-generated); modified)
+
 ## Combat sound effects (7 OGGs)
 
 - Sound effects by vinish.dev (https://vinish.dev/free-sound-effects), CC BY 4.0. Playback pitch and volume varied in game. (license: CC BY 4.0; docs/licenses/vinish-CC-BY-4.0.txt; source: https://vinish.dev/free-sound-effects/impacts-and-punches ; https://vinish.dev/free-sound-effects/whooshes-and-swings ; https://vinish.dev/free-sound-effects/explosions; modified)
@@ -149,6 +153,10 @@
 ## Low-poly weapon, projectile and shield rigs
 
 - — (license: User-supplied for the Yeetpowder release; source: BAMF69 supplied the low-poly weapon pack and multiplayer equipment exports for the 2026-12-03 playtest. Model names, triangle counts and runtime hashes in docs/licenses/weapon-rig-sources.json.; made with AI assistance (pre-generated); modified)
+
+## Make a room map tiles (4 WebP, 480x300): Coliseum, Shark Island, Industrial Yard, Junkyard
+
+- none (license: Own work; the scenery in them keeps its own licences (CC0, A-0058 to A-0061); source: Screenshots of this game's own `?mapview` overviews (Party layouts, High textures), cropped and resized; made with AI assistance (pre-generated))
 
 ## Menu fonts: Saira Stencil One, Teko (Medium, Bold), Black Ops One, Russo One (5 TTF)
 

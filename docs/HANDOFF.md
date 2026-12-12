@@ -7,6 +7,13 @@
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-12: Coliseum scenery, branch art/coliseum-scenery (stacked on art/junkyard-scenery, PR #93)
+- BAMF69's Coliseum assets (A-0061): four stone statues go on top of the 12 m outer wall (8 placed, facing the arena), plus columns
+  flanking the stairways, banners under the braziers and bronze torches on the inner face (`coliseumScenery()` in `sceneryLandmarks.ts`).
+  New `yaw` on decor placements (radians, renderer only) for azimuths that are not quarter turns. Every model's front is +z.
+- The drawn wall's inner face is stepped (1 m chords), up to ~1 m inside r = 50 on the diagonals: hang things 1.2 m out there.
+- Verified: check, 1050 tests, smoke, looked at by eye. Not verified: couch and spectator cameras, phones, frame time, the torches' look in daylight (dark bronze, near-black from some angles).
+
 ## 2026-12-12: junkyard scenery import, branch art/junkyard-scenery (from main 8a4a74b)
 - BAMF69 picked 15 of the 20 Meshy models staged on codex/junkyard-assets (8cabcb3), A-0060: landmarks (car crusher, lattice tower,
   fenced substation, grinder station, rock crusher, gantry crane), 2-3-use pieces (sunken and yellow containers, recycling shredder,

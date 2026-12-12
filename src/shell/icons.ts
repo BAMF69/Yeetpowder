@@ -95,6 +95,9 @@ const SCENES: Record<ReturnType<typeof sceneKind>, string> = {
   duel: `<rect width="160" height="100" fill="#26303f"/><rect y="66" width="160" height="34" fill="#3d4a5c"/><rect x="20" y="40" width="26" height="26" fill="#5a6b80"/><rect x="114" y="40" width="26" height="26" fill="#5a6b80"/><circle cx="58" cy="56" r="7" fill="#6286d9"/><circle cx="102" cy="56" r="7" fill="#f3a36c"/>`,
 };
 
+/** Maps with a real in-game overview shot (public/assets/ui/maps/<kind>.webp, 480x300, taken with ?mapview at High textures). */
+const PHOTOS = new Set<string>(["coliseum", "island", "industrial", "junkyard"]);
+
 /** The map's picture, filling its tile. */
 export function mapScene(level: LevelId | string): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -102,7 +105,14 @@ export function mapScene(level: LevelId | string): SVGSVGElement {
   svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "mk-scene");
-  svg.innerHTML = SCENES[sceneKind(level)];
+  const kind = sceneKind(level);
+  svg.innerHTML = SCENES[kind]; // the drawn stand-in stays underneath: it shows while the picture loads or if it is missing
+  if (PHOTOS.has(kind)) {
+    const img = document.createElementNS("http://www.w3.org/2000/svg", "image");
+    img.setAttribute("href", new URL(`assets/ui/maps/${kind}.webp`, document.baseURI).href);
+    for (const [k, v] of [["width", "160"], ["height", "100"], ["preserveAspectRatio", "xMidYMid slice"]]) img.setAttribute(k, v);
+    svg.append(img);
+  }
   return svg;
 }
 

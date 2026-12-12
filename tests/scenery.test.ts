@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { levelById } from "../src/core/yeet/levels";
+import { coliseumScenery } from "../src/core/yeet/sceneryLandmarks";
 import { place, sceneryBoxes, SCENERY_ART } from "../src/core/yeet/scenery";
 import { NO_INPUT, YeetSim } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
@@ -82,6 +83,20 @@ describe("reviewed scenery and playable routes", () => {
     for (const b of boxes) expect(b.min.z, "inside the north fence's inner face (z = -50)").toBeGreaterThanOrEqual(-50);
     // the bridge covers the hook's x, so a player can walk to the middle of it
     expect(tops.some((b) => b.min.x < -5 && b.max.x > 5)).toBe(true);
+  });
+  it("stands the Coliseum's statues on top of the wall, facing the arena, and never solid", () => {
+    const dressing = coliseumScenery();
+    const statues = dressing.filter((p) => p.art.startsWith("statue"));
+    expect(statues).toHaveLength(8);
+    expect(new Set(statues.map((p) => p.art)).size).toBe(4); // all four of BAMF69's statues
+    for (const p of statues) {
+      expect(p.pos.y).toBe(12); // the wall top (levelColiseum.ts: annulus r 50-52, 12 m high)
+      expect(Math.hypot(p.pos.x, p.pos.z)).toBeCloseTo(51, 1);
+      // every model's front is +z, so yaw = azimuth + pi turns it to look at the centre
+      const az = Math.atan2(p.pos.x, p.pos.z);
+      expect(Math.cos((p.yaw ?? 0) - (az + Math.PI))).toBeCloseTo(1, 5);
+    }
+    expect(dressing.filter((p) => p.art !== "aqueduct" && p.art !== "brazier").every((p) => !p.solid)).toBe(true);
   });
   it("keeps the accepted preview meshes, nodes, anchors and source metadata while reducing texture payloads", () => {
     const previews = JSON.parse(readFileSync("docs/licenses/art-preview-sources.json", "utf8"));
