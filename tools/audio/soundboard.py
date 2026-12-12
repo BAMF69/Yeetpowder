@@ -24,6 +24,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+from soundboard_events import CATEGORIES, CO_EVENTS, info  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -89,6 +92,31 @@ def game_events(ref):
     return out
 
 
+def game_layers(ref):
+    """event -> events that play under it, from data/audio_layers.json plus CO_EVENTS."""
+    try:
+        layers = json.loads(git("show", f"{ref}:data/audio_layers.json")).get("layers", {})
+    except RuntimeError:
+        layers = {}
+    out = {k: list(v) for k, v in layers.items()}
+    for k, v in CO_EVENTS.items():
+        out.setdefault(k, []).extend(v)
+    return out
+
+
+def describe(event, layers, files_of):
+    """category, usage text and what plays at the same moment, for one event."""
+    cat, usage = info(event)
+    with_ = []
+    for other in layers.get(event, []):
+        names = ", ".join(Path(f).name for f in files_of.get(other, []))
+        with_.append(f"{other} ({names})" if names else other)
+    parents = [base for base, subs in layers.items() if event in subs]
+    if parents:
+        usage = (usage + " " if usage else "") + "Plays together with: " + ", ".join(parents) + "."
+    return cat, usage, with_
+
+
 def game_group(rel, events):
     if rel.startswith("music/"):
         return "Music", "music"
@@ -123,7 +151,7 @@ def build():
     cfg = json.loads(SOURCES.read_text(encoding="utf-8"))
     git("fetch", "-q", "origin")
     sounds = []
-    events = {}
+    events, layers, files_of = {}, {}, {}
     for src in cfg["sources"]:
         ref, base = src["ref"], src["path"].rstrip("/")
         try:
@@ -134,6 +162,11 @@ def build():
         subprocess.run(["git", "lfs", "fetch", "origin", ref], cwd=ROOT, capture_output=True)
         if src["kind"] == "game":
             events = game_events(ref)
+            layers = game_layers(ref)
+            files_of = {}
+            for f_, evs in events.items():
+                for e_ in evs:
+                    files_of.setdefault(e_, []).append(f_)
         files = [f for f in git("ls-tree", "-r", "--name-only", ref, "--", base).splitlines() if f.lower().endswith(AUDIO)]
         if src.get("only"):
             files = [f for f in files if any(Path(f).name.startswith(p) for p in src["only"])]
@@ -153,12 +186,26 @@ def build():
             sounds.append({"id": f"{ref}:{f}", "file": local.as_posix(), "name": rel, "source": src["label"], "kind": src["kind"],
                            "group": group, "slot": slot, "status": status, "auto_note": note,
                            "events": events.get(rel, []) if src["kind"] == "game" else []})
+            s_ = sounds[-1]
+            if group.startswith("Not played"):
+                s_["category"], s_["usage"], s_["plays_with"] = "Unused files", "No event plays this file (an old or replaced version).", []
+            elif group.startswith("Operator barks"):
+                s_["category"], s_["usage"], s_["plays_with"] = "Operator barks", f"{slot}: voice line ({Path(rel).stem.replace('_', ' ')}).", []
+            elif group in ("Music", "Tutorial narration"):
+                s_["category"], s_["usage"], s_["plays_with"] = group, "", []
+            elif group == "Announcer" and src["kind"] != "game":
+                s_["category"], s_["usage"], s_["plays_with"] = "Announcer", "New announcer line (not in the game yet).", []
+            else:
+                ev_ = (s_["events"] or [slot])[0]
+                s_["category"], s_["usage"], s_["plays_with"] = describe(ev_, layers, files_of)
+                if src["kind"] != "game":
+                    s_["usage"] = ("Candidate for " + ev_ + ". " + s_["usage"]).strip()
         print(f"[ OK ] {len(files):4d} from {src['label']}")
     known = {e for evs in events.values() for e in evs}
     for snd in sounds:   # a take for an event the game does not have yet goes with the other new sounds
         if snd["kind"] == "candidate" and snd["group"] == "Sound effects" and snd["slot"] not in known:
             snd["group"] = "New sounds (no event in the game yet)"
-    (BOARD / "sounds.json").write_text(json.dumps({"statuses": STATUSES, "sounds": sounds}, indent=1), encoding="utf-8")
+    (BOARD / "sounds.json").write_text(json.dumps({"statuses": STATUSES, "categories": CATEGORIES + ["Unused files"], "sounds": sounds}, indent=1), encoding="utf-8")
     (BOARD / "index.html").write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
     dec = BOARD / "decisions.json"
     if not dec.exists():
