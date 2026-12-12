@@ -99,6 +99,7 @@ import { MatchReplay } from "./yeet/matchReplay";
 import { localProfile } from "./playerProfile";
 import { Barks } from "./yeet/barks";
 import { MovementSounds } from "./yeet/movementSounds";
+import { GunSounds } from "./yeet/gunSounds";
 import { OPERATORS, type OperatorId, type PlayerProfile, OPERATOR_IDS } from "../net/profile";
 import { readAuto, RespawnScreen } from "./respawnScreen";
 import { GrenadeGuide } from "./yeet/grenadeGuide";
@@ -313,6 +314,7 @@ export class YeetWorld implements World {
   private readonly sound = new YeetSound();
   private readonly barks = new Barks(this.sound);
   private readonly moves = new MovementSounds(this.sound);
+  private readonly gunSounds = new GunSounds(this.sound);
   private readonly hud: YeetHud;
   /** DEBUG ?hud-demo: sample HUD feedback every 2 s (stamps, feed, notice, hit), for checking the look in play. */
   private readonly hudDemo = shell.params.has("hud-demo");
@@ -1943,6 +1945,7 @@ export class YeetWorld implements World {
         this.sound.play("fizz", e.weapon === "pistol" || e.weapon === "shotgun" ? -8 : 0);
         this.body.fire(e.weapon); // seen when the camera is out (pops, tumbles)
         this.sound.play(e.weapon === "rocket" && this.vm.hasAnimatedRocket ? "rocket_backblast" : FIRE_SOUND[e.weapon]);
+        this.gunSounds.fired(e.weapon);
         this.shake.addTrauma(w.trauma * (e.aimed ? 0.6 : 1));
         // every gun but the Gatling Copter knocks you out of zoom (playtest 3)
         if (e.aimed && e.weapon !== "copter") this.aimKnock = AIM_KNOCK;
@@ -2039,8 +2042,7 @@ export class YeetWorld implements World {
         this.vm.setHold("none");
         this.vm.show(e.weapon);
         if (this.sandboxWeaponSelect) this.sandboxWeaponSelect.value = String(TUNING.weaponOrder.indexOf(e.weapon));
-        this.sound.play("holster", -3, false); // the old gun goes away, then the new one comes up
-        window.setTimeout(() => this.sound.play("draw", -3, false), 110);
+        this.gunSounds.switched(); // the old gun goes away, then the new one comes up
         break;
       case "tumble":
         this.hud.pop("WHOA!", true);
@@ -2113,6 +2115,7 @@ export class YeetWorld implements World {
         this.vm.show(pl.weapon);
         break;
       case "grenadePrimed":
+        this.gunSounds.pinPulled();
         this.vm.primeGrenade();
         this.hud.notice(shell.i18n.t("hud.grenadePrimed"));
         break;
@@ -2509,6 +2512,7 @@ export class YeetWorld implements World {
     }]);
     this.barks.update(players);
     this.moves.update(players, dt, this.sim.level.id);
+    this.gunSounds.update();
   }
 
   /** "Taken down!" when you are knocked out, "Respawn!" when you are back (solo, bots and rooms alike). */
@@ -2833,7 +2837,8 @@ export class YeetWorld implements World {
     if (e.type === "pvpHit") {
       if (e.damage === 0) {
         if (e.target === me) this.hud.pop("SHIELD BLOCK");
-        if (e.target === me || e.by === me) this.sound.play("bonk");
+        const away = this.sim.players[e.target]?.pos;
+        if (away) this.sound.play("shield_block", e.target === me ? 0 : falloffDb(Math.hypot(away.x - this.camera.position.x, away.y - this.camera.position.y, away.z - this.camera.position.z)));
         return;
       }
       if (e.target === me) {

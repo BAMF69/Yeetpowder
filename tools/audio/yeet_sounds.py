@@ -144,6 +144,27 @@ SOUNDS = {
                  "lowpass": 2400, "highpass": 200, "volume": 0.3}, [1.0, 0.92]),
     "draw": ({"wave": "noise", "freq": 1100, "slide": 0.9, "attack": 0.012, "sustain": 0.035, "decay": 0.09,
               "lowpass": 5200, "highpass": 650, "volume": 0.26}, [1.0, 1.1]),
+    # --- Gun details (A-0055) ---
+    # a bullet hits the Yeet Shield: a short metal "tang"
+    "shield_block": ({"wave": "square", "freq": 1250, "slide": -0.4, "duty": 0.18, "sustain": 0.01, "decay": 0.26,
+                      "punch": 0.7, "lowpass": 6500, "highpass": 600, "volume": 0.42}, [1.0, 1.12, 0.9]),
+    # Gatling Copter: the barrels wind up before the first burst and wind down after the last
+    "spin_up": ({"wave": "saw", "freq": 90, "slide": 1.8, "vibrato_depth": 0.3, "vibrato_rate": 22, "attack": 0.05,
+                 "sustain": 0.45, "decay": 0.1, "lowpass": 1800, "volume": 0.3}, [1.0]),
+    "spin_down": ({"wave": "saw", "freq": 340, "slide": -1.5, "vibrato_depth": 0.3, "vibrato_rate": 20, "attack": 0.02,
+                   "sustain": 0.5, "decay": 0.3, "lowpass": 1800, "volume": 0.28}, [1.0]),
+    # a rocket leaves the tube: a rushing whoosh under the backblast
+    "rocket_launch": ({"wave": "noise", "freq": 520, "slide": 0.6, "attack": 0.03, "sustain": 0.25, "decay": 0.3,
+                       "lowpass": 3200, "highpass": 160, "volume": 0.38}, [1.0]),
+    # grenade: the pin slides out
+    "pin_pull": ({"wave": "square", "freq": 1900, "slide": -0.2, "duty": 0.15, "sustain": 0.012, "decay": 0.07,
+                  "punch": 0.5, "lowpass": 6500, "highpass": 900, "volume": 0.26}, [1.0, 1.1, 0.92]),
+    # a spent case bounces on the floor (pistol and Spin Doctor)
+    "casing": ({"wave": "square", "freq": 3200, "slide": -0.15, "duty": 0.3, "arp_mult": 1.06, "arp_time": 0.045,
+                "sustain": 0.006, "decay": 0.12, "lowpass": 8500, "highpass": 1800, "volume": 0.16}, [1.0, 1.15, 0.88]),
+    # Boomstick: the forend racks a fresh shell (clack-clack)
+    "pump": ({"wave": "noise", "freq": 700, "slide": -1.0, "repeat": 0.12, "sustain": 0.22, "decay": 0.08,
+              "punch": 0.5, "lowpass": 4200, "highpass": 300, "volume": 0.34}, [1.0]),
     # reload starts: a mechanical clack (magazine out)
     "reload": ({"wave": "noise", "freq": 900, "slide": -1.0, "repeat": 0.09, "sustain": 0.16, "decay": 0.05,
                 "punch": 0.5, "lowpass": 5000, "highpass": 400, "volume": 0.32}, [1.0]),

@@ -10851,6 +10851,12 @@
    "min_s": 1.0,
    "directional": false
   },
+  "shield_block": {
+   "text": "[shield blocks a shot]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": true
+  },
   "shing": {
    "text": "[blade hits]",
    "priority": 30,
@@ -10871,6 +10877,12 @@
   },
   "shotgun_shell_seat": {
    "text": "[shell slides in]",
+   "priority": 30,
+   "min_s": 1.0,
+   "directional": false
+  },
+  "spin_up": {
+   "text": "[Gatling spinning up]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false

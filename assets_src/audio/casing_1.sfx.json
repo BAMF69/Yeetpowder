@@ -1,0 +1,17 @@
+{
+ "tool": "sfx_synth",
+ "name": "casing_1",
+ "params": {
+  "wave": "square",
+  "freq": 3200.0,
+  "slide": -0.15,
+  "duty": 0.3,
+  "arp_mult": 1.06,
+  "arp_time": 0.045,
+  "sustain": 0.006,
+  "decay": 0.12,
+  "lowpass": 8500,
+  "highpass": 1800,
+  "volume": 0.16
+ }
+}
