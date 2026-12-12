@@ -7,9 +7,7 @@
  "stride_m": { "walk": 1.5, "run": 2.4, "sprint": 3.0 },
  "speed_bands": { "min": 1.4, "walk_below": 4.5, "sprint_above": 9 },
  "step_db": { "walk": -4, "run": 0, "sprint": 2 },
- "jump_db": 0,
- "land": { "min_speed": 4.5, "heavy_speed": 14, "soft_db": 0, "heavy_db": 2 },
- "standup_db": -2,
+ "land": { "min_speed": 4.5, "heavy_speed": 14, "soft_db": -12, "heavy_db": 0 },
  "surfaces": {
   "default": "concrete",
   "sand": ["island", "coliseum"],

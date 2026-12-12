@@ -58,10 +58,6 @@
 
 - Scenery from the Meshy community (CC0), remeshed and optimized for Yeetpowder. "Shipping Container" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0: remeshed and texture-optimized. (license: CC0 1.0 (13 models; docs/licenses/CC0-1.0.txt); CC BY 4.0 for the container (docs/licenses/vinish-CC-BY-4.0.txt); source: Meshy community listings (CC0 1.0): box-truck-3d by MeshMint, Burned Out Truck and Yellow Giant Crane by danil.f7lipok, Charred Car Remnant and wrecked_car_2 by dividebytube, Yellow Forklift by andrea.anastasi2, Rusted Fuel Drum by theanh75, Cracked Granite Boulder by axx.s, Leaning Palm Tree by erick.estrada1531, Rusty Car Stack by Xefero, Rusty Van Model by venport, Towering Sea Stack by gamexgroup, stylized low-poly palm by ey_gen; Shipping Container remeshed from the vinish.dev original (CC BY 4.0). Listing URLs, remesh task IDs and hashes: docs/licenses/scenery-sources.json; made with AI assistance (pre-generated); modified)
 
-## Body sounds: footsteps on sand, concrete and metal (3 each), jump scuff, soft and heavy landing, get-up rustle, holster and draw, shield block, Gatling spin up and down, rocket launch whoosh, grenade pin, shell casing, shotgun pump (36 WAVs, 16 events)
-
-- none (license: Own work (procedural synthesis, no samples); source: Made in code: tools/audio/yeet_sounds.py with the kit's Wavesmith synth (filtered noise bursts))
-
 ## Boomstick reload sounds
 
 - — (license: Project's own; source: Original Wavesmith recipes in tools/audio/yeet_sounds.py; made with AI assistance (pre-generated); modified)
@@ -97,6 +93,14 @@
 ## font
 
 - Atkinson Hyperlegible, Copyright 2020 Braille Institute of America, Inc. (SIL Open Font License 1.1) (license: OFL-1.1; source: https://github.com/googlefonts/atkinson-hyperlegible)
+
+## Footsteps on sand (Dirt), concrete (Floor) and metal (Tiles): 4 clips each
+
+- Dryoma, Footsteps sounds (license: Author's terms on the page: "You can use the sounds for commercial and non-commercial projects." No licence file in the zip.; source: Dryoma, "Footsteps sounds", https://dryoma.itch.io/footsteps-sounds (free); modified)
+
+## Gun detail sounds: shield block, Gatling spin up and down, grenade pin, shell casing (10 WAVs, 5 events)
+
+- none (license: Own work (procedural synthesis, no samples); source: Made in code: tools/audio/yeet_sounds.py with the kit's Wavesmith synth)
 
 ## Gun sounds: gunshots and reload handling (19 OGGs)
 

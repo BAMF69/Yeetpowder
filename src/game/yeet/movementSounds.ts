@@ -8,12 +8,16 @@
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5)
 // ---------------------------------------------------------------------------
 import movesJson from "../../../data/movement_sounds.json";
-import { moveCues, Strider, surfaceAt, type MoveBody, type StepKind, type SurfaceRules } from "../../core/movementSounds";
+import { moveCues, Strider, surfaceAt, type MoveBody, type MoveCue, type StepKind, type SurfaceRules } from "../../core/movementSounds";
 import { TUNING } from "../../core/yeet/tuning";
 import { shell } from "../../shell/app";
 import type { YeetSound } from "./sound";
 
 const RULES = movesJson;
+
+/** Which sound each cue plays. A jump and a get-up have none: the operator's own grunt and the body-fall thud carry
+ *  them, and a made-up scuff sounded like static (BAMF69, 2026-12-12). Landings are the body-fall thud, soft or hard. */
+const CUE_EVENT: Record<MoveCue, string | null> = { jump: null, standup: null, land: "thud", land_heavy: "thud" };
 
 export interface MovePlayer {
   slot: number;
@@ -46,8 +50,8 @@ export class MovementSounds {
       if (!p.own && ++others > RULES.max_others) continue;
       const db = p.own ? RULES.own_db : RULES.others_db + p.falloffDb;
       for (const cue of moveCues(was, is, TUNING.player.jumpSpeed, RULES)) {
-        const extra = cue === "jump" ? RULES.jump_db : cue === "land_heavy" ? RULES.land.heavy_db : cue === "land" ? RULES.land.soft_db : RULES.standup_db;
-        this.sound.play(cue, db + extra, !p.own);
+        const event = CUE_EVENT[cue];
+        if (event) this.sound.play(event, db + (cue === "land_heavy" ? RULES.land.heavy_db : RULES.land.soft_db), !p.own);
       }
       const step = this.strider.step(p.slot, is, dt);
       if (step) {

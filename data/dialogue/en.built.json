@@ -10689,12 +10689,6 @@
    "min_s": 1.0,
    "directional": false
   },
-  "jump": {
-   "text": "[jump]",
-   "priority": 30,
-   "min_s": 1.0,
-   "directional": false
-  },
   "kaboom": {
    "text": "[KABOOM]",
    "priority": 30,
@@ -10709,18 +10703,6 @@
   },
   "krak": {
    "text": "[KRAK]",
-   "priority": 30,
-   "min_s": 1.0,
-   "directional": false
-  },
-  "land": {
-   "text": "[landing]",
-   "priority": 30,
-   "min_s": 1.0,
-   "directional": false
-  },
-  "land_heavy": {
-   "text": "[heavy landing]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false
@@ -10895,12 +10877,6 @@
   },
   "sputter": {
    "text": "[engine sputters]",
-   "priority": 30,
-   "min_s": 1.0,
-   "directional": false
-  },
-  "standup": {
-   "text": "[getting up]",
    "priority": 30,
    "min_s": 1.0,
    "directional": false

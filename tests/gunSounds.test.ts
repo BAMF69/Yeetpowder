@@ -13,21 +13,17 @@ function rig() {
 const names = (r: ReturnType<typeof rig>) => r.played.map((p) => p[0]);
 
 describe("gun sounds", () => {
-  it("the pump follows a shotgun shot, and the casing a pistol shot, but not at once", () => {
+  it("the casing follows a pistol shot a beat later, not at once", () => {
     const r = rig();
-    r.gun.fired("shotgun"); r.at(0.1);
+    r.gun.fired("pistol"); r.at(0.1);
     expect(names(r)).toEqual([]);
-    r.at(0.5);
-    expect(names(r)).toEqual(["pump"]);
-    r.gun.fired("pistol"); r.at(0.6);
-    expect(names(r)).toEqual(["pump"]);
-    r.at(0.9);
-    expect(names(r)).toEqual(["pump", "casing"]);
+    r.at(0.4);
+    expect(names(r)).toEqual(["casing"]);
   });
-  it("the rocket's whoosh plays with the shot", () => {
+  it("the shotgun and rocket add nothing (a pump and a whoosh were tried and dropped)", () => {
     const r = rig();
-    r.gun.fired("rocket");
-    expect(names(r)).toEqual(["rocket_launch"]);
+    r.gun.fired("shotgun"); r.gun.fired("rocket"); r.at(2);
+    expect(names(r)).toEqual([]);
   });
   it("the Gatling winds up once, stays quiet while firing, and winds down after it stops", () => {
     const r = rig();
@@ -37,11 +33,11 @@ describe("gun sounds", () => {
     r.at(0.45 + 0.4); expect(names(r)).toEqual(["spin_up", "spin_down"]);
     r.gun.fired("copter"); expect(names(r)).toEqual(["spin_up", "spin_down", "spin_up"]);
   });
-  it("a weapon switch holsters, then draws a beat later; none of it is captioned", () => {
+  it("a weapon switch is the plain click, not captioned", () => {
     const r = rig();
-    r.gun.switched(); r.at(0.05); expect(names(r)).toEqual(["holster"]);
-    r.at(0.2); expect(names(r)).toEqual(["holster", "draw"]);
-    expect(r.played.every((p) => p[2] === false)).toBe(true);
+    r.gun.switched(); r.at(0.3);
+    expect(names(r)).toEqual(["click"]);
+    expect(r.played[0][2]).toBe(false);
   });
   it("other guns add nothing", () => {
     const r = rig();

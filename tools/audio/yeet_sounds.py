@@ -120,30 +120,6 @@ SOUNDS = {
     # a dummy starts glowing: about to shoot
     "alert": ({"wave": "square", "freq": 1100, "duty": 0.3, "repeat": 0.09, "sustain": 0.17, "decay": 0.03,
                "volume": 0.26}, [1.0]),
-    # --- Body sounds (A-0055). Short, quiet, mono noise bursts: they sit under the guns (the player's shot leads). ---
-    # footsteps, one recipe per surface; three variants each so a run never machine-guns one sample
-    "step_sand": ({"wave": "noise", "freq": 380, "slide": -0.6, "attack": 0.012, "sustain": 0.018, "decay": 0.1,
-                   "lowpass": 1700, "highpass": 260, "volume": 0.3}, [1.0, 0.9, 1.12]),
-    "step_concrete": ({"wave": "noise", "freq": 520, "slide": -1.6, "sustain": 0.008, "decay": 0.065, "punch": 0.6,
-                       "lowpass": 3400, "highpass": 330, "volume": 0.3}, [1.0, 0.92, 1.1]),
-    "step_metal": ({"wave": "square", "freq": 760, "slide": -0.9, "duty": 0.12, "sustain": 0.006, "decay": 0.085,
-                    "punch": 0.5, "lowpass": 4600, "highpass": 420, "volume": 0.22}, [1.0, 1.13, 0.9]),
-    # take-off: a short rising scuff of shoe and cloth
-    "jump": ({"wave": "noise", "freq": 560, "slide": 0.9, "attack": 0.01, "sustain": 0.03, "decay": 0.1,
-              "lowpass": 2800, "highpass": 280, "volume": 0.28}, [1.0, 1.1]),
-    # soft landing (a hop off a step) and the heavy one (a real fall or the hero landing)
-    "land": ({"wave": "noise", "freq": 110, "slide": -1.2, "sustain": 0.015, "decay": 0.11, "punch": 0.5,
-              "lowpass": 1500, "highpass": 90, "volume": 0.38}, [1.0, 0.9]),
-    "land_heavy": ({"wave": "noise", "freq": 70, "slide": -0.8, "sustain": 0.045, "decay": 0.36, "punch": 0.85,
-                    "lowpass": 1150, "highpass": 50, "volume": 0.5}, [1.0]),
-    # getting up after a tumble: cloth and gear rustle
-    "standup": ({"wave": "noise", "freq": 760, "slide": -0.3, "attack": 0.05, "sustain": 0.13, "decay": 0.17,
-                 "lowpass": 3200, "highpass": 420, "volume": 0.2}, [1.0, 0.93]),
-    # weapon switch: the old gun goes away (a soft thump) and the new one comes up (a short rising shnk)
-    "holster": ({"wave": "noise", "freq": 480, "slide": -1.1, "sustain": 0.02, "decay": 0.085, "punch": 0.6,
-                 "lowpass": 2400, "highpass": 200, "volume": 0.3}, [1.0, 0.92]),
-    "draw": ({"wave": "noise", "freq": 1100, "slide": 0.9, "attack": 0.012, "sustain": 0.035, "decay": 0.09,
-              "lowpass": 5200, "highpass": 650, "volume": 0.26}, [1.0, 1.1]),
     # --- Gun details (A-0055) ---
     # a bullet hits the Yeet Shield: a short metal "tang"
     "shield_block": ({"wave": "square", "freq": 1250, "slide": -0.4, "duty": 0.18, "sustain": 0.01, "decay": 0.26,
@@ -153,18 +129,12 @@ SOUNDS = {
                  "sustain": 0.45, "decay": 0.1, "lowpass": 1800, "volume": 0.3}, [1.0]),
     "spin_down": ({"wave": "saw", "freq": 340, "slide": -1.5, "vibrato_depth": 0.3, "vibrato_rate": 20, "attack": 0.02,
                    "sustain": 0.5, "decay": 0.3, "lowpass": 1800, "volume": 0.28}, [1.0]),
-    # a rocket leaves the tube: a rushing whoosh under the backblast
-    "rocket_launch": ({"wave": "noise", "freq": 520, "slide": 0.6, "attack": 0.03, "sustain": 0.25, "decay": 0.3,
-                       "lowpass": 3200, "highpass": 160, "volume": 0.38}, [1.0]),
     # grenade: the pin slides out
     "pin_pull": ({"wave": "square", "freq": 1900, "slide": -0.2, "duty": 0.15, "sustain": 0.012, "decay": 0.07,
                   "punch": 0.5, "lowpass": 6500, "highpass": 900, "volume": 0.26}, [1.0, 1.1, 0.92]),
     # a spent case bounces on the floor (pistol and Spin Doctor)
     "casing": ({"wave": "square", "freq": 3200, "slide": -0.15, "duty": 0.3, "arp_mult": 1.06, "arp_time": 0.045,
                 "sustain": 0.006, "decay": 0.12, "lowpass": 8500, "highpass": 1800, "volume": 0.16}, [1.0, 1.15, 0.88]),
-    # Boomstick: the forend racks a fresh shell (clack-clack)
-    "pump": ({"wave": "noise", "freq": 700, "slide": -1.0, "repeat": 0.12, "sustain": 0.22, "decay": 0.08,
-              "punch": 0.5, "lowpass": 4200, "highpass": 300, "volume": 0.34}, [1.0]),
     # reload starts: a mechanical clack (magazine out)
     "reload": ({"wave": "noise", "freq": 900, "slide": -1.0, "repeat": 0.09, "sustain": 0.16, "decay": 0.05,
                 "punch": 0.5, "lowpass": 5000, "highpass": 400, "volume": 0.32}, [1.0]),
