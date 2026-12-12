@@ -78,11 +78,37 @@ ADDITIONS = {
     'lighthouse': ('Ironwatch Lighthouse', 'Meshy_AI_Ironwatch_Lighthouse_20261206_texture.glb', 1024),
 }
 ADDITIONS_REVIEWED = '2026-12-06'
+# 2026-12-12 junkyard batch (BAMF69 picked 15 of 20 staged models, branch codex/junkyard-assets 8cabcb3; CC0 Meshy community
+# downloads, creators pending like the 2026-12-06 batch). Sources sit in JUNKYARD_DIR. Five of them are BAMF69's own
+# remeshes (2026-12-12), and the gantry crane was decimated from 9,986 to 5,000 triangles in Blender 5.3 (Decimate
+# modifier, collapse, UVs and material kept). name: (title, file in JUNKYARD_DIR, base colour px, how it was reduced)
+JUNKYARD_DIR = 'junkyard-2026-12-12'
+JUNKYARD_REVIEWED = '2026-12-12'
+JUNKYARD = {
+    'car-crusher': ('1987 Big MAC Car Crusher', 'Meshy_AI_1987_Big_MAC_Car_Crusher_20261212_texture_remesh_tri.glb', 1024, 'Meshy remesh (5,360 triangles)'),
+    'lattice-tower': ('Crimson Lattice Tower', 'Meshy_AI_Crimson_Lattice_Tower_20261212_texture_remesh_tri.glb', 1024, 'Meshy remesh (5,930 triangles)'),
+    'fenced-substation': ('Fenced Electrical Substation', 'Meshy_AI_Fenced_Electrical_Substation_20261212_texture_remesh_tri.glb', 1024, 'Meshy remesh (5,942 triangles)'),
+    'grinder-station': ('Industrial Grinder Station', 'Meshy_AI_Industrial_Grinder_Station_20261212_texture_remesh_tri.glb', 1024, 'Meshy remesh (4,000 triangles)'),
+    'rock-crusher': ('Industrial Rock Crusher', 'Meshy_AI_industrial_rock_crusher_3d_20261212_image-to-3d-texture_remesh_tri.glb', 1024, 'Meshy remesh (3,996 triangles)'),
+    'sunken-containers': ('Low Poly Sunken Containers', 'Meshy_AI_Low_Poly_Sunken_Containers_20261212_texture.glb', 1024, 'not remeshed (2,975 triangles)'),
+    'yellow-container': ('Rustic Yellow Container', 'Meshy_AI_Rustic_Yellow_Container_20261212_texture_remesh_tri.glb', 1024, 'remeshed by BAMF69 (2,500 triangles)'),
+    'recycling-shredder': ('Rusty Recycling Shredder', 'Meshy_AI_Rusty_Recycling_Shredder_20261212_texture_remesh_tri.glb', 1024, 'remeshed by BAMF69 (2,000 triangles)'),
+    'transformer-box': ('Weathered Transformer Station', 'Meshy_AI_Weathered_Transformer_Station_20261212_texture_remesh_tri.glb', 1024, 'Meshy remesh (2,950 triangles)'),
+    'junk-container': ('Industrial Junkyard Container', 'Meshy_AI_Industrial_Junkyard_Container_20261212_texture_remesh_tri.glb', 1024, 'remeshed by BAMF69 (2,474 triangles)'),
+    'dumpster': ('Rusted Dumpster', 'Meshy_AI_Rusted_Dumpster_Sub_30K_20261212_texture_remesh_tri.glb', 1024, 'remeshed by BAMF69 (1,500 triangles)'),
+    'rusty-staircase': ('Rusty Staircase', 'Meshy_AI_Rusty_Staircase_20261212_texture_remesh_tri.glb', 1024, 'remeshed by BAMF69 (1,500 triangles)'),
+    'rubble-heap': ('Urban Ruins', 'Meshy_AI_Urban_Ruins_20261212_texture_remesh_tri.glb', 1024, 'remeshed by BAMF69 (2,476 triangles)'),
+    'metal-debris': ('Metal debris for loot', 'Meshy_AI_metal_debris_for_loot_20261212_texture_remesh_tri.glb', 1024, 'remeshed by BAMF69 (1,486 triangles)'),
+    'gantry-crane': ('Industrial Gantry Crane', 'Gantry_Crane_20261212_blender_decimated_5000.glb', 1024, 'decimated from 9,986 to 5,000 triangles in Blender 5.3 (Decimate, collapse; UVs and materials kept)'),
+}
+SOURCE_FILE = {name: f'{JUNKYARD_DIR}/{v[1]}' for name, v in JUNKYARD.items()}
 CONTAINER_TASK = '01a2134c-c1d3-740b-aa90-cff9faabcd7c'
 TEXTURE = {'fuel-drum': 512}  # ADDITIONS add theirs below
 # metal/roughness and emissive maps: 512 px halves GPU memory per model with no visible loss at arena distances
 SECONDARY = 512
 for _name, (_t, _d, _px) in ADDITIONS.items():
+    TEXTURE[_name] = _px
+for _name, (_t, _d, _px, _how) in JUNKYARD.items():
     TEXTURE[_name] = _px
 
 
@@ -121,6 +147,12 @@ def community_metadata(name: str):
         return credit, {'title': 'Shipping Container (remesh)', 'author': 'vinish.dev', 'license': 'CC BY 4.0',
                         'licenseUrl': 'https://creativecommons.org/licenses/by/4.0/', 'source': 'https://vinish.dev/free-3d-models/',
                         'credit': credit, 'modification': f'Meshy remesh task {CONTAINER_TASK}; base colour resized to 1024 px JPEG, other maps to {SECONDARY} px.'}
+    if name in JUNKYARD:
+        title, _, px, how = JUNKYARD[name]
+        credit = f'"{title}" (Meshy community, creator pending), CC0 1.0'
+        return credit, {'title': title, 'author': 'pending (Meshy community listing)', 'license': 'CC0 1.0', 'licenseUrl': CC0,
+                        'source': 'https://www.meshy.ai/ (community listing URL pending)', 'credit': credit,
+                        'modification': f'{how}; base colour resized to {px} px JPEG, other maps to {min(SECONDARY, px)} px.'}
     if name in ADDITIONS:
         title, _, px = ADDITIONS[name]
         credit = f'"{title}" (Meshy community, creator pending), CC0 1.0'
@@ -171,8 +203,8 @@ def main():
                      'source': extras['source'], 'license': extras['license'], 'licenseUrl': extras['licenseUrl'],
                      'credit': read_glb(data)[0]['asset']['copyright'], 'triangles': triangles(read_glb(data)[0]),
                      'modification': 'Original file unchanged. Runtime placement, rotation, uniform scale and gameplay collider.'})
-    for name in [*COMMUNITY, 'shipping-container-2000', *ADDITIONS]:
-        source = ROOT / f'assets_src/approved-art/scenery/{name}.glb'
+    for name in [*COMMUNITY, 'shipping-container-2000', *ADDITIONS, *JUNKYARD]:
+        source = ROOT / f'assets_src/approved-art/scenery/{SOURCE_FILE.get(name, name + ".glb")}'
         target = ROOT / f'public/assets/models/scenery/community/{name}.glb'
         data = source.read_bytes()
         out = target.read_bytes() if args.check else stage_community(name, source, target)
@@ -187,7 +219,11 @@ def main():
                'title': extras['title'], 'author': extras['author'], 'source': extras['source'], 'license': extras['license'],
                'licenseUrl': extras['licenseUrl'], 'credit': credit, 'triangles': triangles(gltf),
                'modification': extras['modification'] + ' Geometry, materials and nodes unchanged; provenance written to asset metadata. Runtime placement, rotation, uniform scale and gameplay collider.'}
-        if name in ADDITIONS:
+        if name in JUNKYARD:
+            row.update({'aiAssisted': 'pre-generated', 'termsUrl': MESHY_TERMS, 'originalDownload': JUNKYARD[name][1],
+                        'reviewed': JUNKYARD_REVIEWED,
+                        'evidence': 'BAMF69 states every 2026-12-12 junkyard model is a CC0 Meshy community download; creator and listing URL to be recorded before release.'})
+        elif name in ADDITIONS:
             row.update({'aiAssisted': 'pre-generated', 'termsUrl': MESHY_TERMS, 'originalDownload': ADDITIONS[name][1],
                         'reviewed': ADDITIONS_REVIEWED,
                         'evidence': 'BAMF69 states every 2026-12-06 model is a CC0 Meshy community download; creator and listing URL to be recorded before release.'})

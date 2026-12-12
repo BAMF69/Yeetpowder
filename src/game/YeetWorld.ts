@@ -2344,6 +2344,9 @@ export class YeetWorld implements World {
       const span = Math.max(...floors.flatMap((b) => [Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.z), Math.abs(b.max.z)]));
       this.camera.position.set(span * 1.15, span * 1.45, span * 1.4);
       this.camera.lookAt(0, 0, 0);
+      // debug: ?mapview&viewat=px,py,pz,lx,ly,lz looks from p at l (art review shots), with the real fov and fog
+      const at = shell.params.get("viewat")?.split(",").map(Number);
+      if (at?.length === 6 && at.every(Number.isFinite)) { this.camera.fov = 65; this.camera.updateProjectionMatrix(); this.camera.position.set(at[0], at[1], at[2]); this.camera.lookAt(at[3], at[4], at[5]); }
       this.vm.root.visible = this.body.root.visible = false;
       return;
     }

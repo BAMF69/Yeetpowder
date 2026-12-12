@@ -7,6 +7,18 @@
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-12: junkyard scenery import, branch art/junkyard-scenery (from main 8a4a74b)
+- BAMF69 picked 15 of the 20 Meshy models staged on codex/junkyard-assets (8cabcb3), A-0060: landmarks (car crusher, lattice tower,
+  fenced substation, grinder station, rock crusher, gantry crane), 2-3-use pieces (sunken and yellow containers, recycling shredder,
+  transformer box) and BAMF69's remeshes (junk container, dumpster, staircase, rubble heap, metal debris). The gantry crane was
+  decimated 9,986 -> 5,000 triangles in Blender (the one thing BAMF69 could not remesh). Staged by `tools/prepare_scenery.py`
+  (JUNKYARD table), catalog in `scenery.ts`, placements in `sceneryJunkyard.ts` (`machinery()` for the Party yard) and `sceneryLandmarks.ts`.
+- The duel yard is full (1.9 m lanes): it only got two dumpsters, two debris decals and skyline pieces beyond the fence. A real landmark
+  pass on the duel yard needs a layout decision (BAMF69's call).
+- Debug: `?mapview&viewat=px,py,pz,lx,ly,lz` looks from p at l, for art review shots.
+- Verified: check, 1048 tests, smoke on both junkyards, looked at the Party yard by eye. Not verified: bots on the Party layout in long
+  matches, colliders by walking them (fit boxes, not hand-traced), the staircase (unplaced), phones, weak-GPU frame time.
+
 ## 2026-12-12: level textures wired in, branch art/level-look (merged main 8cfcc2a)
 - BAMF69's Junkyard and Coliseum art (A-0058) is in the game. Ground, fence and sandstone maps show only when Textures is
   High (their call; Performance keeps the old look): `terrainHighSwap` in `terrainMaterials.ts` swaps a material's maps

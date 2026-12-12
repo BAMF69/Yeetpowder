@@ -73,10 +73,15 @@ export function industrialBackdrop(isParty: boolean): SceneryPlacement[] {
 
 /** Scrap mountains on the distant perimeter, beyond the corrugated fence. */
 export function junkyardBackdrop(isParty: boolean): SceneryPlacement[] {
+  // Beyond the fence only what rises above it shows: two lattice pylons (28 m), a gantry crane and a crusher drawn
+  // oversize (BAMF69's 2026-12-12 junkyard batch).
   return isParty
     ? [decor("scrapPile", -88, 0, -72, LANDMARK.scrapPile * 1.15, 1), decor("scrapPile", 92, 0, 38, LANDMARK.scrapPile, 0),
-      decor("scrapPile", 12, 0, 98, LANDMARK.scrapPile * 1.25, 2)]
-    : [decor("scrapPile", -58, 0, -44, LANDMARK.scrapPile, 1), decor("scrapPile", 56, 0, 48, LANDMARK.scrapPile * 0.9, 2)];
+      decor("scrapPile", 12, 0, 98, LANDMARK.scrapPile * 1.25, 2),
+      decor("latticeTower", -104, 0, 24, 16), decor("latticeTower", 84, 0, -96, 15)]
+    : [decor("scrapPile", -58, 0, -44, LANDMARK.scrapPile, 1), decor("scrapPile", 56, 0, 48, LANDMARK.scrapPile * 0.9, 2),
+      decor("latticeTower", -64, 0, 20, 16), decor("latticeTower", 62, 0, -30, 14), decor("gantryCrane", 0, 0, -64, 26),
+      decor("carCrusher", 66, 0, 8, 7, 3), decor("rockCrusher", -34, 0, 60, 6, 2)];
 }
 
 /** A lighthouse on a far headland rock, and a small seagull flock circling offshore, high above every sightline. */

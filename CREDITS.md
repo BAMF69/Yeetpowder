@@ -126,6 +126,10 @@
 
 - none required (license: Meshy Terms of Service: paid-plan customers own their output, as read for A-0051 (2026-09-19, 3.2); not re-read for this row; source: Meshy image-to-image (model nano-banana), run by Claude for BAMF69 on BAMF69's Meshy Pro plan through the Meshy API, with the three level mood boards (docs/concept/level-moodboards/) as the style reference; prompts in docs/LEVEL_TEXTURE_BRIEF.md, with the changed wording for the tire tracks and fence in docs/LEVEL_TEXTURE_HANDOFF.md; made with AI assistance (pre-generated); modified)
 
+## Junkyard scenery batch (15 GLBs): car crusher, lattice tower, fenced substation, grinder station, rock crusher, sunken containers, yellow container, recycling shredder, transformer box, junk container, dumpster, rusty staircase, rubble heap, metal debris, gantry crane
+
+- Junkyard scenery from the Meshy community (CC0), reduced and optimized for Yeetpowder. (license: CC0 1.0 (docs/licenses/CC0-1.0.txt), stated by BAMF69 2026-12-12; source: Meshy community downloads staged on codex/junkyard-assets at 8cabcb3 (15 of its 20 models, picked by BAMF69 2026-12-12); download names and hashes: docs/licenses/scenery-sources.json; made with AI assistance (pre-generated); modified)
+
 ## Kaboomerax canister reload audio
 
 - — (license: Project's own; source: Original Wavesmith recipes in tools/audio/yeet_sounds.py; made with AI assistance (pre-generated); modified)

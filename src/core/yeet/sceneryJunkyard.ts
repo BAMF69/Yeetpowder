@@ -15,6 +15,13 @@ import { place, decor, sceneryTop, type SceneryId, type SceneryPlacement } from 
 const CAR: Record<"wreckedCar" | "charredCar" | "van", number> = { wreckedCar: 2.25, charredCar: 2.35, van: 2.11 };
 type CarId = keyof typeof CAR;
 export const PILE = 2.4, OIL_DRUM = 1.15, CRANE = 9, SKIP = 1.33;
+/** Real-world scales for the 2026-12-12 batch (metres per model unit; the models are normalised to ~2 units). */
+export const YARD = {
+  gantry: 44, centre: 3.15, crusher: 3, substation: 4.2, grinder: 3, rockCrusher: 2.2, sunken: 10, yellow: 3.05, shredder: 1.5, transformer: 1.8,
+  junkContainer: 3.1, dumpster: 1.3, rubble: 2.4, debris: 2.4,
+} as const;
+/** The two back-row stacks next to the gantry crane's inside legs stand this much nearer the wall (z, metres). */
+export const GANTRY_BACK = -4;
 const ORDER: CarId[] = ["wreckedCar", "charredCar", "wreckedCar", "charredCar"];
 
 /**
@@ -51,6 +58,9 @@ function duel(): SceneryPlacement[] {
     // along the sides
     ...carStack(-23, -5, 2, false), ...carStack(23, 7, 3, false, "van"), ...carStack(23, 18, 1, false),
     place("skip", -19, 0, 8, SKIP, 1), drum(17, 20.3), drum(18, 20.3), drum(17.5, 21.3),
+    // two dumpsters against the fence (the duel yard is full: the landmarks live in the Party map and beyond the fence)
+    place("dumpster", 23.7, 0, -4, YARD.dumpster, 1), place("dumpster", -12, 0, 23.7, YARD.dumpster),
+    decor("metalDebris", 22, 0, -12, YARD.debris), decor("metalDebris", -22.5, 0, 11, YARD.debris, 1),
     // the crane in the north-west corner, its jib over the north row
     place("crane", -15.5, 0, -20.5, CRANE, 2),
     { ...place("wreckedCar", -7, 0, -20, CAR.wreckedCar), craneCargo: true },
@@ -63,13 +73,13 @@ function court(cx: number, cz: number, sx: number, sz: number, theme: "crane" | 
   const out: SceneryPlacement[] = [];
   const back = cz + 9 * sz, front = cz - 9 * sz; // back row toward the outer fence, front row toward the centre
   if (theme === "crane") {
-    out.push(pile(cx - 7, back), ...carStack(cx - 1, back, 2), ...carStack(cx + 6, back, 4),
+    out.push(pile(cx - 7, back), ...carStack(cx - 1, back, 2), ...carStack(cx + 6, back + GANTRY_BACK, 4),
       ...carStack(cx - 7, front, 2), ...carStack(cx + 7, front, 3), ...carStack(cx + sx * 11, cz, 2, false),
       place("crane", cx - sx * 2, 0, cz + sz * 1, CRANE, sx > 0 ? 0 : 2), drum(cx + 2, cz - sz * 4), drum(cx + 2.8, cz - sz * 4.6));
     out.push({ ...place("wreckedCar", cx - 3, 0, cz + 3.2, CAR.wreckedCar), craneCargo: true },
       { ...place("container", cx + 10, 0, cz - 2, 3.1), craneCargo: true });
   } else if (theme === "vans") {
-    out.push(...carStack(cx - 7, back, 3, true, "van"), pile(cx, back), ...carStack(cx + 7, back, 2, true, "van"),
+    out.push(...carStack(cx - 7, back + GANTRY_BACK, 3, true, "van"), pile(cx, back), ...carStack(cx + 7, back, 2, true, "van"),
       ...carStack(cx - 7, front, 2, true, "van"), ...carStack(cx + 7, front, 3, true, "van"), ...carStack(cx + sx * 11, cz, 2, false, "van"),
       place("skip", cx, 0, cz, SKIP, 1));
   } else if (theme === "burnt") {
@@ -85,6 +95,32 @@ function court(cx: number, cz: number, sx: number, sz: number, theme: "crane" | 
   return out;
 }
 
+/**
+ * The 2026-12-12 landmarks and reusable pieces of the Party yard. Spots were found by searching the free ground
+ * (1.9 m lanes kept round every collider, 2.5 m round spawns, pickups and bot waypoints); the gantry crane's four legs
+ * are solid and the lane runs under its bridge.
+ */
+function machinery(): SceneryPlacement[] {
+  return [
+    // the middle: three yellow containers where the grey block was (3.0 m tall, 7.9 m across; the crossing runs over them)
+    place("yellowContainer", -0.4, 0, -2.7, YARD.centre), place("yellowContainer", 0.5, 0, 0, YARD.centre), place("yellowContainer", -0.2, 0, 2.7, YARD.centre),
+    // the gantry straddles the north fence (z = -50): its hook is 8 m inside the yard, two legs stand inside and two just beyond the wall; the girders and bridge on top are solid
+    place("gantryCraneFence", 0, 0, -42, YARD.gantry), place("carCrusher", -31, 0, -4, YARD.crusher),
+    place("fencedSubstation", 28, 0, 5, YARD.substation), place("grinderStation", 6, 0, 27, YARD.grinder, 1),
+    place("rockCrusher", -3, 0, 24, YARD.rockCrusher),
+    // sunk into the ground beyond the walls, drawn big enough that its containers match the yard's (6 m long)
+    decor("sunkenContainers", -31, 0, -58, YARD.sunken), decor("sunkenContainers", 33, 0, 58, YARD.sunken, 1),
+    place("yellowContainer", -10, 0, 29, YARD.yellow), place("yellowContainer", 38, 0, -16, YARD.yellow, 1),
+    place("recyclingShredder", 12, 0, -29, YARD.shredder), place("recyclingShredder", -19, 0, 38, YARD.shredder, 2),
+    // against the walls, not in the middle of the map
+    place("transformerBox", -48.5, 0, 12, YARD.transformer, 1), place("transformerBox", 48.5, 0, 30, YARD.transformer, 3),
+    place("junkContainer", -40, 0, -18, YARD.junkContainer), place("junkContainer", 13, 0, 22, YARD.junkContainer, 1),
+    place("dumpster", -11, 0, 5, YARD.dumpster), place("dumpster", 7, 0, -5, YARD.dumpster, 1), place("dumpster", 31, 0, -37, YARD.dumpster),
+    place("rubbleHeap", 19, 0, 1, YARD.rubble), place("rubbleHeap", -24, 0, -1, YARD.rubble),
+    decor("metalDebris", 5, 0, -22, YARD.debris), decor("metalDebris", -6, 0, 18, YARD.debris, 1), decor("metalDebris", 42, 0, 18, YARD.debris),
+  ];
+}
+
 function party(): SceneryPlacement[] {
   return [
     ...court(-25, -24, -1, -1, "crane"), ...court(25, -24, 1, -1, "vans"),
@@ -98,6 +134,7 @@ function party(): SceneryPlacement[] {
     place("container", -42, 0, -3.07, 3.1, 1), place("container", -42, 0, 3.07, 3.1, 1),
     place("container", 42, 0, -3.07, 3.1, 3), place("container", 42, 0, 3.07, 3.1, 3),
     decor("fuelCan", -49.2, 0, 10), decor("fuelCan", 49.2, 0, -10),
+    ...machinery(),
   ];
 }
 
