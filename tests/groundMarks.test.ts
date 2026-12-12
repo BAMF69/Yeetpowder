@@ -22,10 +22,10 @@ describe("ground marks", () => {
       }
     }
   });
-  it("keeps the coliseum's scratches and stains on the sand disc, inside the first stone tier", () => {
+  it("gives the coliseum stains but no tire tracks, all on the sand disc inside the first stone tier", () => {
     const m = groundMarksFor(levelById("coliseum"))!;
-    expect(m.tracks.length).toBeGreaterThan(8);
-    for (const t of m.tracks) for (const p of t.pts) expect(Math.hypot(p.x, p.z)).toBeLessThan(32);
+    expect(m.tracks).toHaveLength(0);
+    expect(m.stains.length).toBeGreaterThan(5);
     for (const s of m.stains) expect(Math.hypot(s.x, s.z)).toBeLessThan(32);
   });
   it("puts a stain by each floor-level weapon pickup (not the health pack, not on a roof)", () => {

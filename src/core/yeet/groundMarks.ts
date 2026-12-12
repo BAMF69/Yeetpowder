@@ -1,7 +1,6 @@
 // ---------------------------------------------------------------------------
 // groundMarks.ts
-// Purpose : Where the wear on an outdoor level's ground goes: tire tracks and drift arcs, scratched rings in the
-//           Coliseum sand, pink Yeetpowder stains, and big soft light/dark patches that break up the texture's repeat
+// Purpose : Where the wear on an outdoor level's ground goes: tire tracks and drift arcs (junkyard only), pink Yeetpowder stains, and big soft light/dark patches that break up the texture's repeat
 //           (mood boards 2026-12-12: "dirt with pink yeetpowder stains and tire tracks").
 // Usage   : const marks = groundMarksFor(level); if (marks) drawn by game/yeet/groundDecals.ts
 // Notes   : No three import and no DOM: pure data, seeded from the level id, so every launch and every player gets
@@ -122,18 +121,8 @@ export function groundMarksFor(level: Pick<Level, "id" | "arena" | "pickups" | "
       }
       tracks.push(...tyres(path, 2.2, 0.32, 0.55 + rand() * 0.3));
     }
-  } else {
-    // the arena's scratched rings: a fighters' circle and two outer laps, each broken where the sand was swept
-    for (const radius of [8.5, 15, 22.5, 28]) {
-      let a = rand() * 6.28;
-      while (a < 6.28 * 2 - 1) {
-        const sweep = 0.9 + rand() * 2.6;
-        tracks.push(...tyres(arc(0, 0, radius, a, sweep, rand), 0.5 + rand() * 0.25, 0.13, 0.55 + rand() * 0.3));
-        a += sweep + 0.3 + rand() * 0.9;
-        if (a > 6.28 * 2 - 1) break;
-      }
-    }
   }
+  // The Coliseum gets no tracks (BAMF69, 2026-12-12): no vehicles there. It keeps stains and patches.
 
   // stains: by each floor-level weapon pickup, at the middle, and scattered
   const stains: Stain[] = [];
