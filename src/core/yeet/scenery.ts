@@ -38,6 +38,17 @@ function art(file: string, min: [number, number, number], size: [number, number,
   return { file, min, size, colliders: spec, idle };
 }
 
+/**
+ * The gantry crane's top structure, which you can land on (BAMF69, 2026-12-12): two end girders along z over the legs and the
+ * bridge between them (read off the mesh's vertices above y = 0.12). 19 m up at the scale the junkyard uses.
+ */
+const GANTRY_TOP: ColliderSpec[] = [
+  [-0.5, 0.12, -0.345, -0.4, 0.217, 0.346], [0.4, 0.12, -0.345, 0.5, 0.217, 0.346], [-0.4, 0.14, -0.15, 0.4, 0.2, 0.1],
+];
+/** The same at the fence: the girders stop at the wall's inner face (z = -0.179 when the hook is 8 m inside it) so no collider crosses the fence. */
+const GANTRY_TOP_FENCE: ColliderSpec[] = [
+  [-0.5, 0.12, -0.179, -0.4, 0.217, 0.346], [0.4, 0.12, -0.179, 0.5, 0.217, 0.346], [-0.4, 0.14, -0.15, 0.4, 0.2, 0.1],
+];
 export const SCENERY_ART = {
   // ---- vinish.dev originals (metres) ----
   mixer: art("vinish/industrial/industrial-mixer", [-0.745, 0, -0.843], [1.365, 2.75, 1.529], [0.85, 1, 0.85]),
@@ -122,10 +133,10 @@ export const SCENERY_ART = {
   // the bridge, rails and hook are drawn over the play space.
   gantryCrane: art("community/gantry-crane", [-0.501, -0.216, -0.344], [1.009, 0.433, 0.689], [
     [-0.5, -0.216, -0.322, -0.414, 0.12, -0.225], [0.414, -0.216, -0.322, 0.5, 0.12, -0.225],
-    [-0.5, -0.216, 0.225, -0.414, 0.12, 0.324], [0.414, -0.216, 0.225, 0.5, 0.12, 0.324]]),
+    [-0.5, -0.216, 0.225, -0.414, 0.12, 0.324], [0.414, -0.216, 0.225, 0.5, 0.12, 0.324], ...GANTRY_TOP]),
   // The same model straddling a fence at quarter 0: only the +z legs (inside the yard) are solid; the others stand beyond the wall.
   gantryCraneFence: art("community/gantry-crane", [-0.501, -0.216, -0.344], [1.009, 0.433, 0.689], [
-    [-0.5, -0.216, 0.225, -0.414, 0.12, 0.324], [0.414, -0.216, 0.225, 0.5, 0.12, 0.324]]),
+    [-0.5, -0.216, 0.225, -0.414, 0.12, 0.324], [0.414, -0.216, 0.225, 0.5, 0.12, 0.324], ...GANTRY_TOP_FENCE]),
 } as const satisfies Record<string, SceneryArt>;
 export type SceneryId = keyof typeof SCENERY_ART;
 

@@ -17,9 +17,11 @@ type CarId = keyof typeof CAR;
 export const PILE = 2.4, OIL_DRUM = 1.15, CRANE = 9, SKIP = 1.33;
 /** Real-world scales for the 2026-12-12 batch (metres per model unit; the models are normalised to ~2 units). */
 export const YARD = {
-  gantry: 44, crusher: 3, substation: 4.2, grinder: 3, rockCrusher: 2.2, sunken: 10, yellow: 3.05, shredder: 1.5, transformer: 1.8,
+  gantry: 44, centre: 3.15, crusher: 3, substation: 4.2, grinder: 3, rockCrusher: 2.2, sunken: 10, yellow: 3.05, shredder: 1.5, transformer: 1.8,
   junkContainer: 3.1, dumpster: 1.3, rubble: 2.4, debris: 2.4,
 } as const;
+/** The two back-row stacks next to the gantry crane's inside legs stand this much nearer the wall (z, metres). */
+export const GANTRY_BACK = -4;
 const ORDER: CarId[] = ["wreckedCar", "charredCar", "wreckedCar", "charredCar"];
 
 /**
@@ -71,13 +73,13 @@ function court(cx: number, cz: number, sx: number, sz: number, theme: "crane" | 
   const out: SceneryPlacement[] = [];
   const back = cz + 9 * sz, front = cz - 9 * sz; // back row toward the outer fence, front row toward the centre
   if (theme === "crane") {
-    out.push(pile(cx - 7, back), ...carStack(cx - 1, back, 2), ...carStack(cx + 6, back, 4),
+    out.push(pile(cx - 7, back), ...carStack(cx - 1, back, 2), ...carStack(cx + 6, back + GANTRY_BACK, 4),
       ...carStack(cx - 7, front, 2), ...carStack(cx + 7, front, 3), ...carStack(cx + sx * 11, cz, 2, false),
       place("crane", cx - sx * 2, 0, cz + sz * 1, CRANE, sx > 0 ? 0 : 2), drum(cx + 2, cz - sz * 4), drum(cx + 2.8, cz - sz * 4.6));
     out.push({ ...place("wreckedCar", cx - 3, 0, cz + 3.2, CAR.wreckedCar), craneCargo: true },
       { ...place("container", cx + 10, 0, cz - 2, 3.1), craneCargo: true });
   } else if (theme === "vans") {
-    out.push(...carStack(cx - 7, back, 3, true, "van"), pile(cx, back), ...carStack(cx + 7, back, 2, true, "van"),
+    out.push(...carStack(cx - 7, back + GANTRY_BACK, 3, true, "van"), pile(cx, back), ...carStack(cx + 7, back, 2, true, "van"),
       ...carStack(cx - 7, front, 2, true, "van"), ...carStack(cx + 7, front, 3, true, "van"), ...carStack(cx + sx * 11, cz, 2, false, "van"),
       place("skip", cx, 0, cz, SKIP, 1));
   } else if (theme === "burnt") {
@@ -100,8 +102,10 @@ function court(cx: number, cz: number, sx: number, sz: number, theme: "crane" | 
  */
 function machinery(): SceneryPlacement[] {
   return [
-    // the gantry straddles the north fence (z = -50): two legs inside the yard, two outside, the bridge 19 m up over the wall
-    place("gantryCraneFence", 0, 0, -50, YARD.gantry), place("carCrusher", -31, 0, -4, YARD.crusher),
+    // the middle: three yellow containers where the grey block was (3.0 m tall, 7.9 m across; the crossing runs over them)
+    place("yellowContainer", -0.4, 0, -2.7, YARD.centre), place("yellowContainer", 0.5, 0, 0, YARD.centre), place("yellowContainer", -0.2, 0, 2.7, YARD.centre),
+    // the gantry straddles the north fence (z = -50): its hook is 8 m inside the yard, two legs stand inside and two just beyond the wall; the girders and bridge on top are solid
+    place("gantryCraneFence", 0, 0, -42, YARD.gantry), place("carCrusher", -31, 0, -4, YARD.crusher),
     place("fencedSubstation", 28, 0, 5, YARD.substation), place("grinderStation", 6, 0, 27, YARD.grinder, 1),
     place("rockCrusher", -3, 0, 24, YARD.rockCrusher),
     // sunk into the ground beyond the walls, drawn big enough that its containers match the yard's (6 m long)

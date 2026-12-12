@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { levelById } from "../src/core/yeet/levels";
-import { sceneryBoxes, SCENERY_ART } from "../src/core/yeet/scenery";
+import { place, sceneryBoxes, SCENERY_ART } from "../src/core/yeet/scenery";
 import { NO_INPUT, YeetSim } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
 
@@ -73,6 +73,15 @@ describe("reviewed scenery and playable routes", () => {
       }
       if (a.title === "Crab") expect(gltf.animations.map((c: { name: string }) => c.name)).toContain("Idle");
     }
+  });
+  it("lets you land on the gantry crane's top structure, with no collider through the fence", () => {
+    const boxes = sceneryBoxes(place("gantryCraneFence", 0, 0, -42, 44));
+    const tops = boxes.filter((b) => b.max.y > 8 && b.min.y > 4);
+    expect(tops.length).toBeGreaterThanOrEqual(3); // two end girders and the bridge
+    expect(Math.max(...tops.map((b) => b.max.y))).toBeGreaterThan(9); // ~9.5 m up at this scale
+    for (const b of boxes) expect(b.min.z, "inside the north fence's inner face (z = -50)").toBeGreaterThanOrEqual(-50);
+    // the bridge covers the hook's x, so a player can walk to the middle of it
+    expect(tops.some((b) => b.min.x < -5 && b.max.x > 5)).toBe(true);
   });
   it("keeps the accepted preview meshes, nodes, anchors and source metadata while reducing texture payloads", () => {
     const previews = JSON.parse(readFileSync("docs/licenses/art-preview-sources.json", "utf8"));

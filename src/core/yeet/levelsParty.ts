@@ -3,7 +3,7 @@
 import { box, type Box } from "./arena";
 import type { Level } from "./levels";
 import { bounds, fence, yardFence, stair, ISLAND_WATER, PARAPET_TOP } from "./levelsOutdoor";
-import { carStack, stackTop } from "./sceneryJunkyard";
+import { carStack, stackTop, GANTRY_BACK } from "./sceneryJunkyard";
 import { CONTAINER_TOP, STACK_TOP } from "./sceneryIndustrial";
 import type { Vec3 } from "./vec";
 
@@ -96,22 +96,22 @@ export function junkyardPartyLevel(): Level {
   const spawns = [v(-43, 0, -43), v(0, 0, -44), v(43, 0, -43), v(46, 0, 0),
     v(43, 0, 43), v(0, 0, 44), v(-43, 0, 43), v(-46, 0, 0)];
   // Four themed salvage courts joined by a clear cross and perimeter loop (sceneryJunkyard.ts).
-  const craneTower = stackTop(carStack(-19, -33, 4)), burntTower = stackTop(carStack(-18, 15, 4, true, "charredCar"));
+  const craneTower = stackTop(carStack(-19, -33 + GANTRY_BACK, 4)), burntTower = stackTop(carStack(-18, 15, 4, true, "charredCar"));
   return {
     id: "junkyard-party", name: "Junkyard — Party", recommendedPlayers: 8,
     arena: { boxes: [
       painted(box(-51, -1, -51, 51, 0, 51, "floor"), "dirt"),
       ...fence(-50, 50, -50, 50, 5, "rustSheet"),
-      painted(box(-4, 0, -4, 4, 3, 4), "corrugated"),
+      // the middle block is three yellow containers now (sceneryJunkyard.ts machinery())
       // Elevated crossing; two-car launch steps round it are scenery. Lanes below stay open to ordinary running.
       box(-15, 4, -1.5, 15, 4.4, 1.5), box(-1.5, 4, -15, 1.5, 4.4, 15),
-    ], dummySpawns: [v(-25, 0, -20), v(-19, craneTower, -33), v(-18, burntTower, 15), v(32, 0, 30),
+    ], dummySpawns: [v(-25, 0, -20), v(-19, craneTower, -33 + GANTRY_BACK), v(-18, burntTower, 15), v(32, 0, 30),
       v(0, 4.4, 0), v(-12, 0, 22), v(12, 0, -22)] },
     spawn: spawns[0], spawnYaw: facing(spawns[0]), spawns, spawnYaws: spawns.map((p) => facing(p)),
     startWeapons: ["pistol", "shotgun"],
     pickups: [
       { weapon: "copter", pos: v(0, 4.4, 0) },
-      { weapon: "sniper", pos: v(-19, craneTower, -33) }, { weapon: "sniper", pos: v(-18, burntTower, 15) },
+      { weapon: "sniper", pos: v(-19, craneTower, -33 + GANTRY_BACK) }, { weapon: "sniper", pos: v(-18, burntTower, 15) },
       { weapon: "reaper", pos: v(-12, 0, 22) }, { weapon: "sakura", pos: v(12, 0, -22) },
       { weapon: "rocket", pos: v(25, 0, 24) }, { weapon: "axe", pos: v(-18, 0, -24) },
       { weapon: "shield", pos: v(13, 0, 13) },
