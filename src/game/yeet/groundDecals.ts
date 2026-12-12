@@ -91,7 +91,7 @@ export function paintMarks(g: CanvasRenderingContext2D, marks: GroundMarks): voi
       if (!cg) return (dustySheet = sheet);
       cg.drawImage(sheet, 0, 0, w, h);
       cg.globalCompositeOperation = "source-atop";
-      cg.fillStyle = "rgba(196,160,112,0.62)";
+      cg.fillStyle = "rgba(196,160,112,0.5)";
       cg.fillRect(0, 0, w, h);
       return (dustySheet = c);
     };

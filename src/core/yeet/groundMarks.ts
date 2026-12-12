@@ -120,17 +120,17 @@ export function groundMarksFor(level: Pick<Level, "id" | "arena" | "pickups" | "
   const dusty = level.id === "coliseum";
   const stain = (x: number, z: number, r: number) => {
     if (!inside({ x, z })) return;
-    stains.push({ x, z, r: dusty ? r * 0.85 : r, cell: Math.floor(rand() * 6), turn: rand() * Math.PI * 2,
-      alpha: dusty ? 0.34 + rand() * 0.24 : 1, dusty });
+    stains.push({ x, z, r, cell: Math.floor(rand() * 6), turn: rand() * Math.PI * 2,
+      alpha: dusty ? 0.5 + rand() * 0.25 : 1, dusty });
   };
   for (const p of level.pickups) {
     if (p.pos.y > 0.2 || p.weapon === "health") continue;
     stain(p.pos.x + (rand() - 0.5) * 2, p.pos.z + (rand() - 0.5) * 2, 0.7 + rand() * 0.8);
   }
   stain((x0 + x1) / 2 + 3.2, (z0 + z1) / 2 + 3.4, 1.2 + rand() * 0.3); // the foot of the crusher / the arena's centre
-  for (let i = 0, n = dusty ? Math.round(area / 480) + 3 : Math.round(area / 260) + 3; i < n; i++) {
+  for (let i = 0, n = dusty ? Math.round(area / 380) + 3 : Math.round(area / 260) + 3; i < n; i++) {
     const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * (half - MARGIN);
-    stain((x0 + x1) / 2 + Math.cos(a) * d, (z0 + z1) / 2 + Math.sin(a) * d, 0.4 + rand() * 0.8);
+    stain((x0 + x1) / 2 + Math.cos(a) * d, (z0 + z1) / 2 + Math.sin(a) * d, dusty ? 0.8 + rand() * 0.7 : 0.4 + rand() * 0.8);
   }
 
   // patches: big, faint, alternating, so the repeating texture never reads as a grid from above

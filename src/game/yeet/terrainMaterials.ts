@@ -132,12 +132,12 @@ float blotchNoise(vec2 p) {
         vec2 g = vMapUv * 0.77;
         vec2 cell = floor(g);
         float spot = blockHash(vec3(cell, 11.0));
-        if (spot > 0.72) {
+        if (spot > 0.9) {
           vec2 c = cell + 0.25 + 0.5 * vec2(blockHash(vec3(cell, 12.0)), blockHash(vec3(cell, 13.0)));
           float d = length(g - c) / (0.18 + 0.2 * blockHash(vec3(cell, 14.0)));
           d += (blotchNoise(g * 9.0) - 0.5) * 0.7;
           float blob = 1.0 - smoothstep(0.55, 1.0, d);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.20, 0.30), blob * 0.42);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.20, 0.30), blob * 0.36);
         }
       }`);
   };
