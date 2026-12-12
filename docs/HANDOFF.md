@@ -7,6 +7,13 @@
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-12: level textures delivered, branch art/level-look
+- Junkyard and Coliseum art from `docs/LEVEL_TEXTURE_BRIEF.md` sections A and B is in `assets_src/textures/level/`
+  (A-0056, Meshy nano-banana, 48 credits): dirt, fence, sand and sandstone with normal and roughness maps, four tire-track
+  decals, one pink-stain sheet. Nothing is wired into the game yet; `docs/LEVEL_TEXTURE_HANDOFF.md` has the file notes,
+  the weak spots and a ready prompt for the level agent. Section C (rust plate, brass trim, wall panel, banner) is not started.
+- Verified: check, 1012 tests; 2x2 tiling previews by eye. Not verified: any of it in the game.
+
 ## 2026-12-10: simpler menus, branch feat/simple-menus (from main a761dfd)
 - Home Make goes straight to Make a room (no make menu, no LAN choice). Maps include Sandbox and Tutorial (Tutorial starts
   the solo Quick Tutorial); Sandbox and Tutorial sit small at the bottom right. Make a room takes bots or dummies, not both; "Fight back" appears once dummies are on
