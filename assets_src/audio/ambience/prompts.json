@@ -1,0 +1,38 @@
+{
+  "_about": "ElevenLabs ambience loop briefs (docs/audio/JAM_AUDIO_SCRIPT.md part 2). One take each at 20 s to keep the spend down; tools/audio/sfx_gen.py.",
+  "amb_coliseum": {
+    "event": "amb_coliseum",
+    "takes": 1,
+    "seconds": 20.0,
+    "loop": true,
+    "prompt": "Seamless loop of a large open-air stone arena between rounds: a few hundred spectators murmuring and shuffling, occasional distant clap, a light breeze and crackling torch braziers. No speech you can understand, no announcer, no music."
+  },
+  "amb_island": {
+    "event": "amb_island",
+    "takes": 1,
+    "seconds": 20.0,
+    "loop": true,
+    "prompt": "Seamless loop of a tropical island shore: gentle waves rolling onto sand, seagulls calling now and then, palm leaves rustling in a warm breeze, a wooden boat creaking at its mooring. No music, no voices."
+  },
+  "amb_industrial": {
+    "event": "amb_industrial",
+    "takes": 1,
+    "seconds": 20.0,
+    "loop": true,
+    "prompt": "Seamless loop of a working industrial yard: low machinery hum, distant generators, an occasional metal clank and hiss of steam, wind through a chain-link fence. No alarms, no voices, no music."
+  },
+  "amb_junkyard": {
+    "event": "amb_junkyard",
+    "takes": 1,
+    "seconds": 20.0,
+    "loop": true,
+    "prompt": "Seamless loop of a scrap junkyard on a windy afternoon: creaking stacked metal, loose sheet metal rattling in gusts, a distant crow, faint far-off traffic. No voices, no music."
+  },
+  "amb_sandbox": {
+    "event": "amb_sandbox",
+    "takes": 1,
+    "seconds": 20.0,
+    "loop": true,
+    "prompt": "Seamless loop of a calm indoor training warehouse: soft air-conditioning hum, faint fluorescent light buzz, an occasional distant footstep echo. Quiet and neutral. No voices, no music."
+  }
+}

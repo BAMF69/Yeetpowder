@@ -821,6 +821,7 @@ export class YeetWorld implements World {
 
   update(realDt: number, menuOpen = false): void {
     this.room.textures(1);
+    this.surroundings.textures(1);
     this.syncRoomControls();
     if (!menuOpen) this.watchPadJoin();
     if (this.partySession?.display === "shared" && this.cinema.killcam) this.cinema.stop();

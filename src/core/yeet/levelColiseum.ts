@@ -15,11 +15,11 @@ export function coliseumLevel(): Level {
       if (gap > 0) { add(-x, -gap); add(gap, x); } else add(-x, x);
     }
   };
-  annulus(0, 52, 0, "sand");
-  annulus(32, 38, 2, "concrete");
-  annulus(38, 44, 4, "concrete");
-  annulus(44, 50, 6, "concrete");
-  annulus(50, 52, 12, "rock");
+  annulus(0, 52, 0, "arenaSand");
+  annulus(32, 38, 2, "sandstone");
+  annulus(38, 44, 4, "sandstone");
+  annulus(44, 50, 6, "sandstone");
+  annulus(50, 52, 12, "sandstone");
   // Four broad stairways climb all three rings; each 0.5 m riser is jumpable.
   for (let direction = 0; direction < 4; direction++) for (let step = 0; step < 12; step++) {
     const r = 27 + step * 1.5, h = (step + 1) * 0.5;
@@ -30,10 +30,10 @@ export function coliseumLevel(): Level {
   }
   for (let i = 0; i < 8; i++) {
     const a = (i + 0.5) * Math.PI / 4, x = Math.sin(a) * 18, z = Math.cos(a) * 18;
-    boxes.push({ ...box(x - 1.5, 0, z - 1.5, x + 1.5, 2.5, z + 1.5), paint: "rock" });
+    boxes.push({ ...box(x - 1.5, 0, z - 1.5, x + 1.5, 2.5, z + 1.5), paint: "sandstone" });
   }
-  // Stair treads use the same stone as the rings instead of the generic crate-size heuristic.
-  for (const b of boxes) if (!b.paint) b.paint = "concrete";
+  // Stair treads and the rings share one sandstone instead of the generic crate-size heuristic.
+  for (const b of boxes) if (!b.paint) b.paint = "sandstone";
   const spawns = Array.from({ length: 8 }, (_, i) => {
     const a = (i + 0.5) * Math.PI / 4;
     return { x: Math.sin(a) * 28, y: 0, z: Math.cos(a) * 28 };

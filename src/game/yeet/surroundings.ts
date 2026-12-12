@@ -11,17 +11,21 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Level } from "../../core/yeet/levels";
-import { TERRAIN, terrainMaterial, type TerrainKind } from "./terrainMaterials";
+import { DIRT_TINT, TERRAIN, terrainHighSwap, terrainMaterial, type HighTerrainKind, type TerrainKind } from "./terrainMaterials";
+import { highSurfaces } from "./surfaceTextures";
+import { buildGroundDecals } from "./groundDecals";
 
 /** Plane size (m; wide enough that the haze, pushed out with height by hazeFor, hides its edge) and how far under the floor top it lies. */
 // sink 0.04 -> 0.15 and a depth offset (playtest 2026-11-29: seen from the copter's height the ground under the
 // arena still flickered through its floor: depth precision at 100+ m is coarser than 4 cm)
 export const SURROUNDINGS = { size: 4000, sink: 0.15, depthOffset: 4 } as const;
 /** Which surface surrounds each level family, and its tint (dusty yard asphalt; junkyard dirt from the sand maps). */
-const LOOK: { prefix: string; kind: TerrainKind; tint: string }[] = [
+// `high`: the generated map the ground swaps to when Textures is High (A-0058), the same as the floor inside (room.ts),
+// so the fence and the stadium stand on one continuous ground. Same tile size as `kind`, so the UVs do not change.
+const LOOK: { prefix: string; kind: TerrainKind; tint: string; high?: HighTerrainKind }[] = [
   { prefix: "industrial", kind: "asphalt", tint: "#d6d6d2" },
-  { prefix: "junkyard", kind: "sand", tint: "#9c7f62" },
-  { prefix: "coliseum", kind: "sand", tint: "#c9b48f" },
+  { prefix: "junkyard", kind: "sand", tint: DIRT_TINT, high: "junkyard_dirt" }, // the same dirt as the yard floor (room.ts "dirt")
+  { prefix: "coliseum", kind: "sand", tint: "#c9b48f", high: "coliseum_sand" },
 ];
 
 /**
@@ -33,7 +37,7 @@ export function hazeFor(height: number): { near: number; far: number } {
   return { near: 70 + h * 1.6, far: 260 + h * 4 };
 }
 
-export function surroundingsLook(level: Pick<Level, "id" | "outdoor" | "water">): { kind: TerrainKind; tint: string } | null {
+export function surroundingsLook(level: Pick<Level, "id" | "outdoor" | "water">): { kind: TerrainKind; tint: string; high?: HighTerrainKind } | null {
   if (!level.outdoor || level.water) return null;
   return LOOK.find((l) => level.id.startsWith(l.prefix)) ?? { kind: "sand", tint: "#a89474" };
 }
@@ -118,10 +122,10 @@ function buildClouds(): THREE.BufferGeometry {
     .setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
 }
 
-export function buildSurroundings(level: Pick<Level, "id" | "outdoor" | "water">): { group: THREE.Group; dispose(): void } {
+export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" | "outdoor" | "water">): { group: THREE.Group; dispose(): void; /** Call every frame with the split-screen view count: swaps the ground to its High map as the Textures setting says. */ textures(views: number): void } {
   const group = new THREE.Group();
   group.name = "surroundings";
-  if (!level.outdoor) return { group, dispose: () => {} };
+  if (!level.outdoor) return { group, dispose: () => {}, textures: () => {} };
   if (/^(?:(?:industrial|junkyard|island)(?:-party)?|coliseum)$/.test(level.id)) {
     const horizon = new THREE.Mesh(buildHorizon(level), new THREE.MeshBasicMaterial({ vertexColors: true }));
     horizon.name = "surroundings:horizon";
@@ -132,12 +136,14 @@ export function buildSurroundings(level: Pick<Level, "id" | "outdoor" | "water">
     group.add(horizon, clouds);
   }
   const look = surroundingsLook(level);
+  let showHigh: ((high: boolean) => void) | null = null;
   if (look) {
     const geometry = new THREE.PlaneGeometry(SURROUNDINGS.size, SURROUNDINGS.size);
     const uv = geometry.getAttribute("uv");
     const repeats = SURROUNDINGS.size / TERRAIN[look.kind].tile;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * repeats, uv.getY(i) * repeats);
     const material = terrainMaterial(look.kind, look.tint);
+    if (look.high) showHigh = terrainHighSwap(material, look.high);
     material.polygonOffset = true; // drawn as if a little further away: the arena floor always wins the depth test
     material.polygonOffsetFactor = SURROUNDINGS.depthOffset;
     material.polygonOffsetUnits = SURROUNDINGS.depthOffset;
@@ -148,7 +154,11 @@ export function buildSurroundings(level: Pick<Level, "id" | "outdoor" | "water">
     ground.name = "surroundings:ground";
     group.add(ground);
   }
-  return { group, dispose: () => {
+  // tire tracks and pink stains on the level's own ground (junkyard and coliseum): hidden until Textures is High
+  const decals = buildGroundDecals(level);
+  if (decals) group.add(decals.mesh);
+  return { group, textures: (views) => { const high = highSurfaces(views); showHigh?.(high); decals?.show(high); }, dispose: () => {
+    decals?.dispose();
     group.removeFromParent();
     for (const child of group.children) {
       const mesh = child as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;

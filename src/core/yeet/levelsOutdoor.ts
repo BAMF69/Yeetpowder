@@ -195,8 +195,8 @@ export function junkyardLevel(): Level {
     id: "junkyard", name: "Junkyard",
     arena: {
       boxes: [
-        { ...box(-26, -1, -26, 26, 0, 26, "floor"), paint: "asphalt" },
-        ...fence(-25, 25, -25, 25, 5, "corrugated"),
+        { ...box(-26, -1, -26, 26, 0, 26, "floor"), paint: "dirt" },
+        ...fence(-25, 25, -25, 25, 5, "rustSheet"),
         { ...box(-2.5, 0, -2.5, 2.5, 3, 2.5), paint: "corrugated" }, // the crusher (the Gatling on top)
       ],
       dummySpawns: [v(-7.5, tower, -14), v(15, east, -1), v(-10, south, 14), v(0, 0, 8), v(-8, 0, -6), v(6, 0, -7)],
