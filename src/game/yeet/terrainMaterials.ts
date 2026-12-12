@@ -12,6 +12,8 @@ export const TERRAIN = {
   concrete: { tile: 3, normal: 0.5, metal: 0, tint: "#aacbff" },
 } as const;
 export type TerrainKind = keyof typeof TERRAIN;
+/** The junkyard's dirt: the sand maps in a rusty tan. The floor (room.ts) and the land round the yard (surroundings.ts) share it, so the fence stands in one continuous ground. */
+export const DIRT_TINT = "#b8926f";
 type Slot = "color" | "normal" | "roughness";
 const textures = new Map<string, THREE.Texture>();
 let loading: Promise<void> | undefined;

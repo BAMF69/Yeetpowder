@@ -100,8 +100,8 @@ export function junkyardPartyLevel(): Level {
   return {
     id: "junkyard-party", name: "Junkyard — Party", recommendedPlayers: 8,
     arena: { boxes: [
-      painted(box(-51, -1, -51, 51, 0, 51, "floor"), "asphalt"),
-      ...fence(-50, 50, -50, 50, 5, "corrugated"),
+      painted(box(-51, -1, -51, 51, 0, 51, "floor"), "dirt"),
+      ...fence(-50, 50, -50, 50, 5, "rustSheet"),
       painted(box(-4, 0, -4, 4, 3, 4), "corrugated"),
       // Elevated crossing; two-car launch steps round it are scenery. Lanes below stay open to ordinary running.
       box(-15, 4, -1.5, 15, 4.4, 1.5), box(-1.5, 4, -15, 1.5, 4.4, 15),

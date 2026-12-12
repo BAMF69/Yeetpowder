@@ -11,7 +11,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Level } from "../../core/yeet/levels";
-import { TERRAIN, terrainMaterial, type TerrainKind } from "./terrainMaterials";
+import { DIRT_TINT, TERRAIN, terrainMaterial, type TerrainKind } from "./terrainMaterials";
+import { buildGroundDecals } from "./groundDecals";
 
 /** Plane size (m; wide enough that the haze, pushed out with height by hazeFor, hides its edge) and how far under the floor top it lies. */
 // sink 0.04 -> 0.15 and a depth offset (playtest 2026-11-29: seen from the copter's height the ground under the
@@ -20,7 +21,7 @@ export const SURROUNDINGS = { size: 4000, sink: 0.15, depthOffset: 4 } as const;
 /** Which surface surrounds each level family, and its tint (dusty yard asphalt; junkyard dirt from the sand maps). */
 const LOOK: { prefix: string; kind: TerrainKind; tint: string }[] = [
   { prefix: "industrial", kind: "asphalt", tint: "#d6d6d2" },
-  { prefix: "junkyard", kind: "sand", tint: "#9c7f62" },
+  { prefix: "junkyard", kind: "sand", tint: DIRT_TINT }, // the same dirt as the yard floor (room.ts "dirt")
   { prefix: "coliseum", kind: "sand", tint: "#c9b48f" },
 ];
 
@@ -118,7 +119,7 @@ function buildClouds(): THREE.BufferGeometry {
     .setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
 }
 
-export function buildSurroundings(level: Pick<Level, "id" | "outdoor" | "water">): { group: THREE.Group; dispose(): void } {
+export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" | "outdoor" | "water">): { group: THREE.Group; dispose(): void } {
   const group = new THREE.Group();
   group.name = "surroundings";
   if (!level.outdoor) return { group, dispose: () => {} };
@@ -148,7 +149,11 @@ export function buildSurroundings(level: Pick<Level, "id" | "outdoor" | "water">
     ground.name = "surroundings:ground";
     group.add(ground);
   }
+  // tire tracks, scratched rings and pink stains on the level's own ground (junkyard and coliseum)
+  const decals = buildGroundDecals(level);
+  if (decals) group.add(decals.mesh);
   return { group, dispose: () => {
+    decals?.dispose();
     group.removeFromParent();
     for (const child of group.children) {
       const mesh = child as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;

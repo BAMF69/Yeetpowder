@@ -27,7 +27,13 @@ export interface Box {
    */
   prop?: PropKind;
   /** The painted surface to draw it with, instead of the one its size picks (room.ts). */
-  paint?: "sand" | "rock" | "asphalt" | "corrugated" | "container" | "concrete";
+  paint?: "sand" | "rock" | "asphalt" | "corrugated" | "container" | "concrete"
+    /** Junkyard ground: the sand maps in a rusty tan (terrainMaterials DIRT_TINT), so the yard and the land round it are one dirt. */
+    | "dirt"
+    /** Junkyard fence: corrugated sheet gone to rust. */
+    | "rustSheet"
+    /** Coliseum stone: warm cut sandstone blocks (paint.ts), not the grey slab of "concrete". */
+    | "sandstone";
 }
 
 export type PropKind = "car" | "truck" | "tank" | "drum" | "machine" | "door" | "hidden" | "scenery";

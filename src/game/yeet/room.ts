@@ -18,14 +18,14 @@ import * as THREE from "three";
 import type { Arena, Box } from "../../core/yeet/arena";
 import { disposePaint, paintedTexture, type PaintKind } from "./paint";
 import { disposeSurfaces, highSurfaces, loadSurface } from "./surfaceTextures";
-import { TERRAIN, terrainMaterial, disposeTerrainTextures, type TerrainKind } from "./terrainMaterials";
+import { DIRT_TINT, TERRAIN, terrainMaterial, disposeTerrainTextures, type TerrainKind } from "./terrainMaterials";
 import { batchStaticMeshes } from "./staticBatch";
 type SurfaceKind = PaintKind | TerrainKind;
 
 /** Metres per texture repeat, per surface. */
 const TILE: Partial<Record<SurfaceKind, number>> = {
   sand: TERRAIN.sand.tile, rock: TERRAIN.rock.tile, asphalt: TERRAIN.asphalt.tile, corrugated: TERRAIN.corrugated.tile,
-  concrete: TERRAIN.concrete.tile, floor: TERRAIN.concrete.tile, ceiling: 3, crate: 1.6, steel: 2, hazard: 0.8, band: 2, light: 1,
+  concrete: TERRAIN.concrete.tile, sandstone: 4, floor: TERRAIN.concrete.tile, ceiling: 3, crate: 1.6, steel: 2, hazard: 0.8, band: 2, light: 1,
 };
 const BAND = { bottom: 1.15, top: 1.6, inset: 0.02 }; // the orange wall stripe (m above the floor)
 const HAZARD_H = 0.45; // hazard trim round the foot of tall blocks
@@ -56,6 +56,9 @@ const PAINTS: Record<NonNullable<Box["paint"]>, { kind: SurfaceKind; tint: strin
   corrugated: { kind: "corrugated", tint: "#ffffff" },
   container: { kind: "corrugated", tint: "#6b8b86" },
   concrete: { kind: "concrete", tint: "#e3d9c3" },
+  dirt: { kind: "sand", tint: DIRT_TINT },
+  rustSheet: { kind: "corrugated", tint: "#b4785c" },
+  sandstone: { kind: "sandstone", tint: "#ffffff" },
 };
 
 /** Copies of a texture across a face `size` metres wide: the nearest whole number to size / tile, at least one. */
