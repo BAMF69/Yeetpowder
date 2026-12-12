@@ -7,7 +7,7 @@
 Chosen by BAMF69 on 2026-12-07 at the greenlight. Details and sizes: `docs/PRODUCTION.md`.
 - [ ] **Animations**: movement, jumps and landings, hits, knockouts and weapon handling on the third-person operators; fix the floating rocket-launcher hand and the pinched Reaper wrist | Done when: BAMF69 watches a match as spectator and in replays and nothing reads as a code pose or a broken grip
 - [ ] **Level design and polish**: Industrial Yard, Junkyard, Shark Island, Coliseum: routes, sightlines, crowding with eight, less bare floor and flat surfaces | Done when: BAMF69 plays each arena with others and signs it off
-- [ ] **Sound**: footsteps, jump, landing, weapon switch and the other missing effects, then a mix pass | Done when: BAMF69 plays a couch match with sound up and names nothing missing or out of balance
+- [ ] **Sound**: missing effects now in (A-0055, branch sound/gaps); BAMF69 listens in a couch match for what is missing or out of balance | Done when: BAMF69 plays a couch match with sound up and names nothing missing or out of balance
 
 ## Next
 - [ ] OpenGame jam entry: publish an approved build and enter it (ask before every deploy and publish)

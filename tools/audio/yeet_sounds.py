@@ -147,7 +147,7 @@ SOUNDS = {
     # --- Gun details (A-0055) ---
     # a bullet hits the Yeet Shield: a short metal "tang"
     "shield_block": ({"wave": "square", "freq": 1250, "slide": -0.4, "duty": 0.18, "sustain": 0.01, "decay": 0.26,
-                      "punch": 0.7, "lowpass": 6500, "highpass": 600, "volume": 0.42}, [1.0, 1.12, 0.9]),
+                      "punch": 0.7, "lowpass": 6500, "highpass": 600, "volume": 0.24}, [1.0, 1.12, 0.9]),
     # Gatling Copter: the barrels wind up before the first burst and wind down after the last
     "spin_up": ({"wave": "saw", "freq": 90, "slide": 1.8, "vibrato_depth": 0.3, "vibrato_rate": 22, "attack": 0.05,
                  "sustain": 0.45, "decay": 0.1, "lowpass": 1800, "volume": 0.3}, [1.0]),

@@ -7,6 +7,18 @@
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-12: sound gaps, branch sound/gaps (from main 7e300e3)
+- Missing sounds closed (A-0055, all synthesized, 0 credits): footsteps (sand, concrete, metal; walk, run, sprint), jump,
+  soft and heavy landing, get-up rustle, holster and draw, shield block, Gatling spin up and down, rocket launch, pin
+  pull, casing, pump. Cadence and cues are `src/core/movementSounds.ts` (tests), numbers `data/movement_sounds.json`;
+  `src/game/yeet/movementSounds.ts` and `gunSounds.ts` play them in YeetWorld and ArenaWorld. `?moves=off` mutes body sounds.
+- Not needed: jump and get-up grunts (operator barks), reload parts (every gun has a real recording).
+- Levels: new sounds peak 6 to 15 dB under the gun shots; your own body a further 7 dB down; others by distance, nearest three.
+- Listening page: captures/sound-gaps/index.html (gitignored). Build +589 KB (50075 -> 50664).
+- Verified: check, 1021 tests, smoke, all 16 events play in Chromium, and the steps, landing and holster/draw fired from real
+  keys. Not verified: anyone listening, a real couch match, split screen by ear, phones, fire sounds from real mouse input.
+- Not done: wind_fall (`whistle` covers flight), per-weapon draw variants, other players' holster/draw, placeholder A-0001/A-0009 replacements.
+
 ## 2026-12-10: simpler menus, branch feat/simple-menus (from main a761dfd)
 - Home Make goes straight to Make a room (no make menu, no LAN choice). Maps include Sandbox and Tutorial (Tutorial starts
   the solo Quick Tutorial); Sandbox and Tutorial sit small at the bottom right. Make a room takes bots or dummies, not both; "Fight back" appears once dummies are on
