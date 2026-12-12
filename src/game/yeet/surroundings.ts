@@ -198,10 +198,10 @@ function buildClouds(): THREE.BufferGeometry {
     .setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
 }
 
-export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" | "outdoor" | "water">): { group: THREE.Group; dispose(): void; /** Call every frame with the split-screen view count: swaps the ground to its High map as the Textures setting says. */ textures(views: number): void } {
+export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" | "outdoor" | "water">): { group: THREE.Group; dispose(): void; /** Call every frame with the split-screen view count: swaps the ground to its High map as the Textures setting says. */ textures(views: number): void; /** Inside a roofed building: hide the sky and its clouds. */ setIndoors(inside: boolean): void } {
   const group = new THREE.Group();
   group.name = "surroundings";
-  if (!level.outdoor) return { group, dispose: () => {}, textures: () => {} };
+  if (!level.outdoor) return { group, dispose: () => {}, textures: () => {}, setIndoors: () => {} };
   if (/^(?:(?:industrial|junkyard|island)(?:-party)?|coliseum)$/.test(level.id)) {
     const horizon = new THREE.Mesh(buildHorizon(level), new THREE.MeshBasicMaterial({ vertexColors: true }));
     horizon.name = "surroundings:horizon";
@@ -212,7 +212,8 @@ export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" 
     group.add(horizon, clouds);
   }
   const levelLook = levelLookFor(level.id);
-  if (level.outdoor && levelLook.sky) group.add(buildSkyDome(levelLook.sky, levelLook.sun));
+  const sky = level.outdoor && levelLook.sky ? buildSkyDome(levelLook.sky, levelLook.sun) : null;
+  if (sky) group.add(sky);
   const wisps = level.outdoor && levelLook.sky ? buildCloudDome(levelLook.sky) : null;
   if (wisps) group.add(wisps.mesh);
   const look = surroundingsLook(level);
@@ -239,7 +240,8 @@ export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" 
   if (decals) group.add(decals.mesh);
   const shore = buildIslandShore(level); // Shark Island's shallows and wet foot (High only)
   if (shore) group.add(shore.group);
-  return { group, textures: (views) => { const high = highSurfaces(views); showHigh?.(high); decals?.show(high); shore?.show(high); wisps?.drift(performance.now() / 1000); }, dispose: () => {
+  return { group, textures: (views) => { const high = highSurfaces(views); showHigh?.(high); decals?.show(high); shore?.show(high); wisps?.drift(performance.now() / 1000); },
+  setIndoors: (inside) => { if (sky) sky.visible = !inside; if (wisps) wisps.mesh.visible = !inside; }, dispose: () => {
     wisps?.dispose();
     decals?.dispose();
     shore?.dispose();

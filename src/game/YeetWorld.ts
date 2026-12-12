@@ -37,7 +37,7 @@ import { Shake } from "../core/shake";
 import { rayArena, type Arena } from "../core/yeet/arena";
 import { AUTOPLAY_SECONDS, autoplayStep } from "../core/yeet/autoplay";
 import { levelById } from "../core/yeet/levels";
-import { levelLookFor } from "../core/yeet/levelLook";
+import { levelLookFor, underRoof } from "../core/yeet/levelLook";
 import { parseMatch } from "../core/yeet/matchSetup";
 import { buildProps } from "./yeet/props";
 import { NO_INPUT, PLAYER_CODE, YeetSim, downFor, type PlayerState, type TaggedEvent, type YeetEvent, type YeetInput } from "../core/yeet/sim";
@@ -1099,7 +1099,11 @@ export class YeetWorld implements World {
     this.levelArt?.update(dt);
     if (this.sim.level.outdoor && this.scene.fog instanceof THREE.Fog) {
       const haze = hazeFor(this.camera.position.y, this.fogBase);
-      this.scene.fog.near = haze.near; this.scene.fog.far = haze.far;
+      // under a roof (the industrial hall) the outdoor haze and sky are off; the fog eases away and back over about 0.3 s
+      const inside = underRoof(this.sim.arena.boxes, this.camera.position);
+      this.indoorK = Math.min(1, Math.max(0, this.indoorK + (inside ? 1 : -1) * dt / 0.3));
+      this.surroundings.setIndoors(this.indoorK > 0.5);
+      this.scene.fog.near = haze.near + (900 - haze.near) * this.indoorK; this.scene.fog.far = haze.far + (2400 - haze.far) * this.indoorK;
       if (Math.abs(this.camera.far - Math.max(300, haze.far + 40)) > 1) { this.camera.far = Math.max(300, haze.far + 40); this.applyFov(); }
     }
     // the barrels and the chop only while it really fires (not on an empty or reloading gun)
@@ -2329,6 +2333,8 @@ export class YeetWorld implements World {
 
   /** The level's own fog distances (levelLook.ts), which the haze stretches as the camera climbs. */
   private fogBase = { near: 70, far: 260 };
+  /** 0 outdoors, 1 under a roof: how far the haze has eased away. */
+  private indoorK = 0;
 
   private placeCamera(dt: number): void {
     if (shell.params.has("mapview")) {

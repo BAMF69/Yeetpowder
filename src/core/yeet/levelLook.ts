@@ -73,3 +73,11 @@ LOOKS.coliseum = {
 export function levelLookFor(id: string): LevelLook {
   return { ...DEFAULT_OUTDOOR, ...LOOKS[id] };
 }
+
+/**
+ * True when `pos` is under a roof: inside a ceiling box's footprint and below it (the industrial hall). There the haze and
+ * the sky are switched off (BAMF69, 2026-12-12: the clouds and fog showed inside the building).
+ */
+export function underRoof(boxes: readonly { kind: string; min: { x: number; y: number; z: number }; max: { x: number; z: number } }[], pos: { x: number; y: number; z: number }): boolean {
+  return boxes.some((b) => b.kind === "ceiling" && pos.x >= b.min.x && pos.x <= b.max.x && pos.z >= b.min.z && pos.z <= b.max.z && pos.y < b.min.y);
+}

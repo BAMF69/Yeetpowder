@@ -224,7 +224,7 @@
 
 ## Shark Island textures: tiling island sand and rock (colour, normal, roughness, 1024 px); sideways-tiling rock waterline and wet-sand strips (1024x256, colour, normal, roughness); tiling water caustics; one shallows-ring decal with alpha
 
-- none required (license: Meshy Terms of Service: paid-plan customers own their output, as read for A-0051 (2026-09-19, 3.2); not re-read for this row; source: Meshy image-to-image (nano-banana), run by Claude for BAMF69 on BAMF69's Meshy Pro plan through the Meshy API, with the approved Shark Island board and aerial (docs/concept/level-moodboards/04, 05) as style references; 21 credits (6 jobs plus one rock retake); scripts textures/level-look/island_jobs.mjs and finish_island.py (outside the repo); made with AI assistance (pre-generated); modified)
+- none required (license: Meshy Terms of Service: paid-plan customers own their output, as read for A-0051 (2026-09-19, 3.2); not re-read for this row; source: Meshy image-to-image (nano-banana), run by Claude for BAMF69 on BAMF69's Meshy Pro plan through the Meshy API, with the approved Shark Island board and aerial (docs/concept/level-moodboards/04, 05) as style references; 39 credits (6 jobs plus rock retakes: the first rock read as marble, so it was redone in a chunky board style, 18 credits across five more takes and one failed seam repaint); scripts textures/level-look/island_jobs.mjs and finish_island.py (outside the repo); made with AI assistance (pre-generated); modified)
 
 ## Surface textures (8 kinds)
 

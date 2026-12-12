@@ -1,6 +1,7 @@
 // Per-level light and sky data (levelLook.ts): unlisted levels keep the old outdoor look, the island gets its own.
 import { describe, expect, it } from "vitest";
-import { DEFAULT_OUTDOOR, levelLookFor } from "../src/core/yeet/levelLook";
+import { levelById } from "../src/core/yeet/levels";
+import { DEFAULT_OUTDOOR, levelLookFor, underRoof } from "../src/core/yeet/levelLook";
 
 describe("level look", () => {
   it("gives levels nobody listed the old outdoor look", () => {
@@ -22,6 +23,13 @@ describe("level look", () => {
       expect(look).not.toEqual(DEFAULT_OUTDOOR);
       expect(look.sky!.horizon).toBe(look.fog.colour);
     }
+  });
+  it("knows when you are under a roof: the industrial hall, not its yard or its roof", () => {
+    const boxes = levelById("industrial").arena.boxes;
+    expect(underRoof(boxes, { x: -16, y: 2, z: 0 })).toBe(true);
+    expect(underRoof(boxes, { x: 16, y: 2, z: 0 })).toBe(false); // the open yard
+    expect(underRoof(boxes, { x: -16, y: 14, z: 0 })).toBe(false); // standing on the roof
+    expect(underRoof(levelById("junkyard").arena.boxes, { x: 0, y: 2, z: 0 })).toBe(false);
   });
   it("keeps the dome inside the camera far plane", () => { expect(240).toBeLessThan(300); });
 });
