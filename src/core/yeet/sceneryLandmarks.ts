@@ -93,28 +93,25 @@ export function coliseumScenery(): SceneryPlacement[] {
 /** Factories beyond the east fence (and one north of the hall) suggest an industrial district. */
 export function industrialBackdrop(isParty: boolean): SceneryPlacement[] {
   const L = LANDMARK, HALL_ROOF = 12; // the hall's roof slab starts at 12 m (levelsOutdoor.ts)
-  // Steel truss gateways frame the hall doors from the yard side (door width / 1.9 = scale); hoists hang under the roof, rail along x
-  const gateway = (z: number, width: number) => decor("trussGateway", 2.5, 0, z, width / 1.9, 1);
+  // Steel truss gateways stand inside the hall at ceiling height (scale 12 / 0.885) with the beam under the roof slab, legs well apart
+  // from the lanes' machinery; hoists hang under the roof, rail along x. The acid roaster, brewery tanks, brick kilns and walkways are
+  // solid and placed by sceneryIndustrial.ts.
+  const gateway = (x: number) => decor("trussGateway", x, 0, 0, HALL_ROOF / SCENERY_ART.trussGateway.size[1], 1);
   const hoist = (x: number, scale: number) => decor("rustboundHoist", x, HALL_ROOF - 0.15 - SCENERY_ART.rustboundHoist.size[1] * scale, 0, scale, 0);
   return isParty
     // Party: yard x 0..64, z +-40; hall x -65..0. Everything stands clear of the fences; the tall ones show over them.
     ? [decor("industrialFactory", 108, 0, -6, L.industrialFactory, 3), decor("chimneyFactory", 92, 0, -72, LANDMARK.chimneyFactory * 1.1, 2),
       decor("brickFactory", 88, 0, 66, LANDMARK.brickFactory, 2),
       decor("blastFurnace", 52, 0, -68, L.blastFurnace, 0), decor("foundryComplex", -25, 0, -80, L.foundry, 0),
-      decor("kilnPlant", -25, 0, 76, L.kilnPlant, 2), decor("acidRoaster", 35, 0, 74, L.acidRoaster, 2),
+      decor("kilnPlant", -25, 0, 76, L.kilnPlant, 2),
       decor("outpostPlatform", -95, 0, 0, L.outpost, 1), decor("rustyWatchtower", 78, 0, 50, L.watchtower, 2),
-      decor("brickKiln", 78, 0, -30, L.brickKiln, 3), decor("brickKiln", 78, 0, 30, L.brickKiln, 3), decor("brickKiln", -82, 0, 42, L.brickKiln, 1),
-      decor("breweryTanks", 28, 0, -54, L.breweryTanks, 0), decor("breweryTanks", -38, 0, -52, L.breweryTanks, 0), decor("breweryTanks", 42, 0, 54, L.breweryTanks, 2),
-      decor("industrialWalkway", 72, 0, -2, L.walkway, 1),
-      gateway(-22, 10.4), gateway(0, 10.4), gateway(22, 10.4), hoist(-16, L.hoist), hoist(-48, L.hoist)]
+      gateway(-28), gateway(-58), hoist(-16, L.hoist), hoist(-48, L.hoist)]
     // Duel: yard x 0..32, z +-20; hall x -33..0, doorway 8 m wide.
     : [decor("brickFactory", 68, 0, 4, LANDMARK.brickFactory, 3), decor("chimneyFactory", 58, 0, -52, LANDMARK.chimneyFactory, 2),
       decor("blastFurnace", 46, 0, -36, L.blastFurnace * 0.75, 0), decor("foundryComplex", -10, 0, -62, L.foundry * 0.75, 0),
-      decor("kilnPlant", -10, 0, 62, L.kilnPlant * 0.8, 2), decor("acidRoaster", 28, 0, 56, L.acidRoaster * 0.75, 2),
+      decor("kilnPlant", -10, 0, 62, L.kilnPlant * 0.8, 2),
       decor("outpostPlatform", -60, 0, 0, L.outpost * 0.8, 1), decor("rustyWatchtower", 46, 0, 36, L.watchtower * 0.8, 2),
-      decor("brickKiln", 52, 0, 18, L.brickKiln * 0.8, 3), decor("breweryTanks", 14, 0, -40, L.breweryTanks * 0.7, 0),
-      decor("industrialWalkway", 42, 0, 0, L.walkway * 0.7, 1),
-      gateway(0, 8.2), hoist(-16, L.hoist * 0.7)];
+      gateway(-26), hoist(-16, L.hoist * 0.7)];
 }
 
 /** Scrap mountains on the distant perimeter, beyond the corrugated fence. */
