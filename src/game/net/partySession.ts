@@ -79,6 +79,7 @@ export class PartySession {
 
   /** Rebuilds the world for this session; inPlace swaps it without a loading screen (same match, new layout). */
   reloadWorld(inPlace = false): void {
+    if (this.split) this.transport.voice?.disable();
     this.keepForReload = true;
     this.listener = null;
     prepareParty(this);

@@ -814,6 +814,7 @@ export class YeetWorld implements World {
   get liveWhilePaused(): boolean { return !!(this.link || this.brain); }
 
   onPause(): void {
+    this.link?.releaseVoice();
     this.fps.clear();
     this.fps.unlock();
     this.touch?.letGo();

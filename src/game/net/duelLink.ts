@@ -33,6 +33,7 @@ import { joinStage } from "../../net/joinStatus";
 import { Log } from "../../core/log";
 import type { ReplayClip } from "../../net/highlight";
 import type { PlayerProfile } from "../../net/profile";
+import { RoomVoiceControls } from "./roomVoiceControls";
 
 const CSS = `
 .yd { position: fixed; inset: var(--play-top, 0px) auto auto var(--play-left, 0px); width: var(--play-width, 100%); height: var(--play-height, 100%); box-sizing: border-box; z-index: 8; /* over the touch controls (6) and HUD (7): the lobby needs taps */ display: flex; align-items: center; justify-content: center;
@@ -76,6 +77,13 @@ body.yt-touch .yd.corner {
 .yd .yd-row button { margin: 0; }
 .yd .yd-chip { font-family: var(--bz-stencil, inherit); letter-spacing: .12em; }
 .yd .yd-row button.on { outline: 2px solid #ff5fae; }
+.yd .yd-voice { position: absolute; top: 56px; right: calc(8.5em + 32px); width: min(280px, 45vw);
+  max-height: 65%; overflow: auto; text-align: left; }
+.yd .yd-voice[hidden], .yd .yd-voice [hidden], .yd .yd-row button[hidden] { display: none !important; }
+.yd .yd-voice-talk { touch-action: none; user-select: none; }
+.yd .yd-voice-talk.on { background: #ff5fae; }
+body.yt-touch .yd .yd-voice { top: calc(58px + 76px * var(--ui-scale, 1) + env(safe-area-inset-top, 0px));
+  right: auto; left: calc(10px + env(safe-area-inset-left, 0px)); }
 .yd.yd-invite { inset: 14% max(8px, env(safe-area-inset-right)) auto auto; width: auto; height: auto; z-index: 14; pointer-events: none; }
 .yd .yd-invitebox { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(36vw, 290px); max-height: 73vh; overflow: auto; text-align: center; padding: 14px 22px; }
 body .yd-qr.yd-qrbig, body.yt-touch .yd-qr.yd-qrbig { width: min(27vmin, 176px); height: auto; aspect-ratio: 1; flex: none; }
@@ -165,6 +173,7 @@ export class DuelLink {
   private readonly style: HTMLStyleElement;
   private readonly panel: HTMLDivElement;
   private readonly netLine: HTMLDivElement | null;
+  private readonly voiceControls?: RoomVoiceControls;
   private snapTimes: number[] = [];
   private corrections: number[] = [];
 
@@ -197,6 +206,9 @@ export class DuelLink {
       this.present = Array(party.options.capacity).fill(false);
       this.active = Array(party.options.capacity).fill(false);
       this.bots = Array(party.options.capacity).fill(null);
+      if (party.transport.voice && !party.split && party.options.visibility === "private") {
+        this.voiceControls = new RoomVoiceControls(party.transport.voice, this.root, (slot) => this.name(slot));
+      }
       party.subscribe((m) => this.onMsg(m));
       this.showParty();
       return;
@@ -265,11 +277,14 @@ export class DuelLink {
 
   dispose(): void {
     window.removeEventListener("keydown", this.scoreDown); window.removeEventListener("keyup", this.scoreUp);
+    this.voiceControls?.dispose();
     if (this.party) this.party.close(); else this.net?.close();
     this.root.remove(); this.inviteEl?.remove();
     this.netLine?.remove();
     this.style.remove();
   }
+
+  releaseVoice(): void { this.voiceControls?.release(); }
 
   // ---- messages -----------------------------------------------------------------
   private onMsg(m: ServerMsg): void {
@@ -536,6 +551,10 @@ export class DuelLink {
         controller.href = roomInvite(this.code, party.lan, "controller"); controller.textContent = "Join as phone controller";
         box.append(head, qr, code, link, controller, done); veil.append(box); veil.classList.add("yd"); document.body.append(veil); this.inviteEl = veil;
       }
+    }
+    if (this.voiceControls) {
+      (finished ? this.panel : row).append(this.voiceControls.button);
+      this.voiceControls.render();
     }
     if (finished && this.slot === this.owner) button("Rematch", () => { this.onVoice?.("rematch"); this.net?.send({ t: "rematch" }); shell.resumeGame(); });
     if (finished) requireFreshClick(button("Back to menu", () => shell.quitToTitle()));

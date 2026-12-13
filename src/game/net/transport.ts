@@ -7,10 +7,12 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import type { ClientMsg, NetInput } from "../../net/protocol";
+import type { RoomVoice } from "./roomVoice";
 
 export type NetStatus = "connecting" | "open" | "closed";
 
 export interface Transport {
+  readonly voice?: RoomVoice;
   status: NetStatus;
   /** Last measured round trip (ms). */
   rtt: number;

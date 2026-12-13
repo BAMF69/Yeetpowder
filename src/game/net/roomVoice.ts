@@ -1,0 +1,253 @@
+import type { MediaConnection, Peer } from "peerjs";
+
+export interface VoiceMember {
+  id: string;
+  slot: number;
+}
+
+export type VoiceRequest = { t: "voiceOptIn"; enabled: boolean };
+export type VoiceRoster = { t: "voiceRoster"; members: VoiceMember[] };
+
+const MEDIA_TAG = "yeetpowder-room-voice-v1";
+const CALL_RETRY_MS = 4000;
+const CALL_TIMEOUT_MS = 12000;
+
+interface VoiceCall {
+  call: MediaConnection;
+  started: number;
+  audio?: HTMLAudioElement;
+  receiver?: RTCRtpReceiver;
+  playbackBlocked?: boolean;
+  speaking: boolean;
+}
+
+/** Room membership comes from the host's game data channel. Audio runs on separate WebRTC media connections. */
+export class RoomVoice {
+  available = false;
+  pending = false;
+  talking = false;
+  notice = "";
+  private stream: MediaStream | null = null;
+  private request = 0;
+  private interval = 0;
+  private readonly listeners = new Set<() => void>();
+  private readonly calls = new Map<string, VoiceCall>();
+  private readonly retryAfter = new Map<string, number>();
+  private readonly muted = new Set<string>();
+  private roster: VoiceMember[] = [];
+
+  constructor(private readonly peer: Peer, private readonly announce: (enabled: boolean) => void) {
+    peer.on("call", this.onCall);
+  }
+
+  get enabled(): boolean { return this.stream !== null; }
+  get others(): VoiceMember[] { return this.roster.filter(({ id }) => id !== this.peer.id); }
+  get connected(): boolean { return this.others.some(({ id }) => !!this.calls.get(id)?.audio); }
+  get playbackBlocked(): boolean { return Array.from(this.calls.values()).some((link) => link.playbackBlocked); }
+  isMuted(id: string): boolean { return this.muted.has(id); }
+  isSpeaking(id: string): boolean { return this.calls.get(id)?.speaking === true && !this.isMuted(id); }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    listener();
+    return () => { this.listeners.delete(listener); };
+  }
+
+  setAvailable(available: boolean): void {
+    if (this.available === available) return;
+    this.available = available;
+    if (available) this.changed();
+    else {
+      this.roster = [];
+      this.muted.clear();
+      this.disable();
+    }
+  }
+
+  setRoster(members: VoiceMember[]): void {
+    if (!this.available) return;
+    this.roster = members;
+    const current = new Set(members.map(({ id }) => id));
+    for (const id of this.calls.keys()) if (!current.has(id)) this.drop(id);
+    for (const id of this.retryAfter.keys()) if (!current.has(id)) this.retryAfter.delete(id);
+    for (const id of this.muted) if (!current.has(id)) this.muted.delete(id);
+    this.connect();
+    this.changed();
+  }
+
+  async enable(): Promise<void> {
+    if (!this.available || this.pending || this.enabled) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      this.notice = "Voice needs microphone access on HTTPS or localhost.";
+      this.changed();
+      return;
+    }
+    const request = ++this.request;
+    this.pending = true;
+    this.notice = "";
+    this.changed();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      const tracks = stream.getAudioTracks();
+      for (const track of tracks) track.enabled = false;
+      if (this.request !== request) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
+      if (!tracks.some((track) => track.readyState === "live")) throw new Error("No live microphone");
+      this.stream = stream;
+      this.pending = false;
+      for (const track of tracks) track.addEventListener("ended", () => {
+        if (this.stream === stream) this.disable("Microphone disconnected.");
+      }, { once: true });
+      this.interval = window.setInterval(() => this.update(), 120);
+      this.announce(true);
+      this.connect();
+      this.changed();
+    } catch {
+      if (this.request === request) this.disable("Couldn’t open the microphone. Check browser permissions and try again.");
+    }
+  }
+
+  disable(notice = ""): void {
+    const wasEnabled = this.enabled;
+    this.request++;
+    this.talking = this.pending = false;
+    window.clearInterval(this.interval);
+    for (const track of this.stream?.getTracks() ?? []) track.stop();
+    this.stream = null;
+    for (const id of this.calls.keys()) this.drop(id);
+    this.retryAfter.clear();
+    this.notice = notice;
+    if (wasEnabled) this.announce(false);
+    this.changed();
+  }
+
+  setTalking(talking: boolean): void {
+    if (!this.stream || this.talking === talking) return;
+    this.talking = talking;
+    for (const track of this.stream.getAudioTracks()) track.enabled = talking;
+    this.changed();
+  }
+
+  toggleMute(id: string): void {
+    if (this.muted.has(id)) this.muted.delete(id);
+    else this.muted.add(id);
+    const audio = this.calls.get(id)?.audio;
+    if (audio) audio.muted = this.isMuted(id);
+    this.changed();
+  }
+
+  resumePlayback(): void {
+    for (const [id, link] of this.calls) if (link.playbackBlocked) this.play(id, link);
+  }
+
+  close(): void {
+    this.setAvailable(false);
+    this.peer.off("call", this.onCall);
+    this.listeners.clear();
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) listener();
+  }
+
+  private connect(): void {
+    if (!this.stream || this.peer.destroyed || this.peer.disconnected || !this.peer.id) return;
+    if (!this.roster.some(({ id }) => id === this.peer.id)) return;
+    const now = performance.now();
+    for (const { id } of this.others) {
+      if (this.peer.id >= id || this.calls.has(id) || now < (this.retryAfter.get(id) ?? 0)) continue;
+      const call = this.peer.call(id, this.stream, { metadata: MEDIA_TAG });
+      if (call) this.watch(call);
+    }
+  }
+
+  private readonly onCall = (call: MediaConnection): void => {
+    if (!this.stream || call.metadata !== MEDIA_TAG || call.peer >= this.peer.id ||
+      !this.roster.some(({ id }) => id === this.peer.id) || !this.others.some(({ id }) => id === call.peer)) {
+      call.close();
+      return;
+    }
+    this.drop(call.peer);
+    this.watch(call);
+    call.answer(this.stream);
+  };
+
+  private watch(call: MediaConnection): void {
+    const id = call.peer;
+    const link: VoiceCall = { call, started: performance.now(), speaking: false };
+    this.calls.set(id, link);
+    call.on("stream", (stream) => {
+      const track = stream.getAudioTracks()[0];
+      if (this.calls.get(id) !== link || link.audio || !track) return;
+      // Play WebRTC media directly. Chromium can deliver silence to a Web Audio source without a playing element.
+      const audio = document.createElement("audio");
+      audio.hidden = true;
+      audio.dataset.roomVoice = "";
+      audio.muted = this.isMuted(id);
+      audio.srcObject = new MediaStream([track]);
+      link.audio = audio;
+      link.receiver = call.peerConnection.getReceivers().find((receiver) => receiver.track === track);
+      document.body.append(audio);
+      this.play(id, link);
+      this.changed();
+    });
+    const ended = () => {
+      if (this.calls.get(id) !== link) return;
+      this.drop(id);
+      this.changed();
+    };
+    call.on("close", ended);
+    call.on("error", ended);
+  }
+
+  private play(id: string, link: VoiceCall): void {
+    void link.audio?.play().then(() => {
+      if (this.calls.get(id) !== link) return;
+      link.playbackBlocked = false;
+      this.changed();
+    }).catch(() => {
+      if (this.calls.get(id) !== link) return;
+      link.playbackBlocked = true;
+      this.changed();
+    });
+  }
+
+  private drop(id: string): void {
+    const link = this.calls.get(id);
+    if (!link) return;
+    this.calls.delete(id);
+    this.retryAfter.set(id, link.started + CALL_RETRY_MS);
+    if (link.audio) {
+      link.audio.pause();
+      link.audio.srcObject = null;
+      link.audio.remove();
+    }
+    link.call.close();
+  }
+
+  private update(): void {
+    let changed = false;
+    const now = performance.now();
+    for (const [id, link] of this.calls) {
+      const state = link.call.peerConnection?.connectionState;
+      if (state === "failed" || state === "closed" || (!link.audio && now - link.started > CALL_TIMEOUT_MS)) {
+        this.drop(id);
+        changed = true;
+        continue;
+      }
+      const threshold = link.speaking ? 0.008 : 0.016;
+      const speaking = link.receiver?.getSynchronizationSources?.()
+        .some((source) => now - source.timestamp < 600 && (source.audioLevel ?? 0) > threshold) ?? false;
+      if (speaking !== link.speaking) {
+        link.speaking = speaking;
+        changed = true;
+      }
+    }
+    this.connect();
+    if (changed) this.changed();
+  }
+}
