@@ -9,6 +9,9 @@
 //           JSON are ignored. DEBUG: ?debug logs the connection on the "net" channel.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { Peer } from "peerjs";
+import { validVoiceRoster } from "../../net/voiceProtocol";
+import { RoomVoice } from "./roomVoice";
 import { Log } from "../../core/log";
 import type { ClientMsg, NetInput, ServerMsg } from "../../net/protocol";
 import type { NetStatus, Transport } from "./transport";
@@ -21,6 +24,8 @@ export class NetClient implements Transport {
   failReason = "";
   /** Last measured round trip (ms), simulated lag included. */
   rtt = 0;
+  private voiceId = "";
+  readonly voice = new RoomVoice(() => new Peer(this.voiceId), (enabled) => this.send({ t: "voiceOptIn", enabled }));
   private readonly ws: WebSocket;
   private outbox: NetInput[] = [];
   private readonly pinger: number;
@@ -33,6 +38,7 @@ export class NetClient implements Transport {
       Log.debug("net", `connected to ${url}`);
     };
     this.ws.onclose = () => {
+      this.voice.setAvailable(false);
       this.status = "closed";
       this.failReason ||= 'Could not reach the duel server. Start it with "npm run duel" on the PC.';
       Log.debug("net", "connection closed");
@@ -49,7 +55,20 @@ export class NetClient implements Transport {
         this.later(() => (this.rtt = performance.now() - msg.at));
         return;
       }
-      this.later(() => this.onMsg(msg));
+      this.later(() => {
+        if (this.status !== "open") return;
+        if (msg.t === "voiceRoster") {
+          if (validVoiceRoster(msg.members)) this.voice.setRoster(msg.members);
+          return;
+        }
+        if (msg.t === "joined") {
+          const next = msg.slot >= 0 && typeof msg.voiceId === "string" ? msg.voiceId : "";
+          if (this.voiceId !== next) this.voice.setAvailable(false);
+          this.voiceId = next;
+          this.voice.setAvailable(next !== "");
+        }
+        this.onMsg(msg);
+      });
     };
     this.pinger = window.setInterval(() => this.send({ t: "ping", at: performance.now() }), 1000);
     window.addEventListener("pagehide", this.onPageHide);
@@ -62,6 +81,7 @@ export class NetClient implements Transport {
   }
 
   send(msg: ClientMsg): void {
+    if (msg.t === "releaseSeat") this.voice.setAvailable(false);
     const data = JSON.stringify(msg);
     this.later(() => {
       if (this.ws.readyState === WebSocket.OPEN) this.ws.send(data);
@@ -80,6 +100,8 @@ export class NetClient implements Transport {
   }
 
   close(): void {
+    this.voice.close();
+    this.status = "closed";
     window.clearInterval(this.pinger);
     window.removeEventListener("pagehide", this.onPageHide);
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: "leave" }));

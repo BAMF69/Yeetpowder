@@ -1,12 +1,6 @@
 import type { MediaConnection, Peer } from "peerjs";
 
-export interface VoiceMember {
-  id: string;
-  slot: number;
-}
-
-export type VoiceRequest = { t: "voiceOptIn"; enabled: boolean };
-export type VoiceRoster = { t: "voiceRoster"; members: VoiceMember[] };
+import type { VoiceMember } from "../../net/voiceProtocol";
 
 const MEDIA_TAG = "yeetpowder-room-voice-v1";
 const CALL_RETRY_MS = 4000;
@@ -21,13 +15,14 @@ interface VoiceCall {
   speaking: boolean;
 }
 
-/** Room membership comes from the host's game data channel. Audio runs on separate WebRTC media connections. */
+/** The room authority supplies the roster. Audio runs on separate WebRTC media connections. */
 export class RoomVoice {
   available = false;
   pending = false;
   talking = false;
   notice = "";
   private stream: MediaStream | null = null;
+  private peer: Peer | null = null;
   private request = 0;
   private interval = 0;
   private readonly listeners = new Set<() => void>();
@@ -36,12 +31,32 @@ export class RoomVoice {
   private readonly muted = new Set<string>();
   private roster: VoiceMember[] = [];
 
-  constructor(private readonly peer: Peer, private readonly announce: (enabled: boolean) => void) {
+  constructor(private readonly peerSource: Peer | (() => Peer), private readonly announce: (enabled: boolean) => void) {
+    if (typeof peerSource !== "function") this.attachPeer(peerSource);
+  }
+
+  private attachPeer(peer: Peer): void {
+    this.peer = peer;
     peer.on("call", this.onCall);
+    if (typeof this.peerSource === "function") {
+      peer.on("open", () => { if (this.peer === peer && this.enabled) this.announce(true); });
+      peer.on("error", (error) => {
+        if (this.peer === peer && !peer.open && error.type !== "peer-unavailable") {
+          this.disable("Couldn’t connect to the voice service. Try again.");
+        }
+      });
+    }
+  }
+
+  private detachPeer(): void {
+    const peer = this.peer;
+    this.peer = null;
+    peer?.off("call", this.onCall);
+    if (typeof this.peerSource === "function") peer?.destroy();
   }
 
   get enabled(): boolean { return this.stream !== null; }
-  get others(): VoiceMember[] { return this.roster.filter(({ id }) => id !== this.peer.id); }
+  get others(): VoiceMember[] { return this.roster.filter(({ id }) => id !== this.peer?.id); }
   get connected(): boolean { return this.others.some(({ id }) => !!this.calls.get(id)?.audio); }
   get playbackBlocked(): boolean { return Array.from(this.calls.values()).some((link) => link.playbackBlocked); }
   isMuted(id: string): boolean { return this.muted.has(id); }
@@ -98,12 +113,13 @@ export class RoomVoice {
       }
       if (!tracks.some((track) => track.readyState === "live")) throw new Error("No live microphone");
       this.stream = stream;
+      if (!this.peer && typeof this.peerSource === "function") this.attachPeer(this.peerSource());
       this.pending = false;
       for (const track of tracks) track.addEventListener("ended", () => {
         if (this.stream === stream) this.disable("Microphone disconnected.");
       }, { once: true });
       this.interval = window.setInterval(() => this.update(), 120);
-      this.announce(true);
+      if (this.peer?.open) this.announce(true);
       this.connect();
       this.changed();
     } catch {
@@ -122,6 +138,7 @@ export class RoomVoice {
     this.retryAfter.clear();
     this.notice = notice;
     if (wasEnabled) this.announce(false);
+    if (typeof this.peerSource === "function") this.detachPeer();
     this.changed();
   }
 
@@ -146,7 +163,7 @@ export class RoomVoice {
 
   close(): void {
     this.setAvailable(false);
-    this.peer.off("call", this.onCall);
+    this.detachPeer();
     this.listeners.clear();
   }
 
@@ -155,19 +172,21 @@ export class RoomVoice {
   }
 
   private connect(): void {
-    if (!this.stream || this.peer.destroyed || this.peer.disconnected || !this.peer.id) return;
-    if (!this.roster.some(({ id }) => id === this.peer.id)) return;
+    const peer = this.peer;
+    if (!this.stream || !peer?.open || peer.disconnected) return;
+    if (!this.roster.some(({ id }) => id === peer.id)) return;
     const now = performance.now();
     for (const { id } of this.others) {
-      if (this.peer.id >= id || this.calls.has(id) || now < (this.retryAfter.get(id) ?? 0)) continue;
-      const call = this.peer.call(id, this.stream, { metadata: MEDIA_TAG });
+      if (peer.id >= id || this.calls.has(id) || now < (this.retryAfter.get(id) ?? 0)) continue;
+      const call = peer.call(id, this.stream, { metadata: MEDIA_TAG });
       if (call) this.watch(call);
     }
   }
 
   private readonly onCall = (call: MediaConnection): void => {
-    if (!this.stream || call.metadata !== MEDIA_TAG || call.peer >= this.peer.id ||
-      !this.roster.some(({ id }) => id === this.peer.id) || !this.others.some(({ id }) => id === call.peer)) {
+    const peer = this.peer;
+    if (!this.stream || !peer || call.metadata !== MEDIA_TAG || call.peer >= peer.id ||
+      !this.roster.some(({ id }) => id === peer.id) || !this.others.some(({ id }) => id === call.peer)) {
       call.close();
       return;
     }

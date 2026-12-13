@@ -132,7 +132,7 @@
  "audio.sfx": "Effets sonores",
  "audio.ui": "Sons de l'interface",
  "audio.voice": "Volume des dialogues",
- "audio.voice_chat_hint": "Pour parler aux autres joueurs, ouvrez le chat vocal dans le menu de pause d’une salle privée hébergée dans un navigateur. Modifiez le bouton pour parler dans Commandes.",
+ "audio.voice_chat_hint": "Pour parler aux autres joueurs, ouvrez le chat vocal dans le menu de pause d’une partie en ligne. Modifiez le bouton pour parler dans Commandes.",
  "audio.mono": "Audio mono",
  "input.glyphs": "Icônes des boutons",
  "opt.glyphs.auto": "Automatique",

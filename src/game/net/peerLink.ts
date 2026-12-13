@@ -25,7 +25,8 @@ import { shell } from "../../shell/app";
 import { trackLocalWeaponKos } from "../weaponKos";
 import { Room } from "../../net/room";
 import type { NetStatus, Transport } from "./transport";
-import { RoomVoice, type VoiceMember, type VoiceRequest, type VoiceRoster } from "./roomVoice";
+import { validVoiceRoster, type VoiceMember, type VoiceRequest, type VoiceRoster } from "../../net/voiceProtocol";
+import { RoomVoice } from "./roomVoice";
 
 export const PREFIX = "yeetpowder-v1-";
 export const CONNECT = { reliable: true, serialization: "raw" } as const;
@@ -195,10 +196,10 @@ export class PeerHost implements Transport {
     let slot = -1;
     let watching = false;
     conn.on("data", (raw) => {
-      const msg = parse(raw) as ClientMsg | VoiceRequest | null;
+      const msg = parse(raw) as ClientMsg | null;
       if (!msg || !this.room) return;
       if (msg.t === "voiceOptIn") {
-        if (slot < 0 || this.room.options.visibility !== "private" || typeof msg.enabled !== "boolean") return;
+        if (slot < 0 || typeof msg.enabled !== "boolean") return;
         if (this.voiceGuests.has(conn) === msg.enabled) return;
         if (msg.enabled) this.voiceGuests.add(conn);
         else this.voiceGuests.delete(conn);
@@ -274,12 +275,12 @@ export class PeerHost implements Transport {
   }
 
   private updateHostVoice(): void {
-    this.voice?.setAvailable(this.hostSlot >= 0 && this.room?.options.visibility === "private");
+    this.voice?.setAvailable(this.hostSlot >= 0);
     this.broadcastVoice();
   }
 
   private broadcastVoice(): void {
-    if (this.room?.options.visibility !== "private") return;
+    if (!this.room) return;
     const members: VoiceMember[] = [];
     if (this.hostVoiceEnabled && this.hostSlot >= 0 && this.peer?.id) {
       members.push({ id: this.peer.id, slot: this.hostSlot });
@@ -409,22 +410,20 @@ export class PeerGuest implements Transport {
   }
 
   private receive(raw: unknown): void {
-    const msg = parse(this.joiner.push(raw), MAX_SERVER_WIRE_BYTES) as ServerMsg | VoiceRoster | null;
+    const msg = parse(this.joiner.push(raw), MAX_SERVER_WIRE_BYTES) as ServerMsg | null;
     if (!msg) return;
     if (msg.t === "pong") {
       this.rtt = performance.now() - msg.at;
       return;
     }
     if (msg.t === "voiceRoster") {
-      if (!this.voiceSeat || !Array.isArray(msg.members) || msg.members.length > 8 ||
-        !msg.members.every((member) => member && typeof member.id === "string" && Number.isInteger(member.slot) &&
-          member.slot >= 0 && member.slot < 8)) return;
+      if (!this.voiceSeat || !validVoiceRoster(msg.members)) return;
       this.voice.setAvailable(true);
       this.voice.setRoster(msg.members);
       return;
     }
     if (msg.t === "joined") {
-      this.voiceSeat = msg.slot >= 0 && msg.options?.visibility === "private";
+      this.voiceSeat = msg.slot >= 0;
       if (!this.voiceSeat) this.voice.setAvailable(false);
     }
     this.onMsg(msg);

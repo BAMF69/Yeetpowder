@@ -213,7 +213,7 @@ export class DuelLink {
       this.present = Array(party.options.capacity).fill(false);
       this.active = Array(party.options.capacity).fill(false);
       this.bots = Array(party.options.capacity).fill(null);
-      if (party.transport.voice && !party.split && party.options.visibility === "private") {
+      if (party.transport.voice && !party.split) {
         this.voiceControls = new RoomVoiceControls(party.transport.voice, (slot) => this.name(slot));
       }
       party.subscribe((m) => this.onMsg(m));

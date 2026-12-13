@@ -132,7 +132,7 @@
  "audio.sfx": "Sound effects",
  "audio.ui": "Interface sounds",
  "audio.voice": "Dialogue volume",
- "audio.voice_chat_hint": "For player voice chat, open Voice Chat from the pause menu in a browser-hosted private room. Change push-to-talk in Controls.",
+ "audio.voice_chat_hint": "For player voice chat, open Voice Chat from the pause menu in an online match. Change push-to-talk in Controls.",
  "audio.mono": "Mono audio",
  "input.glyphs": "Button prompts",
  "opt.glyphs.auto": "Automatic",
