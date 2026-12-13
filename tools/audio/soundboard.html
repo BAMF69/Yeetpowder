@@ -16,7 +16,7 @@
   .bar label { color:var(--muted) } select, input[type=search] { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 6px }
   .counts { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; color:var(--muted) }
   .pill { padding:1px 8px; border-radius:10px; font-size:12px; color:#111; font-weight:600 }
-  .s-in-game { background:var(--game) } .s-approved-for-replacement { background:var(--ok) } .s-rejected { background:var(--no) } .s-auditioning { background:var(--aud) }
+  .s-in-game { background:var(--game) } .s-approved-for-replacement { background:var(--ok) } .s-rejected { background:var(--no) } .s-auditioning { background:var(--aud) } .s-would-like-replacement { background:#b07ce8 }
   #save { margin-left:auto; color:var(--muted) }
   main { padding:8px 20px 60px; max-width:1300px }
   details.group { margin:14px 0; border:1px solid var(--line); border-radius:6px; background:var(--panel) }
@@ -32,7 +32,7 @@
   .play.on { background:#fff; color:var(--pink) }
   .name { overflow-wrap:anywhere } .src { color:var(--muted); font-size:12px; overflow-wrap:anywhere }
   .row select { width:100% } .row select.st-in-game { border-color:var(--game) } .row select.st-approved-for-replacement { border-color:var(--ok) }
-  .row select.st-rejected { border-color:var(--no) } .row select.st-auditioning { border-color:var(--aud) }
+  .row select.st-rejected { border-color:var(--no) } .row select.st-auditioning { border-color:var(--aud) } .row select.st-would-like-replacement { border-color:#b07ce8 }
   textarea { width:100%; min-height:26px; height:26px; resize:vertical; background:#15171c; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:3px 6px; font:inherit }
   .auto { color:var(--muted); font-size:11px }
   .mixbtn { border:1px solid var(--pink); background:transparent; color:var(--pink); border-radius:4px; padding:2px 8px; cursor:pointer; font-size:12px; margin-left:8px; font-weight:600 }
@@ -55,6 +55,7 @@
     <label>Sort <select id="sBy"><option value="event">event name</option><option value="name">file name</option><option value="status">status</option><option value="candidates">most candidates first</option><option value="changed">recently changed</option></select></label>
     <button id="openAll" type="button">expand all</button><button id="closeAll" type="button">collapse all</button>
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+    <button id="useApproved" type="button" class="mixbtn" title="'As heard in game' plays your approved replacements in place of the files they replace, and leaves out in-game files you rejected. Reads your latest choices each time you play.">game mix: current game</button>
     <label title="When a candidate plays in the game mix, keep the layers that play under the sound it replaces (e.g. the rifle layer and rotor under the Gatling)"><input id="keepLayers" type="checkbox" checked> candidates keep the in-game layers</label>
     <span id="save">loading…</span>
   </div>
@@ -116,6 +117,7 @@ async function playMix(event, cand, btn) {
   const again = mixing && mixing.btn === btn; stopPlayer(); stopMix(); if (again) return;
   const M = data.mix, ctx = ac();
   const sc = M.scenarios[event] || { label: "one play", steps: [[event, 0, 0, 0, 0]] };
+  if (!cand && useApproved) { const a = approvedFor(event); if (a.length === 1 && isLoop(a[0])) cand = a[0]; }
   const keep = !cand || $("#keepLayers").checked;
   let trig = [];
   for (const [ev, start, every, until, db] of sc.steps) {
@@ -132,7 +134,7 @@ async function playMix(event, cand, btn) {
     loopSpan = [Math.min(...ts), Math.max(...ts) + (step && step[2] || 0.1)];
     trig = trig.filter((x) => !x.base);
   }
-  const filesOf = (ev) => cand && ev === event ? [cand.file] : (M.events[ev] || { files: [] }).files;
+  const filesOf = (ev) => cand && ev === event ? [cand.file] : useApproved ? approvedFiles(ev) : (M.events[ev] || { files: [] }).files;
   const urls = new Set(trig.flatMap((x) => filesOf(x.ev))); if (loopSpan) urls.add(cand.file);
   const label = btn.textContent; btn.textContent = "loading…";
   const bufs = Object.fromEntries(await Promise.all([...urls].map(async (u) => [u, await loadBuf(u)])));
@@ -165,6 +167,15 @@ async function playMix(event, cand, btn) {
     if (buf) { start(buf, loopSpan[0], rnd(range(e.db)) + (M.buses[e.bus] || 0), 1, loopSpan[1]); end = Math.max(end, loopSpan[1]); }
   }
   setTimeout(() => { if (mixing && mixing.sources === sources) stopMix(); }, (end + 0.3) * 1000);
+}
+let useApproved = false;
+/** Approved candidates for an event (your latest choices). */
+function approvedFor(ev) { return data.sounds.filter((s) => s.kind === "candidate" && s.slot === ev && stateOf(s).status === "approved for replacement"); }
+/** The files an event would play with your choices applied: approved replacements, else the in-game files you did not reject. */
+function approvedFiles(ev) {
+  const a = approvedFor(ev).filter((s) => !isLoop(s)); if (a.length) return a.map((s) => s.file);
+  const files = (data.mix.events[ev] || { files: [] }).files;
+  return files.filter((f) => { const s = data.sounds.find((x) => x.file === f); return !s || stateOf(s).status !== "rejected"; });
 }
 function mixButton(event, cand) {
   if (!data.mix || !data.mix.events || !data.mix.events[event]) return null;
@@ -295,6 +306,11 @@ function counts() {
   for (const s of [...new Set(data.sounds.map((s) => s.source))]) $("#fSource").add(new Option(s, s));
   for (const c of data.categories) if (data.sounds.some((s) => s.category === c)) $("#fCat").add(new Option(c, c));
   for (const id of ["#fStatus", "#fSource", "#fCat", "#fKind", "#fText", "#fNotes", "#gBy", "#sBy"]) $(id).addEventListener("input", render);
+  $("#useApproved").onclick = () => {
+    useApproved = !useApproved; stopMix();
+    $("#useApproved").textContent = useApproved ? "game mix: with my approved replacements" : "game mix: current game";
+    $("#useApproved").classList.toggle("on", useApproved);
+  };
   $("#openAll").onclick = () => document.querySelectorAll("details.group").forEach((d) => d.open = true);
   $("#closeAll").onclick = () => document.querySelectorAll("details.group").forEach((d) => d.open = false);
   $("#save").textContent = "choices save to decisions.json";

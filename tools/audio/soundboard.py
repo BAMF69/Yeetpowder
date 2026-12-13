@@ -43,7 +43,7 @@ SOURCES = Path(__file__).with_name("soundboard_sources.json")
 TEMPLATE = Path(__file__).with_name("soundboard.html")
 PORT = 5197
 AUDIO = (".wav", ".mp3", ".ogg")
-STATUSES = ["in game", "approved for replacement", "rejected", "auditioning"]
+STATUSES = ["in game", "would like replacement", "approved for replacement", "rejected", "auditioning"]
 
 # Shopping-list slot (docs/audio/SOUND_SHOPPING_LIST.md, JAM_AUDIO_SCRIPT.md) -> the game event it would replace or add
 SLOT_EVENT = {
