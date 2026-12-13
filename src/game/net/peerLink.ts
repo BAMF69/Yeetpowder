@@ -200,7 +200,10 @@ export class PeerHost implements Transport {
       if (!msg || !this.room) return;
       if (msg.t === "voiceOptIn") {
         if (slot < 0 || typeof msg.enabled !== "boolean") return;
-        if (this.voiceGuests.has(conn) === msg.enabled) return;
+        if (this.voiceGuests.has(conn) === msg.enabled) {
+          if (msg.enabled) this.broadcastVoice(conn);
+          return;
+        }
         if (msg.enabled) this.voiceGuests.add(conn);
         else this.voiceGuests.delete(conn);
         this.broadcastVoice();
@@ -279,7 +282,7 @@ export class PeerHost implements Transport {
     this.broadcastVoice();
   }
 
-  private broadcastVoice(): void {
+  private broadcastVoice(target?: DataConnection): void {
     if (!this.room) return;
     const members: VoiceMember[] = [];
     if (this.hostVoiceEnabled && this.hostSlot >= 0 && this.peer?.id) {
@@ -290,6 +293,10 @@ export class PeerHost implements Transport {
     });
     const packet = JSON.stringify({ t: "voiceRoster", members } satisfies VoiceRoster);
     const available = JSON.stringify({ t: "voiceRoster", members: [] } satisfies VoiceRoster);
+    if (target) {
+      if (target.open) target.send(packet);
+      return;
+    }
     for (const conn of this.conns) if (conn?.open) conn.send(this.voiceGuests.has(conn) ? packet : available);
     this.voice?.setRoster(members);
   }
