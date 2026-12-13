@@ -115,6 +115,26 @@
      0
     ],
     [
+     "saved push-to-talk controls",
+     "{\"input\": {\"voice_mouse_button\": 4, \"bindings\": {\"push_to_talk\": [\"key:b\", \"\"]}}}",
+     {
+      "achievements": [],
+      "stats": [],
+      "version": 1
+     },
+     0
+    ],
+    [
+     "invalid push-to-talk mouse button",
+     "{\"input\": {\"voice_mouse_button\": 2}}",
+     {
+      "achievements": [],
+      "stats": [],
+      "version": 1
+     },
+     0
+    ],
+    [
      "empty file",
      "",
      {
@@ -8192,6 +8212,46 @@
       "version": 1
      },
      0
+    ],
+    [
+     "saved push-to-talk controls",
+     "{\"input\": {\"voice_mouse_button\": 4, \"bindings\": {\"push_to_talk\": [\"key:b\", \"\"]}}}",
+     {
+      "format": "platform_state",
+      "pending": {
+       "cloud": [],
+       "stats": [],
+       "unlocks": []
+      },
+      "stats": {
+       "best_time_s": 0.0,
+       "coins": 0,
+       "enemies_defeated": 0
+      },
+      "unlocked": [],
+      "version": 1
+     },
+     1
+    ],
+    [
+     "invalid push-to-talk mouse button",
+     "{\"input\": {\"voice_mouse_button\": 2}}",
+     {
+      "format": "platform_state",
+      "pending": {
+       "cloud": [],
+       "stats": [],
+       "unlocks": []
+      },
+      "stats": {
+       "best_time_s": 0.0,
+       "coins": 0,
+       "enemies_defeated": 0
+      },
+      "unlocked": [],
+      "version": 1
+     },
+     1
     ],
     [
      "empty file",
