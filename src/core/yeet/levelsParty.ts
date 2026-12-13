@@ -47,7 +47,7 @@ export function islandPartyLevel(): Level {
 }
 
 export function industrialPartyLevel(): Level {
-  const spawns = [v(-56, 0, -30), v(-56, 0, 30), v(-22, 0, -34), v(-22, 0, 34),
+  const spawns = [v(-56, 0, -30), v(-51, 0, 30), v(-22, 0, -34), v(-22, 0, 34),
     v(22, 0, -34), v(22, 0, 34), v(56, 0, -30), v(56, 0, 30)];
   const wall = (b: Box): Box => ({ ...b, kind: "wall", drawTop: PARAPET_TOP });
   const structure: Box[] = [];

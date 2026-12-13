@@ -35,9 +35,9 @@ const pallets = (x: number, z: number, quarter = 0, n = 7) => place("pallet", x,
 
 /** BAMF69's 2026-12-13 plant pieces, as solid cover: scales set so the tanks and kilns stand as tall as the 5 m yard fence, the roaster
  *  plant is about 4.5 m, the walkway 6 m (half the hall's 12 m, its deck at 4.4 m like the catwalks). Backs flat against the faces. */
-const YARD = { tanks: 5 / 1.271, kiln: 5 / 1.9, roaster: 6, walkway: 4 } as const;
+const YARD = { tanks: 5 / 1.271, kiln: 5 / 1.9, roaster: 7.5, walkway: 4.6 } as const;
 /** Walkways stand end to end against a hall wall, joined into one long deck (each is 1.887 model units long): `n` of them along the north
- *  (side -1, front to +z) or south (side 1) wall. Scale 4 keeps them 1.85 m deep: the Party catwalks leave a 2 m strip at the wall. */
+ *  (side -1, front to +z) or south (side 1) wall. Scale 4.6 puts the deck 3.4 m up, a 1 m hop below the 4.4 m catwalks, and the walkway runs 0.1 m under their edge. */
 const WALKWAY_LEN = 1.887 * YARD.walkway, WALKWAY_DEPTH = 0.462 * YARD.walkway;
 const walkwayRun = (wallZ: number, side: -1 | 1, centreX: number, n: number) => Array.from({ length: n }, (_, i) =>
   place("industrialWalkway", centreX + (i - (n - 1) / 2) * WALKWAY_LEN, 0, wallZ + side * (-WALKWAY_DEPTH / 2 - 0.02), YARD.walkway, side === -1 ? 0 : 2));
@@ -65,7 +65,7 @@ function duel(): SceneryPlacement[] {
     place("scaffold", -20, 0, 18.7), crate(-20.5, 17),
     place("forklift", -6, 0, 10, SCALE.forklift, 1),
     // BAMF69's plant pieces: the roaster plant in the hall's south-west corner, two joined walkways along the south wall, a kiln in the north-west yard corner (the south-east one is the Copter pickup) and a tank farm on the south fence
-    roasterSW(-32, 20, 5), ...walkwayRun(20, 1, -8, 2),
+    roasterSW(-32, 20, 6.5), ...walkwayRun(20, 1, -9.4, 2),
     kiln(2.1, -18.57, 0), tanks(23.5, 18.96, 2),
     decor("fuelCan", -31.6, 0, -19.4), decor("fuelCan", -31.2, 0, -19.5, 1, 1),
     // ---- yard ----
@@ -124,7 +124,7 @@ function party(): SceneryPlacement[] {
   // yard corners and tank farms against the north and south fences
   // The roaster plant sits in the hall's south-west corner (the south catwalk starts 3 m further east to make room); joined walkways run
   // along the north and south walls beside the catwalks.
-  out.push(roasterSW(-64, 40, YARD.roaster), ...walkwayRun(-40, -1, -42, 4), ...walkwayRun(40, 1, -38, 4),
+  out.push(roasterSW(-64, 40, YARD.roaster), ...walkwayRun(-40, -1, -42, 4), ...walkwayRun(40, 1, -37, 4),
     kiln(62.4, -38.57, 0), kiln(62.4, 38.57, 2), kiln(2.1, -38.57, 0), kiln(2.1, 38.57, 2),
     tanks(22, -38.96, 0), tanks(50, -38.96, 0), tanks(22, 38.96, 2), tanks(52, 38.96, 2));
   out.push(fuelDrum(8, 16), fuelDrum(9, 16.6), fuelDrum(33, -9), fuelDrum(36, 23), fuelDrum(55, 1), fuelDrum(12, -32),

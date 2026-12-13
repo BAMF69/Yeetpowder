@@ -114,7 +114,11 @@ export const SCENERY_ART = {
   outpostPlatform: art("community/outpost-platform", [-0.953, -0.59, -0.75], [1.93, 1.205, 1.493], "none"),
   // the deck is the one solid part (read off the mesh: vertices at y 0.22-0.26); the legs and rails are drawn only, so you can land on it and walk under it
   industrialWalkway: art("community/industrial-walkway", [-0.938, -0.486, -0.231], [1.887, 0.978, 0.462], [[-0.935, 0.22, -0.213, 0.93, 0.26, 0.217]]),
-  trussGateway: art("community/truss-gateway", [-0.951, -0.442, -0.116], [1.902, 0.885, 0.232], "none"),
+  // The gateways' two legs are solid posts (read off the mesh: x beyond +-0.85, 0.23 deep); the beam and braces are drawn only. The end gateways of
+  // a row keep only their outer leg solid, because the next gateway's leg stands against the inner one (sceneryLandmarks.ts).
+  trussGateway: art("community/truss-gateway", [-0.951, -0.442, -0.116], [1.902, 0.885, 0.232], [[-0.951, -0.442, -0.116, -0.85, 0.443, 0.116], [0.85, -0.442, -0.116, 0.951, 0.443, 0.116]]),
+  trussGatewayPlusLeg: art("community/truss-gateway", [-0.951, -0.442, -0.116], [1.902, 0.885, 0.232], [[0.85, -0.442, -0.116, 0.951, 0.443, 0.116]]),
+  trussGatewayMinusLeg: art("community/truss-gateway", [-0.951, -0.442, -0.116], [1.902, 0.885, 0.232], [[-0.951, -0.442, -0.116, -0.85, 0.443, 0.116]]),
   rustyWatchtower: art("community/rusty-watchtower", [-0.341, -0.953, -0.272], [0.691, 1.902, 0.54], "none"),
   brickFactory: art("community/brick-factory", [-0.789, -0.953, -0.723], [1.566, 1.904, 1.454], "none"),
   // Visual replacement only (drawn over the cyclone dust collector's collider): see SceneryPlacement.look.
