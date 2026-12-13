@@ -1,0 +1,265 @@
+{
+ "_about": "Written by tools/audio/import_picks.py: which approved soundboard take became which game file.",
+ "files": {
+  "casing": [
+   "S04-casing-1.mp3",
+   "S04-casing-2.mp3",
+   "S04-casing-3.mp3",
+   "S04_casing_02.wav",
+   "S04_casing_03.wav"
+  ],
+  "crowd_aww": [
+   "S10-crowd_aww-1.mp3",
+   "S10_aww_01.wav",
+   "S10_aww_02.wav"
+  ],
+  "crowd_cheer": [
+   "S10-crowd_cheer-1.mp3",
+   "S10-crowd_cheer-2.mp3",
+   "S10_cheer_01.wav",
+   "S10_cheer_02.wav"
+  ],
+  "crowd_ooh": [
+   "S10-crowd_ooh-1.mp3",
+   "S10_ooh_01.wav",
+   "S10_ooh_02.wav"
+  ],
+  "fizz": [
+   "S11-fizz-1.mp3",
+   "S11-fizz-2.mp3",
+   "S11-fizz-4.mp3",
+   "S11_fizz_03.wav"
+  ],
+  "pin_pull": [
+   "S05-pin_pull-1.mp3",
+   "S05-pin_pull-2.mp3",
+   "S05-pin_pull-3.mp3",
+   "S05_pin_01.wav",
+   "S05_pin_02.wav",
+   "S05_pin_03.wav"
+  ],
+  "shield_block": [
+   "S08_shield_01.wav",
+   "S08_shield_02.wav",
+   "S08_shield_03.wav"
+  ],
+  "step_metal": [
+   "S09_metal_01.wav",
+   "S09_metal_02.wav",
+   "S09_metal_03.wav",
+   "S09_metal_04.wav"
+  ],
+  "step_sand": [
+   "G05_sand_02.wav",
+   "G05_sand_03.wav"
+  ],
+  "step_scrap": [
+   "G05_scrap_01.wav",
+   "G05_scrap_02.wav",
+   "G05_scrap_03.wav",
+   "G05_scrap_04.wav"
+  ],
+  "thud": [
+   "S03-thud-soft-1.mp3",
+   "S03-thud-soft-2.mp3",
+   "S03-thud-soft-3.mp3",
+   "S03_soft_01.wav",
+   "S03_soft_02.wav",
+   "S03_soft_03.wav"
+  ],
+  "thud_hard": [
+   "S03-thud-hard-1.mp3",
+   "S03-thud-hard-2.mp3",
+   "S03-thud-hard-3.mp3",
+   "S03_hard_02.wav",
+   "S03_hard_03.wav",
+   "S03_hard_candidate.wav"
+  ],
+  "draw": [
+   "S13-draw-1.mp3",
+   "S13-draw-2.mp3",
+   "S13-draw-3.mp3",
+   "S13_draw_02.wav",
+   "S13_draw_03.wav",
+   "S13_draw_candidate.wav"
+  ],
+  "holster": [
+   "S13-holster-1.mp3",
+   "S13-holster-2.mp3",
+   "S13-holster-3.mp3",
+   "S13_holster_01.wav",
+   "S13_holster_02.wav",
+   "S13_holster_03.wav"
+  ],
+  "pump": [
+   "G01-pump-1.mp3",
+   "G01-pump-2.mp3"
+  ],
+  "splash": [
+   "G07-splash-1.mp3",
+   "G07_splash_candidate.wav"
+  ],
+  "shark_bite": [
+   "G07-shark_bite-1.mp3",
+   "G07_shark_bite_candidate.wav"
+  ],
+  "swim": [
+   "G07_swim_candidate.wav"
+  ],
+  "wind_fall_fast": [
+   "G06-wind_fall-1.mp3"
+  ],
+  "wind_fall_slow": [
+   "G06_wind_loop.wav"
+  ],
+  "heartbeat": [
+   "S12_heartbeat_loop.wav"
+  ],
+  "amb_coliseum": [
+   "amb_coliseum-1.mp3"
+  ],
+  "amb_industrial": [
+   "amb_industrial-1.mp3"
+  ],
+  "amb_island": [
+   "amb_island-1.mp3"
+  ],
+  "amb_junkyard": [
+   "amb_junkyard-1.mp3"
+  ],
+  "amb_sandbox": [
+   "amb_sandbox-1.mp3"
+  ]
+ },
+ "lists": {
+  "casing": [
+   "sfx/picks/casing_1.ogg",
+   "sfx/picks/casing_2.ogg",
+   "sfx/picks/casing_3.ogg",
+   "sfx/picks/casing_4.ogg",
+   "sfx/picks/casing_5.ogg"
+  ],
+  "crowd_aww": [
+   "sfx/picks/crowd_aww_1.ogg",
+   "sfx/picks/crowd_aww_2.ogg",
+   "sfx/picks/crowd_aww_3.ogg"
+  ],
+  "crowd_cheer": [
+   "sfx/picks/crowd_cheer_1.ogg",
+   "sfx/picks/crowd_cheer_2.ogg",
+   "sfx/picks/crowd_cheer_3.ogg",
+   "sfx/picks/crowd_cheer_4.ogg"
+  ],
+  "crowd_ooh": [
+   "sfx/picks/crowd_ooh_1.ogg",
+   "sfx/picks/crowd_ooh_2.ogg",
+   "sfx/picks/crowd_ooh_3.ogg"
+  ],
+  "fizz": [
+   "sfx/picks/fizz_1.ogg",
+   "sfx/picks/fizz_2.ogg",
+   "sfx/picks/fizz_3.ogg",
+   "sfx/picks/fizz_4.ogg"
+  ],
+  "pin_pull": [
+   "sfx/picks/pin_pull_1.ogg",
+   "sfx/picks/pin_pull_2.ogg",
+   "sfx/picks/pin_pull_3.ogg",
+   "sfx/picks/pin_pull_4.ogg",
+   "sfx/picks/pin_pull_5.ogg",
+   "sfx/picks/pin_pull_6.ogg"
+  ],
+  "shield_block": [
+   "sfx/picks/shield_block_1.ogg",
+   "sfx/picks/shield_block_2.ogg",
+   "sfx/picks/shield_block_3.ogg"
+  ],
+  "step_metal": [
+   "sfx/picks/step_metal_1.ogg",
+   "sfx/picks/step_metal_2.ogg",
+   "sfx/picks/step_metal_3.ogg",
+   "sfx/picks/step_metal_4.ogg"
+  ],
+  "step_sand": [
+   "sfx/picks/step_sand_1.ogg",
+   "sfx/picks/step_sand_2.ogg"
+  ],
+  "step_scrap": [
+   "sfx/picks/step_scrap_1.ogg",
+   "sfx/picks/step_scrap_2.ogg",
+   "sfx/picks/step_scrap_3.ogg",
+   "sfx/picks/step_scrap_4.ogg"
+  ],
+  "thud": [
+   "sfx/picks/thud_1.ogg",
+   "sfx/picks/thud_2.ogg",
+   "sfx/picks/thud_3.ogg",
+   "sfx/picks/thud_4.ogg",
+   "sfx/picks/thud_5.ogg",
+   "sfx/picks/thud_6.ogg"
+  ],
+  "thud_hard": [
+   "sfx/picks/thud_hard_1.ogg",
+   "sfx/picks/thud_hard_2.ogg",
+   "sfx/picks/thud_hard_3.ogg",
+   "sfx/picks/thud_hard_4.ogg",
+   "sfx/picks/thud_hard_5.ogg",
+   "sfx/picks/thud_hard_6.ogg"
+  ],
+  "draw": [
+   "sfx/picks/draw_1.ogg",
+   "sfx/picks/draw_2.ogg",
+   "sfx/picks/draw_3.ogg",
+   "sfx/picks/draw_4.ogg",
+   "sfx/picks/draw_5.ogg",
+   "sfx/picks/draw_6.ogg"
+  ],
+  "holster": [
+   "sfx/picks/holster_1.ogg",
+   "sfx/picks/holster_2.ogg",
+   "sfx/picks/holster_3.ogg",
+   "sfx/picks/holster_4.ogg",
+   "sfx/picks/holster_5.ogg",
+   "sfx/picks/holster_6.ogg"
+  ],
+  "pump": [
+   "sfx/picks/pump_1.ogg",
+   "sfx/picks/pump_2.ogg"
+  ],
+  "splash": [
+   "sfx/picks/splash_1.ogg",
+   "sfx/picks/splash_2.ogg"
+  ],
+  "shark_bite": [
+   "sfx/picks/shark_bite_1.ogg",
+   "sfx/picks/shark_bite_2.ogg"
+  ],
+  "swim": [
+   "sfx/loops/swim.ogg"
+  ],
+  "wind_fall_fast": [
+   "sfx/loops/wind_fall_fast.ogg"
+  ],
+  "wind_fall_slow": [
+   "sfx/loops/wind_fall_slow.ogg"
+  ],
+  "heartbeat": [
+   "sfx/loops/heartbeat.ogg"
+  ],
+  "amb_coliseum": [
+   "ambience/amb_coliseum.ogg"
+  ],
+  "amb_industrial": [
+   "ambience/amb_industrial.ogg"
+  ],
+  "amb_island": [
+   "ambience/amb_island.ogg"
+  ],
+  "amb_junkyard": [
+   "ambience/amb_junkyard.ogg"
+  ],
+  "amb_sandbox": [
+   "ambience/amb_sandbox.ogg"
+  ]
+ }
+}

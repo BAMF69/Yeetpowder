@@ -31,7 +31,7 @@ export interface CueContext {
 export function matchCues(prev: CueMatch | null, next: CueMatch, c: CueContext): string[] {
   if (!prev) return [];
   const out: string[] = [];
-  if (prev.phase !== "playing" && next.phase === "playing") out.push("fight");
+  if (prev.phase !== "playing" && next.phase === "playing") out.push(`mode_${c.mode}`, "fight");
   if (next.phase === "playing") {
     if (c.mode === "timed") {
       if (c.minutes > 1 && prev.remaining > 60 && next.remaining <= 60) out.push("one_minute");
@@ -98,7 +98,7 @@ export function worstGaps(gaps: number[], kos: number[], active: boolean[]): num
 export function sharedCues(prev: SharedMatch | null, next: SharedMatch, c: SharedContext): string[] {
   if (!prev) return [];
   const out: string[] = [];
-  if (prev.phase !== "playing" && next.phase === "playing") return ["fight"];
+  if (prev.phase !== "playing" && next.phase === "playing") return [`mode_${c.mode}`, "fight"];
   if (next.phase !== "playing") return out;
   const joined = next.active.some((on, i) => on && !prev.active[i]);
   const left = prev.active.some((on, i) => on && !next.active[i]);
@@ -137,4 +137,28 @@ export function pickVariant(id: string, has: (id: string) => boolean, roll: numb
   for (const suffix of "abcdefgh") if (has(`${id}_${suffix}`)) ids.push(`${id}_${suffix}`);
   if (!ids.length) return null;
   return ids[Math.min(ids.length - 1, Math.floor(roll * ids.length))];
+}
+
+/** What the Yeet of the Match replay shows, for Rex's line over it. */
+export interface YotmShot {
+  /** How the knockout happened: a weapon id, or "blast", "shark", "bonk", "yeetreap". */
+  how?: string;
+  /** Top speed in the clip (m/s). */
+  speed: number;
+  /** Highest point the yeeted player reached (m). */
+  height: number;
+  /** The knockout was a bot's. */
+  byBot?: boolean;
+}
+export const YOTM = { far_speed: 28, high_m: 16 };
+const BLASTS = new Set(["blast", "drum", "truck", "barrel", "grenade", "rocket", "crash"]);
+
+/** Rex's line over the Yeet of the Match (docs/audio/JAM_AUDIO_SCRIPT.md 3c): what the replay shows, else a fallback. */
+export function yotmCue(s: YotmShot): string {
+  if (s.how === "shark") return "yotm_shark";
+  if (s.how && BLASTS.has(s.how)) return "yotm_blast";
+  if (s.byBot) return "yotm_bot";
+  if (s.height >= YOTM.high_m) return "yotm_high";
+  if (s.speed >= YOTM.far_speed) return "yotm_far";
+  return "yotm_any";
 }

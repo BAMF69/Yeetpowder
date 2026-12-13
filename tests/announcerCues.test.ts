@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type CueContext, type CueMatch, leader, matchCues, pickVariant, type SharedContext, type SharedMatch, sharedCues, worstGaps }
+import { yotmCue, YOTM, type CueContext, type CueMatch, leader, matchCues, pickVariant, type SharedContext, type SharedMatch, sharedCues, worstGaps }
   from "../src/core/announcerCues";
 
 const m = (o: Partial<CueMatch> = {}): CueMatch => ({ phase: "playing", remaining: 300, lives: [5, 5], winners: [], ...o });
@@ -8,7 +8,7 @@ const c = (o: Partial<CueContext> = {}): CueContext =>
 
 describe("matchCues", () => {
   it("says nothing on the first status", () => expect(matchCues(null, m(), c())).toEqual([]));
-  it("starts the fight", () => expect(matchCues(m({ phase: "waiting" }), m(), c())).toEqual(["fight"]));
+  it("introduces the mode, then starts the fight", () => expect(matchCues(m({ phase: "waiting" }), m(), c())).toEqual(["mode_kills", "fight"]));
   it("counts down a timed match once", () => {
     const t = c({ mode: "timed" });
     expect(matchCues(m({ remaining: 60.1 }), m({ remaining: 59.9 }), t)).toEqual(["one_minute"]);
@@ -50,8 +50,8 @@ describe("sharedCues (couch and TV: the whole room on one screen)", () => {
   const sc = (o: Partial<SharedContext> = {}): SharedContext => ({ mode: "kills", scoreLimit: 10, startLives: 5, minutes: 5, ...o });
 
   it("says nothing on the first status", () => expect(sharedCues(null, s(), sc())).toEqual([]));
-  it("starts the fight and nothing else that step", () =>
-    expect(sharedCues(s({ phase: "waiting" }), s({ kos: [1, 0, 0, 0] }), sc())).toEqual(["fight"]));
+  it("introduces the mode and starts the fight, nothing else that step", () =>
+    expect(sharedCues(s({ phase: "waiting" }), s({ kos: [1, 0, 0, 0] }), sc())).toEqual([`mode_${sc().mode}`, "fight"]));
   it("names the new sole leader by seat", () =>
     expect(sharedCues(s({ kos: [1, 1, 0, 0] }), s({ kos: [1, 2, 0, 0] }), sc())).toEqual(["lead_2"]));
   it("is quiet while the leader holds or the top is tied", () => {
@@ -89,4 +89,15 @@ describe("sharedCues (couch and TV: the whole room on one screen)", () => {
     expect(sharedCues(s(), s({ phase: "finished", winners: [2] }), sc())).toEqual([]));
   it("ignores seats that are not playing when finding the leader", () =>
     expect(leader([5, 2, 0, 0], [false, true, true, true])).toBe(1));
+});
+
+describe("yotmCue (Rex over the Yeet of the Match)", () => {
+  it("names the shark, a blast, a bot, a big height or distance, else a fallback", () => {
+    expect(yotmCue({ how: "shark", speed: 50, height: 30 })).toBe("yotm_shark");
+    expect(yotmCue({ how: "truck", speed: 5, height: 0 })).toBe("yotm_blast");
+    expect(yotmCue({ how: "pistol", speed: 5, height: 0, byBot: true })).toBe("yotm_bot");
+    expect(yotmCue({ how: "shotgun", speed: 5, height: YOTM.high_m })).toBe("yotm_high");
+    expect(yotmCue({ how: "shotgun", speed: YOTM.far_speed, height: 2 })).toBe("yotm_far");
+    expect(yotmCue({ speed: 3, height: 1 })).toBe("yotm_any");
+  });
 });

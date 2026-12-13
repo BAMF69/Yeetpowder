@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { HIGHLIGHT, KILLCAM, replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
 import { makeOperative, type Operative } from "./operative";
 import { TUNING } from "../../core/yeet/tuning";
+import { yotmCue } from "../../core/announcerCues";
 import { PIVOT } from "./figures";
 import { fovForAspect } from "../../core/yeet/view";
 import { Viewmodel } from "./viewmodel";
@@ -190,6 +191,8 @@ export class MatchReplay {
       if (clip.frames.length === 0) { this.stop(); return; }
       this.overlay.querySelector(".yeet-result-flames")?.remove();
       if (!this.onCue?.("yotm")) this.announce("Yeet of the match!");
+      else this.onCue?.(yotmCue({ how: clip.how, speed: clip.speed,
+        height: Math.max(0, ...clip.frames.map((f) => f.actors[clip.slot]?.y ?? 0)) }));
       if (this.title) {
         this.title.className = "bz-plate bz-title";
         this.title.textContent = `Yeet of the match · ${clip.shooterName ? clip.shooterName + " yeeted " : ""}${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} yeters per second`;

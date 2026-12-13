@@ -8,11 +8,14 @@
  "speed_bands": { "min": 1.4, "walk_below": 4.5, "sprint_above": 9 },
  "step_db": { "walk": -4, "run": 0, "sprint": 2 },
  "land": { "min_speed": 4.5, "heavy_speed": 14, "soft_db": -12, "heavy_db": 0 },
+ "water": { "splash_db": 4, "swim_db": -14 },
+ "wind": { "slow_from": 9, "fast_from": 18, "slow_db": -16, "fast_db": -11 },
  "surfaces": {
   "default": "concrete",
   "sand": ["island", "coliseum"],
   "concrete": ["sandbox", "fight", "duel"],
-  "metal_above": { "industrial": 2.2, "junkyard": 1.6 },
+  "metal_above": { "industrial": 2.2 },
+  "scrap_above": { "junkyard": 1.6 },
   "ground": { "industrial": "concrete", "junkyard": "sand" }
  }
 }
