@@ -85,7 +85,7 @@ describe("Boomstick", () => {
     const sim = new YeetSim(TUNING, level, 2);
     const [shooter, target] = sim.players;
     shooter.weapon = "shotgun"; shooter.pos = { x: 0, y: 0, z: 0 }; shooter.yaw = 0;
-    target.pos = { x: 0, y: 0, z: -40 };
+    target.pos = { x: 0, y: 0, z: -60 };
     const events = sim.step([{ ...NO_INPUT, firePressed: true }, NO_INPUT]);
     const shot = events.find((event) => event.type === "fire");
     expect(target.hp).toBe(TUNING.player.hp - TUNING.boomstickSlug.damage);
@@ -107,4 +107,52 @@ it("cycles acquired weapons by slot number in both directions", () => {
   expect(cycleWeapon(TUNING.weaponOrder, owned, "pistol", 1)).toBe(TUNING.weaponOrder.indexOf("shotgun"));
   expect(cycleWeapon(TUNING.weaponOrder, owned, "pistol", -1)).toBe(TUNING.weaponOrder.indexOf("shield"));
   expect(cycleWeapon(TUNING.weaponOrder, owned, "rocket", 1)).toBe(TUNING.weaponOrder.indexOf("shield"));
+});
+
+describe("shield bash yeet and front bonks", () => {
+  it("throws a bashed player far and up", () => {
+    const sim = lane("shield");
+    sim.step([{ ...NO_INPUT, slash: true }, NO_INPUT]);
+    const v = sim.players[1].vel;
+    expect(Math.hypot(v.x, v.z)).toBeGreaterThan(TUNING.shield.bash.knockback * 0.9);
+    expect(v.y).toBeGreaterThan(TUNING.shield.bash.lift * 0.5);
+  });
+
+  const hitWall = (weapon: WeaponId, yaw: number) => {
+    const sim = new YeetSim(TUNING, levelById("duel"), 2);
+    const p = sim.players[0];
+    if (!p.owned.includes(weapon)) p.owned.push(weapon);
+    p.weapon = weapon; p.pos = { x: -7.5, y: 0, z: 9 }; p.yaw = yaw; p.vel = { x: 0, y: 0, z: -60 };
+    const ev: { type: string }[] = [];
+    for (let i = 0; i < 400 && !ev.some((e) => e.type === "bonk"); i++) ev.push(...sim.step([NO_INPUT, NO_INPUT]));
+    return { bonked: ev.some((e) => e.type === "bonk"), hp: p.hp };
+  };
+
+  it("no bonk damage when the shield faces the wall, damage when it hits backwards", () => {
+    const front = hitWall("shield", 0);
+    expect(front.bonked).toBe(true);
+    expect(front.hp).toBe(TUNING.player.hp);
+    const back = hitWall("shield", Math.PI);
+    expect(back.bonked).toBe(true);
+    expect(back.hp).toBeLessThan(TUNING.player.hp);
+  });
+});
+
+describe("shield bash lunge into walls", () => {
+  it("never costs bonk hp, from any angle or corner, on three maps", () => {
+    let bonks = 0;
+    for (const id of ["island", "duel", "industrial"]) for (let k = 0; k < 300; k++) {
+      const sim = new YeetSim(TUNING, levelById(id), 2);
+      const p = sim.players[0];
+      p.weapon = "shield";
+      p.pos = { x: ((k * 7919) % 1000 / 1000 - .5) * 30, y: 0, z: ((k * 104729) % 1000 / 1000 - .5) * 30 };
+      p.yaw = (k * 31337) % 1000 / 1000 * Math.PI * 2;
+      for (let i = 0; i < 30; i++) {
+        const ev = sim.step([{ ...NO_INPUT, slash: i === 0, sprint: k % 2 === 0, moveZ: 1 }, NO_INPUT]);
+        if (ev.some((e) => e.type === "bonk" && e.p === 0)) bonks++;
+      }
+      if (p.weapon === "shield") expect(p.hp, `${id} #${k}`).toBe(TUNING.player.hp); // a pickup mid-slide swaps the shield away
+    }
+    expect(bonks).toBeGreaterThan(200);
+  });
 });

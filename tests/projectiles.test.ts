@@ -77,7 +77,7 @@ describe("Close-range knockdowns", () => {
       s.player.vel.z = -speed;
       s.step([{ ...NO_INPUT, aiming: true, firePressed: true }, NO_INPUT]);
       expect(Boolean(enemy.shortGetUp)).toBe(speed >= TUNING.sprint.speed);
-      expect(enemy.tumbling > 0).toBe(speed >= TUNING.sprint.speed);
+      if (speed >= TUNING.sprint.speed) expect(enemy.tumbling).toBeGreaterThan(0); // slower bashes now throw hard too
       return enemy.hp;
     };
     expect(bash(TUNING.sprint.speed)).toBeLessThan(bash(0));
