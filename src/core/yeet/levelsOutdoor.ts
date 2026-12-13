@@ -153,7 +153,7 @@ export function industrialLevel(): Level {
     pickups: [
       { weapon: "sniper", pos: v(-28, 4.4, -18) }, // on the catwalk
       { weapon: "copter", pos: v(30, 0, 18) }, // the yard's far corner, behind the trucks
-      { weapon: "reaper", pos: v(-28, 0, 16) },
+      { weapon: "reaper", pos: v(-24, 0, 16.5) }, // moved in from (-28, 16) for the acid roaster plant in the corner
       { weapon: "sakura", pos: v(28.75, STACK_TOP, -18.25) }, // on the two-high container stack: a recoil climb
       { weapon: "rocket", pos: v(-16, 0, -12) }, // rockets in the hall: blow up the yard from the doorway
       { weapon: "shield", pos: v(-8, 0, -6) },

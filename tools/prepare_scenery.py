@@ -116,6 +116,26 @@ COLISEUM = {
     'marble-column': ('Corinthian column (Meshy "model")', 'Meshy_AI_model_20261212_texture.glb', 1024, 'not remeshed (1,056 triangles)'),
 }
 JUNKYARD.update(COLISEUM)
+# The next day's Industrial Yard batch (BAMF69, backups folder "industrial"): twelve plants, furnaces, tanks and steel pieces, all
+# remeshed by BAMF69 (2,400-7,500 triangles) and drawn as decor. Same handling as the junkyard batch.
+INDUSTRIAL_DIR = 'industrial-2026-12-12'
+_IND = 'Meshy_AI_%s_20261213_%s_remesh_tri.glb'
+INDUSTRIAL = {
+    'blast-furnace': ('Blast furnace 3D', _IND % ('blast_furnace_3d', 'image-to-3d-texture'), 1024, 'remeshed by BAMF69 (7,442 triangles)'),
+    'brick-kiln-furnace': ('Brick Kiln Furnace', _IND % ('Brick_Kiln_Furnace', 'texture'), 1024, 'remeshed by BAMF69 (2,500 triangles)'),
+    'brewery-tanks': ('Golden Brewery Tanks', _IND % ('Golden_Brewery_Tanks', 'texture'), 1024, 'remeshed by BAMF69 (2,428 triangles)'),
+    'acid-roaster-plant': ('Industrial Acid Roaster Plant', _IND % ('Industrial_Acid_Roaster_Plant', 'image-to-3d-texture'), 1024, 'remeshed by BAMF69 (4,914 triangles)'),
+    'industrial-factory': ('Industrial factory 3D', _IND % ('industrial_factory_3d', 'image-to-3d-texture'), 1024, 'remeshed by BAMF69 (7,284 triangles)'),
+    'kiln-plant': ('Kiln Plant 3D Model', _IND % ('Kiln_Plant_3D_Model', 'image-to-3d-texture'), 1024, 'remeshed by BAMF69 (4,922 triangles)'),
+    'rustbound-hoist': ('Rustbound Hoist', _IND % ('Rustbound_Hoist', 'texture'), 1024, 'remeshed by BAMF69 (2,498 triangles)'),
+    'foundry-complex': ('Rusted Foundry Comple X', _IND % ('Rusted_Foundry_Comple_X', 'texture'), 1024, 'remeshed by BAMF69 (7,500 triangles)'),
+    'outpost-platform': ('Rusted Outpost Platform', _IND % ('Rusted_Outpost_Platform', 'texture'), 1024, 'remeshed by BAMF69 (7,184 triangles)'),
+    'industrial-walkway': ('Rusty Industrial Walkway', _IND % ('Rusty_Industrial_Walkway', 'texture'), 1024, 'remeshed by BAMF69 (3,980 triangles)'),
+    'truss-gateway': ('Rusty Steel Truss Gateway', _IND % ('Rusty_Steel_Truss_Gateway', 'texture'), 1024, 'remeshed by BAMF69 (2,454 triangles)'),
+    'rusty-watchtower': ('Rusty Watchtower', _IND % ('Rusty_Watchtower', 'texture'), 1024, 'remeshed by BAMF69 (7,500 triangles)'),
+}
+JUNKYARD.update(INDUSTRIAL)
+SOURCE_FILE.update({name: f'{INDUSTRIAL_DIR}/{v[1]}' for name, v in INDUSTRIAL.items()})
 SOURCE_FILE.update({name: f'{COLISEUM_DIR}/{v[1]}' for name, v in COLISEUM.items()})
 CONTAINER_TASK = '01a2134c-c1d3-740b-aa90-cff9faabcd7c'
 TEXTURE = {'fuel-drum': 512}  # ADDITIONS add theirs below
@@ -237,7 +257,7 @@ def main():
         if name in JUNKYARD:
             row.update({'aiAssisted': 'pre-generated', 'termsUrl': MESHY_TERMS, 'originalDownload': JUNKYARD[name][1],
                         'reviewed': JUNKYARD_REVIEWED,
-                        'evidence': 'BAMF69 states every 2026-12-12 junkyard and Coliseum model is a CC0 Meshy community download; creator and listing URL to be recorded before release.'})
+                        'evidence': 'BAMF69 states every 2026-12-12 junkyard, Coliseum and industrial model is a CC0 Meshy community download; creator and listing URL to be recorded before release.'})
         elif name in ADDITIONS:
             row.update({'aiAssisted': 'pre-generated', 'termsUrl': MESHY_TERMS, 'originalDownload': ADDITIONS[name][1],
                         'reviewed': ADDITIONS_REVIEWED,
