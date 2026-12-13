@@ -137,3 +137,22 @@ describe("shield bash yeet and front bonks", () => {
     expect(back.hp).toBeLessThan(TUNING.player.hp);
   });
 });
+
+describe("shield bash lunge into walls", () => {
+  it("never costs bonk hp, from any angle or corner, on three maps", () => {
+    let bonks = 0;
+    for (const id of ["island", "duel", "industrial"]) for (let k = 0; k < 300; k++) {
+      const sim = new YeetSim(TUNING, levelById(id), 2);
+      const p = sim.players[0];
+      p.weapon = "shield";
+      p.pos = { x: ((k * 7919) % 1000 / 1000 - .5) * 30, y: 0, z: ((k * 104729) % 1000 / 1000 - .5) * 30 };
+      p.yaw = (k * 31337) % 1000 / 1000 * Math.PI * 2;
+      for (let i = 0; i < 30; i++) {
+        const ev = sim.step([{ ...NO_INPUT, slash: i === 0, sprint: k % 2 === 0, moveZ: 1 }, NO_INPUT]);
+        if (ev.some((e) => e.type === "bonk" && e.p === 0)) bonks++;
+      }
+      if (p.weapon === "shield") expect(p.hp, `${id} #${k}`).toBe(TUNING.player.hp); // a pickup mid-slide swaps the shield away
+    }
+    expect(bonks).toBeGreaterThan(200);
+  });
+});

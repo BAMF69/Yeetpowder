@@ -1152,9 +1152,10 @@ export class YeetSim {
       pl.stun = Math.max(pl.stun, t.bonk.stun);
       addScaled(pl.vel, res.wallNormal, res.wallImpact * t.bonk.bounce);
       ev.push({ type: "bonk", who: "player", at: copy(pl.pos), speed: res.wallImpact });
-      // A shield held up takes a wall hit from the front on its face: the bonk still stuns, but costs no hp.
+      // A shield takes a wall hit on its face (front or glancing side, or any hit mid-bash lunge): the bonk still stuns, but costs no hp.
       const n = res.wallNormal, f = aimDir(pl.yaw, 0);
-      if (!(pl.weapon === "shield" && f.x * n.x + f.z * n.z < t.shield.frontalDot)) this.bonkDamage(pl, res.wallImpact, ev);
+      const padded = pl.weapon === "shield" && (pl.bash !== undefined || f.x * n.x + f.z * n.z < t.shield.bonkGuardDot);
+      if (!padded) this.bonkDamage(pl, res.wallImpact, ev);
     }
     if (bashFrom) this.sweepShieldBash(bashFrom, dt, res.wallImpact > 0, ev);
 

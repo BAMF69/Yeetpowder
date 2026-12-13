@@ -389,6 +389,8 @@ export const TUNING = {
   shield: {
     slam: { maxLaunch: 56, minSpeed: 20, damagePerSpeed: 2, radius: 5, forwardControl: 2 },
     hipBlastScale: 0.5, aimedBlastScale: 0, forceScale: 0.5, frontalDot: 0,
+    /** Wall bonks cost no hp while wall normal . facing is below this (0.5 = anything but a wall behind or well to the side). */
+    bonkGuardDot: 0.5,
     bash: { reach: 3.5, behind: 0.95, halfWidth: 1.65, height: 1.8, cooldown: 0.65, lunge: 20, lungeTime: 0.18,
       damage: 18, maxDamage: 32, damagePerSpeed: 0.5, knockback: 14, lift: 7, chargedKnockback: 8, getup: 1 },
   },
