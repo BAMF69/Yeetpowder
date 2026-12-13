@@ -33,6 +33,20 @@ const cyclone = (x: number, z: number): SceneryPlacement => ({ ...place("cyclone
 /** Seven pallets make a 1.0 m step; a lone pallet would only snag feet, so pallets are always stacked. */
 const pallets = (x: number, z: number, quarter = 0, n = 7) => place("pallet", x, 0, z, SCALE.pallet, quarter, true, n);
 
+/** BAMF69's 2026-12-13 plant pieces, as solid cover: scales set so the tanks and kilns stand as tall as the 5 m yard fence, the roaster
+ *  plant is about 4.5 m, the walkway 6 m (half the hall's 12 m, its deck at 4.4 m like the catwalks). Backs flat against the faces. */
+const YARD = { tanks: 5 / 1.271, kiln: 5 / 1.9, roaster: 7.5, walkway: 4.6 } as const;
+/** Walkways stand end to end against a hall wall, joined into one long deck (each is 1.887 model units long): `n` of them along the north
+ *  (side -1, front to +z) or south (side 1) wall. Scale 4.6 puts the deck 3.4 m up, a 1 m hop below the 4.4 m catwalks, and the walkway runs 0.1 m under their edge. */
+const WALKWAY_LEN = 1.887 * YARD.walkway, WALKWAY_DEPTH = 0.462 * YARD.walkway;
+const walkwayRun = (wallZ: number, side: -1 | 1, centreX: number, n: number) => Array.from({ length: n }, (_, i) =>
+  place("industrialWalkway", centreX + (i - (n - 1) / 2) * WALKWAY_LEN, 0, wallZ + side * (-WALKWAY_DEPTH / 2 - 0.02), YARD.walkway, side === -1 ? 0 : 2));
+/** The acid roaster plant in the hall's south-west corner: quarter 1 puts its back on the west wall and its big left-hand pipe into the south wall. */
+const roasterSW = (wallX: number, wallZ: number, scale: number) =>
+  place("acidRoaster", wallX + 0.85 * scale / 2 + 0.05, 0, wallZ - 1.9 * scale / 2 - 0.05, scale, 1);
+const tanks = (x: number, z: number, quarter: 0 | 2) => place("breweryTanks", x, 0, z, YARD.tanks, quarter);
+const kiln = (x: number, z: number, quarter: 0 | 2) => place("brickKiln", x, 0, z, YARD.kiln, quarter);
+
 /** Roof heights for pickups and spawns placed on them (exact, from the colliders). */
 export const CONTAINER_TOP = sceneryTop(container(0, 0)), STACK_TOP = sceneryTop(container(0, 0, 0, 2)), TRUCK_TOP = sceneryTop(truck(0, 0));
 
@@ -50,6 +64,9 @@ function duel(): SceneryPlacement[] {
     // scaffold on the south wall: crate hop to its 2 m deck, the 4 m top deck by recoil
     place("scaffold", -20, 0, 18.7), crate(-20.5, 17),
     place("forklift", -6, 0, 10, SCALE.forklift, 1),
+    // BAMF69's plant pieces: the roaster plant in the hall's south-west corner, two joined walkways along the south wall, a kiln in the north-west yard corner (the south-east one is the Copter pickup) and a tank farm on the south fence
+    roasterSW(-32, 20, 6.5), ...walkwayRun(20, 1, -9.4, 2),
+    kiln(2.1, -18.57, 0), tanks(23.5, 18.96, 2),
     decor("fuelCan", -31.6, 0, -19.4), decor("fuelCan", -31.2, 0, -19.5, 1, 1),
     // ---- yard ----
     truck(11.5, -12.7), truck(23.5, 11.3),
@@ -103,6 +120,13 @@ function party(): SceneryPlacement[] {
   // construction corner (south-east), cover between the two south-east spawns
   out.push(place("cementMixer", 38, 0, 33.5, SCALE.cement), place("steelBeams", 42.5, 0, 31), place("steelBeams", 44.5, 0, 31),
     place("skip", 33, 0, 27, SCALE.skip, 1), place("toilet", 62.6, 0, 18), place("toilet", 62.6, 0, 16.6));
+  // BAMF69's plant pieces: the roaster plant in the north-west hall corner (clear of the catwalk), walkways across the hall, kilns in the four
+  // yard corners and tank farms against the north and south fences
+  // The roaster plant sits in the hall's south-west corner (the south catwalk starts 3 m further east to make room); joined walkways run
+  // along the north and south walls beside the catwalks.
+  out.push(roasterSW(-64, 40, YARD.roaster), ...walkwayRun(-40, -1, -42, 4), ...walkwayRun(40, 1, -37, 4),
+    kiln(62.4, -38.57, 0), kiln(62.4, 38.57, 2), kiln(2.1, -38.57, 0), kiln(2.1, 38.57, 2),
+    tanks(22, -38.96, 0), tanks(50, -38.96, 0), tanks(22, 38.96, 2), tanks(52, 38.96, 2));
   out.push(fuelDrum(8, 16), fuelDrum(9, 16.6), fuelDrum(33, -9), fuelDrum(36, 23), fuelDrum(55, 1), fuelDrum(12, -32),
     fuelDrum(30.5, -30), decor("fuelCan", 63.4, 0, -2), decor("fuelCan", 0.9, 0, -38.8, 1, 1), decor("fuelCan", 34.2, 0, -27.6));
   return out;
