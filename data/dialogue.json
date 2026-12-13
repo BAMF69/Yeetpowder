@@ -35,7 +35,7 @@
   {"id": "announcer.yotm_far_b", "speaker": "announcer", "text": "Is that a player or a satellite?!", "kind": "line", "priority": 60, "interrupt": "lower", "cooldown_s": 0, "audio": "vo/announcer_yotm_far_b.mp3"},
   {"id": "announcer.yotm_high_a", "speaker": "announcer", "text": "That's not a jump, that's an orbit!", "kind": "line", "priority": 60, "interrupt": "lower", "cooldown_s": 0, "audio": "vo/announcer_yotm_high_a.mp3"},
   {"id": "announcer.yotm_shark_a", "speaker": "announcer", "text": "And the shark gets dinner!", "kind": "line", "priority": 60, "interrupt": "lower", "cooldown_s": 0, "audio": "vo/announcer_yotm_shark_a.mp3"},
-  {"id": "announcer.mode_lives", "speaker": "announcer", "text": "Lives on the line! Last one standing takes it all!", "kind": "line", "priority": 60, "interrupt": "lower", "cooldown_s": 0},
+  {"id": "announcer.mode_lives", "speaker": "announcer", "text": "Lives on the line! Last one standing takes it all!", "kind": "line", "priority": 60, "interrupt": "lower", "cooldown_s": 0, "audio": "vo/announcer_mode_lives.mp3"},
   {"id": "announcer.streak_2_a", "speaker": "announcer", "text": "Two in a row!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_streak_2_a.mp3"},
   {"id": "announcer.streak_2_b", "speaker": "announcer", "text": "Double yeet!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_streak_2_b.mp3"},
   {"id": "announcer.streak_3_a", "speaker": "announcer", "text": "Hat trick!", "kind": "line", "priority": 55, "interrupt": "lower", "cooldown_s": 2, "audio": "vo/announcer_streak_3_a.mp3"},

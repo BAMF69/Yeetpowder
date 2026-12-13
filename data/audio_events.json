@@ -268,6 +268,7 @@
   "vo_yotm_far_a": {"bus": "dialogue", "files": ["vo/announcer_yotm_far_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
   "vo_yotm_far_b": {"bus": "dialogue", "files": ["vo/announcer_yotm_far_b.mp3"], "max_voices": 1, "cooldown_ms": 1200},
   "vo_yotm_high_a": {"bus": "dialogue", "files": ["vo/announcer_yotm_high_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
-  "vo_yotm_shark_a": {"bus": "dialogue", "files": ["vo/announcer_yotm_shark_a.mp3"], "max_voices": 1, "cooldown_ms": 1200}
+  "vo_yotm_shark_a": {"bus": "dialogue", "files": ["vo/announcer_yotm_shark_a.mp3"], "max_voices": 1, "cooldown_ms": 1200},
+  "vo_mode_lives": {"bus": "dialogue", "files": ["vo/announcer_mode_lives.mp3"], "max_voices": 1, "cooldown_ms": 1200}
  }
 }
