@@ -1,4 +1,5 @@
-// Run after a production build. The broker is local to the test; WebRTC and microphone capture run in Chromium.
+// Run after a production build. --public selects Quick Play. Add --server with npm run duel:server running.
+// The broker is local to the test; WebRTC and microphone capture run in Chromium.
 import assert from "node:assert/strict";
 import { mkdtemp, rmdir, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,6 +9,8 @@ import { preview } from "vite";
 
 const server = await preview({ logLevel: "silent", preview: { host: "127.0.0.1", port: 4173, strictPort: false } });
 const base = server.resolvedUrls.local[0];
+const publicMatch = process.argv.includes("--public");
+const dedicated = process.argv.includes("--server");
 const broker = new Map();
 let nextPeer = 0;
 let browser;
@@ -39,7 +42,7 @@ for (let i = 0; i < frames; i++) {
   wav.writeInt16LE(Math.round(7000 * (1 + 0.4 * Math.sin(t * 30)) * Math.sin(phase)), 44 + i * 2);
 }
 
-async function player(query) {
+async function player(query, dropOptIn = false) {
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
   pages.push(page);
   page.setDefaultTimeout(45000);
@@ -47,7 +50,7 @@ async function player(query) {
   await page.route("https://0.peerjs.com/**", (route) => route.fulfill({
     status: 200, headers: { "Access-Control-Allow-Origin": "*" }, body: `voice-test-${++nextPeer}`,
   }));
-  await page.routeWebSocket(/ws:\/\/127\.0\.0\.1:7357\//, (socket) => socket.close());
+  if (!dedicated) await page.routeWebSocket(/ws:\/\/127\.0\.0\.1:7357\//, (socket) => socket.close());
   await page.routeWebSocket(/wss:\/\/0\.peerjs\.com\//, (socket) => {
     const peer = new URL(socket.url()).searchParams.get("id");
     broker.set(peer, socket);
@@ -63,9 +66,34 @@ async function player(query) {
       for (const other of broker.values()) other.send(JSON.stringify({ type: "LEAVE", src: peer }));
     });
   });
-  await page.addInitScript(() => {
+  if (dedicated && process.env.YEET_TEST_DUEL_PORT) {
+    await page.addInitScript((port) => {
+      const NativeSocket = window.WebSocket;
+      window.WebSocket = class extends NativeSocket {
+        constructor(url, protocols) {
+          const endpoint = new URL(url, location.href);
+          if (endpoint.hostname === "127.0.0.1" && endpoint.port === "7357") endpoint.port = port;
+          super(endpoint, protocols);
+        }
+      };
+    }, process.env.YEET_TEST_DUEL_PORT);
+  }
+  await page.addInitScript((dropOptIn) => {
     if (!navigator.mediaDevices) return;
-    window.voiceTest = { requests: 0, tracks: [], connections: [] };
+    window.voiceTest = { requests: 0, tracks: [], connections: [], droppedOptIn: false };
+    if (dropOptIn) {
+      for (const transport of [WebSocket.prototype, RTCDataChannel.prototype]) {
+        const send = transport.send;
+        transport.send = function (data) {
+          if (!window.voiceTest.droppedOptIn && typeof data === "string" &&
+            data.includes('"t":"voiceOptIn"') && data.includes('"enabled":true')) {
+            window.voiceTest.droppedOptIn = true;
+            return;
+          }
+          return send.call(this, data);
+        };
+      }
+    }
     const PeerConnection = window.RTCPeerConnection;
     window.RTCPeerConnection = class extends PeerConnection {
       constructor(configuration) {
@@ -80,7 +108,7 @@ async function player(query) {
       window.voiceTest.tracks.push(...stream.getAudioTracks());
       return stream;
     };
-  });
+  }, dropOptIn);
   await page.goto(`${base}?noart&${query}`, { waitUntil: "domcontentloaded" });
   return page;
 }
@@ -91,36 +119,79 @@ try {
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
       "--disable-features=WebRtcHideLocalIpsWithMdns", `--use-file-for-fake-audio-capture=${microphone}`],
   });
-  const host = await player("make-room");
-  const botFill = host.locator('.screen:not(.hidden) [data-item="botfill"]').last();
-  if (await botFill.getAttribute("aria-pressed") === "true") await botFill.click();
-  await host.locator('.screen:not(.hidden) [data-item="go"]').last().click();
-  const code = host.getByRole("textbox", { name: "Room code" });
-  await code.waitFor();
-  const guest = await player(`online=1&room=${await code.inputValue()}`);
-  await guest.getByText("Waiting for the host to start", { exact: false }).waitFor();
-  await host.bringToFront();
-  await host.getByRole("button", { name: "Start match", exact: true }).click();
+  const host = await player(publicMatch ? "quick" : "make-room");
+  let guest;
+  if (publicMatch) {
+    const chip = host.locator(".yd-chip");
+    await chip.waitFor();
+    const code = await chip.textContent();
+    guest = await player("online=1&room=" + code, true);
+    await guest.locator(".yd-chip").waitFor();
+    assert.equal(await guest.locator(".yd-chip").textContent(), code);
+  } else {
+    const botFill = host.locator('.screen:not(.hidden) [data-item="botfill"]').last();
+    if (await botFill.getAttribute("aria-pressed") === "true") await botFill.click();
+    await host.locator('.screen:not(.hidden) [data-item="go"]').last().click();
+    const code = host.getByRole("textbox", { name: "Room code" });
+    await code.waitFor();
+    guest = await player(`online=1&room=${await code.inputValue()}`, true);
+    await guest.getByText("Waiting for the host to start", { exact: false }).waitFor();
+    await host.bringToFront();
+    await host.getByRole("button", { name: "Start match", exact: true }).click();
+  }
   for (const page of [host, guest]) {
     await page.bringToFront();
-    await page.getByRole("button", { name: "Voice", exact: true }).click();
+    await page.locator(".yd-row").getByRole("button", { name: "Voice Chat", exact: true }).waitFor();
+    if (page === host) {
+      await host.keyboard.press("Escape");
+      const pause = host.locator('[data-screen="pause"]');
+      await pause.getByRole("button", { name: "Settings", exact: true }).click();
+      const settings = host.locator('[data-screen="settings"]');
+      await settings.locator(".tabs").getByText("Audio", { exact: true }).click();
+      await settings.getByText("Dialogue volume", { exact: true }).waitFor();
+      await settings.locator(".tabs").getByText("Controls", { exact: true }).click();
+      const bind = settings.locator('[data-item="action.push_to_talk"]');
+      await bind.click();
+      await host.keyboard.press("b");
+      await bind.locator(".value").getByText("B", { exact: true }).waitFor();
+      const mouse = settings.locator('[data-item="controls.voice_mouse"]');
+      await mouse.getByText("Off", { exact: true }).waitFor();
+      await mouse.getByText("Push-to-talk mouse button", { exact: true }).click();
+      await mouse.getByText("Mouse 4", { exact: true }).waitFor();
+      await settings.locator('[data-item="settings.back"]').click();
+      const saved = await host.evaluate(() => {
+        const key = Object.keys(localStorage).find((name) => name.endsWith("/settings.json"));
+        return JSON.parse(localStorage.getItem(key)).input;
+      });
+      assert.equal(saved.bindings.push_to_talk[0], "key:b");
+      assert.equal(saved.voice_mouse_button, 3);
+      await pause.getByRole("button", { name: "Voice Chat", exact: true }).click();
+    } else {
+      await page.locator(".yd-row").getByRole("button", { name: "Voice Chat", exact: true }).click();
+    }
     assert.equal(await page.evaluate(() => window.voiceTest.requests), 0);
     await page.getByRole("button", { name: "Enable voice", exact: true }).click();
     await page.getByRole("button", { name: "Turn voice off", exact: true }).waitFor();
     assert.deepEqual(await page.evaluate(() => window.voiceTest.tracks.map((track) => track.enabled)), [false]);
   }
   await guest.getByRole("button", { name: "Mute Player 1", exact: true }).waitFor();
+  assert.equal(await guest.evaluate(() => window.voiceTest.droppedOptIn), true, "The retry recovered a dropped opt-in");
+  const roomLabel = await host.locator("#room-voice").getByText(/^Voice room [A-Z]{4}$/).textContent();
+  await guest.locator("#room-voice").getByText(roomLabel, { exact: true }).waitFor();
   await guest.waitForFunction(() => {
     const audio = document.querySelector("audio[data-room-voice]");
     return audio && !audio.paused;
   });
   await host.bringToFront();
-  const talk = host.getByRole("button", { name: "Hold to talk (T / Mouse 4)", exact: true });
+  const talk = host.getByRole("button", { name: "Hold to talk (B / Mouse 4)", exact: true });
   await talk.hover();
   await host.mouse.down();
+  const micLive = host.locator(".yd-voice-live");
+  await micLive.filter({ hasText: "Microphone live" }).waitFor();
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === true);
   await guest.locator("#room-voice").getByText("Player 1 · Speaking", { exact: true }).waitFor();
   await host.mouse.up();
+  await micLive.waitFor({ state: "hidden" });
   await guest.locator("#room-voice").getByText("Player 1 · Speaking", { exact: true }).waitFor({ state: "hidden" });
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === false);
   console.log("A microphone tone played through WebRTC and stopped on push-to-talk release.");
@@ -138,10 +209,12 @@ try {
   await thumb(true);
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === true);
   await guest.locator("#room-voice").getByText("Player 1 · Speaking", { exact: true }).waitFor();
-  await host.keyboard.down("t");
+  await host.keyboard.down("b");
+  // Give the game's input poll a frame to see the held key before the mouse comes up.
+  await host.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await thumb(false);
   assert.equal(await host.evaluate(() => window.voiceTest.tracks[0]?.enabled), true);
-  await host.keyboard.up("t");
+  await host.keyboard.up("b");
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === false);
   assert.equal(host.url(), roomUrl, "Mouse 4 keeps the player in the match");
 
@@ -155,15 +228,18 @@ try {
   await host.locator("#room-voice").getByText("Waiting for others to enable voice.").waitFor();
   await guest.close();
   await host.bringToFront();
-  await host.keyboard.down("t");
+  await host.locator(".yd-row").getByRole("button", { name: "Voice Chat · On", exact: true }).click();
+  await host.locator("#room-voice").waitFor({ state: "hidden" });
+  await host.keyboard.down("b");
+  await micLive.waitFor();
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === true);
-  await host.keyboard.up("t");
+  await host.keyboard.up("b");
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === false);
-  await host.keyboard.down("t");
+  await host.keyboard.down("b");
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === true);
   await host.evaluate(() => window.dispatchEvent(new Event("blur")));
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === false);
-  await host.keyboard.up("t");
+  await host.keyboard.up("b");
   await host.getByRole("button", { name: "Quit to menu", exact: true }).click();
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.readyState === "ended");
   assert.deepEqual(errors, []);

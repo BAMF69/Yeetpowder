@@ -752,6 +752,7 @@ export class YeetWorld implements World {
     return {
       room: party.offline ? "" : party.code, invite: roomInvite(party.code, party.lan),
       preferences: roomPreferences(party),
+      openVoiceChat: this.link?.voiceChatAvailable ? () => this.link?.openVoiceChat() : undefined,
       addLocal: () => { party.split ??= new OnlineSplit(party); party.reloadWorld(true); },
       localPlayers: [{ name: localProfile().name, remove: () => {
         party.split ??= new OnlineSplit(party);

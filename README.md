@@ -69,9 +69,11 @@ Engine notes and setup details: [`docs/ENGINE.md`](docs/ENGINE.md). Architecture
   Ring Out uses Shark Island. Public Quick Play rooms need eight seats with bot fill; elimination rooms are private.
 - **Join a Room** accepts a code; the in-game **Invite** button provides a link and QR code. The authority's map
   and rules are loaded before joining play. The owner can start a rematch after results.
-- **Voice chat** is available to seated players in browser-hosted private rooms. Open **Voice** in the match,
-  choose **Enable voice**, then hold **T**, **Mouse 4** (the Back thumb button), or the on-screen **Hold to talk**
-  button. The voice panel can mute individual players. Microphone access requires HTTPS or localhost.
+- **Voice chat** is available to seated players in public and private online rooms. From the match or pause menu,
+  open **Voice Chat** and choose **Enable voice**. Hold **T** or the on-screen **Hold to talk** button. An on-screen
+  **Microphone live** indicator appears while the mic is transmitting. Change the key or choose an optional
+  thumb button in **Settings → Controls**. If your browser handles the thumb button as Back, map it to your
+  push-to-talk key in your mouse software. Microphone access requires HTTPS or localhost.
 - **Make** offers Same device, Local network, and Online rooms. For LAN play, run `npm run duel` on the host and open the address it prints. Enable **Host a shared screen** to show up to four room seats locally.
 - **Join** offers Player, Phone controller, and Spectator. Use the invite link or enter the room code on the host's LAN page. Players can update their controls and screen destination during play.
 - **Sandbox** and **Tutorial** can be hosted from Make. Sandbox offers an invincibility toggle.

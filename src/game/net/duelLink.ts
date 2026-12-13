@@ -77,9 +77,13 @@ body.yt-touch .yd.corner {
 .yd .yd-row button { margin: 0; }
 .yd .yd-chip { font-family: var(--bz-stencil, inherit); letter-spacing: .12em; }
 .yd .yd-row button.on { outline: 2px solid #ff5fae; }
+.yd.yd-voice-overlay { z-index: 55; }
 .yd .yd-voice { position: absolute; top: 56px; right: calc(8.5em + 32px); width: min(280px, 45vw);
   max-height: 65%; overflow: auto; text-align: left; }
 .yd .yd-voice[hidden], .yd .yd-voice [hidden], .yd .yd-row button[hidden] { display: none !important; }
+.yd-voice-live { position: fixed; top: calc(var(--play-top, 0px) + max(16px, env(safe-area-inset-top, 0px))); left: calc(var(--play-left, 0px) + var(--play-width, 100vw) / 2);
+  transform: translateX(-50%); z-index: 55; pointer-events: none; padding: 5px 12px; border: 2px solid #ff7ab3;
+  background: #231823; color: #fff; font: bold 16px system-ui, sans-serif; text-align: center; }
 .yd .yd-voice-talk { touch-action: none; user-select: none; }
 .yd .yd-voice-talk.on { background: #ff5fae; }
 body.yt-touch .yd .yd-voice { top: calc(58px + 76px * var(--ui-scale, 1) + env(safe-area-inset-top, 0px));
@@ -144,7 +148,10 @@ export class DuelLink {
   onMatchReset: (() => void) | null = null;
   /** The world's announcer: buttons that have a line (Rematch, Next match). */
   onVoice: ((id: string) => void) | null = null;
-  setReplayPlaying(playing: boolean): void { this.root.style.visibility = playing ? "hidden" : "visible"; }
+  setReplayPlaying(playing: boolean): void {
+    this.root.style.visibility = playing ? "hidden" : "visible";
+    if (playing) this.voiceControls?.hide();
+  }
   private owner = 0;
   private rosterStamp = "";
   private detailsOpen = false;
@@ -206,8 +213,8 @@ export class DuelLink {
       this.present = Array(party.options.capacity).fill(false);
       this.active = Array(party.options.capacity).fill(false);
       this.bots = Array(party.options.capacity).fill(null);
-      if (party.transport.voice && !party.split && party.options.visibility === "private") {
-        this.voiceControls = new RoomVoiceControls(party.transport.voice, this.root, (slot) => this.name(slot));
+      if (party.transport.voice && !party.split) {
+        this.voiceControls = new RoomVoiceControls(party.transport.voice, () => this.code, (slot) => this.name(slot));
       }
       party.subscribe((m) => this.onMsg(m));
       this.showParty();
@@ -253,6 +260,7 @@ export class DuelLink {
 
   /** Sends this frame's inputs and refreshes the debug line. */
   flush(): void {
+    this.voiceControls?.syncInput(this.match?.phase !== "finished");
     this.net?.flush();
     if (this.ready && this.net?.status === "closed" && !this.lostShown) {
       this.lostShown = true; // the host left, or the connection dropped: say so instead of freezing silently
@@ -282,6 +290,13 @@ export class DuelLink {
     this.root.remove(); this.inviteEl?.remove();
     this.netLine?.remove();
     this.style.remove();
+  }
+
+  get voiceChatAvailable(): boolean { return this.voiceControls?.available ?? false; }
+
+  openVoiceChat(): void {
+    shell.resumeGame();
+    this.voiceControls?.show();
   }
 
   releaseVoice(): void { this.voiceControls?.release(); }

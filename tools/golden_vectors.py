@@ -386,6 +386,7 @@ DEFAULT_BINDINGS = {
     "move_up": ["key:w", "pad:dpad_up"], "move_down": ["key:s", "pad:dpad_down"],
     "jump": ["key:space", "pad:south"], "attack": ["key:j", "pad:west"],
     "interact": ["key:e", "pad:north"], "pause": ["key:escape", "pad:start"],
+    "push_to_talk": ["key:t", ""],
 }
 
 DEFAULT_SETTINGS = {
@@ -404,7 +405,7 @@ DEFAULT_SETTINGS = {
                "timing_scale": 1.0, "auto_repeat": False,
                # #165: every focus change, value change and screen is spoken (the OS speech or a screen reader)
                "narration": False},
-    "input": {"bindings": DEFAULT_BINDINGS, "deadzone": 0.2, "stick_sensitivity": 1.0, "pad_aim_assist": True, "invert_y": False, "glyphs": "auto"},
+    "input": {"bindings": DEFAULT_BINDINGS, "voice_mouse_button": 0, "deadzone": 0.2, "stick_sensitivity": 1.0, "pad_aim_assist": True, "invert_y": False, "glyphs": "auto"},
     "telemetry": {"consent": "unset"},
     # #171 and #207: what the game shows, not how. blood: the game's blood effects (off: a neutral hit effect in
     # their place, SOP-18); clean_language: the string tables' @clean variants and the word mask (SOP-19)
@@ -423,7 +424,7 @@ SCHEMA = {
                "difficulty": ("enum", DIFFICULTIES), "game_speed": ("num", 0.5, 1.0),
                "readable_font": ("bool",), "line_spacing": ("num", 1.0, 2.0), "subtitle_hold": ("bool",),
                "timing_scale": ("num", 1.0, 3.0), "auto_repeat": ("bool",), "narration": ("bool",)},
-    "input": {"deadzone": ("num", 0.0, 0.9), "stick_sensitivity": ("num", 0.25, 3.0),
+    "input": {"voice_mouse_button": ("enum", [0, 3, 4]), "deadzone": ("num", 0.0, 0.9), "stick_sensitivity": ("num", 0.25, 3.0),
               "pad_aim_assist": ("bool",), "invert_y": ("bool",), "glyphs": ("enum", GLYPH_SETS)},
     "telemetry": {"consent": ("enum", CONSENT)},
     "content": {"blood": ("bool",), "clean_language": ("bool",)},
@@ -1506,6 +1507,8 @@ def build_shell():
         # problem; and the version is 1 after a load whatever the file said, while a wrongly typed value is a problem
         # even when it spells a valid one ("true", "60": a loose port that coerces strings would pass them)
         ("no file", None),
+        ("saved push-to-talk controls", json.dumps({"input": {"voice_mouse_button": 4, "bindings": {"push_to_talk": ["key:b", ""]}}})),
+        ("invalid push-to-talk mouse button", json.dumps({"input": {"voice_mouse_button": 2}})),
         ("foreign version and spelled-out values", json.dumps({"version": 7, "future": True, "display": {
             "vsync": "true", "frame_cap": "60"}})),
         # #171 and #207: the content switches, a file from before them (the defaults), bad values and a bad section
@@ -2189,6 +2192,8 @@ def build_platform():
     loads = [
         ("the sample", sample),
         ("no file", None),
+        ("saved push-to-talk controls", json.dumps({"input": {"voice_mouse_button": 4, "bindings": {"push_to_talk": ["key:b", ""]}}})),
+        ("invalid push-to-talk mouse button", json.dumps({"input": {"voice_mouse_button": 2}})),
         ("empty file", ""),
         ("not json", "{achievements"),
         ("not an object", "[1, 2]"),
@@ -2291,7 +2296,9 @@ def build_platform():
     good.cloud = "api"
     good.saved("save_2.json")
     states = [
-        ("no file", None), ("empty file", ""), ("not json", "{"), ("not an object", '"state"'),
+        ("no file", None),
+        ("saved push-to-talk controls", json.dumps({"input": {"voice_mouse_button": 4, "bindings": {"push_to_talk": ["key:b", ""]}}})),
+        ("invalid push-to-talk mouse button", json.dumps({"input": {"voice_mouse_button": 2}})), ("empty file", ""), ("not json", "{"), ("not an object", '"state"'),
         ("another format", json.dumps({"format": "save", "version": 1})),
         ("a newer version", json.dumps({"format": PLATFORM_FORMAT, "version": 2, "unlocked": ["first_win"]})),
         ("what dump wrote", json.dumps(good.state())),

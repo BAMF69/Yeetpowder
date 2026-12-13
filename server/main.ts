@@ -17,6 +17,7 @@ import { networkInterfaces } from "node:os";
 import { WebSocketServer, type WebSocket } from "ws";
 import { TUNING } from "../src/core/yeet/tuning";
 import { cleanCode, DUEL_PORT, SNAP_EVERY, type ClientMsg, type ServerMsg } from "../src/net/protocol";
+import type { VoiceMember } from "../src/net/voiceProtocol";
 import { Room } from "../src/net/room";
 import { RoomDirectory } from "../src/net/roomDirectory";
 import type { PlayerProfile } from "../src/net/profile";
@@ -96,6 +97,8 @@ function trackWeaponKos(room: Room): void {
 interface Seat {
   room: Room;
   slot: number;
+  voiceId?: string;
+  voiceEnabled?: boolean;
 }
 
 const directory = new RoomDirectory();
@@ -108,6 +111,18 @@ const announcedRounds = new WeakMap<Room, number>();
 const send = (ws: WebSocket, msg: ServerMsg) => {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 };
+
+function broadcastVoice(room: Room, target?: WebSocket): void {
+  const members: VoiceMember[] = [];
+  const listeners: WebSocket[] = [];
+  for (const ws of sockets.get(room) ?? []) {
+    const seat = ws && seats.get(ws);
+    if (!ws || !seat || !seat.voiceEnabled || !seat.voiceId) continue;
+    members.push({ id: seat.voiceId, slot: seat.slot });
+    listeners.push(ws);
+  }
+  for (const ws of listeners) if (!target || target === ws) send(ws, { t: "voiceRoster", members });
+}
 
 function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfile, display?: import("../src/net/roomSeats").SeatDisplay): void {
   trackWeaponKos(room);
@@ -132,8 +147,9 @@ function attachPlayer(ws: WebSocket, room: Room, slot: number): void {
   const list = sockets.get(room) ?? Array(room.options.capacity).fill(null);
   list[slot] = ws;
   sockets.set(room, list);
-  seats.set(ws, { room, slot });
-  send(ws, { t: "joined", code: room.code, slot, level: room.options.level, options: room.options, display: room.displays[slot] });
+  const voiceId = "yeetpowder-voice-" + randomBytes(16).toString("hex");
+  seats.set(ws, { room, slot, voiceId });
+  send(ws, { t: "joined", code: room.code, slot, voiceId, level: room.options.level, options: room.options, display: room.displays[slot] });
   send(ws, { ...room.snapshot(false), events: [] });
   if (debug) console.log(`[duel] ${room.code}: player ${slot + 1} joined`);
 }
@@ -153,6 +169,7 @@ function leave(ws: WebSocket): void {
   s.room.leave(s.slot);
   const list = sockets.get(s.room);
   if (list) list[s.slot] = null;
+  if (s.voiceEnabled) broadcastVoice(s.room);
   if (debug) console.log(`[duel] ${s.room.code}: player ${s.slot + 1} left`);
   if (s.room.empty) {
     for (const watcher of spectators.get(s.room) ?? []) watcher.close(1000, "All players left");
@@ -189,11 +206,24 @@ function onMessage(ws: WebSocket, raw: string): void {
   if (msg.t === "display") { const s = seats.get(ws); if (s && s.slot >= 0 && !s.room.setDisplay(s.slot, msg.display)) send(ws, { t: "error", reason: "All four shared views are in use." }); return; }
   if (msg.t === "profile") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.setProfile(s.slot, msg.profile); return; }
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
+  if (msg.t === "voiceOptIn") {
+    const seat = seats.get(ws);
+    if (!seat?.voiceId || typeof msg.enabled !== "boolean") return;
+    if (Boolean(seat.voiceEnabled) === msg.enabled) {
+      if (msg.enabled) broadcastVoice(seat.room, ws);
+      return;
+    }
+    seat.voiceEnabled = msg.enabled;
+    if (!msg.enabled) send(ws, { t: "voiceRoster", members: [] });
+    broadcastVoice(seat.room);
+    return;
+  }
   if (msg.t === "releaseSeat") {
     const s = seats.get(ws);
     if (!s || s.slot < 0) return;
     const list = sockets.get(s.room);
     if (list) list[s.slot] = null;
+    if (s.voiceEnabled) broadcastVoice(s.room);
     s.room.leave(s.slot);
     const watchers = spectators.get(s.room) ?? new Set<WebSocket>();
     watchers.add(ws); spectators.set(s.room, watchers);

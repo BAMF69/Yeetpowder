@@ -31,6 +31,7 @@ export const COLORBLIND = ["none", "protanopia", "deuteranopia", "tritanopia"] a
 export const SUB_SIZES = ["small", "medium", "large", "xl"] as const;
 export const DISPLAY_MODES = ["windowed", "fullscreen", "borderless"] as const;
 export const FRAME_CAPS = [0, 30, 60, 120, 144, 240] as const;
+export const VOICE_MOUSE_BUTTONS = [0, 3, 4] as const;
 export const CONSENT = ["unset", "yes", "no"] as const;
 
 export interface Settings {
@@ -45,7 +46,7 @@ export interface Settings {
     difficulty: string; game_speed: number; readable_font: boolean; line_spacing: number;
     subtitle_hold: boolean; timing_scale: number; auto_repeat: boolean; narration: boolean; [k: string]: unknown;
   };
-  input: { bindings: Bindings; deadzone: number; stick_sensitivity: number; pad_aim_assist: boolean; invert_y: boolean; glyphs: string; [k: string]: unknown };
+  input: { bindings: Bindings; voice_mouse_button: (typeof VOICE_MOUSE_BUTTONS)[number]; deadzone: number; stick_sensitivity: number; pad_aim_assist: boolean; invert_y: boolean; glyphs: string; [k: string]: unknown };
   telemetry: { consent: string; [k: string]: unknown };
   content: { blood: boolean; clean_language: boolean; [k: string]: unknown };
   [k: string]: unknown;
@@ -62,7 +63,7 @@ const DEFAULTS: Settings = {
     flash_limit: true, hold_to_toggle: false, difficulty: "normal", game_speed: 1.0,
     readable_font: false, line_spacing: 1.0, subtitle_hold: false, timing_scale: 1.0, auto_repeat: false, narration: false,
   },
-  input: { bindings: deepCopy(DEFAULT_BINDINGS) as Bindings, deadzone: 0.2, stick_sensitivity: 1, pad_aim_assist: true, invert_y: false, glyphs: "auto" },
+  input: { bindings: deepCopy(DEFAULT_BINDINGS) as Bindings, voice_mouse_button: 0, deadzone: 0.2, stick_sensitivity: 1, pad_aim_assist: true, invert_y: false, glyphs: "auto" },
   telemetry: { consent: "unset" },
   content: { blood: true, clean_language: false },
 };
@@ -87,7 +88,7 @@ export const SCHEMA: Record<string, Record<string, Rule>> = {
     shake_scale: num(0, 1), flash_limit: bool, hold_to_toggle: bool, difficulty: choice(DIFFICULTIES), game_speed: num(0.5, 1.0),
     readable_font: bool, line_spacing: num(1, 2), subtitle_hold: bool, timing_scale: num(1, 3), auto_repeat: bool, narration: bool,
   },
-  input: { deadzone: num(0, 0.9), stick_sensitivity: num(0.25, 3), pad_aim_assist: bool, invert_y: bool, glyphs: choice(GLYPH_SETS) },
+  input: { voice_mouse_button: choice(VOICE_MOUSE_BUTTONS), deadzone: num(0, 0.9), stick_sensitivity: num(0.25, 3), pad_aim_assist: bool, invert_y: bool, glyphs: choice(GLYPH_SETS) },
   telemetry: { consent: choice(CONSENT) },
   content: { blood: bool, clean_language: bool },
 };

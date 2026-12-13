@@ -40,7 +40,7 @@ import { COMBAT_PAD_BUTTONS } from "../core/yeet/couch";
 import { padButtonName } from "./input";
 import { VIDEO_PRESETS, renderBudget, type VideoPreset } from "../core/quality";
 import { Log } from "../core/log";
-import { COLORBLIND, CONSENT, DIFFICULTIES, DISPLAY_MODES, FRAME_CAPS, SUB_SIZES, type Settings } from "../core/settings";
+import { COLORBLIND, CONSENT, DIFFICULTIES, DISPLAY_MODES, FRAME_CAPS, SUB_SIZES, VOICE_MOUSE_BUTTONS, type Settings } from "../core/settings";
 import type { Screen, Shell } from "./app";
 import { Menu, buttonItem, el, glyph, tl, valueRow, type Item } from "./ui";
 
@@ -175,7 +175,11 @@ function controls(c: Ctx): void {
     };
     c.list.append(c.menu.add(item).el);
   }
+  choiceRow(c, "controls.voice_mouse", VOICE_MOUSE_BUTTONS, (s) => s.input.voice_mouse_button,
+    (s, v) => (s.input.voice_mouse_button = v), (v) => v ? ["controls.mouse_button", { n: v + 1 }] : "opt.off");
+  c.list.append(tl(shell.i18n, "controls.voice_mouse_hint", "row muted"));
   c.list.append(c.menu.add(buttonItem(shell.i18n, "controls.reset", () => {
+    shell.settings.input.voice_mouse_button = 0;
     shell.settings.input.bindings = structuredClone(DEFAULT_BINDINGS) as Settings["input"]["bindings"];
     c.status.replaceChildren();
     drawActions();
@@ -221,6 +225,7 @@ function section(c: Ctx, tab: (typeof TABS)[number]): void {
         numRow(c, `audio.${k}`, (s) => s.audio[k], (s, v) => (s.audio[k] = v), 0, 1, 0.1, pct);
       }
       boolRow(c, "audio.mono", (s) => s.audio.mono, (s, v) => (s.audio.mono = v));
+      c.list.append(tl(shell.i18n, "audio.voice_chat_hint", "row muted"));
       break;
     case "controls":
       controls(c);
