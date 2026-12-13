@@ -16,7 +16,7 @@
   .bar label { color:var(--muted) } select, input[type=search] { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 6px }
   .counts { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; color:var(--muted) }
   .pill { padding:1px 8px; border-radius:10px; font-size:12px; color:#111; font-weight:600 }
-  .s-in-game { background:var(--game) } .s-approved-for-replacement { background:var(--ok) } .s-rejected { background:var(--no) } .s-auditioning { background:var(--aud) }
+  .s-in-game { background:var(--game) } .s-approved-for-replacement { background:var(--ok) } .s-rejected { background:var(--no) } .s-auditioning { background:var(--aud) } .s-would-like-replacement { background:#b07ce8 }
   #save { margin-left:auto; color:var(--muted) }
   main { padding:8px 20px 60px; max-width:1300px }
   details.group { margin:14px 0; border:1px solid var(--line); border-radius:6px; background:var(--panel) }
@@ -32,9 +32,12 @@
   .play.on { background:#fff; color:var(--pink) }
   .name { overflow-wrap:anywhere } .src { color:var(--muted); font-size:12px; overflow-wrap:anywhere }
   .row select { width:100% } .row select.st-in-game { border-color:var(--game) } .row select.st-approved-for-replacement { border-color:var(--ok) }
-  .row select.st-rejected { border-color:var(--no) } .row select.st-auditioning { border-color:var(--aud) }
+  .row select.st-rejected { border-color:var(--no) } .row select.st-auditioning { border-color:var(--aud) } .row select.st-would-like-replacement { border-color:#b07ce8 }
   textarea { width:100%; min-height:26px; height:26px; resize:vertical; background:#15171c; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:3px 6px; font:inherit }
   .auto { color:var(--muted); font-size:11px }
+  .mixbtn { border:1px solid var(--pink); background:transparent; color:var(--pink); border-radius:4px; padding:2px 8px; cursor:pointer; font-size:12px; margin-left:8px; font-weight:600 }
+  .mixbtn.on { background:var(--pink); color:#fff }
+  .row .mixbtn { margin:4px 0 0 0; display:block }
   .changed { outline:1px dashed var(--pink) }
 </style>
 </head>
@@ -52,6 +55,8 @@
     <label>Sort <select id="sBy"><option value="event">event name</option><option value="name">file name</option><option value="status">status</option><option value="candidates">most candidates first</option><option value="changed">recently changed</option></select></label>
     <button id="openAll" type="button">expand all</button><button id="closeAll" type="button">collapse all</button>
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+    <button id="useApproved" type="button" class="mixbtn" title="'As heard in game' plays your approved replacements in place of the files they replace, and leaves out in-game files you rejected. Reads your latest choices each time you play.">game mix: current game</button>
+    <label title="When a candidate plays in the game mix, keep the layers that play under the sound it replaces (e.g. the rifle layer and rotor under the Gatling)"><input id="keepLayers" type="checkbox" checked> candidates keep the in-game layers</label>
     <span id="save">loading…</span>
   </div>
   <div class="counts" id="counts"></div>
@@ -87,7 +92,104 @@ function set(s, key, value) {
   save(); counts();
 }
 
+
+// ---- In-game mix: plays an event the way a match does (repeats, layers, pitch and volume spread, cooldown, voice cap),
+// and the same mix with a candidate swapped in, so a loop can be compared with the layered shots it would replace.
+let actx, master, mixing = null;
+const buffers = new Map();
+function ac() {
+  if (!actx) { actx = new AudioContext(); master = actx.createGain(); master.connect(actx.destination); }
+  master.gain.value = +$("#vol").value; return actx;
+}
+function loadBuf(url) {
+  if (!buffers.has(url)) buffers.set(url, fetch(url).then((r) => r.arrayBuffer()).then((b) => ac().decodeAudioData(b)).catch(() => null));
+  return buffers.get(url);
+}
+const range = (v) => Array.isArray(v) ? v : [v || 0, v || 0];
+const rnd = ([a, b]) => a + Math.random() * (b - a);
+const isLoop = (s) => /loop/i.test(s.name);
+function stopMix() {
+  if (!mixing) return;
+  for (const src of mixing.sources) { try { src.stop(); } catch { } }
+  mixing.btn.classList.remove("on"); mixing.btn.textContent = mixing.label; mixing = null;
+}
+async function playMix(event, cand, btn) {
+  const again = mixing && mixing.btn === btn; stopPlayer(); stopMix(); if (again) return;
+  const M = data.mix, ctx = ac();
+  const sc = M.scenarios[event] || { label: "one play", steps: [[event, 0, 0, 0, 0]] };
+  if (!cand && useApproved) { const a = approvedFor(event); if (a.length === 1 && isLoop(a[0])) cand = a[0]; }
+  const keep = !cand || $("#keepLayers").checked;
+  let trig = [];
+  for (const [ev, start, every, until, db] of sc.steps) {
+    if (every > 0) for (let t = start; t <= until + 1e-6; t += every) trig.push({ ev, t, db, base: ev === event });
+    else trig.push({ ev, t: start, db, base: ev === event });
+  }
+  const layered = [];
+  for (const x of trig) if (x.base ? keep : true) for (const l of M.layers[x.ev] || []) layered.push({ ev: l, t: x.t, db: x.db });
+  trig = trig.concat(layered);
+  let loopSpan = null;
+  if (cand && isLoop(cand)) {
+    const ts = trig.filter((x) => x.base).map((x) => x.t);
+    const step = sc.steps.find((x) => x[0] === event);
+    loopSpan = [Math.min(...ts), Math.max(...ts) + (step && step[2] || 0.1)];
+    trig = trig.filter((x) => !x.base);
+  }
+  const filesOf = (ev) => cand && ev === event ? [cand.file] : useApproved ? approvedFiles(ev) : (M.events[ev] || { files: [] }).files;
+  const urls = new Set(trig.flatMap((x) => filesOf(x.ev))); if (loopSpan) urls.add(cand.file);
+  const label = btn.textContent; btn.textContent = "loading…";
+  const bufs = Object.fromEntries(await Promise.all([...urls].map(async (u) => [u, await loadBuf(u)])));
+  const t0 = ctx.currentTime + 0.08, sources = [], last = {}, voices = {};
+  mixing = { btn, label, sources }; btn.classList.add("on"); btn.textContent = "■ stop";
+  const start = (buf, at, db, rate, loopUntil) => {
+    const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
+    const g = ctx.createGain(); g.gain.value = Math.pow(10, db / 20); src.connect(g).connect(master);
+    if (loopUntil) { src.loop = true; g.gain.setValueAtTime(g.gain.value, t0 + loopUntil); g.gain.linearRampToValueAtTime(0, t0 + loopUntil + 0.05); src.start(t0 + at); src.stop(t0 + loopUntil + 0.06); }
+    else src.start(t0 + at);
+    sources.push(src); return src;
+  };
+  trig.sort((a, b) => a.t - b.t);
+  let end = 0;
+  for (const x of trig) {
+    const e = M.events[x.ev]; if (!e) continue;
+    if (last[x.ev] !== undefined && (x.t - last[x.ev]) * 1000 < e.cooldown_ms - 1e-3) continue;
+    last[x.ev] = x.t;
+    const files = filesOf(x.ev); const buf = bufs[files[Math.floor(Math.random() * files.length)]]; if (!buf) continue;
+    const v = (voices[x.ev] ||= []);
+    while (v.length && v[0].end <= x.t) v.shift();
+    if (v.length >= (e.max_voices || 8)) { const old = v.shift(); try { old.src.stop(t0 + x.t); } catch { } }
+    const rate = Math.pow(2, rnd(range(e.pitch)) / 12);
+    const db = x.db + rnd(range(e.db)) + (M.buses[e.bus] || 0);
+    const src = start(buf, x.t, db, rate);
+    v.push({ src, end: x.t + buf.duration / rate }); end = Math.max(end, x.t + buf.duration / rate);
+  }
+  if (loopSpan) {
+    const e = M.events[event] || {}; const buf = bufs[cand.file];
+    if (buf) { start(buf, loopSpan[0], rnd(range(e.db)) + (M.buses[e.bus] || 0), 1, loopSpan[1]); end = Math.max(end, loopSpan[1]); }
+  }
+  setTimeout(() => { if (mixing && mixing.sources === sources) stopMix(); }, (end + 0.3) * 1000);
+}
+let useApproved = false;
+/** Approved candidates for an event (your latest choices). */
+function approvedFor(ev) { return data.sounds.filter((s) => s.kind === "candidate" && s.slot === ev && stateOf(s).status === "approved for replacement"); }
+/** The files an event would play with your choices applied: approved replacements, else the in-game files you did not reject. */
+function approvedFiles(ev) {
+  const a = approvedFor(ev).filter((s) => !isLoop(s)); if (a.length) return a.map((s) => s.file);
+  const files = (data.mix.events[ev] || { files: [] }).files;
+  return files.filter((f) => { const s = data.sounds.find((x) => x.file === f); return !s || stateOf(s).status !== "rejected"; });
+}
+function mixButton(event, cand) {
+  if (!data.mix || !data.mix.events || !data.mix.events[event]) return null;
+  const sc = data.mix.scenarios[event];
+  const b = document.createElement("button"); b.className = "mixbtn"; b.type = "button";
+  b.textContent = cand ? (isLoop(cand) ? "▶ in the game mix (as the loop)" : "▶ in the game mix") : "▶ as heard in game" + (sc ? ": " + sc.label : "");
+  b.title = cand ? "The same in-game mix with this file in place of the current " + event + " files" : "Every layer and repeat, as a match plays it";
+  b.onclick = () => playMix(event, cand, b);
+  return b;
+}
+
+function stopPlayer() { if (current) { current.audio.pause(); current.btn.classList.remove("on"); current.btn.textContent = "▶"; current = null; } }
 function play(s, btn) {
+  stopMix();
   if (current) { current.audio.pause(); current.btn.classList.remove("on"); current.btn.textContent = "▶"; }
   if (current && current.btn === btn) { current = null; return; }
   const audio = new Audio(s.file); audio.volume = +$("#vol").value;
@@ -113,6 +215,7 @@ function row(s) {
   const ta = document.createElement("textarea"); ta.placeholder = "Useful for something else? Notes…"; ta.value = st.note;
   ta.oninput = () => set(s, "note", ta.value);
   noteBox.append(ta);
+  if (s.kind === "candidate") { const mb = mixButton(s.slot, s); if (mb) noteBox.append(mb); }
   if (s.auto_note) { const a = document.createElement("div"); a.className = "auto"; a.textContent = s.auto_note; noteBox.append(a); }
   el.append(btn, name, src, sel, noteBox);
   return el;
@@ -167,6 +270,7 @@ function render() {
     for (const [slot, items] of names) {
       const box = document.createElement("div"); box.className = "slot";
       const h = document.createElement("h3"); h.textContent = slot;
+      { const mb = mixButton(slot, null); if (mb) h.append(mb); }
       if (gBy !== "category" && items[0].category) { const c = document.createElement("span"); c.className = "cat"; c.textContent = items[0].category; h.append(c); }
       box.append(h);
       const ref = items.find((s) => s.usage) || {};
@@ -202,6 +306,11 @@ function counts() {
   for (const s of [...new Set(data.sounds.map((s) => s.source))]) $("#fSource").add(new Option(s, s));
   for (const c of data.categories) if (data.sounds.some((s) => s.category === c)) $("#fCat").add(new Option(c, c));
   for (const id of ["#fStatus", "#fSource", "#fCat", "#fKind", "#fText", "#fNotes", "#gBy", "#sBy"]) $(id).addEventListener("input", render);
+  $("#useApproved").onclick = () => {
+    useApproved = !useApproved; stopMix();
+    $("#useApproved").textContent = useApproved ? "game mix: with my approved replacements" : "game mix: current game";
+    $("#useApproved").classList.toggle("on", useApproved);
+  };
   $("#openAll").onclick = () => document.querySelectorAll("details.group").forEach((d) => d.open = true);
   $("#closeAll").onclick = () => document.querySelectorAll("details.group").forEach((d) => d.open = false);
   $("#save").textContent = "choices save to decisions.json";
