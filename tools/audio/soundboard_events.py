@@ -107,3 +107,22 @@ def info(event):
     if event.startswith("amb_"):
         return "Map ambience and props", "New: ambience loop for a map."
     return "Other", ""
+
+
+# How the game repeats an event, so the board can play the mix you hear in a match ("in game" button), and the same mix
+# with a candidate swapped in. Each scenario is a list of [event, start s, every s (0 = once), until s, db]. The event's
+# layers (data/audio_layers.json), pitch and volume spread, cooldown and voice cap from data/audio_events.json apply as
+# in src/shell/audioPlayer.ts. Rates from src/core/yeet/tuning.ts (weapon cooldowns) and gunSounds.ts (casings, spin).
+SCENARIOS = {
+    "brrt": ("Hold the Gatling trigger for 3 s", [["spin_up", 0, 0, 0, -6], ["brrt", 0, 0.06, 3, 0],
+                                                    ["spin_down", 3.3, 0, 0, -6]]),
+    "pea": ("Pea Pistol, 5 quick shots", [["pea", 0, 0.3, 1.3, 0], ["casing", 0.28, 0.3, 1.6, -8]]),
+    "boom": ("Boomstick, both barrels", [["boom", 0, 0.75, 0.8, 0]]),
+    "krak": ("Spin Doctor, 3 shots", [["krak", 0, 1.1, 2.3, 0], ["casing", 0.45, 1.1, 2.8, -7]]),
+    "revolver": ("Sakura, 6 shots", [["revolver", 0, 0.2, 1.05, 0]]),
+    "rocket_launch": ("Rocket shot", [["rocket_launch", 0, 0, 0, -3], ["rocket_backblast", 0, 0, 0, 0]]),
+    "step_sand": ("Running on sand, 3 s", [["step_sand", 0, 0.32, 3, 0]]),
+    "step_concrete": ("Running on concrete, 3 s", [["step_concrete", 0, 0.32, 3, 0]]),
+    "step_metal": ("Running on metal, 3 s", [["step_metal", 0, 0.32, 3, 0]]),
+    "heal_tick": ("Healing", [["heal_start", 0, 0, 0, 0], ["heal_tick", 0.4, 0.5, 2.4, 0], ["heal_done", 2.8, 0, 0, 0]]),
+}

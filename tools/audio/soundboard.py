@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from soundboard_events import CATEGORIES, CO_EVENTS, info  # noqa: E402
+from soundboard_events import CATEGORIES, CO_EVENTS, SCENARIOS, info  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -163,6 +163,8 @@ def build():
         if src["kind"] == "game":
             events = game_events(ref)
             layers = game_layers(ref)
+            ev_doc = json.loads(git("show", f"{ref}:data/audio_events.json"))
+            game_local = f"files/{re.sub(r'[^a-z0-9]+', '-', f'{ref}-{base}'.lower()).strip('-')}/"
             files_of = {}
             for f_, evs in events.items():
                 for e_ in evs:
@@ -205,7 +207,16 @@ def build():
     for snd in sounds:   # a take for an event the game does not have yet goes with the other new sounds
         if snd["kind"] == "candidate" and snd["group"] == "Sound effects" and snd["slot"] not in known:
             snd["group"] = "New sounds (no event in the game yet)"
-    (BOARD / "sounds.json").write_text(json.dumps({"statuses": STATUSES, "categories": CATEGORIES + ["Unused files"], "sounds": sounds}, indent=1), encoding="utf-8")
+    mix = {}
+    if events:
+        evs = ev_doc.get("events", {})
+        mix = {"layers": layers, "scenarios": {k: {"label": v[0], "steps": v[1]} for k, v in SCENARIOS.items()},
+               "buses": {k: b.get("volume_db", 0) for k, b in ev_doc.get("buses", {}).items()},
+               "events": {k: {"files": [game_local + f for f in e.get("files", [])], "bus": e.get("bus", "sfx"),
+                              "pitch": e.get("pitch_semitones", [0, 0]), "db": e.get("volume_db", [0, 0]),
+                              "cooldown_ms": e.get("cooldown_ms", 0), "max_voices": e.get("max_voices", 8)}
+                          for k, e in evs.items() if not k.startswith("vo_")}}
+    (BOARD / "sounds.json").write_text(json.dumps({"statuses": STATUSES, "categories": CATEGORIES + ["Unused files"], "mix": mix, "sounds": sounds}, indent=1), encoding="utf-8")
     (BOARD / "index.html").write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
     dec = BOARD / "decisions.json"
     if not dec.exists():
