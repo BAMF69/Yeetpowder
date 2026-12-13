@@ -20,12 +20,14 @@ describe("gun sounds", () => {
     r.at(0.4);
     expect(names(r)).toEqual(["casing"]);
   });
-  it("the rocket's whoosh plays with the shot; the shotgun adds nothing (a pump was tried and dropped)", () => {
+  it("the rocket's whoosh plays with the shot; the Boomstick pumps a beat after (soundboard pick, 2026-12-12)", () => {
     const r = rig();
-    r.gun.fired("shotgun"); r.at(2);
+    r.gun.fired("shotgun"); r.at(0.2);
     expect(names(r)).toEqual([]);
+    r.at(2);
+    expect(names(r)).toEqual(["pump"]);
     r.gun.fired("rocket");
-    expect(names(r)).toEqual(["rocket_launch"]);
+    expect(names(r)).toEqual(["pump", "rocket_launch"]);
   });
   it("the Gatling winds up once, stays quiet while firing, and winds down after it stops", () => {
     const r = rig();
@@ -35,10 +37,10 @@ describe("gun sounds", () => {
     r.at(0.45 + 0.4); expect(names(r)).toEqual(["spin_up", "spin_down"]);
     r.gun.fired("copter"); expect(names(r)).toEqual(["spin_up", "spin_down", "spin_up"]);
   });
-  it("a weapon switch is the plain click, not captioned", () => {
+  it("a weapon switch is a holster then a draw, not captioned", () => {
     const r = rig();
     r.gun.switched(); r.at(0.3);
-    expect(names(r)).toEqual(["click"]);
+    expect(names(r)).toEqual(["holster", "draw"]);
     expect(r.played[0][2]).toBe(false);
   });
   it("other guns add nothing", () => {

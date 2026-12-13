@@ -16,8 +16,8 @@ import type { YeetSound } from "./sound";
 const RULES = movesJson;
 
 /** Which sound each cue plays. A jump and a get-up have none: the operator's own grunt and the body-fall thud carry
- *  them, and a made-up scuff sounded like static (BAMF69, 2026-12-12). Landings are the body-fall thud, soft or hard. */
-const CUE_EVENT: Record<MoveCue, string | null> = { jump: null, standup: null, land: "thud", land_heavy: "thud" };
+ *  them (no jump or get-up take was approved on the soundboard, 2026-12-12). Landings: soft thuds, or the hard set. */
+const CUE_EVENT: Record<MoveCue, string | null> = { jump: null, standup: null, land: "thud", land_heavy: "thud_hard" };
 
 export interface MovePlayer {
   slot: number;
@@ -41,6 +41,18 @@ export class MovementSounds {
     // the nearest few others only: eight players must not pile their steps up
     const heard = new Set(players.filter((p) => p.own || p.falloffDb >= RULES.others_min_db));
     let others = 0;
+    let swimming = false;
+    let air = 0; // the fastest own body in the air (m/s), for the wind
+    for (const p of players) {
+      if (!p.own || p.body.dead > 0) continue;
+      if (p.body.swimT > 0) swimming = true;
+      else if (!p.body.onGround) air = Math.max(air, Math.hypot(p.body.vel.x, p.body.vel.y, p.body.vel.z));
+    }
+    // loops (soundboard picks, 2026-12-12): paddling while you swim, rushing air on a big launch or fall
+    this.sound.loop("swim", swimming ? RULES.water.swim_db : -Infinity);
+    const w = RULES.wind;
+    this.sound.loop("wind_fall_slow", air >= w.slow_from && air < w.fast_from ? w.slow_db : -Infinity);
+    this.sound.loop("wind_fall_fast", air >= w.fast_from ? w.fast_db : -Infinity);
     for (const p of [...players].sort((a, b) => Number(b.own) - Number(a.own) || b.falloffDb - a.falloffDb)) {
       const is: MoveBody = { dead: p.body.dead, onGround: p.body.onGround, velY: p.body.vel.y, speed: Math.hypot(p.body.vel.x, p.body.vel.z),
         stun: p.body.stun, getUp: p.body.getUp, tumbling: p.body.tumbling, swimT: p.body.swimT };
@@ -49,6 +61,7 @@ export class MovementSounds {
       if (!was || !heard.has(p)) continue;
       if (!p.own && ++others > RULES.max_others) continue;
       const db = p.own ? RULES.own_db : RULES.others_db + p.falloffDb;
+      if (was.swimT === 0 && is.swimT > 0) this.sound.play("splash", db + RULES.water.splash_db, !p.own);
       for (const cue of moveCues(was, is, TUNING.player.jumpSpeed, RULES)) {
         const event = CUE_EVENT[cue];
         if (event) this.sound.play(event, db + (cue === "land_heavy" ? RULES.land.heavy_db : RULES.land.soft_db), !p.own);

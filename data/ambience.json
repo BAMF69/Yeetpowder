@@ -1,0 +1,12 @@
+{
+ "_about": "Each arena's background loop (ElevenLabs takes approved on the soundboard, 2026-12-12; A-0063), on the ambience bus under everything. Party maps use their base map's. Read by src/game/yeet/sound.ts; db is the loop's level on that bus. Tune by ear.",
+ "db": -10,
+ "fade_in_s": 3,
+ "levels": {
+  "coliseum": "ambience/amb_coliseum.ogg",
+  "industrial": "ambience/amb_industrial.ogg",
+  "island": "ambience/amb_island.ogg",
+  "junkyard": "ambience/amb_junkyard.ogg",
+  "sandbox": "ambience/amb_sandbox.ogg"
+ }
+}
