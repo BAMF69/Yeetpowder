@@ -13,6 +13,9 @@ const net = vi.hoisted(() => {
   class Emitter {
     private handlers: Record<string, Handler[]> = {};
     on(name: string, fn: Handler) { (this.handlers[name] ??= []).push(fn); }
+    off(name: string, fn: Handler) {
+      this.handlers[name] = (this.handlers[name] ?? []).filter((handler) => handler !== fn);
+    }
     emit(name: string, arg?: unknown) { for (const fn of this.handlers[name] ?? []) fn(arg); }
   }
   const sent: string[] = [];
