@@ -11,10 +11,11 @@
 - BAMF69's 12 industrial models (A-0063) are all placed as decor in `industrialBackdrop()` (`sceneryLandmarks.ts`): factory (replaces the east
   brick factory), blast furnace, foundry, kiln and acid plants, brick kilns, brewery tank farms, outpost platform, watchtower and a pipe rack beyond
   the walls; 12 m truss gateways stand inside the hall and two hoists hang under its roof (duel gets a smaller set). BAMF69's round 2: brewery tank
-  farms and brick kilns are solid, 5 m tall, against the yard fence and in its corners; the acid roaster plant (scale 6.5, big pipe into a wall) sits in the
-  Party yard's south-east corner (both hall west corners are under the catwalks) and in the duel hall's south-east corner; three 6 m walkways
-  joined end to end run along the Party hall's west wall (two on duel; deck at 4.4 m is solid and landable; the old west-wall scaffolds are gone); the
-  12 m truss gateways stand over the three hall doorways. "Wall height" was read as the 5 m yard fence, not the 12 m hall wall: change `YARD` in `sceneryIndustrial.ts` if not.
+  farms and brick kilns are solid, 5 m tall, against the yard fence and in its corners. Round 3: the 12 m gateways became 20 m wide (9.3 m high) so all
+  three stand side by side over the hall doorways; the west-wall scaffolds and crates are back; the acid roaster plant (scale 6, big pipe into the south
+  wall) is in the Party hall's south-west corner (the south catwalk now starts at x -57, not -60, to make room; the duel Reaper pickup moved to (-24, 16.5));
+  joined walkways (scale 4, 1.85 m deep, deck 2.9 m, solid and landable) run along the north and south walls beside the catwalks (four each; two on the duel
+  south wall). Those are shorter than "half the ceiling" because the catwalks leave only a 2 m strip at the wall: BAMF69 may want them taller.
 - Verified: check, 1050 tests, smoke (both maps), overview and yard shots by eye. Not verified: hall interior with the roof on (mapview cuts the roof),
   crowding of the backdrop in play, five 7k-triangle models on weak GPUs or phones, a bots routing around the new solid pieces, whether reaching the walkway deck is practical.
 

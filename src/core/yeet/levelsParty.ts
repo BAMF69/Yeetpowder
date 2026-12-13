@@ -71,7 +71,7 @@ export function industrialPartyLevel(): Level {
       wall(box(-64, 0, 40, 0, 400, 41)), box(-65, 12, -41, 0.5, 13, 41, "ceiling"),
       ...structure,
       // Two catwalks joined by a crosswalk; each catwalk has a concrete stair down toward its door.
-      box(-60, 4, -38, -8, 4.4, -35), box(-60, 4, 35, -8, 4.4, 38),
+      box(-60, 4, -38, -8, 4.4, -35), box(-57, 4, 35, -8, 4.4, 38), // starts at -57 (not -60): the acid roaster plant fills the south-west corner below
       box(-34, 4, -35, -31, 4.4, 35),
       ...stair(-8, -38, -35, 4.4, 1), ...stair(-8, 35, 38, 4.4, 1),
     ], dummySpawns: [v(-50, 4.4, -36), v(-40, 4.4, 36), v(-32.5, 4.4, 0), v(-14, 0, 12),
