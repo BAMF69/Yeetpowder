@@ -85,7 +85,7 @@ import { YeetHud } from "./yeet/hud";
 import { alignReaperScope } from "./yeet/scopedAim";
 import type { WeaponSights } from "./yeet/reticleSettings";
 import { PickupViews } from "./yeet/pickups";
-import { YeetSound } from "./yeet/sound";
+import { tutorialTakeExists, YeetSound } from "./yeet/sound";
 import { buildRoom } from "./yeet/room";
 import { SCOPE_AT, Viewmodel } from "./yeet/viewmodel";
 import { fovForAspect } from "../core/yeet/view";
@@ -620,7 +620,8 @@ export class YeetWorld implements World {
     progress(0.02);
     await this.scenery.load(shell.params.has("noart"));
     progress(0.15);
-    await Promise.all([this.sound.load((v) => progress(0.15 + v * 0.55), this.sim.level.id, this.training), loadVinishVfx(), loadTerrainTextures()]);
+    await Promise.all([this.sound.load((v) => progress(0.15 + v * 0.55), this.sim.level.id,
+      this.training ? voiceDevice(TouchControls.wanted(shell.params), shell.input.lastDevice, shell.settings.input.glyphs) : null), loadVinishVfx(), loadTerrainTextures()]);
     progress(0.75);
     if (!stream) await loadArt();
     if (stream) void loadArt().then(() => { if (!this.disposed) this.applyArt(); }).catch((err) => Log.warn("art", `weapon art failed, code-built guns stay (${String(err)})`));
@@ -1402,8 +1403,12 @@ export class YeetWorld implements World {
   private tutorialTake(cue: string): string {
     const { input, settings } = shell;
     const rebound = ["move_left", "move_right"].some((a) => settings.input.bindings[a]?.[0] !== DEFAULT_BINDINGS[a][0]);
-    return tutorialTake(cue, voiceDevice(!!this.touch, input.lastDevice, settings.input.glyphs),
-      (id) => this.sound.has(`vo_tutorial_${id}`), rebound);
+    const device = voiceDevice(!!this.touch, input.lastDevice, settings.input.glyphs);
+    // pick by what Rex recorded, then play it if this device's set has loaded (a switch fetches it; plain until then)
+    const take = tutorialTake(cue, device, tutorialTakeExists, rebound);
+    if (take === cue || this.sound.has(`vo_tutorial_${take}`)) return take;
+    this.sound.wantTutorialVoices(device);
+    return cue;
   }
 
   private narrateTutorialBoard(): void {

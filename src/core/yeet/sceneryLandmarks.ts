@@ -13,6 +13,7 @@
 // ---------------------------------------------------------------------------
 import { ISLAND_WATER } from "./levelsOutdoor";
 import { SCENERY_ART, decor, place, sceneryTop, type SceneryId, type SceneryPlacement } from "./scenery";
+import { OPENGAME } from "../buildTarget";
 
 /** Real-world scales (metres per model unit) for the additions. */
 export const LANDMARK = {
@@ -85,8 +86,9 @@ export function coliseumScenery(): SceneryPlacement[] {
     const a = (i + 0.5) * Math.PI / 2;
     out.push(decor("brazier", Math.sin(a) * 51, 12, Math.cos(a) * 51, LANDMARK.brazier, i));
   }
-  // the aqueduct: a long ruined arcade well outside the wall, north and east, half lost in the haze
-  out.push(decor("aqueduct", 0, 0, -112, LANDMARK.aqueduct, 0), decor("aqueduct", 118, 0, 26, LANDMARK.aqueduct * 0.8, 1));
+  // the aqueduct: a long ruined arcade well outside the wall, north and east, half lost in the haze. Left out of the
+  // OpenGame build to keep it under 50 MB (BAMF69, 2026-12-13; tools/optimize_assets.mjs DROP_FOR_TARGET drops the file)
+  if (!OPENGAME) out.push(decor("aqueduct", 0, 0, -112, LANDMARK.aqueduct, 0), decor("aqueduct", 118, 0, 26, LANDMARK.aqueduct * 0.8, 1));
   return out;
 }
 

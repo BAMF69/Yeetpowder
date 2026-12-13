@@ -3,13 +3,16 @@
 // optimize_assets.mjs
 // Purpose : Shrinks the production build after `vite build`, touching only dist/ (public/ and src/ stay as the
 //           artists' and tools' masters, so every prepare_*.py hash check still holds):
+//             0. drops   : models production never loads (DROP_DEV_MODELS) and per-site ones (DROP_FOR_TARGET).
 //             1. models  : every .glb under dist/assets/models: dedup, normals/UVs quantized, textures re-encoded
 //                          as WebP (EXT_texture_webp), then meshopt compression (EXT_meshopt_compression). The game
-//                          decodes it with three's MeshoptDecoder (src/game/gltf.ts).
+//                          decodes it with three's MeshoptDecoder (src/game/gltf.ts). TEXTURE_CAPS shrinks the
+//                          maps of the folders it names (the community scenery) while re-encoding them.
 //             2. audio   : drops files listed in DROP_AUDIO (masters nothing references); lists any other audio file
 //                          no bundle names, without deleting it (names could be built at runtime).
 //             3. fonts   : the bundled .ttf files become .woff2; the CSS that names them is rewritten.
-// Usage   : node tools/optimize_assets.mjs [--dist dist] [--quality 0.85] [--only models,audio,fonts] [--debug]
+// Usage   : node tools/optimize_assets.mjs [--dist dist] [--quality 0.85] [--only models,audio,fonts] [--no-caps] [--debug]
+//           (--no-caps: full-size textures everywhere, for a before/after look at TEXTURE_CAPS)
 //           (python tools/dev.py build runs it after vite build; YEET_NO_OPTIMIZE=1 skips it there).
 // Notes   : Positions, joints and weights are left exact on purpose: scenery.ts splits the crane by raw vertex
 //           height and firstPersonSkin.ts reads skin weights, both in model units. A model whose optimized copy is
@@ -36,8 +39,25 @@ const DEBUG = args.includes("--debug");
 const NO_QUANTIZE = args.includes("--no-quantize");
 /** Audio masters shipped in public/ that nothing plays (theme.wav was replaced by theme.mp3, 2026-12-01). */
 const DROP_AUDIO = ["audio/music/theme.wav"];
-/** Dev-only model folders: the Quaternius SWAT preview (?operative, Animation Lab) loads only on the dev server. */
-const DROP_DEV_MODELS = ["models/quaternius"];
+/**
+ * Models production never loads: the Quaternius SWAT preview (?operative, Animation Lab), the art-preview and Reload
+ * Compare candidates (meshyArt.ts isArtPreview and src/lab/ run on the dev server only), the superseded Meshy gunblades,
+ * and scenery no level places (rusty-staircase: a SCENERY_ART entry with no placement).
+ */
+const DROP_DEV_MODELS = [
+  "models/quaternius", "models/meshy/rocket_axe.glb", "models/meshy/sakura_katana.glb",
+  "models/approved/weapons/shotgun-existing.glb", "models/approved/weapons/minigun.glb", "models/approved/weapons/sniper.glb",
+  "models/approved/weapons/glock-17.glb", "models/approved/weapons/at-2x-launcher.glb", "models/approved/weapons/ballistic-shield.glb",
+  "models/scenery/community/rusty-staircase.glb",
+];
+/** Per-site drops (VITE_TARGET, set by dev.py build --target): the code leaves these out of that build too (buildTarget.ts). */
+const TARGET = process.env.VITE_TARGET ?? "";
+const DROP_FOR_TARGET = { opengame: ["models/scenery/community/roman-aqueduct.glb"] };
+/**
+ * Texture caps by folder (longest side, px): colour maps, then every other map. The community scenery is seen from
+ * across a level, and at its 1024/512 px it was 14 MB of a 70 MB OpenGame build (2026-12-13 audit).
+ */
+const TEXTURE_CAPS = args.includes("--no-caps") ? [] : [{ prefix: "assets/models/scenery/community/", color: 512, other: 256 }];
 /** Normals, UVs, tangents and colours only (see Notes). */
 const QUANTIZE_PATTERN = /^(NORMAL|TANGENT|TEXCOORD_\d+|COLOR_\d+)$/;
 
@@ -66,18 +86,22 @@ const totals = { before: files.reduce((s, f) => s + statSync(f).size, 0) };
 async function makeWebpEncoder() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  const encode = async (bytes, mime) => {
-    const b64 = await page.evaluate(async ({ data, mime, quality }) => {
+  const encode = async (bytes, mime, cap = 0) => {
+    const b64 = await page.evaluate(async ({ data, mime, quality, cap }) => {
       const blob = new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: mime });
       const bitmap = await createImageBitmap(blob);
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+      const k = cap ? Math.min(1, cap / Math.max(bitmap.width, bitmap.height)) : 1;
+      const w = Math.max(1, Math.round(bitmap.width * k)), h = Math.max(1, Math.round(bitmap.height * k));
+      const canvas = new OffscreenCanvas(w, h);
+      const g = canvas.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.drawImage(bitmap, 0, 0, w, h);
       const out = await canvas.convertToBlob({ type: "image/webp", quality });
       if (out.type !== "image/webp") return null; // this browser cannot encode WebP: keep the original
       const buf = new Uint8Array(await out.arrayBuffer());
       let s = ""; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
       return btoa(s);
-    }, { data: Buffer.from(bytes).toString("base64"), mime, quality: QUALITY });
+    }, { data: Buffer.from(bytes).toString("base64"), mime, quality: QUALITY, cap });
     return b64 ? new Uint8Array(Buffer.from(b64, "base64")) : null;
   };
   return { encode, close: () => browser.close() };
@@ -89,7 +113,7 @@ async function optimizeModels() {
     .registerExtensions(ALL_EXTENSIONS)
     .registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder });
   const webp = await makeWebpEncoder();
-  const models = files.filter((f) => extname(f) === ".glb" && f.includes(join("assets", "models")));
+  const models = files.filter((f) => existsSync(f) && extname(f) === ".glb" && f.includes(join("assets", "models")));
   let before = 0, after = 0;
   try {
     for (const file of models) {
@@ -99,12 +123,17 @@ async function optimizeModels() {
       doc.setLogger(io.getLogger?.() ?? new Logger(Logger.Verbosity.ERROR));
       await doc.transform(dedup(), ...(NO_QUANTIZE ? [] : [quantize({ pattern: QUANTIZE_PATTERN })]));
       let webpCount = 0;
+      const caps = TEXTURE_CAPS.find((c) => relative(DIST, file).replaceAll("\\", "/").startsWith(c.prefix));
+      const colour = new Set(doc.getRoot().listMaterials().flatMap((m) => [m.getBaseColorTexture(), m.getEmissiveTexture()]));
       for (const tex of doc.getRoot().listTextures()) {
         const mime = tex.getMimeType();
-        if (mime !== "image/jpeg" && mime !== "image/png") continue;
+        const cap = caps ? (colour.has(tex) ? caps.color : caps.other) : 0;
+        const size = tex.getSize();
+        const shrink = cap > 0 && size && Math.max(...size) > cap;
+        if (mime !== "image/jpeg" && mime !== "image/png" && !(shrink && mime === "image/webp")) continue;
         const image = tex.getImage();
-        const out = await webp.encode(image, mime);
-        if (!out || out.length >= image.length) continue;
+        const out = await webp.encode(image, mime, shrink ? cap : 0);
+        if (!out || (!shrink && out.length >= image.length)) continue;
         tex.setImage(out).setMimeType("image/webp");
         if (tex.getURI()) tex.setURI(tex.getURI().replace(/\.(png|jpe?g)$/i, ".webp"));
         webpCount++;
@@ -135,12 +164,6 @@ function pruneAudio() {
     const p = join(root, rel);
     if (!existsSync(p)) { debug(`drop list: ${rel} already absent`); continue; }
     dropped += statSync(p).size; unlinkSync(p);
-  }
-  for (const rel of DROP_DEV_MODELS) {
-    const p = join(root, rel);
-    if (!existsSync(p)) continue;
-    rmSync(p, { recursive: true, force: true });
-    log(`dev-only: removed ${rel}`);
   }
   const text = bundleText();
   const audio = files.filter((f) => existsSync(f) && f.includes(join("assets", "audio")) && /\.(wav|mp3|ogg)$/.test(f));
@@ -174,9 +197,23 @@ async function convertFonts() {
   log(`fonts: ${fonts.length} files ${kb(before)} -> ${kb(after)} (WOFF2)`);
 }
 
+// ---- 0. models production never loads ------------------------------------------------
+function dropModels() {
+  const drops = [...DROP_DEV_MODELS, ...(DROP_FOR_TARGET[TARGET] ?? [])];
+  let bytes = 0, count = 0;
+  for (const rel of drops) {
+    const p = join(DIST, "assets", rel);
+    if (!existsSync(p)) { debug(`drop list: ${rel} already absent`); continue; }
+    for (const f of statSync(p).isDirectory() ? walk(p) : [p]) bytes += statSync(f).size;
+    rmSync(p, { recursive: true, force: true });
+    count++;
+  }
+  log(`models: dropped ${count} never-loaded path(s)${TARGET ? ` (target ${TARGET})` : ""}, ${mb(bytes)}`);
+}
+
 // ---- run -----------------------------------------------------------------------------
 const started = Date.now();
-if (ONLY.has("models")) await optimizeModels();
+if (ONLY.has("models")) { dropModels(); await optimizeModels(); }
 if (ONLY.has("audio")) pruneAudio();
 if (ONLY.has("fonts")) await convertFonts();
 const afterAll = walk(DIST).reduce((s, f) => s + statSync(f).size, 0);

@@ -198,7 +198,7 @@ def main():
             mp3 = Path(scratch) / "voice.mp3"
             write_wav(wav, samples, rate)
             res = subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-i", str(wav), "-ac", "1",
-                                  "-c:a", "libmp3lame", "-b:a", "64k", str(mp3)], capture_output=True, text=True)
+                                  "-c:a", "libmp3lame", "-b:a", "48k", str(mp3)], capture_output=True, text=True)
             if res.returncode:
                 sys.exit(f"[FAIL] {lid}: {res.stderr.strip()}")
             mp3.replace(OUT / f"announcer_{lid}.mp3")
