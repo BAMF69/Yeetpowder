@@ -74,7 +74,7 @@ def main():
         out = prepare(samples, rate, take.stem.rsplit("_", 1)[0])
         dest = OUT / voice / f"{take.stem}.mp3"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(rate), "-ac", "1",
-                        "-i", "-", "-b:a", "64k", str(dest)], input=out.tobytes(), check=True)
+                        "-i", "-", "-b:a", "48k", str(dest)], input=out.tobytes(), check=True)
         print(f"[ OK ] {dest.name}: {len(out) / rate:.2f} s")
 
 

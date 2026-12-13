@@ -18,7 +18,9 @@ import type { Shell } from "../shell/app";
 import { loadMeshyArt } from "./yeet/meshyArt";
 import { loadOperatorArt } from "./yeet/operatorArt";
 import { sceneryFiles } from "./yeet/scenery";
-import { preloadSounds } from "./yeet/sound";
+import { loadTutorialVoices, preloadSounds } from "./yeet/sound";
+import { voiceDevice } from "../core/yeet/tutorialVoice";
+import { TouchControls } from "./touchControls";
 import { loadTerrainTextures } from "./yeet/terrainMaterials";
 import { loadVinishVfx } from "./yeet/vinishVfx";
 import { localProfile } from "./playerProfile";
@@ -54,6 +56,8 @@ export function startWarm(shell: Shell, explicit = false): void {
   ]).then((r) => {
     const failed = r.filter((x) => x.status === "rejected").length;
     Log.info("net", `WARM_ASSETS ${Math.round(performance.now() - started)} ms${failed ? ` (${failed} failed: the world tries again)` : ""}`);
+    // last of all, at low priority: Rex's tutorial lines for this player's controls only (sound.ts)
+    void loadTutorialVoices(voiceDevice(TouchControls.wanted(shell.params), shell.input.lastDevice, shell.settings.input.glyphs));
   });
   const session = watchQuick(controller.signal, shell.params.has("offline"), shell.params.has("lan")).then((s) => {
     s.dropIn = true;

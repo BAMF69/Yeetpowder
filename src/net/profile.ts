@@ -2,8 +2,6 @@
 const BASES = {
   navy: { name: "Vanguard", color: "#6286d9" },
   "alien-t-pose": { name: "Alien", color: "#d0dae6" },
-  "camo-soldier": { name: "Camo Soldier", color: "#d0dae6" },
-  "field-survivor-4000": { name: "Field Survivor", color: "#d0dae6" },
   "ninja": { name: "Ninja", color: "#d0dae6" },
   "samurai-titan": { name: "Viking", color: "#d0dae6" },
   "samurai-warrior": { name: "Samurai", color: "#d0dae6" },
@@ -41,10 +39,8 @@ export const OPERATORS = Object.fromEntries((Object.keys(BASES) as BaseOperatorI
   ...KIT_IDS.map((kit) => [`${base}~${kit}`, { name: `${BASES[base].name} · ${KITS[kit].name}`, color: KITS[kit].color }]),
 ])) as Record<OperatorId, { name: string; color: string }>;
 
-/** The picker's lineup, in order (Camo Soldier and Field Survivor were retired but still load from old saves). */
-export const OPERATOR_IDS: BaseOperatorId[] = (Object.keys(BASES) as BaseOperatorId[]).filter(
-  (id) => id !== "camo-soldier" && id !== "field-survivor-4000",
-);
+/** The picker's lineup, in order. */
+export const OPERATOR_IDS: BaseOperatorId[] = Object.keys(BASES) as BaseOperatorId[];
 /** The next or previous operator in the lineup, still wearing the same kit. */
 export function stepOperator(id: OperatorId, d: number): OperatorId {
   const k = Math.max(0, OPERATOR_IDS.indexOf(baseOf(id)));
@@ -64,6 +60,8 @@ export function pickBotOperator(taken: readonly OperatorId[], rand: () => number
 }
 /** Vanguard's old colour operators, which are kits now. */
 const LEGACY: Record<string, OperatorId> = { ember: "navy~orange", mint: "navy~green", violet: "navy~pink" };
+/** Operators removed from the game (2026-12-13, BAMF69): old saves and peers naming them wear Vanguard in the same kit. */
+const RETIRED = new Set(["camo-soldier", "field-survivor-4000"]);
 
 export interface PlayerProfile { name: string; operator: OperatorId }
 /**
@@ -95,15 +93,14 @@ export function nameAllowed(name: string): boolean {
 export function playerProfile(raw?: Partial<PlayerProfile>, fallback = "Player"): PlayerProfile {
   const cleaned = typeof raw?.name === "string" ? raw.name.normalize("NFKC").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 20) : "";
   const name = cleaned && nameAllowed(cleaned) ? cleaned : "";
-  const wanted = typeof raw?.operator === "string" ? (Object.hasOwn(LEGACY, raw.operator) ? LEGACY[raw.operator] : raw.operator) : "navy";
-  return { name: name || fallback, operator: Object.hasOwn(OPERATORS, wanted) ? wanted : "navy" };
+  const given: string | undefined = typeof raw?.operator === "string" && RETIRED.has(raw.operator.split("~")[0]) ? raw.operator.replace(/^[^~]+/, "navy") : raw?.operator;
+  const wanted: string = typeof given === "string" ? (Object.hasOwn(LEGACY, given) ? LEGACY[given] : given) : "navy";
+  return { name: name || fallback, operator: Object.hasOwn(OPERATORS, wanted) ? wanted as OperatorId : "navy" };
 }
 
 /** Stable model whitelist shared by the picker and renderer, by base operator; Vanguard uses the original Tactical. */
 export const OPERATOR_MODELS: Partial<Record<BaseOperatorId, string>> = {
   "alien-t-pose": "alien-t-pose.glb",
-  "camo-soldier": "camo-soldier.glb",
-  "field-survivor-4000": "field-survivor-4000.glb",
   "ninja": "ninja.glb",
   "samurai-titan": "samurai-titan.glb",
   "samurai-warrior": "samurai-warrior.glb",

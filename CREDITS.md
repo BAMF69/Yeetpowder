@@ -186,6 +186,10 @@
 
 - — (license: Local development preview; source: BAMF69's low-poly Meshy exports; modified)
 
+## Re-encode for size (no new content): arena and title music, every voice line
+
+- as the originals (license: as A-0031, A-0053, A-0054 and the announcer rows; source: Music re-encoded from the A-0031 masters (assets_src/audio/music/elevenlabs/*-preview-loop.wav: same length and alignment as the shipped files, correlation 0.998 or better) at 128 kbps (was 192). Tutorial lines from their WAV masters (assets_src/voice/tutorial) at 48 kbps mono; announcer and bark MP3s transcoded 64 -> 48 kbps (their tools write 48k from now on); modified)
+
 ## Remaining weapons and ammo for the animation sandbox
 
 - — (license: Local development preview; source: BAMF69's low-poly Meshy exports; modified)

@@ -42,21 +42,6 @@ const ICONS: Record<BaseOperatorId, string> = {
     `<circle cx="35" cy="39" r="1.8" fill="#fff"/><circle cx="61" cy="39" r="1.8" fill="#fff"/>` +
     `<path d="M47 60q3 1.5 6 0" stroke="#5f9614" stroke-width="1.4" fill="none"/>` + SHADE,
 
-  // camo jacket and cap, a camo scarf over the lower face: only a strip of skin at the eyes
-  "camo-soldier": BG + shoulders("#5d6448") +
-    `<path d="M18 92c6-4 10-2 14-6M64 84c5 2 9 0 14 4M36 78c4 2 8 0 10 3M54 90c3-2 7-1 9-4" stroke="#3e4430" stroke-width="5" stroke-linecap="round" fill="none"/>` +
-    neck("#4d5340") + face("#b08868") +
-    `<path d="M34 46c4 2 28 2 32 0v8c-2 9-9 14-16 14s-14-5-16-14z" fill="#6b7252"/><path d="M40 52c3 1 6 0 8 2M54 56c3-1 6 0 8-2" stroke="#474d36" stroke-width="3" fill="none"/>` +
-    `<path d="M33 36c0-12 8-17 17-17s17 5 17 17c-2-2-30-2-34 0z" fill="#646b4c"/><path d="M30 37h40v4H30z" fill="#555b40"/><path d="M42 26c4-2 8 0 10-2" stroke="#424832" stroke-width="3" fill="none"/>` +
-    eyes("#1d1a14", 43) + SHADE,
-
-  // swept dark hair, stubble, olive jacket, a grey-green scarf
-  "field-survivor-4000": BG + shoulders("#454a39") + `<path d="M30 100l6-26 6-3v29zM70 100l-6-26-6-3v29z" fill="#353a2c"/>` +
-    neck("#a37a5b") + face("#b98a66") +
-    `<path d="M37 49c3 11 8 15 13 15s10-4 13-15c-4 4-22 4-26 0z" fill="#5a4636" opacity=".55"/>` +
-    `<path d="M35 36c-1-12 7-18 16-18 10 0 15 6 14 15-3-5-8-6-12-6-6 0-14 2-18 9z" fill="#2a211b"/>` +
-    eyes("#24180f") + brows() + `<path d="M34 66c6 6 26 6 32 0l2 8c-8 6-28 6-36 0z" fill="#6d7462"/>` + SHADE,
-
   // black gi with a crossed collar, black hood: an eye slit with skin
   ninja: BG + shoulders("#15161b") + `<path d="M40 70l10 18 10-18" stroke="#2a2c33" stroke-width="3" fill="none"/>` +
     neck("#111216") + face("#16171c", 16, 19) + `<path d="M36 38h28v8H36z" fill="#c69a7a"/>` + eyes("#120d0a", 40) +

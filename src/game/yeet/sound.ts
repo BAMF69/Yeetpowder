@@ -25,6 +25,7 @@ import layersJson from "../../../data/audio_layers.json";
 import musicJson from "../../../data/music.json";
 import ambienceJson from "../../../data/ambience.json";
 import tutorialVoice from "../../../data/tutorial_voice.json";
+import type { VoiceDevice } from "../../core/yeet/tutorialVoice";
 import type { MusicFile } from "../../core/musicDirector";
 import { AudioPlayer, dbToGain, type EventsFile } from "../../shell/audioPlayer";
 import type { PlayResult } from "../../core/audioDirector";
@@ -111,6 +112,33 @@ export async function preloadSounds(progress: (v: number) => void = () => {}): P
   return { ...intro, ...menu, ...match };
 }
 
+/*
+ * Rex's tutorial lines come in a plain take (names no button) and one take per device (tutorialVoice.ts). Only the
+ * plain takes and the player's own device's are fetched: at high priority when the Tutorial is picked, otherwise at
+ * low priority after everything else (warmStart.ts), so the other modes never wait on them. A device switch mid-
+ * tutorial fetches that device's set (YeetSound.wantTutorialVoices); the plain take plays until it lands.
+ */
+const TUTORIAL_SUFFIXES: Record<VoiceDevice, readonly string[]> = {
+  kbm: ["kbm"], touch: ["touch"], xbox: ["pad"], playstation: ["ps", "pad"], pad: ["pad"],
+};
+const tutorialFiles = (suffix: string | null) => tutorialVoice
+  .filter((id) => suffix === null ? !id.includes(".") : id.endsWith(`.${suffix}`)).map((id) => `vo/tutorial/${id}.mp3`);
+
+/** True when Rex recorded this take (whether or not it is loaded yet). */
+export function tutorialTakeExists(id: string): boolean {
+  return (tutorialVoice as string[]).includes(id);
+}
+
+/** The plain tutorial takes and one device's, cached per group across worlds. */
+export function loadTutorialVoices(device: VoiceDevice, priority: RequestPriority = "low",
+  progress: (v: number) => void = () => {}): Promise<Record<string, AudioBuffer>> {
+  const groups = [null, ...TUTORIAL_SUFFIXES[device]];
+  const parts = groups.map(() => 0);
+  return Promise.all(groups.map((suffix, i) => loadSounds(`tutorial:${suffix ?? "plain"}`, tutorialFiles(suffix), (v) => {
+    parts[i] = v; progress(parts.reduce((a, b) => a + b, 0) / groups.length);
+  }, priority))).then((all) => Object.assign({}, ...all) as Record<string, AudioBuffer>);
+}
+
 /** A near-empty buffer for every bark clip, so the player knows the events before any voice is loaded. */
 function silentBarks(): Record<string, AudioBuffer> {
   return Object.fromEntries(eventFiles(barkEvents).map((file) => [file, new AudioBuffer({ length: 1, sampleRate: 24000 })]));
@@ -180,24 +208,25 @@ export class YeetSound {
   private readonly captionAt = new Map<string, number>();
 
   /** Load shared effects and the selected arena cue. */
-  async load(progress: (v: number) => void = () => {}, level = "", tutorial = false): Promise<void> {
+  /** tutorial: the device whose tutorial takes to load (null outside the Tutorial). */
+  async load(progress: (v: number) => void = () => {}, level = "", tutorial: VoiceDevice | null = null): Promise<void> {
     // barks start as silent stand-ins; wantVoice() swaps in a voice's real clips once an operator using it shows up,
     // so a match decodes 1 or 2 of the 10 recorded voices instead of all of them (about 10 MB of audio memory each)
-    const shared = preloadSounds(tutorial ? (v) => progress(v * 0.85) : progress).then((base) => ({ ...base, ...silentBarks() }));
-    const ready = tutorial ? shared.then(async (buffers) => ({
+    const shared = preloadSounds(tutorial !== null ? (v) => progress(v * 0.85) : progress).then((base) => ({ ...base, ...silentBarks() }));
+    const ready = tutorial !== null ? shared.then(async (buffers) => ({
       ...buffers,
-      ...await loadSounds("tutorial-voices", eventFiles(tutorialEvents), (v) => progress(0.85 + v * 0.15)),
+      ...await loadTutorialVoices(tutorial, "high", (v) => progress(0.85 + v * 0.15)),
     })) : shared;
     this.track = trackForLevel(level);
     this.ambience = null;
-    this.introLevel = tutorial || this.openingSpectator ? null : level.replace(/-party$/, "");
+    this.introLevel = tutorial !== null || this.openingSpectator ? null : level.replace(/-party$/, "");
     const amb = ambienceFor(level);
     if (amb && !shell.params.has("noambience")) {
       void loadSounds(`ambience:${amb}`, [amb]).then((b) => { if (b[amb]) this.ambience = b[amb]; }, () => {});
     }
     this.musicWanted = true;
     const soundtrack = shell.params.has("nomusic") ? undefined : preloadTitleAudio().then(() => loadMusic(this.track));
-    await this.loadPlayer({ ...EVENTS.events, ...barkEvents, ...(tutorial ? tutorialEvents : {}) }, ready, soundtrack);
+    await this.loadPlayer({ ...EVENTS.events, ...barkEvents, ...(tutorial !== null ? tutorialEvents : {}) }, ready, soundtrack);
   }
 
   async loadMenu(title: boolean): Promise<void> {
@@ -358,6 +387,17 @@ export class YeetSound {
 
   /** Plays an operator bark at the operator's pitch; returns its length in seconds (0: nothing played). */
   /** Starts loading a bark voice's clips (once); until they land, that voice's barks stay silent. */
+  /** Loads another device's tutorial takes (the player switched device mid-tutorial). */
+  wantTutorialVoices(device: VoiceDevice): void {
+    if (this.tutorialDevices.has(device)) return;
+    this.tutorialDevices.add(device);
+    const buffers = this.buffers;
+    void loadTutorialVoices(device, "high").then((clips) => {
+      if (this.buffers === buffers) Object.assign(buffers, clips);
+    }, () => this.tutorialDevices.delete(device));
+  }
+  private readonly tutorialDevices = new Set<VoiceDevice>();
+
   wantVoice(voice: string): void {
     if (this.voices.has(voice)) return;
     const buffers = this.buffers;
