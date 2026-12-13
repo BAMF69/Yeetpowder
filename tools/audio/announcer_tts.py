@@ -99,6 +99,8 @@ SPOKEN = {
     # two takes of one call (BAMF69 2026-12-08): in capitals the voice read the U as "you"
     "streak_7_a": "Unstoppable!", "streak_7_a_b": "Un-STOPPABLE!",
     "yotm_alt": "And now... [shouting] [excited] the YEET of the MATCH!",
+    # BAMF69 2026-12-12: "Lives" was read with a short i, like the verb; respelled to rhyme with "dives"
+    "mode_lives": "Lyvz on the line! Last one standing takes it all!",
 }
 
 
