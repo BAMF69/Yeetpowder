@@ -15,6 +15,7 @@ import type { BotSkill } from "../core/yeet/bot";
 import type { MatchStatus, RoomOptions } from "./roomOptions";
 import type { ReplayClip } from "./highlight";
 import type { SeatDisplay } from "./roomSeats";
+import type { VoiceRequest, VoiceRoster } from "./voiceProtocol";
 import type { OperatorId, PlayerProfile } from "./profile";
 
 export const MAX_CLIENT_WIRE_BYTES = 64 * 1024;
@@ -50,6 +51,7 @@ export interface NetInput extends YeetInput {
 }
 
 export type ClientMsg =
+  | VoiceRequest
   /** spectate: the browser hosting the room watches it first (the landing page's warm start, warmStart.ts). */
   | { t: "create"; options?: Partial<RoomOptions>; profile?: PlayerProfile; spectate?: boolean; display?: SeatDisplay }
   /** spectate: watch a Quick Play room without a seat (the landing page's warm start); "claim" seats you later. */
@@ -106,9 +108,10 @@ export interface Snapshot {
 }
 
 export type ServerMsg =
+  | VoiceRoster
   | { t: "round"; options: RoomOptions; round: number }
   /** `pad`: this code is a shared screen's controller host (TvHost), not a room a full client can play in. */
-  | { t: "joined"; code: string; slot: number; level: LevelId; options?: RoomOptions; display?: SeatDisplay; pad?: true }
+  | { t: "joined"; code: string; slot: number; level: LevelId; voiceId?: string; options?: RoomOptions; display?: SeatDisplay; pad?: true }
   | Snapshot
   | { t: "error"; reason: string }
   | { t: "pong"; at: number };

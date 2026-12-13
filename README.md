@@ -69,7 +69,7 @@ Engine notes and setup details: [`docs/ENGINE.md`](docs/ENGINE.md). Architecture
   Ring Out uses Shark Island. Public Quick Play rooms need eight seats with bot fill; elimination rooms are private.
 - **Join a Room** accepts a code; the in-game **Invite** button provides a link and QR code. The authority's map
   and rules are loaded before joining play. The owner can start a rematch after results.
-- **Voice chat** is available to seated players in browser-hosted private rooms. From the match or pause menu,
+- **Voice chat** is available to seated players in public and private online rooms. From the match or pause menu,
   open **Voice Chat** and choose **Enable voice**. Hold **T** or the on-screen **Hold to talk** button. An on-screen
   **Microphone live** indicator appears while the mic is transmitting. Change the key or choose an optional
   thumb button in **Settings → Controls**. If your browser handles the thumb button as Back, map it to your

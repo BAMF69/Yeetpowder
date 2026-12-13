@@ -1,4 +1,5 @@
-// Run after a production build. The broker is local to the test; WebRTC and microphone capture run in Chromium.
+// Run after a production build. --public selects Quick Play. Add --server with npm run duel:server running.
+// The broker is local to the test; WebRTC and microphone capture run in Chromium.
 import assert from "node:assert/strict";
 import { mkdtemp, rmdir, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,6 +9,8 @@ import { preview } from "vite";
 
 const server = await preview({ logLevel: "silent", preview: { host: "127.0.0.1", port: 4173, strictPort: false } });
 const base = server.resolvedUrls.local[0];
+const publicMatch = process.argv.includes("--public");
+const dedicated = process.argv.includes("--server");
 const broker = new Map();
 let nextPeer = 0;
 let browser;
@@ -47,7 +50,7 @@ async function player(query) {
   await page.route("https://0.peerjs.com/**", (route) => route.fulfill({
     status: 200, headers: { "Access-Control-Allow-Origin": "*" }, body: `voice-test-${++nextPeer}`,
   }));
-  await page.routeWebSocket(/ws:\/\/127\.0\.0\.1:7357\//, (socket) => socket.close());
+  if (!dedicated) await page.routeWebSocket(/ws:\/\/127\.0\.0\.1:7357\//, (socket) => socket.close());
   await page.routeWebSocket(/wss:\/\/0\.peerjs\.com\//, (socket) => {
     const peer = new URL(socket.url()).searchParams.get("id");
     broker.set(peer, socket);
@@ -63,6 +66,18 @@ async function player(query) {
       for (const other of broker.values()) other.send(JSON.stringify({ type: "LEAVE", src: peer }));
     });
   });
+  if (dedicated && process.env.YEET_TEST_DUEL_PORT) {
+    await page.addInitScript((port) => {
+      const NativeSocket = window.WebSocket;
+      window.WebSocket = class extends NativeSocket {
+        constructor(url, protocols) {
+          const endpoint = new URL(url, location.href);
+          if (endpoint.hostname === "127.0.0.1" && endpoint.port === "7357") endpoint.port = port;
+          super(endpoint, protocols);
+        }
+      };
+    }, process.env.YEET_TEST_DUEL_PORT);
+  }
   await page.addInitScript(() => {
     if (!navigator.mediaDevices) return;
     window.voiceTest = { requests: 0, tracks: [], connections: [] };
@@ -91,16 +106,26 @@ try {
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
       "--disable-features=WebRtcHideLocalIpsWithMdns", `--use-file-for-fake-audio-capture=${microphone}`],
   });
-  const host = await player("make-room");
-  const botFill = host.locator('.screen:not(.hidden) [data-item="botfill"]').last();
-  if (await botFill.getAttribute("aria-pressed") === "true") await botFill.click();
-  await host.locator('.screen:not(.hidden) [data-item="go"]').last().click();
-  const code = host.getByRole("textbox", { name: "Room code" });
-  await code.waitFor();
-  const guest = await player(`online=1&room=${await code.inputValue()}`);
-  await guest.getByText("Waiting for the host to start", { exact: false }).waitFor();
-  await host.bringToFront();
-  await host.getByRole("button", { name: "Start match", exact: true }).click();
+  const host = await player(publicMatch ? "quick" : "make-room");
+  let guest;
+  if (publicMatch) {
+    const chip = host.locator(".yd-chip");
+    await chip.waitFor();
+    const code = await chip.textContent();
+    guest = await player("online=1&room=" + code);
+    await guest.locator(".yd-chip").waitFor();
+    assert.equal(await guest.locator(".yd-chip").textContent(), code);
+  } else {
+    const botFill = host.locator('.screen:not(.hidden) [data-item="botfill"]').last();
+    if (await botFill.getAttribute("aria-pressed") === "true") await botFill.click();
+    await host.locator('.screen:not(.hidden) [data-item="go"]').last().click();
+    const code = host.getByRole("textbox", { name: "Room code" });
+    await code.waitFor();
+    guest = await player(`online=1&room=${await code.inputValue()}`);
+    await guest.getByText("Waiting for the host to start", { exact: false }).waitFor();
+    await host.bringToFront();
+    await host.getByRole("button", { name: "Start match", exact: true }).click();
+  }
   for (const page of [host, guest]) {
     await page.bringToFront();
     await page.locator(".yd-row").getByRole("button", { name: "Voice Chat", exact: true }).waitFor();

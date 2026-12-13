@@ -1,4 +1,5 @@
-// Run against npm run duel:server. Real WebSocket clients verify live matchmaking and seat replacement.
+// Run against npm run duel:server with YEET_ROOMS_PER_IP=6 for the test host.
+// Real WebSocket clients verify matchmaking, voice membership and seat replacement.
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 
@@ -11,13 +12,14 @@ async function waitFor(client, predicate) {
   }
 }
 async function connect(request) {
-  const socket = new WebSocket('ws://127.0.0.1:7357');
-  const client = { socket, messages: [], joined: null, snapshot: null };
+  const socket = new WebSocket('ws://127.0.0.1:' + (process.env.YEET_TEST_DUEL_PORT ?? '7357'));
+  const client = { socket, messages: [], joined: null, snapshot: null, voice: undefined };
   clients.push(client);
   socket.on('message', (raw) => {
     const message = JSON.parse(String(raw)); client.messages.push(message);
     if (message.t === 'joined') client.joined = message;
     if (message.t === 'snap') client.snapshot = message;
+    if (message.t === 'voiceRoster') client.voice = message.members;
     if (client.messages.length > 50) client.messages.shift();
   });
   await new Promise((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); });
@@ -50,10 +52,31 @@ try {
   watcher.socket.send(JSON.stringify({ t: 'rematch' }));
   watcher.socket.send(JSON.stringify({ t: 'ping', at: 456 }));
   await waitFor(watcher, (c) => c.messages.some((m) => m.t === 'pong' && m.at === 456));
+  const second = clients[1];
+  assert.equal(watcher.joined.voiceId, undefined);
+  watcher.socket.send(JSON.stringify({ t: 'voiceOptIn', enabled: true }));
+  first.socket.send(JSON.stringify({ t: 'voiceOptIn', enabled: true }));
+  await waitFor(first, (c) => c.voice?.length === 1);
+  assert.deepEqual(first.voice, [{ id: first.joined.voiceId, slot: first.joined.slot }]);
+  assert.equal(watcher.voice, undefined);
+  assert.equal(second.voice, undefined);
+  second.socket.send(JSON.stringify({ t: 'voiceOptIn', enabled: true }));
+  await waitFor(first, (c) => c.voice?.length === 2);
+  assert.ok(first.voice.some(({ id, slot }) => id === second.joined.voiceId && slot === second.joined.slot));
+  second.socket.send(JSON.stringify({ t: 'voiceOptIn', enabled: false }));
+  await waitFor(second, (c) => c.voice?.length === 0);
+  await waitFor(first, (c) => c.voice?.length === 1);
   watcher.socket.close();
   await waitFor(first, (c) => c.snapshot?.present.every(Boolean));
   const overflow = await connect({ t: 'quick' }); assert.notEqual(overflow.joined.code, first.joined.code);
-  const departed = clients[7]; departed.socket.close();
+  overflow.socket.send(JSON.stringify({ t: 'voiceOptIn', enabled: true }));
+  await waitFor(overflow, (c) => c.voice?.length === 1);
+  assert.deepEqual(overflow.voice, [{ id: overflow.joined.voiceId, slot: overflow.joined.slot }]);
+  const departed = clients[7];
+  departed.socket.send(JSON.stringify({ t: 'voiceOptIn', enabled: true }));
+  await waitFor(first, (c) => c.voice?.length === 2);
+  departed.socket.close();
+  await waitFor(first, (c) => c.voice?.length === 1);
   await waitFor(first, (c) => c.snapshot?.bots.filter(Boolean).length === 1);
   assert.equal(first.snapshot.active.filter(Boolean).length, 8);
   const replacement = await connect({ t: 'join', code: first.joined.code });
@@ -61,7 +84,7 @@ try {
   const privateRoom = await connect({ t: 'create', options: { level: 'island-party', mode: 'ringout', visibility: 'private', capacity: 8, botFill: true } });
   assert.equal(privateRoom.joined.options.mode, 'ringout');
   const publicJoin = await connect({ t: 'quick' }); assert.notEqual(publicJoin.joined.code, privateRoom.joined.code);
-  console.log('PARTY_NETWORK_OK: eight humans, read-only spectator in a full room, overflow, disconnect bot fill, replacement seat, private isolation, Ring Out metadata');
+  console.log('PARTY_NETWORK_OK: eight humans, read-only spectator in a full room, overflow, disconnect bot fill, replacement seat, room-scoped opt-in voice, private isolation, Ring Out metadata');
 } finally {
   for (const client of clients) client.socket.close();
 }
