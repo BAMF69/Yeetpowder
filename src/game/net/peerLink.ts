@@ -25,6 +25,7 @@ import { shell } from "../../shell/app";
 import { trackLocalWeaponKos } from "../weaponKos";
 import { Room } from "../../net/room";
 import type { NetStatus, Transport } from "./transport";
+import { RoomVoice, type VoiceMember, type VoiceRequest, type VoiceRoster } from "./roomVoice";
 
 export const PREFIX = "yeetpowder-v1-";
 export const CONNECT = { reliable: true, serialization: "raw" } as const;
@@ -79,6 +80,9 @@ export class PeerHost implements Transport {
   rtt = 0;
   failReason = "";
   private peer: Peer | null = null;
+  voice?: RoomVoice;
+  private hostVoiceEnabled = false;
+  private readonly voiceGuests = new Set<DataConnection>();
   private code = "";
   private room: Room | null = null;
   private hostSlot = -1;
@@ -98,6 +102,10 @@ export class PeerHost implements Transport {
     this.code = makeCode(secureRandom, tries);
     const peer = new Peer(PREFIX + this.code);
     this.peer = peer;
+    this.voice = new RoomVoice(peer, (enabled) => {
+      this.hostVoiceEnabled = enabled;
+      this.broadcastVoice();
+    });
     peer.on("open", () => {
       this.status = "open";
       Log.debug("net", `hosting as ${this.code}`);
@@ -105,6 +113,7 @@ export class PeerHost implements Transport {
     peer.on("connection", (conn) => this.accept(conn));
     peer.on("error", (err) => {
       if (err.type === "unavailable-id" && tries < 5 && !this.room) {
+        this.voice?.close();
         peer.destroy();
         this.register(tries + 1);
         return;
@@ -132,6 +141,7 @@ export class PeerHost implements Transport {
     if (msg.t === "releaseSeat" && this.room && this.hostSlot >= 0) {
       this.room.leave(this.hostSlot);
       this.hostSlot = -1;
+      this.updateHostVoice();
       this.onMsg({ t: "joined", code: this.code, slot: -1, level: this.room.options.level, options: this.room.options });
       return;
     }
@@ -143,11 +153,13 @@ export class PeerHost implements Transport {
       if (msg.wait) {
         room.queueJoin(this, msg.profile, slot => {
           this.hostSlot = slot;
+          this.updateHostVoice();
           this.onMsg({ t: "joined", code: this.code, slot, level: room.options.level, options: room.options });
         });
         return;
       }
       this.hostSlot = room.join(msg.profile, false, msg.display);
+      this.updateHostVoice();
       this.onMsg(this.hostSlot < 0 ? { t: "error", reason: "That room is full." }
         : { t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options, display: this.room.displays[this.hostSlot] });
       return;
@@ -156,6 +168,7 @@ export class PeerHost implements Transport {
     this.room = new Room(this.code, msg.options);
     trackLocalWeaponKos(this.room, shell.store);
     this.hostSlot = msg.spectate ? -1 : this.room.join(msg.profile, false, msg.display); // spectate: watch your own room until "claim"
+    this.updateHostVoice();
     this.onMsg({ t: "joined", code: this.code, slot: this.hostSlot, level: this.room.options.level, options: this.room.options, display: this.room.displays[this.hostSlot] });
     this.last = performance.now();
     this.stopClock = tickWorker(() => this.tick());
@@ -171,6 +184,7 @@ export class PeerHost implements Transport {
   close(): void {
     this.stopClock?.();
     this.stopClock = null;
+    this.voice?.close();
     for (const c of this.conns) c?.close();
     for (const c of this.watchers) c.close();
     this.peer?.destroy();
@@ -181,9 +195,16 @@ export class PeerHost implements Transport {
     let slot = -1;
     let watching = false;
     conn.on("data", (raw) => {
-      const msg = parse(raw) as ClientMsg | null;
+      const msg = parse(raw) as ClientMsg | VoiceRequest | null;
       if (!msg || !this.room) return;
-      if (msg.t === "ping") conn.send(JSON.stringify({ t: "pong", at: msg.at } satisfies ServerMsg));
+      if (msg.t === "voiceOptIn") {
+        if (slot < 0 || this.room.options.visibility !== "private" || typeof msg.enabled !== "boolean") return;
+        if (this.voiceGuests.has(conn) === msg.enabled) return;
+        if (msg.enabled) this.voiceGuests.add(conn);
+        else this.voiceGuests.delete(conn);
+        this.broadcastVoice();
+      }
+      else if (msg.t === "ping") conn.send(JSON.stringify({ t: "pong", at: msg.at } satisfies ServerMsg));
       else if (msg.t === "display" && slot >= 0) {
         if (!this.room.setDisplay(slot, msg.display)) conn.send(JSON.stringify({ t: "error", reason: "All four shared views are in use." } satisfies ServerMsg));
       }
@@ -197,6 +218,7 @@ export class PeerHost implements Transport {
         this.room.leave(slot);
         this.conns[slot] = null;
         slot = -1; watching = true; this.watchers.add(conn);
+        if (this.voiceGuests.delete(conn)) this.broadcastVoice();
         conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
       }
       else if (msg.t === "cancelClaim") this.room.cancelJoin(conn);
@@ -208,6 +230,7 @@ export class PeerHost implements Transport {
           this.watchers.delete(conn);
           this.conns[slot] = conn;
           conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: room.options.level, options: room.options } satisfies ServerMsg));
+          this.broadcastVoice();
         };
         if (msg.wait) room.queueJoin(conn, msg.profile, admit);
         else {
@@ -230,6 +253,7 @@ export class PeerHost implements Transport {
         }
         this.conns[slot] = conn;
         conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
+        this.broadcastVoice();
         sendParts(conn, splitWire(JSON.stringify(this.room.snapshot(false))));
         this.onMsg(this.room.snapshot(false));
         Log.debug("net", `player ${slot + 1} joined`);
@@ -241,11 +265,32 @@ export class PeerHost implements Transport {
       if (slot < 0 || !this.room) return;
       this.room.leave(slot);
       this.conns[slot] = null;
+      if (this.voiceGuests.delete(conn)) this.broadcastVoice();
       Log.debug("net", `player ${slot + 1} left`);
       slot = -1;
     };
     conn.on("close", gone);
     conn.on("error", gone);
+  }
+
+  private updateHostVoice(): void {
+    this.voice?.setAvailable(this.hostSlot >= 0 && this.room?.options.visibility === "private");
+    this.broadcastVoice();
+  }
+
+  private broadcastVoice(): void {
+    if (this.room?.options.visibility !== "private") return;
+    const members: VoiceMember[] = [];
+    if (this.hostVoiceEnabled && this.hostSlot >= 0 && this.peer?.id) {
+      members.push({ id: this.peer.id, slot: this.hostSlot });
+    }
+    this.conns.forEach((conn, slot) => {
+      if (conn?.open && this.voiceGuests.has(conn)) members.push({ id: conn.peer, slot });
+    });
+    const packet = JSON.stringify({ t: "voiceRoster", members } satisfies VoiceRoster);
+    const available = JSON.stringify({ t: "voiceRoster", members: [] } satisfies VoiceRoster);
+    for (const conn of this.conns) if (conn?.open) conn.send(this.voiceGuests.has(conn) ? packet : available);
+    this.voice?.setRoster(members);
   }
 
   /** The room's clock, as the server's: fixed 120 Hz steps, a snapshot every SNAP_EVERY to you and the guest. */
@@ -283,17 +328,24 @@ export class PeerGuest implements Transport {
   rtt = 0;
   failReason = "";
   private readonly peer: Peer;
+  readonly voice: RoomVoice;
   private conn: DataConnection | null = null;
+  private voiceSeat = false;
   private outbox: NetInput[] = [];
   private joiner = new WireJoiner();
   private readonly pinger: number;
 
   constructor(private readonly onMsg: (m: ServerMsg) => void) {
     this.peer = new Peer();
+    this.voice = new RoomVoice(this.peer, (enabled) => {
+      if (this.conn?.open) this.conn.send(JSON.stringify({ t: "voiceOptIn", enabled } satisfies VoiceRequest));
+    });
     this.peer.on("open", () => (this.status = "open"));
     this.peer.on("error", (err) => {
       Log.warn("net", `guest: ${err.type} ${String(err.message ?? "")}`);
       if (err.type === "peer-unavailable") {
+        // PeerJS uses the same error for gameplay joins and outgoing media calls.
+        if (this.conn?.open) return;
         this.conn = null;
         this.onMsg({ t: "error", reason: "No room with that code (is the host's game still open?)." });
         return;
@@ -306,22 +358,30 @@ export class PeerGuest implements Transport {
 
   send(msg: ClientMsg): void {
     if (msg.t === "join") {
+      this.voiceSeat = false;
+      this.voice.setAvailable(false);
       this.conn?.close();
       const conn = this.peer.connect(PREFIX + msg.code, CONNECT);
       this.conn = conn;
       this.joiner = new WireJoiner(); // a half-received message of an old link is no use
       conn.on("open", () => conn.send(JSON.stringify(msg)));
-      conn.on("data", (raw) => this.receive(raw));
+      conn.on("data", (raw) => { if (this.conn === conn) this.receive(raw); });
       conn.on("error", (error) => {
         if (this.conn !== conn || conn.open) return;
         Log.warn("net", `guest data connection: ${String(error)}`);
       });
       conn.on("close", () => {
         if (this.conn !== conn) return;
+        this.voiceSeat = false;
+        this.voice.setAvailable(false);
         this.failReason = "The host left (their game closed).";
         this.status = "closed";
       });
       return;
+    }
+    if (msg.t === "releaseSeat") {
+      this.voiceSeat = false;
+      this.voice.setAvailable(false);
     }
     if (this.conn?.open) this.conn.send(JSON.stringify(msg));
   }
@@ -342,17 +402,30 @@ export class PeerGuest implements Transport {
 
   close(): void {
     window.clearInterval(this.pinger);
+    this.voice.close();
     this.conn?.close();
     this.peer.destroy();
     this.status = "closed";
   }
 
   private receive(raw: unknown): void {
-    const msg = parse(this.joiner.push(raw), MAX_SERVER_WIRE_BYTES) as ServerMsg | null;
+    const msg = parse(this.joiner.push(raw), MAX_SERVER_WIRE_BYTES) as ServerMsg | VoiceRoster | null;
     if (!msg) return;
     if (msg.t === "pong") {
       this.rtt = performance.now() - msg.at;
       return;
+    }
+    if (msg.t === "voiceRoster") {
+      if (!this.voiceSeat || !Array.isArray(msg.members) || msg.members.length > 8 ||
+        !msg.members.every((member) => member && typeof member.id === "string" && Number.isInteger(member.slot) &&
+          member.slot >= 0 && member.slot < 8)) return;
+      this.voice.setAvailable(true);
+      this.voice.setRoster(msg.members);
+      return;
+    }
+    if (msg.t === "joined") {
+      this.voiceSeat = msg.slot >= 0 && msg.options?.visibility === "private";
+      if (!this.voiceSeat) this.voice.setAvailable(false);
     }
     this.onMsg(msg);
   }
