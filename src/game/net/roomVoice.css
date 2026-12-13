@@ -1,0 +1,74 @@
+/* The room lobby and gameplay use the same voice panel. */
+.yd.yd-voice-overlay {
+  position: fixed;
+  inset: var(--play-top, 0px) auto auto var(--play-left, 0px);
+  width: var(--play-width, 100vw);
+  height: var(--play-height, 100dvh);
+  pointer-events: none;
+  z-index: 55;
+  color: #fff;
+}
+.yd.yd-voice-overlay.lobby { inset: 0; width: 100%; height: 100dvh; }
+.yd .yd-voice {
+  position: absolute;
+  top: 56px;
+  right: calc(8.5em + 32px);
+  width: min(320px, 55vw);
+  min-width: 0;
+  max-height: calc(100% - 72px);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 14px;
+  text-align: left;
+  pointer-events: auto;
+}
+.yd-voice-overlay.lobby .yd-voice,
+body.yt-touch .yd-voice-overlay .yd-voice {
+  width: min(320px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+  max-height: calc(100% - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)));
+  top: 50%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+}
+.yd .yd-voice[hidden], .yd .yd-voice [hidden], .yd-voice-overlay .yd-touch-voice[hidden] { display: none !important; }
+.yd-voice .yd-note { margin: 0 0 6px; font-size: 14px; line-height: 1.2; }
+.yd .yd-voice button { min-height: 44px; margin: 3px; }
+.yd-voice button:focus-visible, .yd-touch-voice:focus-visible { outline: 2px solid #ff7ab3; outline-offset: 2px; }
+.yd .yd-voice-talk, .yd-touch-voice {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.yd .yd-voice-talk.on, .yd-touch-voice.on { outline: 2px solid #ff7ab3; }
+.yd-touch-voice {
+  display: none;
+  position: absolute;
+  top: calc(82px * var(--ui-scale, 1) + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  pointer-events: auto;
+  min-width: 98px;
+  min-height: 44px;
+  padding: 5px 10px;
+  border: 1px solid #e8dcc4;
+  color: #f2e4c8;
+  background: #241c24;
+  font: 600 18px/1 Teko, system-ui, sans-serif;
+  text-transform: uppercase;
+}
+body.yt-touch .yd-voice-overlay .yd-touch-voice { display: block; }
+.yd-voice-live {
+  position: fixed;
+  top: calc(var(--play-top, 0px) + max(16px, env(safe-area-inset-top, 0px)));
+  left: calc(var(--play-left, 0px) + var(--play-width, 100vw) / 2);
+  transform: translateX(-50%);
+  z-index: 56;
+  pointer-events: none;
+  padding: 5px 12px;
+  border: 2px solid #ff7ab3;
+  background: #231823;
+  color: #fff;
+  font: bold 16px system-ui, sans-serif;
+  text-align: center;
+}

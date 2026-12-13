@@ -17,6 +17,7 @@ import { operatorIcon } from "./operatorIcons";
 import { icon } from "./icons";
 import { roomInvite } from "../game/net/roomPresentation";
 import { roomQrSvg } from "../game/net/roomQr";
+import { RoomVoiceControls } from "../game/net/roomVoiceControls";
 import type { PartySession } from "../game/net/partySession";
 import { OnlineSplit, type SplitGuest } from "../game/net/onlineSplit";
 import LAN_HOSTS from "virtual:lan-hosts";
@@ -39,6 +40,7 @@ export function codeLobby(shell: Shell, session: PartySession, play: () => void)
   let host = session.slot === (session.latest?.owner ?? 0);
   let remote: string[] = [];
   let connectionError = "";
+  let voiceControls: RoomVoiceControls | null = null;
 
   const split = (): OnlineSplit => {
     if (!session.split) { session.split = new OnlineSplit(session, keyboard); session.split.openQrOnEntry = false; }
@@ -81,7 +83,7 @@ export function codeLobby(shell: Shell, session: PartySession, play: () => void)
     return list;
   };
 
-  const stampNow = () => JSON.stringify([host, remote, connectionError, showPad, session.split?.host.code ?? "",
+  const stampNow = () => JSON.stringify([host, voiceControls?.available, remote, connectionError, showPad, session.split?.host.code ?? "",
     seats().map((s) => [s.device, s.note, s.profile.name, s.profile.operator])]);
 
   /** Redraws when something visible changed; typing in a name box keeps its text and caret. */
@@ -181,7 +183,11 @@ export function codeLobby(shell: Shell, session: PartySession, play: () => void)
     }, "copy-code");
     const status = val(connectionError || i.t(host ? "room.canStart" : "room.waitHost"), "mk-status");
     status.setAttribute("role", "status");
-    middle.append(codeRow, inviteLink, tl(i, showPad ? "room.scanController" : "room.scanToJoin", "mk-status"), copy.el, status);
+    middle.append(codeRow);
+    if (voiceControls?.available) {
+      middle.append(goButton(menu, i, "room.voiceChat", "gear", () => voiceControls?.show(), "voice-chat").el);
+    }
+    middle.append(inviteLink, tl(i, showPad ? "room.scanController" : "room.scanToJoin", "mk-status"), copy.el, status);
     if (joined.warning) middle.append(val(joined.warning, "mk-status"));
     if (session.split?.host.failReason && showPad) middle.append(val(session.split.host.failReason, "mk-status"));
     if (remote.length) middle.append(tl(i, "room.joinedPlayers", "mk-status", { names: remote.join(", ") }));
@@ -209,7 +215,13 @@ export function codeLobby(shell: Shell, session: PartySession, play: () => void)
     root.append(head.el, layout);
   }, {
     cancel: () => shell.back(),
+    tick: () => voiceControls?.syncInput(true),
     enter: () => {
+      if (!voiceControls && session.transport.voice && !session.watching) {
+        voiceControls = new RoomVoiceControls(session.transport.voice, () => session.code,
+          (slot) => session.latest?.profiles?.[slot]?.name ?? "Player " + (slot + 1), true);
+        refresh(true);
+      }
       timer = window.setInterval(() => {
         session.split?.update();
         if (session.transport.status === "closed" && !connectionError) connectionError = session.transport.failReason || i.t("room.failed");
@@ -221,6 +233,7 @@ export function codeLobby(shell: Shell, session: PartySession, play: () => void)
           handedOff = true;
           // nobody was added: play as a normal single view
           if (session.split && !session.sharedOutput && !session.split.guests.length && !showPad) { session.split.close(); session.split = null; }
+          if (session.split) session.transport.voice?.disable();
           queueMicrotask(play);
           return;
         }
@@ -233,6 +246,8 @@ export function codeLobby(shell: Shell, session: PartySession, play: () => void)
     },
     leave: () => {
       window.clearInterval(timer);
+      voiceControls?.dispose();
+      voiceControls = null;
       if (!handedOff) session.close();
     },
   });

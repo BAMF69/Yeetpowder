@@ -1,4 +1,5 @@
-// Run after a production build. --public selects Quick Play. Add --server with npm run duel:server running.
+// Run after a production build. --phone tests touch lobby and match controls. --public selects Quick Play.
+// Add --server with npm run duel:server running.
 // The broker is local to the test; WebRTC and microphone capture run in Chromium.
 import assert from "node:assert/strict";
 import { mkdtemp, rmdir, unlink, writeFile } from "node:fs/promises";
@@ -11,6 +12,7 @@ const server = await preview({ logLevel: "silent", preview: { host: "127.0.0.1",
 const base = server.resolvedUrls.local[0];
 const publicMatch = process.argv.includes("--public");
 const dedicated = process.argv.includes("--server");
+const phoneMatch = process.argv.includes("--phone");
 const broker = new Map();
 let nextPeer = 0;
 let browser;
@@ -42,8 +44,9 @@ for (let i = 0; i < frames; i++) {
   wav.writeInt16LE(Math.round(7000 * (1 + 0.4 * Math.sin(t * 30)) * Math.sin(phase)), 44 + i * 2);
 }
 
-async function player(query, dropOptIn = false) {
-  const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+async function player(query, dropOptIn = false, phone = false) {
+  const viewport = phone ? { width: 844, height: 390 } : { width: 960, height: 600 };
+  const page = await browser.newPage({ viewport, isMobile: phone, hasTouch: phone });
   pages.push(page);
   page.setDefaultTimeout(45000);
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -113,12 +116,7 @@ async function player(query, dropOptIn = false) {
   return page;
 }
 
-try {
-  await writeFile(microphone, wav);
-  browser = await chromium.launch({
-    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
-      "--disable-features=WebRtcHideLocalIpsWithMdns", `--use-file-for-fake-audio-capture=${microphone}`],
-  });
+async function runMatch() {
   const host = await player(publicMatch ? "quick" : "make-room");
   let guest;
   if (publicMatch) {
@@ -134,10 +132,74 @@ try {
     await host.locator('.screen:not(.hidden) [data-item="go"]').last().click();
     const code = host.getByRole("textbox", { name: "Room code" });
     await code.waitFor();
-    guest = await player(`online=1&room=${await code.inputValue()}`, true);
+    guest = await player(`online=1&room=${await code.inputValue()}`, true, phoneMatch);
     await guest.getByText("Waiting for the host to start", { exact: false }).waitFor();
-    await host.bringToFront();
-    await host.getByRole("button", { name: "Start match", exact: true }).click();
+    if (phoneMatch) {
+      for (const page of [host, guest]) {
+        await page.bringToFront();
+        const lobby = page.locator('[data-screen="code-lobby"]');
+        const open = lobby.getByRole("button", { name: "Voice Chat", exact: true });
+        if (page === guest) await open.tap(); else await open.click();
+        assert.equal(await page.evaluate(() => window.voiceTest.requests), 0);
+        const enable = page.getByRole("button", { name: "Enable voice", exact: true });
+        if (page === guest) await enable.tap(); else await enable.click();
+        await page.getByRole("button", { name: "Turn voice off", exact: true }).waitFor();
+      }
+      const phoneCdp = await guest.context().newCDPSession(guest);
+      const phoneButton = guest.locator("#room-voice").getByRole("button", { name: "Hold to talk", exact: true });
+      const speaking = host.locator("#room-voice").getByText("Player 2 · Speaking", { exact: true });
+      await guest.getByRole("button", { name: "Mute Player 1", exact: true }).waitFor();
+      async function hold(button) {
+        const rect = await button.boundingBox();
+        assert.ok(rect && rect.height >= 44 && rect.width >= 44, "Phone push-to-talk has a touch-sized target");
+        await phoneCdp.send("Input.dispatchTouchEvent", {
+          type: "touchStart", touchPoints: [{ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }],
+        });
+        await guest.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === true);
+        await guest.locator(".yd-voice-live").waitFor();
+      }
+      async function release(type) {
+        await phoneCdp.send("Input.dispatchTouchEvent", { type, touchPoints: [] });
+        await guest.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === false);
+        await guest.locator(".yd-voice-live").waitFor({ state: "hidden" });
+      }
+      await hold(phoneButton);
+      await speaking.waitFor();
+      await release("touchEnd");
+      await speaking.waitFor({ state: "hidden" });
+      await host.bringToFront();
+      await host.locator("#room-voice").getByRole("button", { name: "Close", exact: true }).click();
+      await host.getByRole("button", { name: "Start match", exact: true }).click();
+      await guest.bringToFront();
+      const quickTalk = guest.locator(".yd-touch-voice");
+      await quickTalk.filter({ hasText: "Hold to talk" }).waitFor();
+      assert.equal(await guest.evaluate(() => window.voiceTest.requests), 1);
+      assert.equal(await host.evaluate(() => window.voiceTest.requests), 1);
+      await host.locator(".yd-row").getByRole("button", { name: "Voice Chat · On", exact: true }).click();
+      await guest.bringToFront();
+      await hold(quickTalk);
+      await speaking.waitFor();
+      await release("touchCancel");
+      await speaking.waitFor({ state: "hidden" });
+      await guest.setViewportSize({ width: 390, height: 844 });
+      await hold(quickTalk);
+      await release("touchEnd");
+
+      // A phone that skipped enabling voice in the lobby can still open it right from the match.
+      await guest.locator(".yd-row").getByRole("button", { name: "Voice Chat · On", exact: true }).tap();
+      await guest.getByRole("button", { name: "Turn voice off", exact: true }).tap();
+      await guest.locator("#room-voice").getByRole("button", { name: "Close", exact: true }).tap();
+      await quickTalk.filter({ hasText: "Voice Chat" }).tap();
+      await guest.getByRole("button", { name: "Enable voice", exact: true }).tap();
+      await guest.getByRole("button", { name: "Turn voice off", exact: true }).waitFor();
+      assert.equal(await guest.evaluate(() => window.voiceTest.requests), 2);
+      assert.deepEqual(errors, []);
+      console.log("Phone voice passed: lobby opt-in and audio, microphone kept through match start, touch hold, release and cancellation.");
+      return;
+    } else {
+      await host.bringToFront();
+      await host.getByRole("button", { name: "Start match", exact: true }).click();
+    }
   }
   for (const page of [host, guest]) {
     await page.bringToFront();
@@ -244,6 +306,15 @@ try {
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.readyState === "ended");
   assert.deepEqual(errors, []);
   console.log("Room voice passed: opt-in, real WebRTC audio with fake microphone, Mouse 4 and keyboard push-to-talk, mute, blur and microphone teardown.");
+}
+
+try {
+  await writeFile(microphone, wav);
+  browser = await chromium.launch({
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+      "--disable-features=WebRtcHideLocalIpsWithMdns", `--use-file-for-fake-audio-capture=${microphone}`],
+  });
+  await runMatch();
 } catch (error) {
   for (const page of pages) {
     if (page.isClosed()) continue;

@@ -77,17 +77,7 @@ body.yt-touch .yd.corner {
 .yd .yd-row button { margin: 0; }
 .yd .yd-chip { font-family: var(--bz-stencil, inherit); letter-spacing: .12em; }
 .yd .yd-row button.on { outline: 2px solid #ff5fae; }
-.yd.yd-voice-overlay { z-index: 55; }
-.yd .yd-voice { position: absolute; top: 56px; right: calc(8.5em + 32px); width: min(280px, 45vw);
-  max-height: 65%; overflow: auto; text-align: left; }
-.yd .yd-voice[hidden], .yd .yd-voice [hidden], .yd .yd-row button[hidden] { display: none !important; }
-.yd-voice-live { position: fixed; top: calc(var(--play-top, 0px) + max(16px, env(safe-area-inset-top, 0px))); left: calc(var(--play-left, 0px) + var(--play-width, 100vw) / 2);
-  transform: translateX(-50%); z-index: 55; pointer-events: none; padding: 5px 12px; border: 2px solid #ff7ab3;
-  background: #231823; color: #fff; font: bold 16px system-ui, sans-serif; text-align: center; }
-.yd .yd-voice-talk { touch-action: none; user-select: none; }
-.yd .yd-voice-talk.on { background: #ff5fae; }
-body.yt-touch .yd .yd-voice { top: calc(58px + 76px * var(--ui-scale, 1) + env(safe-area-inset-top, 0px));
-  right: auto; left: calc(10px + env(safe-area-inset-left, 0px)); }
+.yd .yd-row button[hidden] { display: none !important; }
 .yd.yd-invite { inset: 14% max(8px, env(safe-area-inset-right)) auto auto; width: auto; height: auto; z-index: 14; pointer-events: none; }
 .yd .yd-invitebox { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(36vw, 290px); max-height: 73vh; overflow: auto; text-align: center; padding: 14px 22px; }
 body .yd-qr.yd-qrbig, body.yt-touch .yd-qr.yd-qrbig { width: min(27vmin, 176px); height: auto; aspect-ratio: 1; flex: none; }
