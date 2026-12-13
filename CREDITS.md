@@ -126,6 +126,10 @@
 
 - Recorded in scenery-sources.json (license: Project's own; source: Modelled in Blender by tools/blender/make_pressure_tank.py on 2026-12-04, replacing the Meshy export BAMF69 supplied on 2026-12-03; modified)
 
+## Industrial Yard scenery (12 GLBs): blast furnace, brick kiln furnace, brewery tanks, acid roaster plant, industrial factory, kiln plant, rustbound hoist, foundry complex, outpost platform, industrial walkway, truss gateway, watchtower
+
+- Industrial Yard dressing from the Meshy community (CC0), optimized for Yeetpowder. (license: CC0 1.0 (docs/licenses/CC0-1.0.txt), stated by BAMF69 2026-12-12; source: Meshy community downloads (BAMF69's backups folder "industrial", 2026-12-13); download names and hashes: docs/licenses/scenery-sources.json; made with AI assistance (pre-generated); modified)
+
 ## Junkyard and Coliseum level textures: tiling dirt, corrugated fence, arena sand and sandstone blocks (colour, normal, roughness, 1024 px); four tire-track decals; one pink-stain decal sheet
 
 - none required (license: Meshy Terms of Service: paid-plan customers own their output, as read for A-0051 (2026-09-19, 3.2); not re-read for this row; source: Meshy image-to-image (model nano-banana), run by Claude for BAMF69 on BAMF69's Meshy Pro plan through the Meshy API, with the three level mood boards (docs/concept/level-moodboards/) as the style reference; prompts in docs/LEVEL_TEXTURE_BRIEF.md, with the changed wording for the tire tracks and fence in docs/LEVEL_TEXTURE_HANDOFF.md; made with AI assistance (pre-generated); modified)

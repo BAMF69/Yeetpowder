@@ -7,6 +7,13 @@
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-13: Industrial Yard landmarks, branch art/industrial-scenery (from main 8ddbf83)
+- BAMF69's 12 industrial models (A-0063) are all placed as decor in `industrialBackdrop()` (`sceneryLandmarks.ts`): factory (replaces the east
+  brick factory), blast furnace, foundry, kiln and acid plants, brick kilns, brewery tank farms, outpost platform, watchtower and a pipe rack beyond
+  the walls; truss gateways frame the hall doors; two hoists hang under the hall roof (duel gets a smaller set). Nothing is solid.
+- Verified: check, 1050 tests, smoke (both maps), overview and yard shots by eye. Not verified: hall interior with the roof on (mapview cuts the roof),
+  crowding of the backdrop in play, five 7k-triangle models on weak GPUs or phones, a landable perch (the watchtower/walkway have no colliders: BAMF69's call).
+
 ## 2026-12-12: Coliseum scenery, branch art/coliseum-scenery (stacked on art/junkyard-scenery, PR #93)
 - BAMF69's Coliseum assets (A-0061): four stone statues go on top of the 12 m outer wall (8 placed, facing the arena), plus columns
   flanking the stairways, banners under the braziers and bronze torches on the inner face (`coliseumScenery()` in `sceneryLandmarks.ts`).
