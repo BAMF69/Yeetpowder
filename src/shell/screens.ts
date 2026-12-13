@@ -402,6 +402,9 @@ export function pause(shell: Shell): Screen {
       ...(canFullscreen() ? [m.add(buttonItem(shell.i18n, "pause.fullscreen", () => shell.toggleFullscreen())).el] : []),
       m.add(buttonItem(shell.i18n, "pause.quit", () => shell.quitToMenu())).el,
     );
+    if (online?.openVoiceChat) {
+      list.append(m.add(buttonItem(shell.i18n, "room.voiceChat", online.openVoiceChat)).el);
+    }
     if (online?.addLocal) {
       list.append(m.add(buttonItem(shell.i18n, "room.addLocal", online.addLocal)).el);
     }

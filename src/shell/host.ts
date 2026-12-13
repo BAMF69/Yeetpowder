@@ -16,6 +16,7 @@ export interface OnlineMenu {
   room: string;
   invite: string;
   preferences?: HTMLElement;
+  openVoiceChat?: () => void;
   addLocal?: () => void;
   localPlayers?: { name: string; remove: () => void }[];
   /** The local split-screen join card (QR): shown now, and a toggle (a gamepad can hide it from the menu). */

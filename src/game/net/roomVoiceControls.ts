@@ -1,27 +1,30 @@
+import { glyphName, glyphSet, promptBinding } from "../../core/bindings";
 import { shell } from "../../shell/app";
+import { glyphText } from "../../shell/ui";
 import type { RoomVoice } from "./roomVoice";
-
-const MOUSE_BACK = 3; // Mouse 4, the Back thumb button
-const TALK_LABEL = "Hold to talk (T / Mouse 4)";
 
 export class RoomVoiceControls {
   readonly button = document.createElement("button");
   private readonly panel = document.createElement("section");
+  private readonly overlay = document.createElement("div");
   private readonly toggle = document.createElement("button");
   private readonly talk = document.createElement("button");
   private readonly play = document.createElement("button");
   private readonly status = document.createElement("div");
+  private readonly indicator = document.createElement("div");
   private readonly players = document.createElement("div");
   private readonly entries = new Map<string, { label: HTMLElement; mute: HTMLButtonElement }>();
   private readonly events = new AbortController();
   private readonly unsubscribe: () => void;
   private open = false;
-  private keyHeld: string | null = null;
+  private buttonKey: string | null = null;
+  private boundHeld = false;
+  private boundWasDown = false;
   private pointer: number | null = null;
-  private mouseHeld = false;
-  private suppressBackClick = false;
+  private mouseHeld: number | null = null;
+  private suppressThumbClick: number | null = null;
 
-  constructor(private readonly voice: RoomVoice, root: HTMLElement, private readonly playerName: (slot: number) => string) {
+  constructor(private readonly voice: RoomVoice, private readonly playerName: (slot: number) => string) {
     this.button.setAttribute("aria-controls", "room-voice");
     this.panel.id = "room-voice";
     this.panel.className = "yd-panel yd-voice";
@@ -33,14 +36,23 @@ export class RoomVoiceControls {
     this.talk.className = "yd-voice-talk";
     this.play.textContent = "Play room audio";
     this.play.onclick = () => voice.resumePlayback();
-    this.panel.append(help, this.toggle, this.talk, this.play, this.status, this.players);
-    root.append(this.panel);
-
-    this.button.onclick = () => {
-      this.open = !this.open;
-      if (!this.open) this.release();
-      this.render();
+    const close = document.createElement("button");
+    close.textContent = "Close";
+    close.onclick = () => {
+      this.hide();
+      this.button.focus();
     };
+    this.panel.append(help, this.toggle, this.talk, this.play, this.status, this.players, close);
+    this.overlay.className = "yd yd-voice-overlay";
+    this.overlay.append(this.panel);
+    document.body.append(this.overlay);
+    this.indicator.className = "yd-voice-live";
+    this.indicator.setAttribute("role", "status");
+    this.indicator.hidden = true;
+    this.indicator.textContent = shell.i18n.t("room.micLive");
+    document.body.append(this.indicator);
+
+    this.button.onclick = () => this.open ? this.hide() : this.show();
     this.toggle.onclick = () => {
       if (voice.pending || voice.enabled) voice.disable();
       else void voice.enable();
@@ -63,36 +75,39 @@ export class RoomVoiceControls {
     const { signal } = this.events;
     const mouseEvents = { signal, capture: true };
     window.addEventListener("mousedown", (event) => {
-      if (event.button !== MOUSE_BACK) return;
-      this.suppressBackClick = !!(voice.enabled && shell.top?.gameplay);
-      if (!this.suppressBackClick) return;
+      if (event.button === this.suppressThumbClick) this.suppressThumbClick = null;
+      const button = shell.settings.input.voice_mouse_button;
+      if (!button || event.button !== button || !voice.enabled || !shell.top?.gameplay) return;
       event.preventDefault();
-      this.mouseHeld = true;
+      this.suppressThumbClick = this.mouseHeld = button;
       this.updateTalking();
     }, mouseEvents);
     window.addEventListener("mouseup", (event) => {
-      if (event.button !== MOUSE_BACK || !this.suppressBackClick) return;
+      if (event.button !== this.suppressThumbClick) return;
       event.preventDefault();
-      this.mouseHeld = false;
+      this.mouseHeld = null;
       this.updateTalking();
     }, mouseEvents);
     window.addEventListener("auxclick", (event) => {
-      if (event.button !== MOUSE_BACK || !this.suppressBackClick) return;
+      if (event.button !== this.suppressThumbClick) return;
       event.preventDefault();
-      this.suppressBackClick = false;
+      this.suppressThumbClick = null;
     }, mouseEvents);
-    window.addEventListener("keydown", (event) => {
-      if (!voice.enabled || this.keyHeld !== null || event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
-        (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]"))) return;
-      const talkButton = event.target === this.talk && (event.code === "Space" || event.code === "Enter");
-      if (!talkButton && (event.code !== "KeyT" || !shell.top?.gameplay)) return;
+    this.talk.addEventListener("keydown", (event) => {
+      if (event.code !== "Space" && event.code !== "Enter") return;
       event.preventDefault();
-      this.keyHeld = event.code;
-      voice.setTalking(true);
+      event.stopPropagation();
+      if (!voice.enabled || event.repeat) return;
+      this.buttonKey = event.code;
+      this.updateTalking();
     }, { signal });
     window.addEventListener("keyup", (event) => {
-      if (this.keyHeld !== event.code) return;
-      this.keyHeld = null;
+      if (this.buttonKey !== event.code) return;
+      this.buttonKey = null;
+      this.updateTalking();
+    }, { signal });
+    this.talk.addEventListener("blur", () => {
+      this.buttonKey = null;
       this.updateTalking();
     }, { signal });
     window.addEventListener("blur", () => this.release(), { signal });
@@ -104,22 +119,48 @@ export class RoomVoiceControls {
     this.unsubscribe = voice.subscribe(() => this.render());
   }
 
+  get available(): boolean { return this.voice.available; }
+
+  show(): void {
+    if (!this.available) return;
+    this.open = true;
+    this.render();
+    this.toggle.focus();
+  }
+
+  hide(): void {
+    this.open = false;
+    this.release();
+    this.render();
+  }
+
+  syncInput(inMatch: boolean): void {
+    const down = shell.input.isDown("push_to_talk");
+    const eligible = inMatch && this.voice.enabled && !!shell.top?.gameplay && !document.hidden &&
+      !document.activeElement?.closest("input, textarea, select, [contenteditable]");
+    if (!eligible || !down) this.boundHeld = false;
+    else if (!this.boundWasDown) this.boundHeld = true;
+    this.boundWasDown = down;
+    this.updateTalking();
+  }
+
   release(): void {
-    this.keyHeld = null;
-    this.pointer = null;
-    this.mouseHeld = false;
+    this.buttonKey = this.pointer = this.mouseHeld = null;
+    this.boundHeld = false;
+    this.boundWasDown = shell.input.isDown("push_to_talk");
     this.updateTalking();
   }
 
   private updateTalking(): void {
-    this.voice.setTalking(this.mouseHeld || this.keyHeld !== null || this.pointer !== null);
+    this.voice.setTalking(this.boundHeld || this.mouseHeld !== null || this.buttonKey !== null || this.pointer !== null);
   }
 
   dispose(): void {
     this.release();
     this.unsubscribe();
     this.events.abort();
-    this.panel.remove();
+    this.overlay.remove();
+    this.indicator.remove();
   }
 
   render(): void {
@@ -130,13 +171,21 @@ export class RoomVoiceControls {
     const speakers = others.filter(({ id }) => voice.isSpeaking(id));
     this.button.hidden = !voice.available;
     this.button.setAttribute("aria-expanded", String(this.open));
-    this.button.textContent = voice.talking ? "Voice · Mic live" : speakers.length ? "Voice · Speaking" : voice.enabled ? "Voice · On" : "Voice";
+    const title = shell.i18n.t("room.voiceChat");
+    this.button.textContent = speakers.length ? title + " · Speaking" : voice.enabled ? title + " · On" : title;
+    this.indicator.hidden = !voice.talking;
     this.button.classList.toggle("on", this.open || voice.talking || speakers.length > 0);
     this.panel.hidden = !this.open;
     this.toggle.textContent = voice.pending ? "Cancel microphone request" : voice.enabled ? "Turn voice off" : "Enable voice";
     this.talk.hidden = !voice.enabled;
     this.play.hidden = !voice.playbackBlocked;
-    this.talk.textContent = voice.talking ? "Mic live" : TALK_LABEL;
+    const set = glyphSet(shell.settings.input.glyphs, shell.input.lastDevice);
+    const bindings = shell.settings.input.bindings;
+    const binding = promptBinding(bindings, "push_to_talk", set) || promptBinding(bindings, "push_to_talk", "keyboard");
+    const mouse = shell.settings.input.voice_mouse_button;
+    const shortcuts = [binding ? glyphText(shell.i18n, glyphName(set, binding)) : "",
+      mouse ? shell.i18n.t("controls.mouse_button", { n: mouse + 1 }) : ""].filter(Boolean).join(" / ");
+    this.talk.textContent = voice.talking ? shell.i18n.t("room.micLive") : shortcuts ? "Hold to talk (" + shortcuts + ")" : "Hold to talk";
     this.talk.classList.toggle("on", voice.talking);
     const status = voice.notice || (voice.pending ? "Waiting for microphone permission…" :
       voice.enabled && !others.length ? "Waiting for others to enable voice." :

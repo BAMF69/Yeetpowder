@@ -103,7 +103,34 @@ try {
   await host.getByRole("button", { name: "Start match", exact: true }).click();
   for (const page of [host, guest]) {
     await page.bringToFront();
-    await page.getByRole("button", { name: "Voice", exact: true }).click();
+    await page.locator(".yd-row").getByRole("button", { name: "Voice Chat", exact: true }).waitFor();
+    if (page === host) {
+      await host.keyboard.press("Escape");
+      const pause = host.locator('[data-screen="pause"]');
+      await pause.getByRole("button", { name: "Settings", exact: true }).click();
+      const settings = host.locator('[data-screen="settings"]');
+      await settings.locator(".tabs").getByText("Audio", { exact: true }).click();
+      await settings.getByText("Dialogue volume", { exact: true }).waitFor();
+      await settings.locator(".tabs").getByText("Controls", { exact: true }).click();
+      const bind = settings.locator('[data-item="action.push_to_talk"]');
+      await bind.click();
+      await host.keyboard.press("b");
+      await bind.locator(".value").getByText("B", { exact: true }).waitFor();
+      const mouse = settings.locator('[data-item="controls.voice_mouse"]');
+      await mouse.getByText("Off", { exact: true }).waitFor();
+      await mouse.getByText("Push-to-talk mouse button", { exact: true }).click();
+      await mouse.getByText("Mouse 4", { exact: true }).waitFor();
+      await settings.locator('[data-item="settings.back"]').click();
+      const saved = await host.evaluate(() => {
+        const key = Object.keys(localStorage).find((name) => name.endsWith("/settings.json"));
+        return JSON.parse(localStorage.getItem(key)).input;
+      });
+      assert.equal(saved.bindings.push_to_talk[0], "key:b");
+      assert.equal(saved.voice_mouse_button, 3);
+      await pause.getByRole("button", { name: "Voice Chat", exact: true }).click();
+    } else {
+      await page.locator(".yd-row").getByRole("button", { name: "Voice Chat", exact: true }).click();
+    }
     assert.equal(await page.evaluate(() => window.voiceTest.requests), 0);
     await page.getByRole("button", { name: "Enable voice", exact: true }).click();
     await page.getByRole("button", { name: "Turn voice off", exact: true }).waitFor();
@@ -115,12 +142,15 @@ try {
     return audio && !audio.paused;
   });
   await host.bringToFront();
-  const talk = host.getByRole("button", { name: "Hold to talk (T / Mouse 4)", exact: true });
+  const talk = host.getByRole("button", { name: "Hold to talk (B / Mouse 4)", exact: true });
   await talk.hover();
   await host.mouse.down();
+  const micLive = host.locator(".yd-voice-live");
+  await micLive.filter({ hasText: "Microphone live" }).waitFor();
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === true);
   await guest.locator("#room-voice").getByText("Player 1 · Speaking", { exact: true }).waitFor();
   await host.mouse.up();
+  await micLive.waitFor({ state: "hidden" });
   await guest.locator("#room-voice").getByText("Player 1 · Speaking", { exact: true }).waitFor({ state: "hidden" });
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === false);
   console.log("A microphone tone played through WebRTC and stopped on push-to-talk release.");
@@ -138,10 +168,12 @@ try {
   await thumb(true);
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === true);
   await guest.locator("#room-voice").getByText("Player 1 · Speaking", { exact: true }).waitFor();
-  await host.keyboard.down("t");
+  await host.keyboard.down("b");
+  // Give the game's input poll a frame to see the held key before the mouse comes up.
+  await host.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await thumb(false);
   assert.equal(await host.evaluate(() => window.voiceTest.tracks[0]?.enabled), true);
-  await host.keyboard.up("t");
+  await host.keyboard.up("b");
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === false);
   assert.equal(host.url(), roomUrl, "Mouse 4 keeps the player in the match");
 
@@ -155,15 +187,18 @@ try {
   await host.locator("#room-voice").getByText("Waiting for others to enable voice.").waitFor();
   await guest.close();
   await host.bringToFront();
-  await host.keyboard.down("t");
+  await host.locator(".yd-row").getByRole("button", { name: "Voice Chat · On", exact: true }).click();
+  await host.locator("#room-voice").waitFor({ state: "hidden" });
+  await host.keyboard.down("b");
+  await micLive.waitFor();
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === true);
-  await host.keyboard.up("t");
+  await host.keyboard.up("b");
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === false);
-  await host.keyboard.down("t");
+  await host.keyboard.down("b");
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === true);
   await host.evaluate(() => window.dispatchEvent(new Event("blur")));
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.enabled === false);
-  await host.keyboard.up("t");
+  await host.keyboard.up("b");
   await host.getByRole("button", { name: "Quit to menu", exact: true }).click();
   await host.waitForFunction(() => window.voiceTest.tracks[0]?.readyState === "ended");
   assert.deepEqual(errors, []);

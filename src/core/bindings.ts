@@ -37,6 +37,7 @@ export const DEFAULT_BINDINGS: Readonly<Bindings> = {
   attack: ["key:j", "pad:west"],
   interact: ["key:e", "pad:north"],
   pause: ["key:escape", "pad:start"],
+  push_to_talk: ["key:t", ""],
 };
 
 export const GLYPH_SETS = ["auto", "keyboard", "xbox", "playstation", "generic"] as const;
