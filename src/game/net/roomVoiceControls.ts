@@ -2,6 +2,7 @@ import { glyphName, glyphSet, promptBinding } from "../../core/bindings";
 import { shell } from "../../shell/app";
 import { glyphText } from "../../shell/ui";
 import type { RoomVoice } from "./roomVoice";
+import "./roomVoice.css";
 
 export class RoomVoiceControls {
   readonly button = document.createElement("button");
@@ -9,6 +10,7 @@ export class RoomVoiceControls {
   private readonly overlay = document.createElement("div");
   private readonly toggle = document.createElement("button");
   private readonly talk = document.createElement("button");
+  private readonly touchTalk = document.createElement("button");
   private readonly play = document.createElement("button");
   private readonly status = document.createElement("div");
   private readonly roomLine = document.createElement("p");
@@ -18,6 +20,8 @@ export class RoomVoiceControls {
   private readonly events = new AbortController();
   private readonly unsubscribe: () => void;
   private open = false;
+  private returnFocus: HTMLElement | null = null;
+  private inMatch = false;
   private buttonKey: string | null = null;
   private boundHeld = false;
   private boundWasDown = false;
@@ -25,7 +29,8 @@ export class RoomVoiceControls {
   private mouseHeld: number | null = null;
   private suppressThumbClick: number | null = null;
 
-  constructor(private readonly voice: RoomVoice, private readonly roomCode: () => string, private readonly playerName: (slot: number) => string) {
+  constructor(private readonly voice: RoomVoice, private readonly roomCode: () => string, private readonly playerName: (slot: number) => string,
+    private readonly lobby = false) {
     this.button.setAttribute("aria-controls", "room-voice");
     this.panel.id = "room-voice";
     this.panel.className = "yd-panel yd-voice";
@@ -36,17 +41,19 @@ export class RoomVoiceControls {
     this.status.setAttribute("role", "status");
     this.roomLine.className = "yd-note";
     this.talk.className = "yd-voice-talk";
+    this.touchTalk.className = "yd-touch-voice";
+    this.touchTalk.onclick = () => { if (!voice.enabled) this.show(); };
     this.play.textContent = "Play room audio";
     this.play.onclick = () => voice.resumePlayback();
     const close = document.createElement("button");
     close.textContent = "Close";
     close.onclick = () => {
       this.hide();
-      this.button.focus();
+      if (this.returnFocus?.isConnected) this.returnFocus.focus();
     };
     this.panel.append(this.roomLine, help, this.toggle, this.talk, this.play, this.status, this.players, close);
-    this.overlay.className = "yd yd-voice-overlay";
-    this.overlay.append(this.panel);
+    this.overlay.className = "yd yd-voice-overlay" + (lobby ? " lobby" : "");
+    this.overlay.append(this.panel, this.touchTalk);
     document.body.append(this.overlay);
     this.indicator.className = "yd-voice-live";
     this.indicator.setAttribute("role", "status");
@@ -59,27 +66,29 @@ export class RoomVoiceControls {
       if (voice.pending || voice.enabled) voice.disable();
       else void voice.enable();
     };
-    this.talk.onpointerdown = (event) => {
-      if (event.button !== 0 || !voice.enabled || this.pointer !== null) return;
-      this.talk.setPointerCapture(event.pointerId);
-      this.pointer = event.pointerId;
-      voice.setTalking(true);
-    };
-    const releasePointer = (event: PointerEvent) => {
-      if (event.pointerId !== this.pointer) return;
-      this.pointer = null;
-      this.updateTalking();
-    };
-    this.talk.onpointerup = releasePointer;
-    this.talk.onpointercancel = releasePointer;
-    this.talk.onlostpointercapture = releasePointer;
+    for (const button of [this.talk, this.touchTalk]) {
+      button.onpointerdown = (event) => {
+        if (event.button !== 0 || !voice.enabled || this.pointer !== null || !this.inputActive) return;
+        button.setPointerCapture(event.pointerId);
+        this.pointer = event.pointerId;
+        this.updateTalking();
+      };
+      const releasePointer = (event: PointerEvent) => {
+        if (event.pointerId !== this.pointer) return;
+        this.pointer = null;
+        this.updateTalking();
+      };
+      button.onpointerup = releasePointer;
+      button.onpointercancel = releasePointer;
+      button.onlostpointercapture = releasePointer;
+    }
 
     const { signal } = this.events;
     const mouseEvents = { signal, capture: true };
     window.addEventListener("mousedown", (event) => {
       if (event.button === this.suppressThumbClick) this.suppressThumbClick = null;
       const button = shell.settings.input.voice_mouse_button;
-      if (!button || event.button !== button || !voice.enabled || !shell.top?.gameplay) return;
+      if (!button || event.button !== button || !voice.enabled || !this.inputActive) return;
       event.preventDefault();
       this.suppressThumbClick = this.mouseHeld = button;
       this.updateTalking();
@@ -118,13 +127,19 @@ export class RoomVoiceControls {
       if (document.hidden) this.release();
     }, { signal });
 
+    this.boundWasDown = shell.input.isDown("push_to_talk");
     this.unsubscribe = voice.subscribe(() => this.render());
   }
 
   get available(): boolean { return this.voice.available; }
 
+  private get inputActive(): boolean {
+    return this.lobby ? shell.topId === "code-lobby" : !!shell.top?.gameplay;
+  }
+
   show(): void {
     if (!this.available) return;
+    if (!this.open && document.activeElement instanceof HTMLElement) this.returnFocus = document.activeElement;
     this.open = true;
     this.render();
     this.toggle.focus();
@@ -136,9 +151,13 @@ export class RoomVoiceControls {
     this.render();
   }
 
-  syncInput(inMatch: boolean): void {
+  syncInput(active: boolean): void {
+    if (this.inMatch !== (active && this.inputActive)) {
+      this.inMatch = active && this.inputActive;
+      this.updateTouchButton();
+    }
     const down = shell.input.isDown("push_to_talk");
-    const eligible = inMatch && this.voice.enabled && !!shell.top?.gameplay && !document.hidden &&
+    const eligible = this.inMatch && this.voice.enabled && !document.hidden &&
       !document.activeElement?.closest("input, textarea, select, [contenteditable]");
     if (!eligible || !down) this.boundHeld = false;
     else if (!this.boundWasDown) this.boundHeld = true;
@@ -165,6 +184,13 @@ export class RoomVoiceControls {
     this.indicator.remove();
   }
 
+  private updateTouchButton(): void {
+    const voice = this.voice;
+    this.touchTalk.hidden = this.lobby || !this.inMatch || !voice.available || this.open;
+    this.touchTalk.textContent = shell.i18n.t(voice.talking ? "room.micLive" : voice.enabled ? "room.holdToTalk" : "room.voiceChat");
+    this.touchTalk.classList.toggle("on", voice.talking);
+  }
+
   render(): void {
     const voice = this.voice;
     if (!voice.available) this.open = false;
@@ -179,6 +205,7 @@ export class RoomVoiceControls {
     this.indicator.hidden = !voice.talking;
     this.button.classList.toggle("on", this.open || voice.talking || speakers.length > 0);
     this.panel.hidden = !this.open;
+    this.updateTouchButton();
     this.toggle.textContent = voice.pending ? "Cancel microphone request" : voice.enabled ? "Turn voice off" : "Enable voice";
     this.talk.hidden = !voice.enabled;
     this.play.hidden = !voice.playbackBlocked;
@@ -188,7 +215,9 @@ export class RoomVoiceControls {
     const mouse = shell.settings.input.voice_mouse_button;
     const shortcuts = [binding ? glyphText(shell.i18n, glyphName(set, binding)) : "",
       mouse ? shell.i18n.t("controls.mouse_button", { n: mouse + 1 }) : ""].filter(Boolean).join(" / ");
-    this.talk.textContent = voice.talking ? shell.i18n.t("room.micLive") : shortcuts ? "Hold to talk (" + shortcuts + ")" : "Hold to talk";
+    const hold = shell.i18n.t("room.holdToTalk");
+    this.talk.textContent = voice.talking ? shell.i18n.t("room.micLive") :
+      shortcuts && !matchMedia("(pointer: coarse)").matches ? hold + " (" + shortcuts + ")" : hold;
     this.talk.classList.toggle("on", voice.talking);
     const status = voice.notice || (voice.pending ? "Waiting for microphone permission…" :
       voice.enabled && !voice.rosterConfirmed ?
