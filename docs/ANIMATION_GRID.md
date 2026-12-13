@@ -111,7 +111,7 @@ from this hold's own aim pose.
 | Clip | Weapons | Mixamo search | Loop | Now | Sounds |
 |---|---|---|---|---|---|
 | `fire_pistol` Fire (pistol, upper body) | pistol, shield, sakura | Shooting Gun <sub>Shooting Handgun</sub> `ok` / Shooting <sub>Firing A Gun</sub> `ok` | no | code: recoil kick | pea, revolver, casing |
-| `fire_rifle` Fire (long gun, upper body) | shotgun, sniper | Firing Rifle <sub>Firing A Rifle While Standing</sub> `ok` | no | code: recoil kick | boom, krak, casing, **pump** |
+| `fire_rifle` Fire (long gun, upper body) | shotgun, sniper | Firing Rifle <sub>Firing A Rifle While Standing</sub> `ok` | no | code: recoil kick | boom, krak, casing, pump |
 | `fire_heavy` Fire (minigun / launcher) | copter, rocket, axe | same as `fire_rifle` | no | code: recoil kick | brrt, spin_up, spin_down, rocket_launch |
 | `throw` Grenade throw | grenade | Throw <sub>Throwing An Object From A Standard Pose</sub> `ok` / Run And Throw Grenade <sub>Throw Grenade While Running</sub> `ok` | no | code: arm swing | lob, pin_pull |
 
@@ -126,7 +126,7 @@ from this hold's own aim pose.
 | `reload_rocket` Reload: Rocket Launcher / Kaboomerax (1.6 s) | rocket, axe | same as `reload_sniper` | no | code: first-person only | **rocket_load**, loaded |
 | `reload_reaper` Reload: Reaper's Kick (1.8 s) | reaper | same as `reload_pistol` | no | code: first-person only | **mag_out**, **mag_in**, shing |
 | `reload_sakura` Reload: Six-Shot Sakura spin-reload (1.2 s) | sakura | same as `reload_pistol` | no | code: spin in first person | **cylinder_spin**, loaded |
-| `draw` Weapon switch (holster / draw) | all | Drawing Gun <sub>Drawing Gun From Lower Back</sub> `ok` / Rifle Pull Out <sub>Pulling Out Rifle</sub> `ok` | no | code: drop and raise | **holster**, **draw** |
+| `draw` Weapon switch (holster / draw) | all | Drawing Gun <sub>Drawing Gun From Lower Back</sub> `ok` / Rifle Pull Out <sub>Pulling Out Rifle</sub> `ok` | no | code: drop and raise | holster, draw |
 
 ### Extra
 
@@ -137,7 +137,7 @@ from this hold's own aim pose.
 
 ## Sound effects
 
-32 of 53 exist (`data/audio_events.json`). In the action tables, sounds in **bold** are
+35 of 53 exist (`data/audio_events.json`). In the action tables, sounds in **bold** are
 still needed.
 
 | Event | Sound | Used by | Status |
@@ -149,7 +149,6 @@ still needed.
 | `land_heavy` | Hero-landing impact (plays the body-fall thud) | hero_land | **needed** |
 | `standup` | Cloth / gear rustle getting up (dropped: sounded like static) | stand ups | **needed** |
 | `grunt_standup` | Getting-up grunt (voice) | stand ups | **needed** |
-| `pump` | Shotgun pump / rack (dropped: sounded like static) | shotgun fire | **needed** |
 | `mag_out` | Magazine out | pistol, sniper, reaper reload | **needed** |
 | `mag_in` | Magazine in | pistol, sniper, reaper reload | **needed** |
 | `slide` | Slide release | pistol reload | **needed** |
@@ -161,8 +160,6 @@ still needed.
 | `belt_in` | Ammo belt in | copter reload | **needed** |
 | `rocket_load` | Rocket slid into tube | rocket / axe reload | **needed** |
 | `cylinder_spin` | Revolver cylinder spin | sakura reload | **needed** |
-| `holster` | Holster (dropped: sounded like static; the click plays) | weapon switch | **needed** |
-| `draw` | Draw (dropped: sounded like static; the click plays) | weapon switch | **needed** |
 | `step_sand` | Footsteps on sand | walk, run | have |
 | `step_metal` | Footsteps on metal | walk, run | have |
 | `step_concrete` | Footsteps on concrete | walk, run | have |
@@ -190,9 +187,12 @@ still needed.
 | `lob` | Grenade throw | throw | have |
 | `pin_pull` | Grenade pin pull | throw | have |
 | `casing` | Shell casing tinkle | pistol, rifle fire | have |
+| `pump` | Shotgun pump / rack (dropped: sounded like static) | shotgun fire | have |
 | `dry` | Dry fire click | empty mag | have |
 | `reload` | Generic reload (today: every gun) | reloads | have |
 | `loaded` | Ready ding / clack | reload end | have |
+| `holster` | Holster (dropped: sounded like static; the click plays) | weapon switch | have |
+| `draw` | Draw (dropped: sounded like static; the click plays) | weapon switch | have |
 | `popin` | Spawn pop | spawn | have |
 | `crowd_cheer` | Crowd cheer | taunt, win | have |
 

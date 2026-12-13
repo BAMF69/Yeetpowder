@@ -1903,7 +1903,8 @@ export class YeetWorld implements World {
     }
     if (e.type === "eaten") {
       if (e.who !== "player") this.props.shark(e.at);
-      this.sound.play("splat");
+      this.sound.play("shark_bite");
+      this.sound.play("splat", -6);
       const me = this.link?.slot ?? 0;
       if (e.who === "player" && ((e as TaggedEvent).p === me || e.by === me)) this.announceStamp("shark");
       if (e.who === "player" && (e as TaggedEvent).p === me) {
@@ -2036,7 +2037,7 @@ export class YeetWorld implements World {
       case "land":
         if (e.speed > HARD_LANDING) {
           this.shake.addTrauma(0.3);
-          this.sound.play("thud");
+          this.sound.play("thud_hard");
         }
         break;
       case "overheat":

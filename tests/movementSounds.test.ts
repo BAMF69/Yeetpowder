@@ -69,7 +69,7 @@ describe("surfaces", () => {
     expect(surfaceAt(rules, "industrial", 0)).toBe("concrete");
     expect(surfaceAt(rules, "industrial-party", 4)).toBe("metal");
     expect(surfaceAt(rules, "junkyard", 0)).toBe("sand");
-    expect(surfaceAt(rules, "junkyard", 2)).toBe("metal");
+    expect(surfaceAt(rules, "junkyard", 2)).toBe("scrap"); // junk piles (BAMF69's soundboard picks, 2026-12-12)
     expect(surfaceAt(rules, "sandbox", 0)).toBe("concrete");
     expect(surfaceAt(rules, "unknown", 0)).toBe("concrete");
   });

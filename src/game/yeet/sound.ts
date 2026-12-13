@@ -23,9 +23,10 @@ import priorityJson from "../../../data/announcer_priority.json";
 import { Log } from "../../core/log";
 import layersJson from "../../../data/audio_layers.json";
 import musicJson from "../../../data/music.json";
+import ambienceJson from "../../../data/ambience.json";
 import tutorialVoice from "../../../data/tutorial_voice.json";
 import type { MusicFile } from "../../core/musicDirector";
-import { AudioPlayer, type EventsFile } from "../../shell/audioPlayer";
+import { AudioPlayer, dbToGain, type EventsFile } from "../../shell/audioPlayer";
 import type { PlayResult } from "../../core/audioDirector";
 import { MusicPlayer } from "../../shell/musicPlayer";
 import { shell } from "../../shell/app";
@@ -115,6 +116,11 @@ function silentBarks(): Record<string, AudioBuffer> {
   return Object.fromEntries(eventFiles(barkEvents).map((file) => [file, new AudioBuffer({ length: 1, sampleRate: 24000 })]));
 }
 
+/** The arena's ambience loop (data/ambience.json), fetched with its world like the music. */
+function ambienceFor(level: string): string | undefined {
+  return (ambienceJson.levels as Record<string, string>)[level.replace(/-party$/, "")];
+}
+
 function trackForLevel(level: string): string {
   const track = level.replace(/-party$/, "");
   return Object.hasOwn(MUSIC.tracks, track) ? track : TITLE_TRACK;
@@ -148,6 +154,11 @@ export class YeetSound {
   private track = TITLE_TRACK;
   private musicGate: GainNode | null = null;
   private healthWarningIn = 0;
+  /** Looping sounds that are on (swim, wind, heartbeat, ambience): their source and level. */
+  private readonly loops = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
+  private ambience: AudioBuffer | null = null;
+  /** The arena whose intro Rex still owes ("Welcome to Shark Island!"), said once the sound is running. */
+  private introLevel: string | null = null;
   private healthCritical = false;
   private buffers: Record<string, AudioBuffer> = {};
   /** Bark voices asked for: true once their clips are in this.buffers. */
@@ -178,6 +189,12 @@ export class YeetSound {
       ...await loadSounds("tutorial-voices", eventFiles(tutorialEvents), (v) => progress(0.85 + v * 0.15)),
     })) : shared;
     this.track = trackForLevel(level);
+    this.ambience = null;
+    this.introLevel = tutorial || this.openingSpectator ? null : level.replace(/-party$/, "");
+    const amb = ambienceFor(level);
+    if (amb && !shell.params.has("noambience")) {
+      void loadSounds(`ambience:${amb}`, [amb]).then((b) => { if (b[amb]) this.ambience = b[amb]; }, () => {});
+    }
     this.musicWanted = true;
     const soundtrack = shell.params.has("nomusic") ? undefined : preloadTitleAudio().then(() => loadMusic(this.track));
     await this.loadPlayer({ ...EVENTS.events, ...barkEvents, ...(tutorial ? tutorialEvents : {}) }, ready, soundtrack);
@@ -447,7 +464,42 @@ export class YeetSound {
     }
   }
 
+  /**
+   * Holds a looping event (its first file) at db while it is wanted; -Infinity fades it out and stops it. Call it
+   * every frame with the level you want: it glides there, so callers need not track whether it is on.
+   */
+  loop(name: string, db: number, bus?: string, buffer?: AudioBuffer): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.player || ctx.state !== "running") return;
+    let l = this.loops.get(name);
+    if (!l) {
+      if (db === -Infinity) return;
+      const ev = (EVENTS.events as EventsFile["events"])[name];
+      const buf = buffer ?? (ev && this.buffers[ev.files[0]]);
+      if (!buf) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(gain).connect(this.player.bus(bus ?? ev?.bus ?? "sfx"));
+      src.start();
+      l = { src, gain };
+      this.loops.set(name, l);
+    }
+    const now = ctx.currentTime;
+    if (db === -Infinity) {
+      l.gain.gain.setTargetAtTime(0, now, 0.15);
+      l.src.stop(now + 0.8);
+      this.loops.delete(name);
+      return;
+    }
+    l.gain.gain.setTargetAtTime(dbToGain(db + this.fadeDb()), now, name === "ambience" ? ambienceJson.fade_in_s / 3 : 0.12);
+  }
+
   warnLowHealth(dt: number, health: number): void {
+    // the heartbeat (a soundboard pick) runs under the warning beeps while you are hurt, louder when critical
+    this.loop("heartbeat", health <= 0 || health > 0.5 ? -Infinity : health <= 0.25 ? -3 : -12);
     if (health <= 0 || health > 0.5) {
       this.healthWarningIn = 0;
       this.healthCritical = false;
@@ -465,11 +517,15 @@ export class YeetSound {
   update(sliders: AudioSliders): void {
     if (!this.player) return;
     this.player.applySettings(sliders);
+    if (this.ambience) this.loop("ambience", ambienceJson.db, "ambience", this.ambience);
+    if (this.introLevel && this.ctx?.state === "running") { this.say(`map_${this.introLevel}`); this.introLevel = null; }
     this.pumpAnnouncer();
     this.player.update();
   }
 
   dispose(): void {
+    this.loops.clear();
+    this.ambience = null;
     void this.ctx?.close();
     this.ctx = null;
     this.player = null;

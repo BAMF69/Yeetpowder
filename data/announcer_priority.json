@@ -5,7 +5,7 @@
   "ids_hold_s": { "match_point": 0.35 },
   "ids_repeat_s": { "bonked": 4, "headshot": 1.2, "bashed": 1.2, "kaboom": 6, "shark": 6, "grenade_slash": 6, "ultraslash": 6, "yeet_slam": 6 },
   "tiers": [
-    { "name": "match", "rank": 6, "wait_s": 12, "ids": ["fight", "one_minute", "ten_seconds", "last_life*", "match_point", "time", "you_win", "you_lose", "draw", "flawless", "player_wins*", "yotm", "yotm_outro", "rematch", "new_map"] },
+    { "name": "match", "rank": 6, "wait_s": 12, "ids": ["fight", "one_minute", "ten_seconds", "last_life*", "match_point", "time", "you_win", "you_lose", "draw", "flawless", "player_wins*", "yotm", "yotm_outro", "rematch", "new_map", "map_*", "mode_*", "yotm_*"] },
     { "name": "streak", "rank": 5, "cuts": true, "wait_s": 3, "ids": ["streak_*"] },
     { "name": "signature", "rank": 4, "cuts": true, "ids": ["grenade_slash", "ultraslash", "yeetreap", "finisher", "yeet_slam", "shark"] },
     { "name": "skill", "rank": 3, "cuts": true, "ids": ["headshot", "bashed"] },

@@ -4,13 +4,13 @@
 //           landings, getting up. Engine-free so it is unit tested; src/game/yeet/movementSounds.ts plays the result.
 // Usage   : const s = new Strider(rules.stride_m, rules.speed_bands);  s.step(slot, body, dt) -> "walk"|"run"|"sprint"|null
 //           moveCues(was, is, jumpSpeed, rules) -> ("jump"|"land"|"land_heavy"|"standup")[]
-//           surfaceAt(rules.surfaces, levelId, y) -> "sand"|"metal"|"concrete"
+//           surfaceAt(rules.surfaces, levelId, y) -> "sand"|"metal"|"concrete"|"scrap"
 // Notes   : Numbers are data/movement_sounds.json. A step is owed every `stride` metres walked on the ground, so a
 //           faster player steps faster and a standing one never does. Tumbling, getting up, stunned, swimming, dead
 //           and airborne bodies make no steps.
 // Authored: Written with Claude (Sonnet 5.5, claude-sonnet-5-5)
 // ---------------------------------------------------------------------------
-export type Surface = "sand" | "metal" | "concrete";
+export type Surface = "sand" | "metal" | "concrete" | "scrap";
 export type StepKind = "walk" | "run" | "sprint";
 export type MoveCue = "jump" | "land" | "land_heavy" | "standup";
 
@@ -26,8 +26,10 @@ export interface MoveRules {
 export interface SurfaceRules {
   default: string;
   metal_above: Record<string, number>;
+  /** Height (m) above which a level's ground is junk piles (scrap steps). */
+  scrap_above?: Record<string, number>;
   ground: Record<string, string>;
-  [list: string]: string | string[] | Record<string, number> | Record<string, string>;
+  [list: string]: string | string[] | Record<string, number> | Record<string, string> | undefined;
 }
 
 /** Whether a body can be heard walking at all this frame. */
@@ -80,6 +82,8 @@ export function surfaceAt(rules: SurfaceRules, levelId: string, y: number): Surf
   const id = levelId.replace(/-party$/, "");
   const above = rules.metal_above[id];
   if (above !== undefined && y >= above) return "metal";
+  const scrap = rules.scrap_above?.[id];
+  if (scrap !== undefined && y >= scrap) return "scrap";
   const ground = rules.ground[id];
   if (ground) return ground as Surface;
   for (const s of ["sand", "concrete", "metal"] as const) {

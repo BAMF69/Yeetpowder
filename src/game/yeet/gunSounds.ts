@@ -15,6 +15,7 @@ import type { YeetSound } from "./sound";
 /** What follows a shot: [sound, seconds after, dB]. */
 const AFTER_SHOT: Partial<Record<WeaponId, readonly (readonly [string, number, number])[]>> = {
   pistol: [["casing", 0.28, -8]],
+  shotgun: [["pump", 0.4, -4]], // G01: the "ka-chk" after a Boomstick shot
   sniper: [["casing", 0.45, -7]],
   rocket: [["rocket_launch", 0, -3]],
 };
@@ -41,8 +42,8 @@ export class GunSounds {
 
   pinPulled(): void { this.sound.play("pin_pull", -4, false); }
 
-  /** You changed weapon. (A holster and a draw were tried and sounded like static; the old click stays.) */
-  switched(): void { this.sound.play("click", -4, false); }
+  /** You changed weapon: the old one goes away, the new one comes up a beat later (soundboard picks, 2026-12-12). */
+  switched(): void { this.sound.play("holster", -6, false); this.later("draw", 0.14, -4); }
 
   update(): void {
     const t = this.now();
