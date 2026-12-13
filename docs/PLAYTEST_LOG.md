@@ -424,3 +424,9 @@ Industrial Yard doors returned after 25 s, like other wrecks. Broken doors now s
 |---|---|---|
 | Vanguard should default to the regular skin tone and keep it as an option | Vanguard was the model dyed blue all over, face included | no dye by default ("Original") |
 | Colour options for every operator, for team modes: navy/gray, orange, green, pink | only Vanguard had colourways (as Ember, Riptide, Spectre) | every operator has Original plus four kit colours (`net/profile.ts` KITS, `game/yeet/kitColor.ts`); bare skin and brown hair keep their own. Second pass the same day ("more tonality"): the kit colour is tinted over the texture, as the old Vanguard colourways were. Third pass: Vanguard brighter, and the Viking's beard, hair and tattoos take the kit colour. The three old names are gone: saved ones load as Vanguard in that colour |
+
+## Shield bash and front bonks (2026-12-13)
+- Note: "using the Yeet Shield you shouldn't take bonk damage from the front, and shield bashes should knock players back further and yeet them."
+- Wall bonks still stun, but cost no hp when the shield is held and the wall is in front (`frontalDot`, same test as bullet blocks; `sim.ts` bonk branch). From behind, and with other guns, bonk damage is unchanged.
+- Bash throw: `TUNING.shield.bash.knockback` 5 -> 14, new `lift: 7` (the yeet), and `chargedKnockback: 8` extra for a sprint-charged bash. A plain bash now also tumbles the victim; only the charged one still adds the short get-up knockdown.
+- Not tried by feel: whether 14 + 8 is too much on the small duel map, Ring Out scaling (multiplies the throw), shield-on-shield bashes.
