@@ -35,7 +35,11 @@ const pallets = (x: number, z: number, quarter = 0, n = 7) => place("pallet", x,
 
 /** BAMF69's 2026-12-13 plant pieces, as solid cover: scales set so the tanks and kilns stand as tall as the 5 m yard fence, the roaster
  *  plant is about 4.5 m, the walkway 6 m (half the hall's 12 m, its deck at 4.4 m like the catwalks). Backs flat against the faces. */
-const YARD = { tanks: 5 / 1.271, kiln: 5 / 1.9, roaster: 4.7, walkway: 6 / 0.978 } as const;
+const YARD = { tanks: 5 / 1.271, kiln: 5 / 1.9, roaster: 6.5, walkway: 6 / 0.978 } as const;
+/** Walkways stand end to end against a wall, joined into one long deck (each is 1.887 model units long): `n` of them along the west wall (x = -wall). */
+const WALKWAY_LEN = 1.887 * YARD.walkway, WALKWAY_DEPTH = 0.462 * YARD.walkway;
+const walkwayRun = (wallX: number, centreZ: number, n: number) => Array.from({ length: n }, (_, i) =>
+  place("industrialWalkway", wallX + WALKWAY_DEPTH / 2 + 0.02, 0, centreZ + (i - (n - 1) / 2) * WALKWAY_LEN, YARD.walkway, 1));
 const tanks = (x: number, z: number, quarter: 0 | 2) => place("breweryTanks", x, 0, z, YARD.tanks, quarter);
 const kiln = (x: number, z: number, quarter: 0 | 2) => place("brickKiln", x, 0, z, YARD.kiln, quarter);
 
@@ -56,8 +60,8 @@ function duel(): SceneryPlacement[] {
     // scaffold on the south wall: crate hop to its 2 m deck, the 4 m top deck by recoil
     place("scaffold", -20, 0, 18.7), crate(-20.5, 17),
     place("forklift", -6, 0, 10, SCALE.forklift, 1),
-    // BAMF69's plant pieces: the roaster plant in the south-west corner, a walkway across the hall, a kiln in the north-west yard corner (the south-east one is the Copter pickup) and a tank farm on the south fence
-    place("acidRoaster", -30.35, 0, 16.34, 3.8, 1), place("industrialWalkway", -13, 0, 11, YARD.walkway),
+    // BAMF69's plant pieces: the roaster plant in the hall's south-east corner (back to the south wall, its pipe into the doorway wall), two joined walkways along the west wall, a kiln in the north-west yard corner (the south-east one is the Copter pickup) and a tank farm on the south fence
+    place("acidRoaster", -5.3, 0, 17.83, 5, 2), ...walkwayRun(-32, 0, 2),
     kiln(2.1, -18.57, 0), tanks(23.5, 18.96, 2),
     decor("fuelCan", -31.6, 0, -19.4), decor("fuelCan", -31.2, 0, -19.5, 1, 1),
     // ---- yard ----
@@ -90,7 +94,7 @@ function party(): SceneryPlacement[] {
   out.push(cyclone(-41, 20.4), cyclone(-41, 23.6), compressor(-41.2, 26.2, 0),
     place("conveyor", -22, 0, 19.2), place("conveyor", -22, 0, 22.3), compressor(-22, 24.8, 1));
   // scaffold perches on the west wall between the spawn corridors (2 m deck by crate, 4 m by recoil)
-  out.push(place("scaffold", -62.9, 0, -11, 1, 1), crate(-61.3, -12.3), place("scaffold", -62.9, 0, 11, 1, 3), crate(-61.3, 12.3));
+  out.push(/* the west-wall scaffold perches gave way to the walkway run (BAMF69, 2026-12-13) */);
   out.push(place("forklift", -7, 0, -12, SCALE.forklift, 1), place("forklift", -7, 0, 12, SCALE.forklift, 3),
     // single crates as 1 m steps in the hall (pallet stacks cost 7 x 3,240 triangles each: two stay in the loading yard)
     crate(-10, -14.6), crate(-10, 14.6), crate(-52, -8.5), crate(-52, 8.5));
@@ -114,9 +118,10 @@ function party(): SceneryPlacement[] {
     place("skip", 33, 0, 27, SCALE.skip, 1), place("toilet", 62.6, 0, 18), place("toilet", 62.6, 0, 16.6));
   // BAMF69's plant pieces: the roaster plant in the north-west hall corner (clear of the catwalk), walkways across the hall, kilns in the four
   // yard corners and tank farms against the north and south fences
-  out.push(place("acidRoaster", -61.95, 0, -35.5, YARD.roaster, 1), place("industrialWalkway", -45, 0, -12, YARD.walkway), place("industrialWalkway", -45, 0, 12, YARD.walkway),
-    kiln(62.4, -38.57, 0), kiln(62.4, 38.57, 2), kiln(2.1, -38.57, 0), kiln(2.1, 38.57, 2),
-    tanks(22, -38.96, 0), tanks(50, -38.96, 0), tanks(22, 38.96, 2), tanks(52, 38.96, 2));
+  // The roaster plant sits in the south-east yard corner, back to the south fence, its big left-hand pipe running into the east fence.
+  out.push(place("acidRoaster", 64 - 1.9 * YARD.roaster / 2 - 0.05, 0, 40 - 0.85 * YARD.roaster / 2 - 0.05, YARD.roaster, 2), ...walkwayRun(-64, 0, 3),
+    kiln(62.4, -38.57, 0), kiln(2.1, -38.57, 0), kiln(2.1, 38.57, 2),
+    tanks(22, -38.96, 0), tanks(50, -38.96, 0), tanks(22, 38.96, 2), tanks(32, 38.96, 2));
   out.push(fuelDrum(8, 16), fuelDrum(9, 16.6), fuelDrum(33, -9), fuelDrum(36, 23), fuelDrum(55, 1), fuelDrum(12, -32),
     fuelDrum(30.5, -30), decor("fuelCan", 63.4, 0, -2), decor("fuelCan", 0.9, 0, -38.8, 1, 1), decor("fuelCan", 34.2, 0, -27.6));
   return out;
