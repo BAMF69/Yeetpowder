@@ -9,6 +9,9 @@ import { HIGHLIGHT, KILLCAM, replayFrame, type ReplayClip, type ReplaySound, typ
 import { makeOperative, type Operative } from "./operative";
 import { TUNING } from "../../core/yeet/tuning";
 import { yotmCue } from "../../core/announcerCues";
+
+/** Seconds between Rex's reactions to what a replay shows (was 0.65: he talked over the whole Yeet of the Match, BAMF69 2026-12-13). */
+const REPLAY_CUE_GAP = 4;
 import { PIVOT } from "./figures";
 import { fovForAspect } from "../../core/yeet/view";
 import { Viewmodel } from "./viewmodel";
@@ -193,6 +196,7 @@ export class MatchReplay {
       if (!this.onCue?.("yotm")) this.announce("Yeet of the match!");
       else this.onCue?.(yotmCue({ how: clip.how, speed: clip.speed,
         height: Math.max(0, ...clip.frames.map((f) => f.actors[clip.slot]?.y ?? 0)) }));
+      this.replayCueAt = this.playbackTime + 2 * REPLAY_CUE_GAP; // "Yeet of the match!" and its call get the floor
       if (this.title) {
         this.title.className = "bz-plate bz-title";
         this.title.textContent = `Yeet of the match · ${clip.shooterName ? clip.shooterName + " yeeted " : ""}${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} yeters per second`;
@@ -271,7 +275,7 @@ export class MatchReplay {
     }
     if (voice?.cue && this.playbackTime >= this.replayCueAt) {
       this.onCue?.(voice.cue);
-      this.replayCueAt = this.playbackTime + 0.65;
+      this.replayCueAt = this.playbackTime + REPLAY_CUE_GAP;
     }
   }
 

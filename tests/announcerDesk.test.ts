@@ -48,9 +48,9 @@ describe("announcer desk", () => {
   it("keeps flavour for quiet moments and does not repeat itself", () => {
     const d = desk();
     moment(d, 0, "knockout");
-    expect(moment(d, 2, "big_air")).toBeNull();
-    expect(moment(d, 4, "bonked")?.id).toBe("bonked");
-    expect(d.offer("bonked", 6)).toBe(false);
+    expect(moment(d, 4, "big_air")).toBeNull();
+    expect(moment(d, 7, "bonked")?.id).toBe("bonked");
+    expect(d.offer("bonked", 12)).toBe(false);
   });
 
   it("ranks every announcer line the game speaks in a match", () => {
