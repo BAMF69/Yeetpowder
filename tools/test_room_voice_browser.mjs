@@ -42,7 +42,7 @@ for (let i = 0; i < frames; i++) {
   wav.writeInt16LE(Math.round(7000 * (1 + 0.4 * Math.sin(t * 30)) * Math.sin(phase)), 44 + i * 2);
 }
 
-async function player(query) {
+async function player(query, dropOptIn = false) {
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
   pages.push(page);
   page.setDefaultTimeout(45000);
@@ -78,9 +78,22 @@ async function player(query) {
       };
     }, process.env.YEET_TEST_DUEL_PORT);
   }
-  await page.addInitScript(() => {
+  await page.addInitScript((dropOptIn) => {
     if (!navigator.mediaDevices) return;
-    window.voiceTest = { requests: 0, tracks: [], connections: [] };
+    window.voiceTest = { requests: 0, tracks: [], connections: [], droppedOptIn: false };
+    if (dropOptIn) {
+      for (const transport of [WebSocket.prototype, RTCDataChannel.prototype]) {
+        const send = transport.send;
+        transport.send = function (data) {
+          if (!window.voiceTest.droppedOptIn && typeof data === "string" &&
+            data.includes('"t":"voiceOptIn"') && data.includes('"enabled":true')) {
+            window.voiceTest.droppedOptIn = true;
+            return;
+          }
+          return send.call(this, data);
+        };
+      }
+    }
     const PeerConnection = window.RTCPeerConnection;
     window.RTCPeerConnection = class extends PeerConnection {
       constructor(configuration) {
@@ -95,7 +108,7 @@ async function player(query) {
       window.voiceTest.tracks.push(...stream.getAudioTracks());
       return stream;
     };
-  });
+  }, dropOptIn);
   await page.goto(`${base}?noart&${query}`, { waitUntil: "domcontentloaded" });
   return page;
 }
@@ -112,7 +125,7 @@ try {
     const chip = host.locator(".yd-chip");
     await chip.waitFor();
     const code = await chip.textContent();
-    guest = await player("online=1&room=" + code);
+    guest = await player("online=1&room=" + code, true);
     await guest.locator(".yd-chip").waitFor();
     assert.equal(await guest.locator(".yd-chip").textContent(), code);
   } else {
@@ -121,7 +134,7 @@ try {
     await host.locator('.screen:not(.hidden) [data-item="go"]').last().click();
     const code = host.getByRole("textbox", { name: "Room code" });
     await code.waitFor();
-    guest = await player(`online=1&room=${await code.inputValue()}`);
+    guest = await player(`online=1&room=${await code.inputValue()}`, true);
     await guest.getByText("Waiting for the host to start", { exact: false }).waitFor();
     await host.bringToFront();
     await host.getByRole("button", { name: "Start match", exact: true }).click();
@@ -162,6 +175,9 @@ try {
     assert.deepEqual(await page.evaluate(() => window.voiceTest.tracks.map((track) => track.enabled)), [false]);
   }
   await guest.getByRole("button", { name: "Mute Player 1", exact: true }).waitFor();
+  assert.equal(await guest.evaluate(() => window.voiceTest.droppedOptIn), true, "The retry recovered a dropped opt-in");
+  const roomLabel = await host.locator("#room-voice").getByText(/^Voice room [A-Z]{4}$/).textContent();
+  await guest.locator("#room-voice").getByText(roomLabel, { exact: true }).waitFor();
   await guest.waitForFunction(() => {
     const audio = document.querySelector("audio[data-room-voice]");
     return audio && !audio.paused;

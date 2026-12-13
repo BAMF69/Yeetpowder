@@ -112,7 +112,7 @@ const send = (ws: WebSocket, msg: ServerMsg) => {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 };
 
-function broadcastVoice(room: Room): void {
+function broadcastVoice(room: Room, target?: WebSocket): void {
   const members: VoiceMember[] = [];
   const listeners: WebSocket[] = [];
   for (const ws of sockets.get(room) ?? []) {
@@ -121,7 +121,7 @@ function broadcastVoice(room: Room): void {
     members.push({ id: seat.voiceId, slot: seat.slot });
     listeners.push(ws);
   }
-  for (const ws of listeners) send(ws, { t: "voiceRoster", members });
+  for (const ws of listeners) if (!target || target === ws) send(ws, { t: "voiceRoster", members });
 }
 
 function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfile, display?: import("../src/net/roomSeats").SeatDisplay): void {
@@ -208,7 +208,11 @@ function onMessage(ws: WebSocket, raw: string): void {
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
   if (msg.t === "voiceOptIn") {
     const seat = seats.get(ws);
-    if (!seat?.voiceId || typeof msg.enabled !== "boolean" || Boolean(seat.voiceEnabled) === msg.enabled) return;
+    if (!seat?.voiceId || typeof msg.enabled !== "boolean") return;
+    if (Boolean(seat.voiceEnabled) === msg.enabled) {
+      if (msg.enabled) broadcastVoice(seat.room, ws);
+      return;
+    }
     seat.voiceEnabled = msg.enabled;
     if (!msg.enabled) send(ws, { t: "voiceRoster", members: [] });
     broadcastVoice(seat.room);

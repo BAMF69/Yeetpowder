@@ -11,6 +11,7 @@ export class RoomVoiceControls {
   private readonly talk = document.createElement("button");
   private readonly play = document.createElement("button");
   private readonly status = document.createElement("div");
+  private readonly roomLine = document.createElement("p");
   private readonly indicator = document.createElement("div");
   private readonly players = document.createElement("div");
   private readonly entries = new Map<string, { label: HTMLElement; mute: HTMLButtonElement }>();
@@ -24,7 +25,7 @@ export class RoomVoiceControls {
   private mouseHeld: number | null = null;
   private suppressThumbClick: number | null = null;
 
-  constructor(private readonly voice: RoomVoice, private readonly playerName: (slot: number) => string) {
+  constructor(private readonly voice: RoomVoice, private readonly roomCode: () => string, private readonly playerName: (slot: number) => string) {
     this.button.setAttribute("aria-controls", "room-voice");
     this.panel.id = "room-voice";
     this.panel.className = "yd-panel yd-voice";
@@ -33,6 +34,7 @@ export class RoomVoiceControls {
     help.className = "yd-note";
     help.textContent = "Direct voice connections can share your IP address with other players.";
     this.status.setAttribute("role", "status");
+    this.roomLine.className = "yd-note";
     this.talk.className = "yd-voice-talk";
     this.play.textContent = "Play room audio";
     this.play.onclick = () => voice.resumePlayback();
@@ -42,7 +44,7 @@ export class RoomVoiceControls {
       this.hide();
       this.button.focus();
     };
-    this.panel.append(help, this.toggle, this.talk, this.play, this.status, this.players, close);
+    this.panel.append(this.roomLine, help, this.toggle, this.talk, this.play, this.status, this.players, close);
     this.overlay.className = "yd yd-voice-overlay";
     this.overlay.append(this.panel);
     document.body.append(this.overlay);
@@ -169,6 +171,7 @@ export class RoomVoiceControls {
     if (!voice.enabled) this.release();
     const others = voice.enabled ? voice.others : [];
     const speakers = others.filter(({ id }) => voice.isSpeaking(id));
+    this.roomLine.textContent = "Voice room " + this.roomCode();
     this.button.hidden = !voice.available;
     this.button.setAttribute("aria-expanded", String(this.open));
     const title = shell.i18n.t("room.voiceChat");
@@ -188,8 +191,11 @@ export class RoomVoiceControls {
     this.talk.textContent = voice.talking ? shell.i18n.t("room.micLive") : shortcuts ? "Hold to talk (" + shortcuts + ")" : "Hold to talk";
     this.talk.classList.toggle("on", voice.talking);
     const status = voice.notice || (voice.pending ? "Waiting for microphone permission…" :
+      voice.enabled && !voice.rosterConfirmed ?
+        (voice.rosterDelayed ? "The room hasn’t confirmed your voice connection. Retrying…" : "Joining the room’s voice channel…") :
       voice.enabled && !others.length ? "Waiting for others to enable voice." :
-      voice.enabled && !voice.connected ? "Connecting to room voice…" : "");
+      voice.enabled && !voice.connected ?
+        (voice.signalingReady ? "Connecting to room voice…" : "Reconnecting to the voice signaling service…") : "");
     if (this.status.textContent !== status) this.status.textContent = status;
 
     const ids = new Set(others.map(({ id }) => id));
