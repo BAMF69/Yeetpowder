@@ -52,7 +52,16 @@ const DROP_DEV_MODELS = [
 ];
 /** Per-site drops (VITE_TARGET, set by dev.py build --target): the code leaves these out of that build too (buildTarget.ts). */
 const TARGET = process.env.VITE_TARGET ?? "";
-const DROP_FOR_TARGET = { opengame: ["models/scenery/community/roman-aqueduct.glb"] };
+const DROP_FOR_TARGET = {
+  opengame: [
+    "models/scenery/community/roman-aqueduct.glb",
+    // standard operators that have an HD model (operatorArt.ts wears HD on every tier there), Vanguard's standard
+    // model, and the retired Camo Soldier and Field Survivor; Soldier and Robot have no HD model and stay
+    ...["alien-t-pose", "ninja", "samurai-titan", "samurai-warrior", "shadow-vanguard", "tactical-operator",
+      "tactical-shadow-4000", "camo-soldier", "field-survivor-4000"].map((id) => `models/operators/${id}.glb`),
+    "models/meshy/operative.glb",
+  ],
+};
 /**
  * Texture caps by folder (longest side, px): colour maps, then every other map. The community scenery is seen from
  * across a level, and at its 1024/512 px it was 14 MB of a 70 MB OpenGame build (2026-12-13 audit).
