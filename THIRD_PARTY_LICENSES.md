@@ -7,6 +7,7 @@
 - **[ElevenLabs Music Terms](https://elevenlabs.io/music-terms), Exhibit A (Starter media rights for indie games)**: A-0031 (public/assets/audio/music/{theme,island,coliseum,industrial,junkyard}.mp3; sources assets_src/audio/music/elevenlabs/; data/music.json)
 - **Adobe General Terms of Use and the Mixamo FAQ: royalty-free use in games when embedded in the product; no free distribution of raw or modified character or animation files**: A-0029 (none (was public/assets/models/meshy/operator-moves-mixamo.glb; now gitignored. Raw FBX downloads kept local in Yeetpowder/animations/mixamo))
 - **AI-generated reference; no third-party model license granted or assumed**: A-0003 (assets_src/experiments/operative_01/front-v1.png)
+- **as A-0031, A-0053, A-0054 and the announcer rows**: A-0066 (public/assets/audio/music/{theme,island,coliseum,industrial,junkyard}.mp3; public/assets/audio/vo/announcer_*.mp3, vo/barks/, vo/tutorial/)
 - **Author's terms on the page: "You can use the sounds for commercial and non-commercial projects." No licence file in the zip.**: A-0056 (public/assets/audio/sfx/steps/step_{sand,concrete,metal}_{1-4}.ogg; tools/audio/prepare_freesteps.py (the pack is not in the repo))
 - **CC BY 4.0; docs/licenses/vinish-CC-BY-4.0.txt**: A-0016 (public/assets/vfx/vinish/), A-0017 (public/assets/audio/sfx/vinish/), A-0019 (public/assets/models/scenery/vinish/)
 - **CC0 1.0 (13 models; docs/licenses/CC0-1.0.txt); CC BY 4.0 for the container (docs/licenses/vinish-CC-BY-4.0.txt)**: A-0026 (public/assets/models/scenery/community/; originals assets_src/approved-art/scenery/)
@@ -341,40 +342,6 @@ express Statement of Purpose.
     "runtimeSha256": "bec32d9d71ae4d93bcdfdc339d12e9b2c5e5df005ab1363d77e5a0a04c58cf99",
     "sourceBytes": 39643700,
     "runtimeBytes": 969308,
-    "joints": 24,
-    "sourceCommit": "8a1f632",
-    "license": "CC0-1.0",
-    "releaseEnabled": true,
-    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
-    "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
-    "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
-  },
-  {
-    "id": "camo-soldier",
-    "source": "assets_src/approved-art/operators/rigged/camo-soldier.glb",
-    "runtime": "public/assets/models/operators/camo-soldier.glb",
-    "sourceSha256": "ab41672ae97e5424100af7033cde864e661abcb76b9486b193bc75ab7c4c806d",
-    "runtimeSha256": "fef73dfa221a4a775b89dc3bccb3d845048a78d5b158c9e98ffeded06960dada",
-    "sourceBytes": 9034892,
-    "runtimeBytes": 900844,
-    "joints": 24,
-    "sourceCommit": "8a1f632",
-    "license": "CC0-1.0",
-    "releaseEnabled": true,
-    "provenance": "BAMF69 confirmed CC0 community models on 2026-11-25. Individual creator/listing links not supplied.",
-    "licenseEvidence": "https://www.meshy.ai/terms-of-use (2026-09-19), section 3.3: Community 3D Customer Output; https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy",
-    "aiAssisted": "pre-generated",
-    "modifications": "Embedded textures resized to 1024 JPEG; arm-to-hip bridge triangles removed (tools/fix_skin_bridges.mjs); otherwise geometry, rig, clips and metadata preserved. Runtime retargeting only."
-  },
-  {
-    "id": "field-survivor-4000",
-    "source": "assets_src/approved-art/operators/rigged/field-survivor-4000.glb",
-    "runtime": "public/assets/models/operators/field-survivor-4000.glb",
-    "sourceSha256": "710c726ce11091408d6d0489c980bfe08a27ca587994eff1121766cdd7478e37",
-    "runtimeSha256": "152a4c8f90aefa49c15c0b93daa53b914f94266089ab0a8b61c4dfbc16d5d2d1",
-    "sourceBytes": 9307840,
-    "runtimeBytes": 1067512,
     "joints": 24,
     "sourceCommit": "8a1f632",
     "license": "CC0-1.0",

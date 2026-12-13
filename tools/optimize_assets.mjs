@@ -56,9 +56,9 @@ const DROP_FOR_TARGET = {
   opengame: [
     "models/scenery/community/roman-aqueduct.glb",
     // standard operators that have an HD model (operatorArt.ts wears HD on every tier there), Vanguard's standard
-    // model, and the retired Camo Soldier and Field Survivor; Soldier and Robot have no HD model and stay
+    // model; Soldier and Robot have no HD model and stay
     ...["alien-t-pose", "ninja", "samurai-titan", "samurai-warrior", "shadow-vanguard", "tactical-operator",
-      "tactical-shadow-4000", "camo-soldier", "field-survivor-4000"].map((id) => `models/operators/${id}.glb`),
+      "tactical-shadow-4000"].map((id) => `models/operators/${id}.glb`),
     "models/meshy/operative.glb",
   ],
 };

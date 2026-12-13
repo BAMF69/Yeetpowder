@@ -18,7 +18,7 @@ import { baseOf, KITS, kitOf, type BaseOperatorId, type OperatorId } from "../..
 
 /** Operators who show a face or bare arms; the rest are armour, a mask, a shell or (Alien) one green skin. */
 export const BARE_SKIN: ReadonlySet<BaseOperatorId> = new Set<BaseOperatorId>([
-  "navy", "camo-soldier", "field-survivor-4000", "ninja", "samurai-titan", "samurai-warrior", "soldier", "tactical-shadow-4000",
+  "navy", "ninja", "samurai-titan", "samurai-warrior", "soldier", "tactical-shadow-4000",
 ]);
 
 /**

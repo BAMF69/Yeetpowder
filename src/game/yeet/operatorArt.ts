@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { sharedModelLoader as modelLoader } from "../modelLoader";
-import { baseOf, OPERATOR_IDS, OPERATOR_MODELS, type BaseOperatorId, type OperatorId } from "../../net/profile";
+import { baseOf, OPERATOR_MODELS, type BaseOperatorId, type OperatorId } from "../../net/profile";
 import { OPENGAME } from "../../core/buildTarget";
 import { Log } from "../../core/log";
 
@@ -33,9 +33,8 @@ function fileFor(id: OperatorId, hd: boolean): string {
   let base = baseOf(id);
   if (OPENGAME) {
     // The OpenGame build ships only the HD models where an operator has one (BAMF69, 2026-12-13: HD is what the Meshy
-    // track judges, and the build must stay under 50 MB), so every tier and distance wears HD there. Retired
-    // operators (old saves only) wear Vanguard. tools/optimize_assets.mjs DROP_FOR_TARGET drops the standard files.
-    if (!OPERATOR_IDS.includes(base)) base = "navy";
+    // track judges, and the build must stay under 50 MB), so every tier and distance wears HD there.
+    // tools/optimize_assets.mjs DROP_FOR_TARGET drops the standard files.
     hd = true;
   }
   if (hd && HD_OPERATOR_FILES[base]) return `assets/models/operators-hd/${HD_OPERATOR_FILES[base]}`;

@@ -28,9 +28,10 @@ describe("operator detail", () => {
 });
 
 describe("lineup compatibility", () => {
-  it("removed entries still load from saved profiles and group sensibly", () => {
-    for (const id of ["camo-soldier", "field-survivor-4000"] as const) {
-      expect(playerProfile({ name: "A", operator: id }).operator).toBe(id);
+  it("removed operators load from saved profiles as Vanguard, in the same kit", () => {
+    for (const id of ["camo-soldier", "field-survivor-4000"]) {
+      expect(playerProfile({ name: "A", operator: id as never }).operator).toBe("navy");
+      expect(playerProfile({ name: "A", operator: `${id}~orange` as never }).operator).toBe("navy~orange");
       expect(OPERATOR_IDS).not.toContain(id);
     }
     expect(OPERATOR_IDS).toContain("navy");
