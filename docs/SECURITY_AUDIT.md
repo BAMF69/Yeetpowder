@@ -149,12 +149,13 @@ address and the per-IP limits apply to everyone together). `YEET_SOCKETS_PER_IP`
 
 **Voice is relay-only (2026-12-14).** Room voice in server rooms connects strangers, so every call goes through a TURN
 relay with `iceTransportPolicy: "relay"` (`src/net/voiceRelay.ts`): players see only the relay's address. The server
-hands each seat expiring coturn REST credentials (`server/turnCredentials.ts`). Set `YEET_TURN_URLS`
-(`turn:host:3478,turns:host:5349`) and `YEET_TURN_SECRET` (coturn `static-auth-secret`; keep it out of the repo),
-optionally `YEET_TURN_TTL` (s, default 6 h). Without them voice is off: it never falls back to direct links.
+hands each seat expiring credentials (`server/turnCredentials.ts`): from Cloudflare Realtime TURN
+(`YEET_CF_TURN_KEY_ID`, `YEET_CF_TURN_TOKEN`; the release setup) or self-hosted coturn (`YEET_TURN_URLS`,
+`YEET_TURN_SECRET`), optionally `YEET_TURN_TTL` (s, default 6 h). Keys stay on the server, never in the repo. Without them voice is off: it never falls back to direct links.
 `YEET_VOICE_DIRECT=1` re-enables direct voice for LAN development only. Still visible: the relay operator and the
 PeerJS broker see addresses (privacy policy); peer-hosted rooms and TV couch still link directly (warn players).
-Step-by-step VPS, Caddy and coturn setup: `docs/DEPLOY_SERVER.md`.
+Step-by-step setup (Cloudflare Tunnel + Cloudflare TURN): `docs/DEPLOY_SERVER.md`. Behind the tunnel use
+`YEET_TRUST_PROXY=cloudflare` (reads `CF-Connecting-IP`).
 
 ## Anti-cheat evidence logging (2026-12-04, plan steps 2 and 5)
 The server writes `cheat-watch.jsonl` (`YEET_CHEAT_LOG`; rotates at 20 MB; gitignored) from `src/net/cheatWatch.ts`.

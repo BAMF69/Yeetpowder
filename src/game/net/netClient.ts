@@ -28,7 +28,7 @@ export class NetClient implements Transport {
   private voiceId = "";
   /** Voice is relay-only: without a relay from the server there is no voice (fails closed, voiceRelay.ts). */
   private voiceRelay: VoiceRelay | null = null;
-  readonly voice = new RoomVoice(() => new Peer(this.voiceId, relayPeerOptions(this.voiceRelay!)), (enabled) => this.send({ t: "voiceOptIn", enabled }));
+  readonly voice = new RoomVoice(() => new Peer(this.voiceId, relayPeerOptions(this.requireRelay())), (enabled) => this.send({ t: "voiceOptIn", enabled }));
   private readonly ws: WebSocket;
   private outbox: NetInput[] = [];
   private readonly pinger: number;
@@ -64,20 +64,32 @@ export class NetClient implements Transport {
           if (validVoiceRoster(msg.members)) this.voice.setRoster(msg.members);
           return;
         }
+        if (msg.t === "voiceRelay") {
+          if (!this.voiceId || !validVoiceRelay(msg.relay)) return;
+          this.voiceRelay = msg.relay;
+          this.voice.setAvailable(true);
+          return;
+        }
         if (msg.t === "joined") {
-          const relay = validVoiceRelay(msg.voiceRelay) ? msg.voiceRelay : null;
-          const next = msg.slot >= 0 && typeof msg.voiceId === "string" && relay ? msg.voiceId : "";
-          if (!relay && msg.slot >= 0) Log.debug("net", "no voice relay from the server: voice off");
-          this.voiceRelay = relay;
-          if (this.voiceId !== next) this.voice.setAvailable(false);
+          const next = msg.slot >= 0 && typeof msg.voiceId === "string" ? msg.voiceId : "";
+          // a new seat waits for its own relay credentials ("voiceRelay"); none arriving means no voice
+          if (this.voiceId !== next) {
+            this.voice.setAvailable(false);
+            this.voiceRelay = null;
+          }
           this.voiceId = next;
-          this.voice.setAvailable(next !== "");
         }
         this.onMsg(msg);
       });
     };
     this.pinger = window.setInterval(() => this.send({ t: "ping", at: performance.now() }), 1000);
     window.addEventListener("pagehide", this.onPageHide);
+  }
+
+  /** Fails closed: voice is only offered once a relay arrived, so a missing one here is a bug, not a fallback. */
+  private requireRelay(): VoiceRelay {
+    if (!this.voiceRelay) throw new Error("voice without a relay");
+    return this.voiceRelay;
   }
 
   /** Runs fn now, or after the simulated lag. */

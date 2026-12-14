@@ -26,7 +26,7 @@ import { originAllowed, SERVER_LIMITS, ServerGuard, TokenBucket } from "../src/n
 
 const STEP_MS = TUNING.step * 1000;
 const MAX_STEPS_PER_TICK = 30; // after a long stall, catch up this much and drop the rest
-import { turnRelayFromEnv } from "./turnCredentials";
+import { relayConfigured, relayFor } from "./turnCredentials";
 const debug = process.env.YEET_DEBUG === "1";
 const balanceLog = process.env.YEET_WEAPON_KO_LOG || "weapon-kos.jsonl";
 let balanceWriteFailed = false;
@@ -36,18 +36,21 @@ let balanceRows = 0;
 
 // ---- abuse limits (src/net/serverGuard.ts; SECURITY_AUDIT.md findings 1, 3, 4) -----------------------------
 // YEET_ALLOWED_ORIGINS: comma-separated page origins allowed to connect in release (https://yeetpowder.example).
-// YEET_TRUST_PROXY=1: take the player's address from X-Forwarded-For (only behind your own reverse proxy).
+// YEET_TRUST_PROXY=1: take the player's address from X-Forwarded-For (only behind your own reverse proxy);
+// =cloudflare: from CF-Connecting-IP (behind a Cloudflare Tunnel, docs/DEPLOY_SERVER.md).
 // YEET_MAX_ROOMS: override the global room cap after measuring the host machine.
 // YEET_SOCKETS_PER_IP / YEET_ROOMS_PER_IP: raise for test rigs or a LAN party where everyone shares one address.
 const allowedOrigins = (process.env.YEET_ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean);
-const trustProxy = process.env.YEET_TRUST_PROXY === "1";
+const trustProxy = process.env.YEET_TRUST_PROXY ?? "";
 const envLimit = (name: string, fallback: number) => Number(process.env[name]) || fallback;
 const guard = new ServerGuard({ ...SERVER_LIMITS, maxRooms: envLimit("YEET_MAX_ROOMS", SERVER_LIMITS.maxRooms),
   socketsPerIp: envLimit("YEET_SOCKETS_PER_IP", SERVER_LIMITS.socketsPerIp), roomsPerIp: envLimit("YEET_ROOMS_PER_IP", SERVER_LIMITS.roomsPerIp) });
 const ipOf = new Map<WebSocket, string>();
 const refuse = (what: string) => { if (debug) console.log(`[duel] refused: ${what}`); };
 function clientIp(req: IncomingMessage): string {
-  const fwd = trustProxy ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() : "";
+  // Cloudflare Tunnel: cloudflared passes the player's address in CF-Connecting-IP (YEET_TRUST_PROXY=cloudflare).
+  const header = trustProxy === "cloudflare" ? req.headers["cf-connecting-ip"] : trustProxy === "1" ? req.headers["x-forwarded-for"] : "";
+  const fwd = String(header ?? "").split(",")[0].trim();
   return fwd || req.socket.remoteAddress || "unknown";
 }
 
@@ -100,6 +103,8 @@ interface Seat {
   slot: number;
   voiceId?: string;
   voiceEnabled?: boolean;
+  /** Relay credentials were sent: only then may this seat join voice. */
+  voiceRelay?: boolean;
 }
 
 const directory = new RoomDirectory();
@@ -150,10 +155,16 @@ function attachPlayer(ws: WebSocket, room: Room, slot: number): void {
   sockets.set(room, list);
   const voiceId = "yeetpowder-voice-" + randomBytes(16).toString("hex");
   seats.set(ws, { room, slot, voiceId });
-  const voiceRelay = turnRelayFromEnv(process.env, voiceId);
-  send(ws, { t: "joined", code: room.code, slot, voiceId, voiceRelay, level: room.options.level, options: room.options, display: room.displays[slot] });
+  send(ws, { t: "joined", code: room.code, slot, voiceId, level: room.options.level, options: room.options, display: room.displays[slot] });
   send(ws, { ...room.snapshot(false), events: [] });
   if (debug) console.log(`[duel] ${room.code}: player ${slot + 1} joined`);
+  // Voice is relay-only: the seat gets its relay credentials when they arrive (Cloudflare is an API call).
+  if (relayConfigured(process.env)) void relayFor(process.env, voiceId).then((relay) => {
+    const now = seats.get(ws);
+    if (!relay || now?.voiceId !== voiceId) return;
+    now.voiceRelay = true;
+    send(ws, { t: "voiceRelay", relay });
+  });
 }
 
 function leave(ws: WebSocket): void {
@@ -210,7 +221,7 @@ function onMessage(ws: WebSocket, raw: string): void {
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
   if (msg.t === "voiceOptIn") {
     const seat = seats.get(ws);
-    if (!seat?.voiceId || !turnRelayFromEnv(process.env, seat.voiceId) || typeof msg.enabled !== "boolean") return;
+    if (!seat?.voiceId || !seat.voiceRelay || typeof msg.enabled !== "boolean") return;
     if (Boolean(seat.voiceEnabled) === msg.enabled) {
       if (msg.enabled) broadcastVoice(seat.room, ws);
       return;

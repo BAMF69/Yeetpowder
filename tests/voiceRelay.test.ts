@@ -6,7 +6,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { relayPeerOptions, validVoiceRelay } from "../src/net/voiceRelay";
-import { turnCredential, turnRelayFromEnv } from "../server/turnCredentials";
+import { parseCloudflareIce, relayConfigured, relayFor, turnCredential, turnRelayFromEnv } from "../server/turnCredentials";
 
 describe("relay-only voice", () => {
   it("forces relay transport", () => {
@@ -36,5 +36,35 @@ describe("relay-only voice", () => {
     expect(relay?.urls).toEqual(["turn:t:3478", "turns:t:5349"]);
     expect(relay?.username).toBe(`${6 * 3600}:id`);
     expect(turnRelayFromEnv({ YEET_VOICE_DIRECT: "1" }, "id")?.direct).toBe(true);
+  });
+});
+
+describe("Cloudflare TURN", () => {
+  const env = { YEET_CF_TURN_KEY_ID: "abc123", YEET_CF_TURN_TOKEN: "tok" };
+  const reply = (body: unknown, ok = true) => async () => ({ ok, status: ok ? 201 : 401, json: async () => body });
+
+  it("reads both answer shapes and drops STUN", () => {
+    const listed = parseCloudflareIce({ iceServers: [
+      { urls: ["stun:stun.cloudflare.com:3478"] },
+      { urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:5349?transport=tcp", "stun:x"], username: "u", credential: "c" },
+    ] });
+    expect(listed?.urls).toEqual(["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:5349?transport=tcp"]);
+    expect(parseCloudflareIce({ iceServers: { urls: ["turn:t:3478"], username: "u", credential: "c" } })?.username).toBe("u");
+    expect(parseCloudflareIce({ iceServers: [{ urls: ["stun:s"] }] })).toBeUndefined();
+    expect(parseCloudflareIce(null)).toBeUndefined();
+  });
+
+  it("asks the API with the key and fails closed on errors", async () => {
+    let asked = "";
+    const ok = await relayFor(env, "id", async (url, init) => {
+      asked = `${url} ${init.headers.Authorization}`;
+      return reply({ iceServers: [{ urls: ["turn:t:3478"], username: "u", credential: "c" }] })();
+    });
+    expect(asked).toBe("https://rtc.live.cloudflare.com/v1/turn/keys/abc123/credentials/generate-ice-servers Bearer tok");
+    expect(ok?.urls).toEqual(["turn:t:3478"]);
+    expect(await relayFor(env, "id", reply({}, false))).toBeUndefined();
+    expect(await relayFor(env, "id", async () => { throw new Error("offline"); })).toBeUndefined();
+    expect(relayConfigured(env)).toBe(true);
+    expect(relayConfigured({})).toBe(false);
   });
 });

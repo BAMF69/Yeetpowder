@@ -3,10 +3,16 @@
 // Purpose : Relay-only room voice. Players in server rooms are strangers, so voice audio must never reveal their
 //           addresses to each other: every call goes through a TURN relay and the browser is told to offer only
 //           relay addresses (iceTransportPolicy "relay"). The server hands each seat short-lived TURN credentials.
-// Usage   : server: msg.voiceRelay = relay;  client: if (validVoiceRelay(r)) new Peer(id, relayPeerOptions(r))
+// Usage   : server: send({ t: "voiceRelay", relay });  client: if (validVoiceRelay(r)) new Peer(id, relayPeerOptions(r))
 // Notes   : Fails closed: no valid relay, no voice (never a fallback to direct links). docs/SECURITY_AUDIT.md.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+
+/** Server -> seat: this seat's relay credentials (sent after "joined", once the server has them). */
+export interface VoiceRelayMsg {
+  t: "voiceRelay";
+  relay: VoiceRelay;
+}
 
 /** What the server sends a seat so its voice calls can use the relay. */
 export interface VoiceRelay {
