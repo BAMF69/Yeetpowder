@@ -3,9 +3,30 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-12-09 (Quick Tutorial practice handoff)
+**Last updated:** 2026-12-14 (relay-only WebRTC)
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
+
+## 2026-12-14: relay-only WebRTC (ADR 0013), branch claude/voice-relay-only
+- Players no longer see each other's IPs: browser-hosted rooms (codes, static Quick Play, TV couch, pads) and
+  match-server voice go through Cloudflare TURN only (`peerRelay.ts`, `voiceRelay.ts`). On the public site no relay
+  means no room (offline play still works). **Before the next Pages release, deploy the TURN Worker**
+  (`docs/DEPLOY_SERVER.md` "Do this first"), or online code rooms are refused.
+- Match server can run behind a Cloudflare Tunnel (`YEET_TRUST_PROXY=cloudflare`); guide in DEPLOY_SERVER.md.
+- Verified: check, tests (peerRelay, peerRelayLink, voiceRelay new), smoke, test_party_network with a relay set,
+  and a production preview with the relay down (no PeerJS contact, offline fallback). Not verified: the Worker
+  and Cloudflare's TURN API for real, a relayed room between two real devices, relay bandwidth per match.
+- Room traffic is compressed (wireZip.ts, ~15 KB -> ~1.6 KB per snapshot; server: permessage-deflate) and the TURN
+  Worker has a monthly cutoff (turnBudget.ts). Its analytics names are unverified: check /api/turn/usage on deploy.
+- Not verified: compression between two real browsers over PeerJS (the broker is blocked here; unit tests and the
+  socket test only), older Safari without CompressionStream (falls back to plain text by design).
+- Idle safeguards (idlePolicy.ts): remote players idle 1 min in play are warned at 0:45 then removed (bot takes the
+  seat), spectators dropped after 30 min. Tunables in `IDLE`. Needs playtest: is 1 min right for couch phones?
+- Human check: Cloudflare Turnstile gates relay credentials (humanCheck.ts, server/turnstile.ts). Verified with a
+  stand-in for Cloudflare's script (blocked here): token reaches the Worker; a failed check refuses the room. Not
+  verified: the real widget, how often it shows a box on phones and Fire TV.
+- Still open: release builds never try the match server (`MATCH_SERVER` in partySession.ts); the match server has
+  no human check yet (add the same Turnstile token to its join when it is deployed).
 
 ## 2026-12-13: Industrial Yard landmarks, branch art/industrial-scenery (from main 8ddbf83)
 - BAMF69's 12 industrial models (A-0063) are all placed as decor in `industrialBackdrop()` (`sceneryLandmarks.ts`): factory (replaces the east

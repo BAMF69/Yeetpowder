@@ -1,5 +1,6 @@
 // Run against npm run duel:server with YEET_ROOMS_PER_IP=6 for the test host.
 // Real WebSocket clients verify matchmaking, voice membership and seat replacement.
+// Voice is relay-only: start the server with YEET_TURN_URLS=turn:127.0.0.1:3478 YEET_TURN_SECRET=k (no relay needs to run).
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 

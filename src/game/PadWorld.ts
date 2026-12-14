@@ -39,6 +39,7 @@ import { anglesTo, pickTarget, turnToward } from "../core/yeet/aimAssist";
 import { rayArena } from "../core/yeet/arena";
 import { len, normalize, vec, type Vec3 } from "../core/yeet/vec";
 import { PIVOT } from "./yeet/figures";
+import { IdleBanner } from "./net/idleBanner";
 
 const SEAT_COLORS = ["#1e88e5", "#fb8c00", "#e53935", "#43a047", "#8e24aa", "#fdd835", "#00acc1", "#d81b60"];
 
@@ -106,6 +107,8 @@ export class PadWorld implements World {
   /** While joining: where the connection is ("Connecting to the host..."), from joinStatus.ts. */
   private stage = "";
   private error = "";
+  /** "Move or you'll be removed" before the TV drops this idle phone (idlePolicy.ts). */
+  private readonly idleBanner = new IdleBanner();
   private seq = 0;
   private acc = 0;
   private tf: TouchFrame | null = null;
@@ -297,6 +300,7 @@ export class PadWorld implements World {
 
   private receive(m: ServerMsg): void {
     if (m.t === "error") { this.error = m.reason; return; }
+    if (m.t === "kicked") { this.error = m.reason; this.idleBanner.update(undefined, -1); return; }
     if (m.t === "joined") {
       this.latest = null;
       this.slot = m.slot; this.options = roomOptions(m.options ?? {});
@@ -312,6 +316,7 @@ export class PadWorld implements World {
       return;
     }
     if (m.t !== "snap" || !this.sim) return;
+    this.idleBanner.update(m.afk, this.slot);
     this.latest = m; this.sim.importState(m.state);
     for (const e of m.events) this.event(e);
   }
@@ -502,7 +507,7 @@ export class PadWorld implements World {
     this.sendQuiet();
     document.removeEventListener("visibilitychange", this.hidden);
     window.removeEventListener("pagehide", this.leaving);
-    this.transport.close(); this.touch.dispose(); this.hud.dispose(); this.card.remove(); this.style.remove();
+    this.transport.close(); this.touch.dispose(); this.hud.dispose(); this.idleBanner.dispose(); this.card.remove(); this.style.remove();
   }
 }
 

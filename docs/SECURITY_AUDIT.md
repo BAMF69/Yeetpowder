@@ -147,6 +147,20 @@ anti-cheat steps 6-8. **Steps 2 and 5 (evidence logging) are built: see below.**
 address and the per-IP limits apply to everyone together). `YEET_SOCKETS_PER_IP` / `YEET_ROOMS_PER_IP` /
 `YEET_MAX_ROOMS` override the limits (test rigs use 100/50).
 
+**Voice is relay-only (2026-12-14).** Room voice in server rooms connects strangers, so every call goes through a TURN
+relay with `iceTransportPolicy: "relay"` (`src/net/voiceRelay.ts`): players see only the relay's address. The server
+hands each seat expiring credentials (`server/turnCredentials.ts`): from Cloudflare Realtime TURN
+(`YEET_CF_TURN_KEY_ID`, `YEET_CF_TURN_TOKEN`; the release setup) or self-hosted coturn (`YEET_TURN_URLS`,
+`YEET_TURN_SECRET`), optionally `YEET_TURN_TTL` (s, default 6 h). Keys stay on the server, never in the repo. Without them voice is off: it never falls back to direct links.
+`YEET_VOICE_DIRECT=1` re-enables direct voice for LAN development only. Still visible: the relay operator and the
+PeerJS broker see addresses (privacy policy).
+
+**Browser-hosted rooms are relay-only too (2026-12-14, ADR 0013).** Private codes, static-site Quick Play, TV couch and
+phone pads use Cloudflare TURN with credentials from the TURN Worker (`server/turnWorker.ts`); on the public site no
+relay means no room. Deploy steps: `docs/DEPLOY_SERVER.md` "Do this first".
+Step-by-step setup (Cloudflare Tunnel + Cloudflare TURN): `docs/DEPLOY_SERVER.md`. Behind the tunnel use
+`YEET_TRUST_PROXY=cloudflare` (reads `CF-Connecting-IP`).
+
 ## Anti-cheat evidence logging (2026-12-04, plan steps 2 and 5)
 The server writes `cheat-watch.jsonl` (`YEET_CHEAT_LOG`; rotates at 20 MB; gitignored) from `src/net/cheatWatch.ts`.
 For every seat it measures:

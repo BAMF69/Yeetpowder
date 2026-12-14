@@ -10,6 +10,10 @@
 interface ImportMetaEnv {
   /** "opengame" in the OpenGame upload (tools/dev.py build --target opengame); unset elsewhere. src/core/buildTarget.ts */
   readonly VITE_TARGET?: "opengame";
+  /** Where browser-hosted rooms get relay credentials (src/game/net/peerRelay.ts); default "/api/turn" on this site. */
+  readonly VITE_YEET_TURN_URL?: string;
+  /** Cloudflare Turnstile site key (public): online rooms ask for a human check first (humanCheck.ts). */
+  readonly VITE_YEET_TURNSTILE_SITEKEY?: string;
 }
 
 declare module "virtual:lan-hosts" {

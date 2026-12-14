@@ -38,8 +38,14 @@ export class RoomVoice {
   private readonly muted = new Set<string>();
   private roster: VoiceMember[] = [];
 
-  constructor(private readonly peerSource: Peer | (() => Peer), private readonly announce: (enabled: boolean) => void) {
-    if (typeof peerSource !== "function") this.attachPeer(peerSource);
+  /** peerSource null: the link's peer is made later (after the relay check, peerRelay.ts) and handed over by attach(). */
+  constructor(private readonly peerSource: Peer | (() => Peer) | null, private readonly announce: (enabled: boolean) => void) {
+    if (peerSource && typeof peerSource !== "function") this.attachPeer(peerSource);
+  }
+
+  /** The link's own peer, once it exists (shared with the game data link; never destroyed by voice). */
+  attach(peer: Peer): void {
+    if (!this.peer) this.attachPeer(peer);
   }
 
   private attachPeer(peer: Peer): void {

@@ -26,6 +26,8 @@ import { originAllowed, SERVER_LIMITS, ServerGuard, TokenBucket } from "../src/n
 
 const STEP_MS = TUNING.step * 1000;
 const MAX_STEPS_PER_TICK = 30; // after a long stall, catch up this much and drop the rest
+import { relayConfigured, relayFor } from "./turnCredentials";
+import { IDLE, KICK_REASON, WATCH_REASON } from "../src/net/idlePolicy";
 const debug = process.env.YEET_DEBUG === "1";
 const balanceLog = process.env.YEET_WEAPON_KO_LOG || "weapon-kos.jsonl";
 let balanceWriteFailed = false;
@@ -35,18 +37,21 @@ let balanceRows = 0;
 
 // ---- abuse limits (src/net/serverGuard.ts; SECURITY_AUDIT.md findings 1, 3, 4) -----------------------------
 // YEET_ALLOWED_ORIGINS: comma-separated page origins allowed to connect in release (https://yeetpowder.example).
-// YEET_TRUST_PROXY=1: take the player's address from X-Forwarded-For (only behind your own reverse proxy).
+// YEET_TRUST_PROXY=1: take the player's address from X-Forwarded-For (only behind your own reverse proxy);
+// =cloudflare: from CF-Connecting-IP (behind a Cloudflare Tunnel, docs/DEPLOY_SERVER.md).
 // YEET_MAX_ROOMS: override the global room cap after measuring the host machine.
 // YEET_SOCKETS_PER_IP / YEET_ROOMS_PER_IP: raise for test rigs or a LAN party where everyone shares one address.
 const allowedOrigins = (process.env.YEET_ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean);
-const trustProxy = process.env.YEET_TRUST_PROXY === "1";
+const trustProxy = process.env.YEET_TRUST_PROXY ?? "";
 const envLimit = (name: string, fallback: number) => Number(process.env[name]) || fallback;
 const guard = new ServerGuard({ ...SERVER_LIMITS, maxRooms: envLimit("YEET_MAX_ROOMS", SERVER_LIMITS.maxRooms),
   socketsPerIp: envLimit("YEET_SOCKETS_PER_IP", SERVER_LIMITS.socketsPerIp), roomsPerIp: envLimit("YEET_ROOMS_PER_IP", SERVER_LIMITS.roomsPerIp) });
 const ipOf = new Map<WebSocket, string>();
 const refuse = (what: string) => { if (debug) console.log(`[duel] refused: ${what}`); };
 function clientIp(req: IncomingMessage): string {
-  const fwd = trustProxy ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() : "";
+  // Cloudflare Tunnel: cloudflared passes the player's address in CF-Connecting-IP (YEET_TRUST_PROXY=cloudflare).
+  const header = trustProxy === "cloudflare" ? req.headers["cf-connecting-ip"] : trustProxy === "1" ? req.headers["x-forwarded-for"] : "";
+  const fwd = String(header ?? "").split(",")[0].trim();
   return fwd || req.socket.remoteAddress || "unknown";
 }
 
@@ -99,6 +104,8 @@ interface Seat {
   slot: number;
   voiceId?: string;
   voiceEnabled?: boolean;
+  /** Relay credentials were sent: only then may this seat join voice. */
+  voiceRelay?: boolean;
 }
 
 const directory = new RoomDirectory();
@@ -107,6 +114,15 @@ const sockets = new Map<Room, Array<WebSocket | null>>();
 const seats = new Map<WebSocket, Seat>();
 const spectators = new Map<Room, Set<WebSocket>>();
 const announcedRounds = new WeakMap<Room, number>();
+/** When each spectator started watching (idlePolicy.ts: spectators are disconnected after IDLE.spectatorMax). */
+const watchingSince = new WeakMap<WebSocket, number>();
+
+/** Tells a seat or spectator why it is being removed, frees its seat, then closes the socket. */
+function kick(ws: WebSocket, reason: string): void {
+  send(ws, { t: "kicked", reason });
+  leave(ws);
+  ws.close(4000, "removed");
+}
 
 const send = (ws: WebSocket, msg: ServerMsg) => {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
@@ -130,7 +146,7 @@ function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfi
   if (spectate) {
     const watchers = spectators.get(room) ?? new Set<WebSocket>();
     if (watchers.size >= 16) { send(ws, { t: "error", reason: "That room has enough spectators." }); return; }
-    watchers.add(ws); spectators.set(room, watchers); seats.set(ws, { room, slot: -1 });
+    watchers.add(ws); spectators.set(room, watchers); seats.set(ws, { room, slot: -1 }); watchingSince.set(ws, Date.now());
     send(ws, { t: "joined", code: room.code, slot: -1, level: room.options.level, options: room.options });
     send(ws, { ...room.snapshot(false), events: [] }); return;
   }
@@ -144,6 +160,7 @@ function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfi
 }
 
 function attachPlayer(ws: WebSocket, room: Room, slot: number): void {
+  room.markRemote(slot); // every socket is someone on another device: an idle seat is removed (idlePolicy.ts)
   const list = sockets.get(room) ?? Array(room.options.capacity).fill(null);
   list[slot] = ws;
   sockets.set(room, list);
@@ -152,6 +169,13 @@ function attachPlayer(ws: WebSocket, room: Room, slot: number): void {
   send(ws, { t: "joined", code: room.code, slot, voiceId, level: room.options.level, options: room.options, display: room.displays[slot] });
   send(ws, { ...room.snapshot(false), events: [] });
   if (debug) console.log(`[duel] ${room.code}: player ${slot + 1} joined`);
+  // Voice is relay-only: the seat gets its relay credentials when they arrive (Cloudflare is an API call).
+  if (relayConfigured(process.env)) void relayFor(process.env, voiceId).then((relay) => {
+    const now = seats.get(ws);
+    if (!relay || now?.voiceId !== voiceId) return;
+    now.voiceRelay = true;
+    send(ws, { t: "voiceRelay", relay });
+  });
 }
 
 function leave(ws: WebSocket): void {
@@ -208,7 +232,7 @@ function onMessage(ws: WebSocket, raw: string): void {
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
   if (msg.t === "voiceOptIn") {
     const seat = seats.get(ws);
-    if (!seat?.voiceId || typeof msg.enabled !== "boolean") return;
+    if (!seat?.voiceId || !seat.voiceRelay || typeof msg.enabled !== "boolean") return;
     if (Boolean(seat.voiceEnabled) === msg.enabled) {
       if (msg.enabled) broadcastVoice(seat.room, ws);
       return;
@@ -293,6 +317,10 @@ let acc = 0;
 setInterval(() => {
   // A close handshake can outlive its player. Do not hold a human seat while the socket is closing.
   for (const ws of seats.keys()) if (ws.readyState !== ws.OPEN) leave(ws);
+  const nowMs = Date.now();
+  for (const [ws, seat] of seats) {
+    if (seat.slot < 0 && nowMs - (watchingSince.get(ws) ?? nowMs) > IDLE.spectatorMax * 1000) kick(ws, WATCH_REASON);
+  }
   const now = performance.now();
   acc += now - last;
   last = now;
@@ -302,6 +330,10 @@ setInterval(() => {
     steps++;
     for (const room of rooms.values()) {
       room.step();
+      for (const slot of room.takeIdleKicks()) {
+        const ws = sockets.get(room)?.[slot];
+        if (ws) kick(ws, KICK_REASON);
+      }
       if (room.round !== (announcedRounds.get(room) ?? 1)) {
         announcedRounds.set(room, room.round);
         const message = JSON.stringify({ t: "round", options: room.options, round: room.round } satisfies ServerMsg);
@@ -318,6 +350,9 @@ setInterval(() => {
 
 const wss = new WebSocketServer({
   port: DUEL_PORT, host: "0.0.0.0", maxPayload: 64 * 1024,
+  // Snapshots are ~15 KB of repetitive JSON 30 times a second; standard WebSocket compression (every browser speaks
+  // it) cuts that about 10x. maxPayload still limits what a client's message inflates to.
+  perMessageDeflate: { threshold: 512, zlibDeflateOptions: { level: 3 }, concurrencyLimit: 10 },
   // another website's page may not open sockets here (it could fill rooms from every visitor's browser)
   verifyClient: ({ origin, req }: { origin: string; req: IncomingMessage }) => {
     const ok = originAllowed(origin, req.headers.host, allowedOrigins);

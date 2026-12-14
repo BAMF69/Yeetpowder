@@ -6,7 +6,7 @@ import type { ReplayClip, ReplayFrame } from "../src/net/highlight";
 import { CHUNK_CHARS, splitWire, WireJoiner } from "../src/net/wireChunks";
 
 const LIMIT = 64 * 1024;
-const bytes = (s: string) => new TextEncoder().encode(s).length;
+const bytes = (s: string | Uint8Array) => (typeof s === "string" ? new TextEncoder().encode(s).length : s.byteLength);
 
 const net = vi.hoisted(() => {
   type Handler = (arg?: unknown) => void;
@@ -18,12 +18,12 @@ const net = vi.hoisted(() => {
     }
     emit(name: string, arg?: unknown) { for (const fn of this.handlers[name] ?? []) fn(arg); }
   }
-  const sent: string[] = [];
+  const sent: Array<string | Uint8Array> = [];
   const hosts = new Map<string, Emitter>();
   class Conn extends Emitter {
     open = true;
     other!: Conn;
-    send(data: string) { sent.push(data); this.other.emit("data", data); }
+    send(data: string | Uint8Array) { sent.push(data); this.other.emit("data", data); }
     close() { this.open = false; }
   }
   class Peer extends Emitter {
@@ -53,14 +53,19 @@ function bigClip(): ReplayClip {
 
 interface HostGuts { room: { match: { phase: string }; recorder: { clip(): ReplayClip | null } }; last: number; tick(): void }
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const drained = () => new Promise((resolve) => setTimeout(resolve, 50));
+
 async function setUp() {
   const { PeerHost, PeerGuest, PREFIX } = await import("../src/game/net/peerLink");
   const host = new PeerHost(() => {});
+  await settle(); // peers are made after the relay check (peerRelay.ts)
   host.send({ t: "create" });
   const guts = host as unknown as HostGuts;
   const code = [...net.hosts.keys()].at(-1)!.slice(PREFIX.length);
   const got: ServerMsg[] = [];
   const guest = new PeerGuest((m) => got.push(m));
+  await settle();
   const finish = () => { guts.room.match.phase = "finished"; guts.room.recorder.clip = () => bigClip(); };
   const replays = () => got.filter((m): m is Snapshot => m.t === "snap" && !!m.replay);
   return { host, guest, guts, code, got, finish, replays };
@@ -88,6 +93,7 @@ describe("the replay over PeerJS", () => {
     t.finish();
     t.guts.last = performance.now() - 40; // a few steps, so one snapshot is due
     t.guts.tick();
+    await drained(); // compressed messages are packed and unpacked asynchronously (wireZip.ts)
     expect(t.replays()).toHaveLength(1);
     arrivesWhole(t.replays()[0].replay!);
     t.host.close(); t.guest.close();
@@ -98,6 +104,7 @@ describe("the replay over PeerJS", () => {
     t.finish();
     t.guest.send({ t: "join", code: t.code, spectate: true });
     (t.guest as unknown as { conn: { emit(name: string): void } }).conn.emit("open");
+    await drained();
     expect(t.replays()).toHaveLength(1);
     arrivesWhole(t.replays()[0].replay!);
     t.host.close(); t.guest.close();

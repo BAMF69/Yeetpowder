@@ -10,6 +10,7 @@
 //           predicting client does (src/net/predict.ts).
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { IDLE, isActiveInput } from "./idlePolicy";
 import { BotBrain, type BotSkill } from "../core/yeet/bot";
 import { roomOptions, roomLevel, type RoomOptions, type MatchStatus } from "./roomOptions";
 import { NO_INPUT, YeetSim, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
@@ -91,6 +92,11 @@ export class Room {
   private recorder = new HighlightRecorder();
   private replaySent = false;
   private waitingForHost: boolean;
+  /** Seats held by people on another device (idlePolicy.ts): only these are removed for being idle. */
+  private readonly remote = new Set<number>();
+  /** The tick of each seat's last real input. */
+  private readonly activeTick: number[] = [];
+  private readonly idleKicks: number[] = [];
   private soloLivesWaiting = false;
   mixedCouch = false;
   private readonly readySeats = new Set<number>();
@@ -249,8 +255,42 @@ export class Room {
     return true;
   }
 
+  /** A seat a remote person holds (a guest, a phone): it may be removed for being idle (idlePolicy.ts). */
+  markRemote(slot: number): void {
+    if (slot < 0 || !this.present[slot]) return;
+    this.remote.add(slot);
+    this.activeTick[slot] = this.tick;
+  }
+
+  /** Seats removed for being idle since the last call: the transport tells each one and closes its link. */
+  takeIdleKicks(): number[] {
+    return this.idleKicks.splice(0);
+  }
+
+  /** Seconds left before an idle remote seat is removed, for the ones being warned (snapshot.afk). */
+  private idleWarnings(): Array<[number, number]> | undefined {
+    const out: Array<[number, number]> = [];
+    for (const slot of this.remote) {
+      const idle = (this.tick - (this.activeTick[slot] ?? this.tick)) * TUNING.step;
+      if (idle >= IDLE.warnAt) out.push([slot, Math.max(0, Math.ceil(IDLE.kickAfter - idle))]);
+    }
+    return out.length ? out : undefined;
+  }
+
+  private checkIdle(): void {
+    if (this.tick % 30 !== 0 || !this.remote.size) return;
+    const counting = !this.waitingForHost && this.match.phase !== "finished";
+    for (const slot of [...this.remote]) {
+      if (!counting) { this.activeTick[slot] = this.tick; continue; }
+      if ((this.tick - (this.activeTick[slot] ?? this.tick)) * TUNING.step < IDLE.kickAfter) continue;
+      this.idleKicks.push(slot);
+      this.leave(slot);
+    }
+  }
+
   leave(slot: number): void {
     if (slot < 0 || slot >= this.present.length || !this.present[slot]) return;
+    this.remote.delete(slot);
     this.watch?.seatLeft(slot);
     this.present[slot] = false;
     this.readySeats.delete(slot);
@@ -280,6 +320,7 @@ export class Room {
       if (!i || !Number.isSafeInteger(i.seq) || i.seq <= this.queuedSeq[slot] ||
           ![i.dYaw, i.dPitch, i.moveX, i.moveZ, i.select].every(Number.isFinite)) continue;
       this.queuedSeq[slot] = i.seq;
+      if (this.remote.has(slot) && isActiveInput(i)) this.activeTick[slot] = this.tick;
       this.watch?.received(slot, i.dYaw, i.dPitch);
       const clean: NetInput = { ...NO_INPUT, round: this.round, seq: i.seq, moveX: Math.max(-1, Math.min(1, i.moveX)), moveZ: Math.max(-1, Math.min(1, i.moveZ)),
         ...this.looks[slot].take(i.dYaw, i.dPitch),
@@ -292,6 +333,7 @@ export class Room {
 
   step(): void {
     this.tick++;
+    this.checkIdle();
     this.applyRenames();
     if (this.match.phase === "finished") {
       if ((this.tick - this.finishedTick - 1) * TUNING.step < KILLCAM.after) {
@@ -450,6 +492,8 @@ export class Room {
       snap.state = { ...tail, kos: snap.state.kos };
     }
     snap.displays = [...this.displays];
+    const afk = this.idleWarnings();
+    if (afk) snap.afk = afk;
     snap.round = this.round; snap.profiles = structuredClone(this.profiles);
     if (this.match.phase === "finished" && (!this.replaySent || !clearEvents)) {
       snap.replay = this.recorder.clip();

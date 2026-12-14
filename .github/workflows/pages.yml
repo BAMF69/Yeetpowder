@@ -38,6 +38,10 @@ jobs:
         run: python tools/prepare_release_art.py --check
       - name: Build production game
         run: python tools/dev.py build
+        env:
+          # Public Turnstile site key (repository variable TURNSTILE_SITEKEY): online rooms ask for a human check
+          # before relay credentials (src/game/net/humanCheck.ts). Unset: no check in the build.
+          VITE_YEET_TURNSTILE_SITEKEY: ${{ vars.TURNSTILE_SITEKEY }}
       - name: Upload built game
         uses: actions/upload-pages-artifact@v4
         with:

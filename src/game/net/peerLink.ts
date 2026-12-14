@@ -20,13 +20,16 @@ import { Peer, type DataConnection } from "peerjs";
 import { Log } from "../../core/log";
 import { TUNING } from "../../core/yeet/tuning";
 import { makeCode, MAX_CLIENT_WIRE_BYTES, MAX_SERVER_WIRE_BYTES, parseWireJson, secureRandom, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
-import { splitWire, WireJoiner } from "../../net/wireChunks";
+import { WireJoiner } from "../../net/wireChunks";
+import { canZip, Inbox, Outbox, Wire } from "../../net/wireZip";
+import { IDLE, KICK_REASON, WATCH_REASON } from "../../net/idlePolicy";
 import { shell } from "../../shell/app";
 import { trackLocalWeaponKos } from "../weaponKos";
 import { Room } from "../../net/room";
 import type { NetStatus, Transport } from "./transport";
 import { validVoiceRoster, type VoiceMember, type VoiceRequest, type VoiceRoster } from "../../net/voiceProtocol";
 import { RoomVoice } from "./roomVoice";
+import { peerOptions, type PeerSetup } from "./peerRelay";
 
 export const PREFIX = "yeetpowder-v1-";
 export const CONNECT = { reliable: true, serialization: "raw" } as const;
@@ -71,9 +74,6 @@ function tickWorker(fn: () => void): () => void {
   }
 }
 
-function sendParts(conn: DataConnection, parts: readonly string[]): void {
-  for (const part of parts) conn.send(part);
-}
 
 // ---- host ----------------------------------------------------------------------------
 export class PeerHost implements Transport {
@@ -94,14 +94,24 @@ export class PeerHost implements Transport {
   private acc = 0;
   private announcedRound = 1;
 
+  /** Relay-only on the public site (peerRelay.ts): players never learn the host's address, nor it theirs. */
+  private peerSetup: PeerSetup = {};
+
   constructor(private readonly onMsg: (m: ServerMsg) => void) {
-    this.register(0);
+    peerOptions().then((setup) => {
+      if (this.status === "closed") return;
+      this.peerSetup = setup;
+      this.register(0);
+    }, (error: Error) => {
+      this.failReason = error.message;
+      this.status = "closed";
+    });
   }
 
   /** Takes a free room code on the broker (a taken one: try another). */
   private register(tries: number): void {
     this.code = makeCode(secureRandom, tries);
-    const peer = new Peer(PREFIX + this.code);
+    const peer = new Peer(PREFIX + this.code, this.peerSetup);
     this.peer = peer;
     this.voice = new RoomVoice(peer, (enabled) => {
       this.hostVoiceEnabled = enabled;
@@ -195,6 +205,7 @@ export class PeerHost implements Transport {
   private accept(conn: DataConnection): void {
     let slot = -1;
     let watching = false;
+    const out = this.out(conn);
     conn.on("data", (raw) => {
       const msg = parse(raw) as ClientMsg | null;
       if (!msg || !this.room) return;
@@ -208,9 +219,9 @@ export class PeerHost implements Transport {
         else this.voiceGuests.delete(conn);
         this.broadcastVoice();
       }
-      else if (msg.t === "ping") conn.send(JSON.stringify({ t: "pong", at: msg.at } satisfies ServerMsg));
+      else if (msg.t === "ping") out.send(JSON.stringify({ t: "pong", at: msg.at } satisfies ServerMsg));
       else if (msg.t === "display" && slot >= 0) {
-        if (!this.room.setDisplay(slot, msg.display)) conn.send(JSON.stringify({ t: "error", reason: "All four shared views are in use." } satisfies ServerMsg));
+        if (!this.room.setDisplay(slot, msg.display)) out.send(JSON.stringify({ t: "error", reason: "All four shared views are in use." } satisfies ServerMsg));
       }
       else if (msg.t === "profile" && slot >= 0) this.room.setProfile(slot, msg.profile);
       else if (msg.t === "in" && slot >= 0 && Array.isArray(msg.inputs)) this.room.push(slot, msg.inputs);
@@ -221,44 +232,47 @@ export class PeerHost implements Transport {
       else if (msg.t === "releaseSeat" && slot >= 0) {
         this.room.leave(slot);
         this.conns[slot] = null;
-        slot = -1; watching = true; this.watchers.add(conn);
+        slot = -1; watching = true; this.watchers.add(conn); this.watchingSince.set(conn, Date.now());
         if (this.voiceGuests.delete(conn)) this.broadcastVoice();
-        conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
+        out.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
       }
       else if (msg.t === "cancelClaim") this.room.cancelJoin(conn);
       else if (msg.t === "claim" && watching) {
         const room = this.room;
         const admit = (joined: number) => {
           slot = joined;
+          room.markRemote(slot); // a guest on another device: an idle seat is removed (idlePolicy.ts)
           watching = false;
           this.watchers.delete(conn);
           this.conns[slot] = conn;
-          conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: room.options.level, options: room.options } satisfies ServerMsg));
+          out.send(JSON.stringify({ t: "joined", code: this.code, slot, level: room.options.level, options: room.options } satisfies ServerMsg));
           this.broadcastVoice();
         };
         if (msg.wait) room.queueJoin(conn, msg.profile, admit);
         else {
           const joined = room.join(msg.profile);
-          if (joined < 0) conn.send(JSON.stringify({ t: "error", reason: "That room is full." } satisfies ServerMsg));
+          if (joined < 0) out.send(JSON.stringify({ t: "error", reason: "That room is full." } satisfies ServerMsg));
           else admit(joined);
         }
       }
       else if (msg.t === "join" && slot < 0 && !watching) {
+        out.zip = msg.zip === true; // the guest's page can inflate binary messages
         if (msg.spectate) {
-          if (this.watchers.size >= 16) { conn.send(JSON.stringify({ t: "error", reason: "Too many spectators." } satisfies ServerMsg)); return; }
-          watching = true; this.watchers.add(conn);
-          conn.send(JSON.stringify({ t: "joined", code: this.code, slot: -1, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
-          sendParts(conn, splitWire(JSON.stringify({ ...this.room.snapshot(false), events: [] }))); return;
+          if (this.watchers.size >= 16) { out.send(JSON.stringify({ t: "error", reason: "Too many spectators." } satisfies ServerMsg)); return; }
+          watching = true; this.watchers.add(conn); this.watchingSince.set(conn, Date.now());
+          out.send(JSON.stringify({ t: "joined", code: this.code, slot: -1, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
+          out.send(JSON.stringify({ ...this.room.snapshot(false), events: [] })); return;
         }
         slot = this.room.join(msg.profile, false, msg.display);
         if (slot < 0) {
-          conn.send(JSON.stringify({ t: "error", reason: "That room is full." } satisfies ServerMsg));
+          out.send(JSON.stringify({ t: "error", reason: "That room is full." } satisfies ServerMsg));
           return;
         }
         this.conns[slot] = conn;
-        conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
+        this.room.markRemote(slot); // a guest on another device: an idle seat is removed (idlePolicy.ts)
+        out.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
         this.broadcastVoice();
-        sendParts(conn, splitWire(JSON.stringify(this.room.snapshot(false))));
+        out.send(JSON.stringify(this.room.snapshot(false)));
         this.onMsg(this.room.snapshot(false));
         Log.debug("net", `player ${slot + 1} joined`);
       }
@@ -267,6 +281,7 @@ export class PeerHost implements Transport {
       this.room?.cancelJoin(conn);
       if (watching) { this.watchers.delete(conn); watching = false; return; }
       if (slot < 0 || !this.room) return;
+      if (this.conns[slot] !== conn) { slot = -1; return; } // already removed (idle): the seat may be someone else's now
       this.room.leave(slot);
       this.conns[slot] = null;
       if (this.voiceGuests.delete(conn)) this.broadcastVoice();
@@ -275,6 +290,42 @@ export class PeerHost implements Transport {
     };
     conn.on("close", gone);
     conn.on("error", gone);
+  }
+
+  /** When each spectator started watching (idlePolicy.ts). */
+  private readonly watchingSince = new WeakMap<DataConnection, number>();
+
+  /** Tells a guest why it is being removed, then closes its link once the message has gone out. */
+  private kick(conn: DataConnection, reason: string): void {
+    this.out(conn).send(JSON.stringify({ t: "kicked", reason } satisfies ServerMsg));
+    window.setTimeout(() => conn.close(), 1000);
+  }
+
+  /** Idle guests (the room already gave their seats to bots) and spectators who have watched long enough. */
+  private removeIdle(room: Room): void {
+    for (const slot of room.takeIdleKicks()) {
+      const conn = this.conns[slot];
+      if (!conn) continue;
+      this.conns[slot] = null;
+      if (this.voiceGuests.delete(conn)) this.broadcastVoice();
+      Log.debug("net", `player ${slot + 1} removed for being idle`);
+      this.kick(conn, KICK_REASON);
+    }
+    if (room.tick % 120 !== 0) return;
+    const now = Date.now();
+    for (const conn of this.watchers) {
+      if (now - (this.watchingSince.get(conn) ?? now) < IDLE.spectatorMax * 1000) continue;
+      this.watchers.delete(conn);
+      this.kick(conn, WATCH_REASON);
+    }
+  }
+
+  /** Each guest's ordered, possibly compressed, outgoing queue (wireZip.ts). */
+  private readonly outboxes = new WeakMap<DataConnection, Outbox>();
+  private out(conn: DataConnection): Outbox {
+    let box = this.outboxes.get(conn);
+    if (!box) this.outboxes.set(conn, (box = new Outbox(conn)));
+    return box;
   }
 
   private updateHostVoice(): void {
@@ -294,10 +345,10 @@ export class PeerHost implements Transport {
     const packet = JSON.stringify({ t: "voiceRoster", members } satisfies VoiceRoster);
     const available = JSON.stringify({ t: "voiceRoster", members: [] } satisfies VoiceRoster);
     if (target) {
-      if (target.open) target.send(packet);
+      if (target.open) this.out(target).send(packet);
       return;
     }
-    for (const conn of this.conns) if (conn?.open) conn.send(this.voiceGuests.has(conn) ? packet : available);
+    for (const conn of this.conns) if (conn?.open) this.out(conn).send(this.voiceGuests.has(conn) ? packet : available);
     this.voice?.setRoster(members);
   }
 
@@ -313,17 +364,19 @@ export class PeerHost implements Transport {
       this.acc -= STEP_MS;
       steps++;
       room.step();
+      this.removeIdle(room);
       if (room.round !== this.announcedRound) {
         this.announcedRound = room.round;
         const message = { t: "round", options: { ...room.options }, round: room.round } as const;
-        for (const c of [...this.conns, ...this.watchers]) if (c?.open) c.send(JSON.stringify(message));
+        const json = JSON.stringify(message);
+        for (const c of [...this.conns, ...this.watchers]) if (c?.open) this.out(c).send(json);
         this.onMsg(message);
       }
       if (room.tick % SNAP_EVERY !== 0) continue;
       const snap = room.snapshot();
-      const parts = splitWire(JSON.stringify(snap));
-      for (const c of this.conns) if (c?.open) sendParts(c, parts);
-      for (const c of this.watchers) if (c.open) sendParts(c, parts);
+      const wire = new Wire(JSON.stringify(snap)); // compressed once for every guest that reads it
+      for (const c of this.conns) if (c?.open) this.out(c).send(wire);
+      for (const c of this.watchers) if (c.open) this.out(c).send(wire);
       this.onMsg(snap);
     }
     if (steps === MAX_STEPS_PER_TICK) this.acc = 0;
@@ -335,21 +388,32 @@ export class PeerGuest implements Transport {
   status: NetStatus = "connecting";
   rtt = 0;
   failReason = "";
-  private readonly peer: Peer;
+  private peer: Peer | null = null;
   readonly voice: RoomVoice;
   private conn: DataConnection | null = null;
   private voiceSeat = false;
+  private kickedReason = "";
   private outbox: NetInput[] = [];
   private joiner = new WireJoiner();
   private readonly pinger: number;
 
   constructor(private readonly onMsg: (m: ServerMsg) => void) {
-    this.peer = new Peer();
-    this.voice = new RoomVoice(this.peer, (enabled) => {
+    this.voice = new RoomVoice(null, (enabled) => {
       if (this.conn?.open) this.conn.send(JSON.stringify({ t: "voiceOptIn", enabled } satisfies VoiceRequest));
     });
-    this.peer.on("open", () => (this.status = "open"));
-    this.peer.on("error", (err) => {
+    // Relay-only on the public site (peerRelay.ts): the host and other players never learn this player's address.
+    peerOptions().then((setup) => { if (this.status !== "closed") this.start(new Peer(setup)); }, (error: Error) => {
+      this.failReason = error.message;
+      this.status = "closed";
+    });
+    this.pinger = window.setInterval(() => this.send({ t: "ping", at: performance.now() }), 1000);
+  }
+
+  private start(peer: Peer): void {
+    this.peer = peer;
+    this.voice.attach(peer);
+    peer.on("open", () => (this.status = "open"));
+    peer.on("error", (err) => {
       Log.warn("net", `guest: ${err.type} ${String(err.message ?? "")}`);
       if (err.type === "peer-unavailable") {
         // PeerJS uses the same error for gameplay joins and outgoing media calls.
@@ -361,19 +425,20 @@ export class PeerGuest implements Transport {
       this.failReason = reasonFor(err.type);
       if (!this.conn?.open) this.status = "closed";
     });
-    this.pinger = window.setInterval(() => this.send({ t: "ping", at: performance.now() }), 1000);
   }
 
   send(msg: ClientMsg): void {
     if (msg.t === "join") {
       this.voiceSeat = false;
       this.voice.setAvailable(false);
+      if (!this.peer) return; // the link is still being set up: connect() sends join only once status is "open"
       this.conn?.close();
       const conn = this.peer.connect(PREFIX + msg.code, CONNECT);
       this.conn = conn;
       this.joiner = new WireJoiner(); // a half-received message of an old link is no use
-      conn.on("open", () => conn.send(JSON.stringify(msg)));
-      conn.on("data", (raw) => { if (this.conn === conn) this.receive(raw); });
+      conn.on("open", () => conn.send(JSON.stringify({ ...msg, zip: canZip() })));
+      const inbox = new Inbox(); // inflates compressed snapshots, keeps arrival order
+      conn.on("data", (raw) => { if (this.conn === conn) inbox.push(raw, (data) => { if (this.conn === conn) this.receive(data); }); });
       conn.on("error", (error) => {
         if (this.conn !== conn || conn.open) return;
         Log.warn("net", `guest data connection: ${String(error)}`);
@@ -382,7 +447,7 @@ export class PeerGuest implements Transport {
         if (this.conn !== conn) return;
         this.voiceSeat = false;
         this.voice.setAvailable(false);
-        this.failReason = "The host left (their game closed).";
+        this.failReason = this.kickedReason || "The host left (their game closed).";
         this.status = "closed";
       });
       return;
@@ -412,7 +477,7 @@ export class PeerGuest implements Transport {
     window.clearInterval(this.pinger);
     this.voice.close();
     this.conn?.close();
-    this.peer.destroy();
+    this.peer?.destroy();
     this.status = "closed";
   }
 
@@ -421,6 +486,12 @@ export class PeerGuest implements Transport {
     if (!msg) return;
     if (msg.t === "pong") {
       this.rtt = performance.now() - msg.at;
+      return;
+    }
+    if (msg.t === "kicked") {
+      this.failReason = msg.reason; // shown when the link closes ("Connection lost" otherwise)
+      this.kickedReason = msg.reason;
+      this.onMsg(msg); // a phone pad shows it at once
       return;
     }
     if (msg.t === "voiceRoster") {
