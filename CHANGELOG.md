@@ -3,6 +3,19 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.2 (2026-12-14)
+
+### Fixed
+- Making an online room on yeetpowder.com no longer fails with "Couldn't confirm you're a person".
+
+## 0.2.1 (2026-12-14)
+
+### Changed
+- Online rooms go only through a relay, so players can't see each other's IP addresses.
+- A "are you a person" check runs before an online room opens.
+- Idle players are removed after a minute, with a warning first; idle spectators after 30 minutes.
+- Rooms use much less data.
+
 ## 0.2.0 (2026-12-13): first official release
 
 The first tagged build of Yeetpowder: a party shooter where every shot throws you as hard as it hits.
