@@ -46,9 +46,22 @@ before (or with) the next GitHub Pages release. ADR 0013.
      npx wrangler secret put ADMIN_KEY
      ```
    - `npx wrangler deploy` again.
-4. Check:
+4. **Human check (Turnstile)**: no relay credentials, so no online room, without passing Cloudflare's "are you a
+   person" check. Usually invisible; a box appears only when Cloudflare is unsure.
+   - Dashboard → Turnstile → Add widget: name `yeetpowder`, hostnames `yeetpowder.com` and `www.yeetpowder.com`,
+     widget mode **Managed**. It shows a **site key** (public) and a **secret key**.
+   - Site key: GitHub → the repo → Settings → Secrets and variables → Actions → **Variables** tab → New
+     variable `TURNSTILE_SITEKEY` = the site key. The Pages build puts it in the game.
+   - Secret key, from `cloudflare/turn-worker`:
+     ```bash
+     npx wrangler secret put TURNSTILE_SECRET
+     ```
+     then `npx wrangler deploy`.
+   - Order matters: set the variable and redeploy the site **before or together with** the secret. With the secret
+     set and an old build without the site key, every online room is refused.
+5. Check:
    - Open `https://yeetpowder.com/api/turn` in the browser: `{"error":"origin"}` (403) is correct (a typed URL
-     sends no Origin).
+     sends no Origin). With Turnstile on, a game request without a passed check gets `{"error":"human check"}`.
    - **The cutoff can see your usage** (its query follows Cloudflare's TURN analytics page, but has not run yet):
      ```bash
      curl -H "Authorization: Bearer <your ADMIN_KEY>" https://yeetpowder.com/api/turn/usage
@@ -59,7 +72,7 @@ before (or with) the next GitHub Pages release. ADR 0013.
      While usage is unknown for over 24 h, rooms are refused (fail closed).
    - In the game, Party → Code room → the room opens; in `chrome://webrtc-internals` a joined friend's selected
      candidate pair is type `relay`.
-5. In the Cloudflare dashboard, also turn on billing notifications (a second line of defence; the cutoff counts
+6. In the Cloudflare dashboard, also turn on billing notifications (a second line of defence; the cutoff counts
    only from credentials it hands out, and ones already handed out keep working up to 8 h).
 
 What it costs: game traffic is compressed (about 10x), so a full 8-player room is roughly 1-2 GB of relay traffic

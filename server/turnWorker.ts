@@ -10,9 +10,12 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { cloudflareRelay } from "./cloudflareTurn";
+import { verifyTurnstile } from "./turnstile";
 import { budgetVerdict, type BudgetEnv, type Reading, type ReadingStore } from "./turnBudget";
 
 export interface TurnWorkerEnv extends BudgetEnv {
+  /** Turnstile secret key (the human check). Set: credentials need a passed check; unset: no check. */
+  TURNSTILE_SECRET?: string;
   /** Secret for GET /api/turn/usage (header "Authorization: Bearer <ADMIN_KEY>"); unset: that page is off. */
   ADMIN_KEY?: string;
   TURN_KEY_ID: string;
@@ -64,12 +67,18 @@ export async function handleTurn(request: Request, env: TurnWorkerEnv, fetchFn: 
   const origin = request.headers.get("Origin");
   if (!originAllowedFor(origin, env.ALLOWED_ORIGINS ?? "")) return json({ error: "origin" }, 403, null);
   if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin!, "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400", Vary: "Origin" } });
+    return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin!, "Access-Control-Allow-Methods": "GET", "Access-Control-Allow-Headers": "X-Turnstile-Token", "Access-Control-Max-Age": "86400", Vary: "Origin" } });
   }
   if (request.method !== "GET") return json({ error: "method" }, 405, origin);
   if (env.TURN_LIMIT) {
     const { success } = await env.TURN_LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" });
     if (!success) return json({ error: "slow down" }, 429, origin);
+  }
+  if (env.TURNSTILE_SECRET) {
+    const hosts = (env.ALLOWED_ORIGINS ?? "").split(",").map((o) => { try { return new URL(o.trim()).hostname; } catch { return ""; } }).filter(Boolean);
+    const human = await verifyTurnstile(env.TURNSTILE_SECRET, request.headers.get("X-Turnstile-Token"),
+      request.headers.get("CF-Connecting-IP"), hosts, fetchFn as unknown as Parameters<typeof verifyTurnstile>[4]);
+    if (!human.ok) return json({ error: "human check", why: human.why }, 403, origin);
   }
   const budget = await budgetVerdict(env, store, budgetFetch, now);
   if (!budget.allowed) {

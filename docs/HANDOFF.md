@@ -20,9 +20,13 @@
   Worker has a monthly cutoff (turnBudget.ts). Its analytics names are unverified: check /api/turn/usage on deploy.
 - Not verified: compression between two real browsers over PeerJS (the broker is blocked here; unit tests and the
   socket test only), older Safari without CompressionStream (falls back to plain text by design).
-- Idle safeguards (idlePolicy.ts): remote players idle 3 min in play are warned at 2:30 then removed (bot takes the
-  seat), spectators dropped after 30 min. Tunables in `IDLE`. Needs playtest: is 3 min right for couch phones?
-- Still open: release builds never try the match server (`MATCH_SERVER` in partySession.ts).
+- Idle safeguards (idlePolicy.ts): remote players idle 1 min in play are warned at 0:45 then removed (bot takes the
+  seat), spectators dropped after 30 min. Tunables in `IDLE`. Needs playtest: is 1 min right for couch phones?
+- Human check: Cloudflare Turnstile gates relay credentials (humanCheck.ts, server/turnstile.ts). Verified with a
+  stand-in for Cloudflare's script (blocked here): token reaches the Worker; a failed check refuses the room. Not
+  verified: the real widget, how often it shows a box on phones and Fire TV.
+- Still open: release builds never try the match server (`MATCH_SERVER` in partySession.ts); the match server has
+  no human check yet (add the same Turnstile token to its join when it is deployed).
 
 ## 2026-12-13: Industrial Yard landmarks, branch art/industrial-scenery (from main 8ddbf83)
 - BAMF69's 12 industrial models (A-0063) are all placed as decor in `industrialBackdrop()` (`sceneryLandmarks.ts`): factory (replaces the east

@@ -12,15 +12,15 @@
 import type { YeetInput } from "../core/yeet/sim";
 
 export const IDLE = {
-  /** Seconds without real input before a remote player is removed. */
-  kickAfter: 180,
+  /** Seconds without real input during a match before a remote player is removed (BAMF69, 2026-12-14: 1:00). */
+  kickAfter: 60,
   /** Seconds without real input before the warning shows (kickAfter - warnAt = the countdown). */
-  warnAt: 150,
+  warnAt: 45,
   /** Seconds a remote spectator may watch before being disconnected (they can rejoin). */
   spectatorMax: 30 * 60,
 } as const;
 
-export const KICK_REASON = "You were removed for being inactive (3 minutes without playing). Join again with the room code.";
+export const KICK_REASON = "You were removed for being inactive (a minute without playing). Join again with the room code.";
 export const WATCH_REASON = "Spectating ended after 30 minutes. Join again with the room code to keep watching.";
 
 /** True for an input a person playing would give: movement, looking around, or any button. */

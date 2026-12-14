@@ -12,6 +12,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { Log } from "../../core/log";
+import { HUMAN_FAILED, humanToken } from "./humanCheck";
 import { relayPeerOptions, validVoiceRelay, type VoiceRelay } from "../../net/voiceRelay";
 
 export interface PeerSetup { config?: RTCConfiguration }
@@ -19,6 +20,8 @@ export interface PeerSetup { config?: RTCConfiguration }
 export const RELAY_FAILED = "Couldn’t reach the privacy relay, so the room wasn’t opened (it keeps your IP address hidden from other players). Check your connection and try again.";
 
 const ENDPOINT = import.meta.env.VITE_YEET_TURN_URL || "/api/turn";
+/** Turnstile site key (public): set, the relay asks for a human check first (humanCheck.ts). */
+const SITE_KEY = import.meta.env.VITE_YEET_TURNSTILE_SITEKEY || "";
 /** Credentials are fetched for 8 h; reuse them for an hour at most so a long session never holds stale ones. */
 const REUSE_MS = 60 * 60 * 1000;
 
@@ -36,7 +39,9 @@ async function fetchRelay(): Promise<VoiceRelay> {
   if (cached && Date.now() - cached.at < REUSE_MS) return cached.relay;
   pending ??= (async () => {
     try {
-      const res = await fetch(ENDPOINT, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      const headers: Record<string, string> = SITE_KEY ? { "X-Turnstile-Token": await humanToken(SITE_KEY) } : {};
+      const res = await fetch(ENDPOINT, { cache: "no-store", headers, signal: AbortSignal.timeout(8000) });
+      if (res.status === 403 && SITE_KEY) throw new Error(HUMAN_FAILED);
       const body: unknown = res.ok ? await res.json() : null;
       if (!validVoiceRelay(body) || body.direct) throw new Error(`relay answer ${res.status}`);
       cached = { relay: body, at: Date.now() };
@@ -57,8 +62,9 @@ export async function peerOptions(): Promise<PeerSetup> {
   try {
     return relayPeerOptions(await fetchRelay());
   } catch (error) {
-    Log.warn("net", `RELAY_UNAVAILABLE ${error instanceof Error ? error.message : String(error)}`);
-    throw new Error(RELAY_FAILED);
+    const why = error instanceof Error ? error.message : String(error);
+    Log.warn("net", `RELAY_UNAVAILABLE ${why}`);
+    throw new Error(why === HUMAN_FAILED ? HUMAN_FAILED : RELAY_FAILED);
   }
 }
 

@@ -28,9 +28,13 @@ of this kind.
   (`src/net/wireZip.ts`, ~10x; the match server uses WebSocket permessage-deflate), and the Worker stops handing out
   credentials past `MONTHLY_LIMIT_GB` (`server/turnBudget.ts`, fail closed when it cannot read usage).
 - Connections nobody uses are dropped (`src/net/idlePolicy.ts`, one place for every host: PeerJS rooms, TV couch,
-  the match server): a remote player with no real input for 3 minutes of play is warned at 2:30 and removed (a
+  the match server): a remote player with no real input for 1 minute of play is warned at 0:45 and removed (a
   bot takes the seat), and a spectator is disconnected after 30 minutes. The host's own seat and local couch seats
   are never removed; lobbies and the results screen do not count.
+- A human check gates the relay (BAMF69, 2026-12-14: "a check for players being human like a captcha"):
+  Cloudflare Turnstile, verified by the Worker (`server/turnstile.ts`) before it hands out credentials, loaded by
+  the game only when an online room opens (`src/game/net/humanCheck.ts`). Scripts get no relay and no room.
+  Turnstile is Cloudflare's script on the player's page: name it in the privacy policy.
 - A few ms of extra latency (Cloudflare's edge is near most players).
 - The PeerJS broker (0.peerjs.com) still sees addresses while setting up links: name it in the privacy policy, or
   self-host a PeerServer later.

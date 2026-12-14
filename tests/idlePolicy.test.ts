@@ -48,8 +48,8 @@ describe("idle remote players", () => {
   it("restarts the clock when the player plays", () => {
     const { room, guest } = roomWithGuest();
     let seq = 1;
-    for (let t = 0; t < IDLE.kickAfter * 2; t += 60) {
-      run(room, 60);
+    for (let t = 0; t < IDLE.kickAfter * 3; t += 20) {
+      run(room, 20);
       room.push(guest, [{ ...STILL, seq: seq++, moveZ: 1 }]);
     }
     expect(room.takeIdleKicks()).toEqual([]);

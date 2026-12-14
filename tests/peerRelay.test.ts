@@ -51,3 +51,40 @@ describe("TURN Worker", () => {
     expect((await handleTurn(get("https://yeetpowder.com"), env, cf({ iceServers: [] }))).status).toBe(502);
   });
 });
+
+describe("human check (Turnstile) in the TURN Worker", () => {
+  const env: TurnWorkerEnv = { TURN_KEY_ID: "k", TURN_TOKEN: "t", ALLOWED_ORIGINS: "https://yeetpowder.com", TURNSTILE_SECRET: "ts-secret" };
+  const ice = { iceServers: [{ urls: ["turn:turn.cloudflare.com:3478?transport=udp"], username: "u", credential: "c" }] };
+  const req = (token?: string) => new Request("https://yeetpowder.com/api/turn",
+    { headers: { Origin: "https://yeetpowder.com", ...(token ? { "X-Turnstile-Token": token } : {}) } });
+  const cloudflare = (verdict: Record<string, unknown>) => {
+    const seen: string[] = [];
+    const fn = (async (url: string, init?: RequestInit) => {
+      seen.push(String(url));
+      if (String(url).includes("siteverify")) {
+        const form = init?.body as FormData;
+        expect(form.get("secret")).toBe("ts-secret");
+        return new Response(JSON.stringify(verdict));
+      }
+      return new Response(JSON.stringify(ice));
+    }) as unknown as typeof fetch;
+    return { fn, seen };
+  };
+
+  it("hands out credentials only after a passed check from the game's own site", async () => {
+    const pass = cloudflare({ success: true, hostname: "yeetpowder.com" });
+    expect((await handleTurn(req("tok"), env, pass.fn)).status).toBe(200);
+    expect(pass.seen[0]).toContain("siteverify");
+  });
+
+  it("refuses a missing token, a failed check and a token solved on another site, without asking for credentials", async () => {
+    for (const [token, verdict] of [[undefined, { success: true, hostname: "yeetpowder.com" }],
+      ["tok", { success: false, "error-codes": ["invalid-input-response"] }],
+      ["tok", { success: true, hostname: "evil.example" }]] as const) {
+      const cf = cloudflare(verdict);
+      const res = await handleTurn(req(token), env, cf.fn);
+      expect(res.status).toBe(403);
+      expect(cf.seen.some((u) => u.includes("rtc.live.cloudflare.com"))).toBe(false);
+    }
+  });
+});
