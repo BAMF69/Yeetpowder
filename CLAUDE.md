@@ -42,6 +42,8 @@ gets "nothing ran" from `test`: write the first test, or record the gap in `docs
   anything (several agents and checkouts work in parallel; a 2026-12-04 session built on a branch 86 commits stale).
   New task: `git switch -c <topic> origin/main`, one task per branch, merged by pull request soon after. Uncommitted
   changes you did not make belong to another agent: leave them alone and do not commit them.
+- **Every pull request raises the version** (BAMF69, 2026-12-14): bump the PATCH number in `package.json` and
+  `package-lock.json` and add a `CHANGELOG.md` entry in the same PR.
 - Commit and push finished work to the session's working branch without asking (BAMF69's call, 2026-11-28; the cloud
   session's stop hook also asks for it): small commits, check and test first, follow `docs/sop/SOP-05-git.md`.
   Never push to `main`, force-push, rewrite shared history or tag unless asked. Never commit secrets or gitignored files.
