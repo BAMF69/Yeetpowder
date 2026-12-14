@@ -154,6 +154,7 @@ hands each seat expiring coturn REST credentials (`server/turnCredentials.ts`). 
 optionally `YEET_TURN_TTL` (s, default 6 h). Without them voice is off: it never falls back to direct links.
 `YEET_VOICE_DIRECT=1` re-enables direct voice for LAN development only. Still visible: the relay operator and the
 PeerJS broker see addresses (privacy policy); peer-hosted rooms and TV couch still link directly (warn players).
+Step-by-step VPS, Caddy and coturn setup: `docs/DEPLOY_SERVER.md`.
 
 ## Anti-cheat evidence logging (2026-12-04, plan steps 2 and 5)
 The server writes `cheat-watch.jsonl` (`YEET_CHEAT_LOG`; rotates at 20 MB; gitignored) from `src/net/cheatWatch.ts`.
