@@ -26,7 +26,7 @@ where the slot says "variants" (so a repeated sound does not machine-gun).
 
 **Deliver as:** a table per slot (candidate, URL, author, licence, duration, notes on why it fits or not) in
 `docs/audio/SOUND_CANDIDATES.md`, and the downloaded files in a **new, empty folder outside the repo**
-(`C:\Users\Shane\Documents\Yeetpowder backups\Candidates\<slot-id>\`). Do not put them in `public/`. BAMF69 picks, then we
+(`<your backups folder>\Candidates\<slot-id>\`). Do not put them in `public/`. BAMF69 picks, then we
 import with `tools/audio/` scripts and log them in `docs/ASSET_LOG.md`.
 
 **Do not touch:** announcer lines (Rex), operator barks, music, and the sounds BAMF69 has not flagged.
