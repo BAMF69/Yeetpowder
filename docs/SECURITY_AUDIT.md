@@ -153,7 +153,11 @@ hands each seat expiring credentials (`server/turnCredentials.ts`): from Cloudfl
 (`YEET_CF_TURN_KEY_ID`, `YEET_CF_TURN_TOKEN`; the release setup) or self-hosted coturn (`YEET_TURN_URLS`,
 `YEET_TURN_SECRET`), optionally `YEET_TURN_TTL` (s, default 6 h). Keys stay on the server, never in the repo. Without them voice is off: it never falls back to direct links.
 `YEET_VOICE_DIRECT=1` re-enables direct voice for LAN development only. Still visible: the relay operator and the
-PeerJS broker see addresses (privacy policy); peer-hosted rooms and TV couch still link directly (warn players).
+PeerJS broker see addresses (privacy policy).
+
+**Browser-hosted rooms are relay-only too (2026-12-14, ADR 0013).** Private codes, static-site Quick Play, TV couch and
+phone pads use Cloudflare TURN with credentials from the TURN Worker (`server/turnWorker.ts`); on the public site no
+relay means no room. Deploy steps: `docs/DEPLOY_SERVER.md` "Do this first".
 Step-by-step setup (Cloudflare Tunnel + Cloudflare TURN): `docs/DEPLOY_SERVER.md`. Behind the tunnel use
 `YEET_TRUST_PROXY=cloudflare` (reads `CF-Connecting-IP`).
 

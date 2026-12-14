@@ -53,14 +53,18 @@ function bigClip(): ReplayClip {
 
 interface HostGuts { room: { match: { phase: string }; recorder: { clip(): ReplayClip | null } }; last: number; tick(): void }
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 async function setUp() {
   const { PeerHost, PeerGuest, PREFIX } = await import("../src/game/net/peerLink");
   const host = new PeerHost(() => {});
+  await settle(); // peers are made after the relay check (peerRelay.ts)
   host.send({ t: "create" });
   const guts = host as unknown as HostGuts;
   const code = [...net.hosts.keys()].at(-1)!.slice(PREFIX.length);
   const got: ServerMsg[] = [];
   const guest = new PeerGuest((m) => got.push(m));
+  await settle();
   const finish = () => { guts.room.match.phase = "finished"; guts.room.recorder.clip = () => bigClip(); };
   const replays = () => got.filter((m): m is Snapshot => m.t === "snap" && !!m.replay);
   return { host, guest, guts, code, got, finish, replays };

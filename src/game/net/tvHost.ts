@@ -20,6 +20,7 @@ import type { RoomOptions } from "../../net/roomOptions";
 import { phoneJson, tvHasSeat, TV_SILENT_S } from "../../net/tvCouch";
 import { parse, PREFIX, reasonFor } from "./peerLink";
 import { LocalListener } from "./localLink";
+import { peerOptions, type PeerSetup } from "./peerRelay";
 import type { NetStatus } from "./transport";
 
 /** One phone's connection, whatever carries it (a PeerJS DataConnection or the local test channel). */
@@ -47,10 +48,15 @@ class PeerListener implements LinkListener {
   failReason = "";
   code = "";
   private peer: Peer | null = null;
-  constructor(private readonly onConnection: (c: LinkConn) => void) { this.register(0); }
+  /** Relay-only on the public site (peerRelay.ts): phones and the TV never learn each other's addresses. */
+  private setup: PeerSetup = {};
+  constructor(private readonly onConnection: (c: LinkConn) => void) {
+    peerOptions().then((setup) => { if (this.status !== "closed") { this.setup = setup; this.register(0); } },
+      (error: Error) => { this.failReason = error.message; this.status = "closed"; });
+  }
   private register(tries: number): void {
     this.code = makeCode(secureRandom, tries);
-    const peer = new Peer(PREFIX + this.code);
+    const peer = new Peer(PREFIX + this.code, this.setup);
     this.peer = peer;
     peer.on("open", () => { this.status = "open"; Log.debug("net", `TV hosting as ${this.code}`); });
     peer.on("connection", (conn: DataConnection) => this.onConnection(conn as unknown as LinkConn));

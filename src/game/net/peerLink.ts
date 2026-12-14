@@ -27,6 +27,7 @@ import { Room } from "../../net/room";
 import type { NetStatus, Transport } from "./transport";
 import { validVoiceRoster, type VoiceMember, type VoiceRequest, type VoiceRoster } from "../../net/voiceProtocol";
 import { RoomVoice } from "./roomVoice";
+import { peerOptions, type PeerSetup } from "./peerRelay";
 
 export const PREFIX = "yeetpowder-v1-";
 export const CONNECT = { reliable: true, serialization: "raw" } as const;
@@ -94,14 +95,24 @@ export class PeerHost implements Transport {
   private acc = 0;
   private announcedRound = 1;
 
+  /** Relay-only on the public site (peerRelay.ts): players never learn the host's address, nor it theirs. */
+  private peerSetup: PeerSetup = {};
+
   constructor(private readonly onMsg: (m: ServerMsg) => void) {
-    this.register(0);
+    peerOptions().then((setup) => {
+      if (this.status === "closed") return;
+      this.peerSetup = setup;
+      this.register(0);
+    }, (error: Error) => {
+      this.failReason = error.message;
+      this.status = "closed";
+    });
   }
 
   /** Takes a free room code on the broker (a taken one: try another). */
   private register(tries: number): void {
     this.code = makeCode(secureRandom, tries);
-    const peer = new Peer(PREFIX + this.code);
+    const peer = new Peer(PREFIX + this.code, this.peerSetup);
     this.peer = peer;
     this.voice = new RoomVoice(peer, (enabled) => {
       this.hostVoiceEnabled = enabled;
@@ -335,7 +346,7 @@ export class PeerGuest implements Transport {
   status: NetStatus = "connecting";
   rtt = 0;
   failReason = "";
-  private readonly peer: Peer;
+  private peer: Peer | null = null;
   readonly voice: RoomVoice;
   private conn: DataConnection | null = null;
   private voiceSeat = false;
@@ -344,12 +355,22 @@ export class PeerGuest implements Transport {
   private readonly pinger: number;
 
   constructor(private readonly onMsg: (m: ServerMsg) => void) {
-    this.peer = new Peer();
-    this.voice = new RoomVoice(this.peer, (enabled) => {
+    this.voice = new RoomVoice(null, (enabled) => {
       if (this.conn?.open) this.conn.send(JSON.stringify({ t: "voiceOptIn", enabled } satisfies VoiceRequest));
     });
-    this.peer.on("open", () => (this.status = "open"));
-    this.peer.on("error", (err) => {
+    // Relay-only on the public site (peerRelay.ts): the host and other players never learn this player's address.
+    peerOptions().then((setup) => { if (this.status !== "closed") this.start(new Peer(setup)); }, (error: Error) => {
+      this.failReason = error.message;
+      this.status = "closed";
+    });
+    this.pinger = window.setInterval(() => this.send({ t: "ping", at: performance.now() }), 1000);
+  }
+
+  private start(peer: Peer): void {
+    this.peer = peer;
+    this.voice.attach(peer);
+    peer.on("open", () => (this.status = "open"));
+    peer.on("error", (err) => {
       Log.warn("net", `guest: ${err.type} ${String(err.message ?? "")}`);
       if (err.type === "peer-unavailable") {
         // PeerJS uses the same error for gameplay joins and outgoing media calls.
@@ -361,13 +382,13 @@ export class PeerGuest implements Transport {
       this.failReason = reasonFor(err.type);
       if (!this.conn?.open) this.status = "closed";
     });
-    this.pinger = window.setInterval(() => this.send({ t: "ping", at: performance.now() }), 1000);
   }
 
   send(msg: ClientMsg): void {
     if (msg.t === "join") {
       this.voiceSeat = false;
       this.voice.setAvailable(false);
+      if (!this.peer) return; // the link is still being set up: connect() sends join only once status is "open"
       this.conn?.close();
       const conn = this.peer.connect(PREFIX + msg.code, CONNECT);
       this.conn = conn;
@@ -412,7 +433,7 @@ export class PeerGuest implements Transport {
     window.clearInterval(this.pinger);
     this.voice.close();
     this.conn?.close();
-    this.peer.destroy();
+    this.peer?.destroy();
     this.status = "closed";
   }
 

@@ -3,9 +3,20 @@
 > Rewritten at the end of every session by `/end-session`. Read first by `/start-session`.
 > Keep under ~60 lines. It is a baton, not a diary.
 
-**Last updated:** 2026-12-09 (Quick Tutorial practice handoff)
+**Last updated:** 2026-12-14 (relay-only WebRTC)
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
+
+## 2026-12-14: relay-only WebRTC (ADR 0013), branch claude/voice-relay-only
+- Players no longer see each other's IPs: browser-hosted rooms (codes, static Quick Play, TV couch, pads) and
+  match-server voice go through Cloudflare TURN only (`peerRelay.ts`, `voiceRelay.ts`). On the public site no relay
+  means no room (offline play still works). **Before the next Pages release, deploy the TURN Worker**
+  (`docs/DEPLOY_SERVER.md` "Do this first"), or online code rooms are refused.
+- Match server can run behind a Cloudflare Tunnel (`YEET_TRUST_PROXY=cloudflare`); guide in DEPLOY_SERVER.md.
+- Verified: check, tests (peerRelay, peerRelayLink, voiceRelay new), smoke, test_party_network with a relay set,
+  and a production preview with the relay down (no PeerJS contact, offline fallback). Not verified: the Worker
+  and Cloudflare's TURN API for real, a relayed room between two real devices, relay bandwidth per match.
+- Still open: release builds never try the match server (`MATCH_SERVER` in partySession.ts).
 
 ## 2026-12-13: Industrial Yard landmarks, branch art/industrial-scenery (from main 8ddbf83)
 - BAMF69's 12 industrial models (A-0063) are all placed as decor in `industrialBackdrop()` (`sceneryLandmarks.ts`): factory (replaces the east

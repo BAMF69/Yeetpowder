@@ -6,6 +6,41 @@
 > Cloudflare's TURN relay. Written 2026-12-14, not yet run for real: **verify each step on the first deploy.**
 > Security background: `docs/SECURITY_AUDIT.md` ("Release deployment", "Voice is relay-only").
 
+## Do this first: privacy relay for code rooms (no server needed)
+Browser-hosted rooms (private codes, Quick Play on the static site, TV couch, phones) are relay-only on the public
+site: the game asks `https://yeetpowder.com/api/turn` for Cloudflare TURN credentials, and **until that answers,
+online rooms are refused** ("Couldn't reach the privacy relay"; offline play still works). So deploy this Worker
+before (or with) the next GitHub Pages release. ADR 0013.
+
+1. Create the TURN key: step 3 below (Cloudflare dashboard → Realtime → TURN keys). Keep its Key ID and token.
+2. On your PC, in the repo:
+   ```bash
+   cd cloudflare/turn-worker
+   ```
+   ```bash
+   npx wrangler login
+   ```
+   ```bash
+   npx wrangler secret put TURN_KEY_ID
+   ```
+   ```bash
+   npx wrangler secret put TURN_TOKEN
+   ```
+   (paste each value when asked; they are stored in Cloudflare, never in the repo)
+   ```bash
+   npx wrangler deploy
+   ```
+   `wrangler.toml` routes `yeetpowder.com/api/turn` to the Worker and allows only `https://yeetpowder.com` and
+   `www.` pages. If wrangler rejects the `[[ratelimits]]` block, delete it, deploy, and add a rate-limiting rule for
+   `/api/turn` in the dashboard instead (Security → WAF → Rate limiting rules).
+3. Check: open `https://yeetpowder.com/api/turn` in the browser: `{"error":"origin"}` (403) is correct (a typed URL
+   sends no Origin). Then in the game, Party → Code room → the room opens; in `chrome://webrtc-internals` a joined
+   friend's selected candidate pair is type `relay`.
+4. In the Cloudflare dashboard, set a billing or usage notification for Realtime TURN.
+
+Builds hosted somewhere else (itch.io) must be built with `VITE_YEET_TURN_URL=https://yeetpowder.com/api/turn` and
+their page origin added to `ALLOWED_ORIGINS` in `wrangler.toml`, or their online rooms are refused.
+
 ## What you end up with
 ```
 players ──https──> yeetpowder.com        GitHub Pages (Cloudflare proxied): the game page

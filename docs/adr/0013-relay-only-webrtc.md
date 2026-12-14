@@ -1,0 +1,30 @@
+# ADR 0013: Relay-only WebRTC through Cloudflare TURN
+
+- **Status:** Accepted (BAMF69, 2026-12-14: worried that a streamer sharing a room code exposes their IP; chose
+  Cloudflare TURN with a tunnel-hosted match server, and this quick fix for browser-hosted rooms first).
+
+## Context
+Browser-hosted rooms (private codes, Quick Play without a match server, TV couch, phone pads) and room voice are
+WebRTC links between players. WebRTC exchanges network addresses, so every player in a room learned every other
+player's public and home-network IP. The live site (GitHub Pages) has no match server, so all its online play was
+of this kind.
+
+## Decision
+- On the public site every PeerJS peer is relay-only (`iceTransportPolicy: "relay"`) through Cloudflare Realtime
+  TURN. Players then only see Cloudflare's addresses. `src/game/net/peerRelay.ts` (browser rooms),
+  `src/net/voiceRelay.ts` (match-server voice).
+- Credentials are short-lived and come from code that holds the API token: a Cloudflare Worker for browser rooms
+  (`server/turnWorker.ts`, deployed from `cloudflare/turn-worker/`) and the match server for its voice
+  (`server/turnCredentials.ts`). The token never ships to players.
+- Fail closed: no relay, no room or voice; the game says why. Dev builds and home-network pages stay direct.
+- No new package: the Worker is deployed with `npx wrangler` (a deploy tool, not shipped); coturn stays an
+  alternative for the match server.
+
+## Consequences
+- Rooms depend on the Worker and Cloudflare TURN being up; if either fails, online code rooms fail (offline play
+  still works).
+- Relay traffic is billed by Cloudflare past the free allowance: game snapshots now also pass through it (roughly
+  1-3 GB per host-hour for a full room, an estimate: measure it). Set a usage alert.
+- A few ms of extra latency (Cloudflare's edge is near most players).
+- The PeerJS broker (0.peerjs.com) still sees addresses while setting up links: name it in the privacy policy, or
+  self-host a PeerServer later.
