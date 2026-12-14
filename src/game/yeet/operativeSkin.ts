@@ -33,6 +33,7 @@ export interface SkinJoints {
 export interface Skin {
   root: THREE.Object3D;
   rightHand: THREE.Bone | undefined;
+  leftHand: THREE.Bone | undefined;
   positionHand(side: "right" | "left", world: THREE.Vector3 | null): void;
   /** The model's materials (its own copies: the hit flash tints them per figure). */
   materials: THREE.MeshStandardMaterial[];
@@ -219,6 +220,7 @@ export function attachSkin(parent: THREE.Object3D, joints: SkinJoints, source: T
   return {
     root,
     rightHand: handBones.right,
+    leftHand: handBones.left,
     positionHand(side, world) {
       const hand = handBones[side];
       const rest = handRest[side];

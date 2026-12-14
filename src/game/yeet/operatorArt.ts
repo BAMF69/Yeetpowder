@@ -59,4 +59,7 @@ export function loadOperatorArt(id: OperatorId, hd = false): Promise<THREE.Objec
 /** Whether HD may load right now; main.ts wires it to the Display setting and the render tier (core/operatorDetail). */
 let hdSource: () => boolean = () => false;
 export function setOperatorHdSource(fn: () => boolean): void { hdSource = fn; }
-export function operatorHdAllowed(): boolean { return enabled && hdSource(); }
+/** Dev tools (the grip editor): force HD or standard whatever the setting says; null leaves it to the setting. */
+let detailOverride: "hd" | "standard" | null = null;
+export function setOperatorDetailOverride(value: "hd" | "standard" | null): void { detailOverride = value; }
+export function operatorHdAllowed(): boolean { return enabled && (detailOverride ? detailOverride === "hd" : hdSource()); }
