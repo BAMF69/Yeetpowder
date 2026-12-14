@@ -147,6 +147,14 @@ anti-cheat steps 6-8. **Steps 2 and 5 (evidence logging) are built: see below.**
 address and the per-IP limits apply to everyone together). `YEET_SOCKETS_PER_IP` / `YEET_ROOMS_PER_IP` /
 `YEET_MAX_ROOMS` override the limits (test rigs use 100/50).
 
+**Voice is relay-only (2026-12-14).** Room voice in server rooms connects strangers, so every call goes through a TURN
+relay with `iceTransportPolicy: "relay"` (`src/net/voiceRelay.ts`): players see only the relay's address. The server
+hands each seat expiring coturn REST credentials (`server/turnCredentials.ts`). Set `YEET_TURN_URLS`
+(`turn:host:3478,turns:host:5349`) and `YEET_TURN_SECRET` (coturn `static-auth-secret`; keep it out of the repo),
+optionally `YEET_TURN_TTL` (s, default 6 h). Without them voice is off: it never falls back to direct links.
+`YEET_VOICE_DIRECT=1` re-enables direct voice for LAN development only. Still visible: the relay operator and the
+PeerJS broker see addresses (privacy policy); peer-hosted rooms and TV couch still link directly (warn players).
+
 ## Anti-cheat evidence logging (2026-12-04, plan steps 2 and 5)
 The server writes `cheat-watch.jsonl` (`YEET_CHEAT_LOG`; rotates at 20 MB; gitignored) from `src/net/cheatWatch.ts`.
 For every seat it measures:

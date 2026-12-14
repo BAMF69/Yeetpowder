@@ -111,7 +111,7 @@ export type ServerMsg =
   | VoiceRoster
   | { t: "round"; options: RoomOptions; round: number }
   /** `pad`: this code is a shared screen's controller host (TvHost), not a room a full client can play in. */
-  | { t: "joined"; code: string; slot: number; level: LevelId; voiceId?: string; options?: RoomOptions; display?: SeatDisplay; pad?: true }
+  | { t: "joined"; code: string; slot: number; level: LevelId; voiceId?: string; voiceRelay?: import("./voiceRelay").VoiceRelay; options?: RoomOptions; display?: SeatDisplay; pad?: true }
   | Snapshot
   | { t: "error"; reason: string }
   | { t: "pong"; at: number };

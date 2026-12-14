@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 import { Peer } from "peerjs";
 import { validVoiceRoster } from "../../net/voiceProtocol";
+import { relayPeerOptions, validVoiceRelay, type VoiceRelay } from "../../net/voiceRelay";
 import { RoomVoice } from "./roomVoice";
 import { Log } from "../../core/log";
 import type { ClientMsg, NetInput, ServerMsg } from "../../net/protocol";
@@ -25,7 +26,9 @@ export class NetClient implements Transport {
   /** Last measured round trip (ms), simulated lag included. */
   rtt = 0;
   private voiceId = "";
-  readonly voice = new RoomVoice(() => new Peer(this.voiceId), (enabled) => this.send({ t: "voiceOptIn", enabled }));
+  /** Voice is relay-only: without a relay from the server there is no voice (fails closed, voiceRelay.ts). */
+  private voiceRelay: VoiceRelay | null = null;
+  readonly voice = new RoomVoice(() => new Peer(this.voiceId, relayPeerOptions(this.voiceRelay!)), (enabled) => this.send({ t: "voiceOptIn", enabled }));
   private readonly ws: WebSocket;
   private outbox: NetInput[] = [];
   private readonly pinger: number;
@@ -62,7 +65,10 @@ export class NetClient implements Transport {
           return;
         }
         if (msg.t === "joined") {
-          const next = msg.slot >= 0 && typeof msg.voiceId === "string" ? msg.voiceId : "";
+          const relay = validVoiceRelay(msg.voiceRelay) ? msg.voiceRelay : null;
+          const next = msg.slot >= 0 && typeof msg.voiceId === "string" && relay ? msg.voiceId : "";
+          if (!relay && msg.slot >= 0) Log.debug("net", "no voice relay from the server: voice off");
+          this.voiceRelay = relay;
           if (this.voiceId !== next) this.voice.setAvailable(false);
           this.voiceId = next;
           this.voice.setAvailable(next !== "");

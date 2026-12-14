@@ -26,6 +26,7 @@ import { originAllowed, SERVER_LIMITS, ServerGuard, TokenBucket } from "../src/n
 
 const STEP_MS = TUNING.step * 1000;
 const MAX_STEPS_PER_TICK = 30; // after a long stall, catch up this much and drop the rest
+import { turnRelayFromEnv } from "./turnCredentials";
 const debug = process.env.YEET_DEBUG === "1";
 const balanceLog = process.env.YEET_WEAPON_KO_LOG || "weapon-kos.jsonl";
 let balanceWriteFailed = false;
@@ -149,7 +150,8 @@ function attachPlayer(ws: WebSocket, room: Room, slot: number): void {
   sockets.set(room, list);
   const voiceId = "yeetpowder-voice-" + randomBytes(16).toString("hex");
   seats.set(ws, { room, slot, voiceId });
-  send(ws, { t: "joined", code: room.code, slot, voiceId, level: room.options.level, options: room.options, display: room.displays[slot] });
+  const voiceRelay = turnRelayFromEnv(process.env, voiceId);
+  send(ws, { t: "joined", code: room.code, slot, voiceId, voiceRelay, level: room.options.level, options: room.options, display: room.displays[slot] });
   send(ws, { ...room.snapshot(false), events: [] });
   if (debug) console.log(`[duel] ${room.code}: player ${slot + 1} joined`);
 }
@@ -208,7 +210,7 @@ function onMessage(ws: WebSocket, raw: string): void {
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
   if (msg.t === "voiceOptIn") {
     const seat = seats.get(ws);
-    if (!seat?.voiceId || typeof msg.enabled !== "boolean") return;
+    if (!seat?.voiceId || !turnRelayFromEnv(process.env, seat.voiceId) || typeof msg.enabled !== "boolean") return;
     if (Boolean(seat.voiceEnabled) === msg.enabled) {
       if (msg.enabled) broadcastVoice(seat.room, ws);
       return;
