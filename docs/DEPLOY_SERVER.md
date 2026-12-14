@@ -50,8 +50,8 @@ before (or with) the next GitHub Pages release. ADR 0013.
    person" check. Usually invisible; a box appears only when Cloudflare is unsure.
    - Dashboard → Turnstile → Add widget: name `yeetpowder`, hostnames `yeetpowder.com` and `www.yeetpowder.com`,
      widget mode **Managed**. It shows a **site key** (public) and a **secret key**.
-   - Site key: GitHub → the repo → Settings → Secrets and variables → Actions → **Variables** tab → New
-     variable `TURNSTILE_SITEKEY` = the site key. The Pages build puts it in the game.
+   - Site key: GitHub → the repo → Settings → Secrets and variables → Actions → **Variables** tab → New **repository**
+     variable `TURNSTILE_SITEKEY` = the site key. Not an environment variable: the build job has no environment, so it cannot read one. The Pages build puts it in the game.
    - Secret key, from `cloudflare/turn-worker`:
      ```bash
      npx wrangler secret put TURNSTILE_SECRET
