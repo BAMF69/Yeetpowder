@@ -14,7 +14,7 @@ TURN_TTL = "28800"
 # 1,000 GB a month is free; 900 leaves room for credentials already handed out. Remove the line to turn it off.
 MONTHLY_LIMIT_GB = "900"
 # Your Cloudflare account ID (dashboard, right side of the account home page). Not a secret.
-ACCOUNT_ID = ""
+ACCOUNT_ID = "b4a390b9ae96e92f3aaeb97998763195"
 # Analytics names (defaults from Cloudflare's TURN analytics page). Only change them if /api/turn/usage shows an
 # analytics error (docs/DEPLOY_SERVER.md).
 # USAGE_DATASET = "callsTurnUsageAdaptiveGroups"

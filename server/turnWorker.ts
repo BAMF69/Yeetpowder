@@ -32,6 +32,18 @@ export function originAllowedFor(origin: string | null, allowed: string): boolea
   return allowed.split(",").map((o) => o.trim()).filter(Boolean).includes(origin);
 }
 
+/**
+ * The page a request came from. Browsers send no Origin on a same-origin GET, which is what the game on the
+ * Worker's own domain makes, so fall back to Sec-Fetch-Site, then (older browsers) the Referer.
+ */
+export function pageOrigin(request: Request): string | null {
+  const sent = request.headers.get("Origin");
+  if (sent) return sent;
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site) return site === "same-origin" ? new URL(request.url).origin : null;
+  try { return new URL(request.headers.get("Referer") ?? "").origin; } catch { return null; }
+}
+
 function json(body: unknown, status: number, origin: string | null): Response {
   const headers: Record<string, string> = { "Content-Type": "application/json", "Cache-Control": "no-store" };
   if (origin) Object.assign(headers, { "Access-Control-Allow-Origin": origin, Vary: "Origin" });
@@ -64,7 +76,7 @@ export async function handleTurn(request: Request, env: TurnWorkerEnv, fetchFn: 
     if (!env.ADMIN_KEY || !sameSecret(auth, `Bearer ${env.ADMIN_KEY}`)) return json({ error: "not found" }, 404, null);
     return json(await budgetVerdict(env, store, budgetFetch, now), 200, null);
   }
-  const origin = request.headers.get("Origin");
+  const origin = pageOrigin(request);
   if (!originAllowedFor(origin, env.ALLOWED_ORIGINS ?? "")) return json({ error: "origin" }, 403, null);
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin!, "Access-Control-Allow-Methods": "GET", "Access-Control-Allow-Headers": "X-Turnstile-Token", "Access-Control-Max-Age": "86400", Vary: "Origin" } });

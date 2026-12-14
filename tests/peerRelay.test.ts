@@ -40,6 +40,15 @@ describe("TURN Worker", () => {
     expect(JSON.parse(text)).toEqual({ urls: ["turn:turn.cloudflare.com:3478?transport=udp"], username: "u", credential: "c" });
   });
 
+  it("serves the game's own page, which sends no Origin on a same-origin GET", async () => {
+    const own = (headers: Record<string, string>) => new Request("https://yeetpowder.com/api/turn", { headers });
+    expect((await handleTurn(own({ "Sec-Fetch-Site": "same-origin" }), env, cf(ice))).status).toBe(200);
+    expect((await handleTurn(own({ Referer: "https://yeetpowder.com/?make-room" }), env, cf(ice))).status).toBe(200);
+    expect((await handleTurn(own({ "Sec-Fetch-Site": "cross-site", Referer: "https://yeetpowder.com/" }), env, cf(ice))).status).toBe(403);
+    expect((await handleTurn(own({ "Sec-Fetch-Site": "none" }), env, cf(ice))).status).toBe(403);
+    expect((await handleTurn(own({ Referer: "https://evil.example/" }), env, cf(ice))).status).toBe(403);
+  });
+
   it("refuses other origins, other methods, rate-limited callers, and fails closed", async () => {
     expect((await handleTurn(get("https://evil.example"), env, cf(ice))).status).toBe(403);
     expect((await handleTurn(get(), env, cf(ice))).status).toBe(403);
