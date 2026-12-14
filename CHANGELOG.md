@@ -1,0 +1,26 @@
+# Changelog
+
+Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
+`vX.Y.Z`.
+
+## 0.2.0 (2026-12-13): first official release
+
+The first tagged build of Yeetpowder: a party shooter where every shot throws you as hard as it hits.
+
+### Added
+- **Modes:** Quick Play against seven others or bots, Make a room (private code, bots or dummies, rules), duels, Fight
+  Back, Sandbox, and the Quick Tutorial with Rex Thunder narrating every station.
+- **Maps:** Shark Island, Industrial Yard, Junkyard and the Coliseum, each with a duel layout and an eight-player Party
+  layout, landmarks and distant scenery.
+- **Weapons:** Pea Pistol, Boomstick, Spin Doctor, Gatling Copter, Rocket Launcher, grenades, the Yeet Shield and three
+  gunblades (Six-Shot Sakura, Reaper's Kick, Kaboomerax), with real reloads and HD models.
+- **Operators:** a lineup of rigged operators in HD with four kit colours, each with its own voice.
+- **Couch and TV:** 2–4 player split screen on one screen, phones as controllers by QR code, spectators and drop-in.
+- **Voice chat:** push-to-talk in rooms, lobbies and Quick Play, on phones too.
+- **Show-offs:** killstreaks, the Yeet of the Match replay, kill cams, Rex Thunder's announcing.
+- **Settings:** quality tiers with Auto (including a TV tier), High or Performance textures, operator detail, remapping,
+  subtitles and accessibility options.
+
+### Known issues
+- Not yet tested on every phone and TV; frame rate on low-end devices is not measured with HD operators.
+- Some sounds are still the original synthesized set (approved for this release).
