@@ -34,6 +34,7 @@ import { Log } from "../../core/log";
 import type { ReplayClip } from "../../net/highlight";
 import type { PlayerProfile } from "../../net/profile";
 import { RoomVoiceControls } from "./roomVoiceControls";
+import { IdleBanner } from "./idleBanner";
 
 const CSS = `
 .yd { position: fixed; inset: var(--play-top, 0px) auto auto var(--play-left, 0px); width: var(--play-width, 100%); height: var(--play-height, 100%); box-sizing: border-box; z-index: 8; /* over the touch controls (6) and HUD (7): the lobby needs taps */ display: flex; align-items: center; justify-content: center;
@@ -170,6 +171,8 @@ export class DuelLink {
   private readonly style: HTMLStyleElement;
   private readonly panel: HTMLDivElement;
   private readonly netLine: HTMLDivElement | null;
+  /** "Move or you'll be removed" before the room drops an idle remote seat (idlePolicy.ts). */
+  private readonly idleBanner = new IdleBanner();
   private readonly voiceControls?: RoomVoiceControls;
   private snapTimes: number[] = [];
   private corrections: number[] = [];
@@ -279,6 +282,7 @@ export class DuelLink {
     if (this.party) this.party.close(); else this.net?.close();
     this.root.remove(); this.inviteEl?.remove();
     this.netLine?.remove();
+    this.idleBanner.dispose();
     this.style.remove();
   }
 
@@ -318,6 +322,7 @@ export class DuelLink {
     }
     this.killcams.record(s.state.time, s.state.players, s.active ?? s.present, s.events, [this.slot], s.held);
     this.serverEvents.push(...s.events);
+    this.idleBanner.update(s.afk, this.slot);
     const wasFull = this.full;
     this.present = s.present;
     this.profiles = s.profiles ?? [];

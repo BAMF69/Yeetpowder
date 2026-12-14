@@ -22,6 +22,7 @@ import { TUNING } from "../../core/yeet/tuning";
 import { makeCode, MAX_CLIENT_WIRE_BYTES, MAX_SERVER_WIRE_BYTES, parseWireJson, secureRandom, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
 import { WireJoiner } from "../../net/wireChunks";
 import { canZip, Inbox, Outbox, Wire } from "../../net/wireZip";
+import { IDLE, KICK_REASON, WATCH_REASON } from "../../net/idlePolicy";
 import { shell } from "../../shell/app";
 import { trackLocalWeaponKos } from "../weaponKos";
 import { Room } from "../../net/room";
@@ -231,7 +232,7 @@ export class PeerHost implements Transport {
       else if (msg.t === "releaseSeat" && slot >= 0) {
         this.room.leave(slot);
         this.conns[slot] = null;
-        slot = -1; watching = true; this.watchers.add(conn);
+        slot = -1; watching = true; this.watchers.add(conn); this.watchingSince.set(conn, Date.now());
         if (this.voiceGuests.delete(conn)) this.broadcastVoice();
         out.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
       }
@@ -240,6 +241,7 @@ export class PeerHost implements Transport {
         const room = this.room;
         const admit = (joined: number) => {
           slot = joined;
+          room.markRemote(slot); // a guest on another device: an idle seat is removed (idlePolicy.ts)
           watching = false;
           this.watchers.delete(conn);
           this.conns[slot] = conn;
@@ -257,7 +259,7 @@ export class PeerHost implements Transport {
         out.zip = msg.zip === true; // the guest's page can inflate binary messages
         if (msg.spectate) {
           if (this.watchers.size >= 16) { out.send(JSON.stringify({ t: "error", reason: "Too many spectators." } satisfies ServerMsg)); return; }
-          watching = true; this.watchers.add(conn);
+          watching = true; this.watchers.add(conn); this.watchingSince.set(conn, Date.now());
           out.send(JSON.stringify({ t: "joined", code: this.code, slot: -1, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
           out.send(JSON.stringify({ ...this.room.snapshot(false), events: [] })); return;
         }
@@ -267,6 +269,7 @@ export class PeerHost implements Transport {
           return;
         }
         this.conns[slot] = conn;
+        this.room.markRemote(slot); // a guest on another device: an idle seat is removed (idlePolicy.ts)
         out.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
         this.broadcastVoice();
         out.send(JSON.stringify(this.room.snapshot(false)));
@@ -278,6 +281,7 @@ export class PeerHost implements Transport {
       this.room?.cancelJoin(conn);
       if (watching) { this.watchers.delete(conn); watching = false; return; }
       if (slot < 0 || !this.room) return;
+      if (this.conns[slot] !== conn) { slot = -1; return; } // already removed (idle): the seat may be someone else's now
       this.room.leave(slot);
       this.conns[slot] = null;
       if (this.voiceGuests.delete(conn)) this.broadcastVoice();
@@ -286,6 +290,34 @@ export class PeerHost implements Transport {
     };
     conn.on("close", gone);
     conn.on("error", gone);
+  }
+
+  /** When each spectator started watching (idlePolicy.ts). */
+  private readonly watchingSince = new WeakMap<DataConnection, number>();
+
+  /** Tells a guest why it is being removed, then closes its link once the message has gone out. */
+  private kick(conn: DataConnection, reason: string): void {
+    this.out(conn).send(JSON.stringify({ t: "kicked", reason } satisfies ServerMsg));
+    window.setTimeout(() => conn.close(), 1000);
+  }
+
+  /** Idle guests (the room already gave their seats to bots) and spectators who have watched long enough. */
+  private removeIdle(room: Room): void {
+    for (const slot of room.takeIdleKicks()) {
+      const conn = this.conns[slot];
+      if (!conn) continue;
+      this.conns[slot] = null;
+      if (this.voiceGuests.delete(conn)) this.broadcastVoice();
+      Log.debug("net", `player ${slot + 1} removed for being idle`);
+      this.kick(conn, KICK_REASON);
+    }
+    if (room.tick % 120 !== 0) return;
+    const now = Date.now();
+    for (const conn of this.watchers) {
+      if (now - (this.watchingSince.get(conn) ?? now) < IDLE.spectatorMax * 1000) continue;
+      this.watchers.delete(conn);
+      this.kick(conn, WATCH_REASON);
+    }
   }
 
   /** Each guest's ordered, possibly compressed, outgoing queue (wireZip.ts). */
@@ -332,6 +364,7 @@ export class PeerHost implements Transport {
       this.acc -= STEP_MS;
       steps++;
       room.step();
+      this.removeIdle(room);
       if (room.round !== this.announcedRound) {
         this.announcedRound = room.round;
         const message = { t: "round", options: { ...room.options }, round: room.round } as const;
@@ -359,6 +392,7 @@ export class PeerGuest implements Transport {
   readonly voice: RoomVoice;
   private conn: DataConnection | null = null;
   private voiceSeat = false;
+  private kickedReason = "";
   private outbox: NetInput[] = [];
   private joiner = new WireJoiner();
   private readonly pinger: number;
@@ -413,7 +447,7 @@ export class PeerGuest implements Transport {
         if (this.conn !== conn) return;
         this.voiceSeat = false;
         this.voice.setAvailable(false);
-        this.failReason = "The host left (their game closed).";
+        this.failReason = this.kickedReason || "The host left (their game closed).";
         this.status = "closed";
       });
       return;
@@ -452,6 +486,12 @@ export class PeerGuest implements Transport {
     if (!msg) return;
     if (msg.t === "pong") {
       this.rtt = performance.now() - msg.at;
+      return;
+    }
+    if (msg.t === "kicked") {
+      this.failReason = msg.reason; // shown when the link closes ("Connection lost" otherwise)
+      this.kickedReason = msg.reason;
+      this.onMsg(msg); // a phone pad shows it at once
       return;
     }
     if (msg.t === "voiceRoster") {

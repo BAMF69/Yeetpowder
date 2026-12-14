@@ -27,6 +27,7 @@ import { originAllowed, SERVER_LIMITS, ServerGuard, TokenBucket } from "../src/n
 const STEP_MS = TUNING.step * 1000;
 const MAX_STEPS_PER_TICK = 30; // after a long stall, catch up this much and drop the rest
 import { relayConfigured, relayFor } from "./turnCredentials";
+import { IDLE, KICK_REASON, WATCH_REASON } from "../src/net/idlePolicy";
 const debug = process.env.YEET_DEBUG === "1";
 const balanceLog = process.env.YEET_WEAPON_KO_LOG || "weapon-kos.jsonl";
 let balanceWriteFailed = false;
@@ -113,6 +114,15 @@ const sockets = new Map<Room, Array<WebSocket | null>>();
 const seats = new Map<WebSocket, Seat>();
 const spectators = new Map<Room, Set<WebSocket>>();
 const announcedRounds = new WeakMap<Room, number>();
+/** When each spectator started watching (idlePolicy.ts: spectators are disconnected after IDLE.spectatorMax). */
+const watchingSince = new WeakMap<WebSocket, number>();
+
+/** Tells a seat or spectator why it is being removed, frees its seat, then closes the socket. */
+function kick(ws: WebSocket, reason: string): void {
+  send(ws, { t: "kicked", reason });
+  leave(ws);
+  ws.close(4000, "removed");
+}
 
 const send = (ws: WebSocket, msg: ServerMsg) => {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
@@ -136,7 +146,7 @@ function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfi
   if (spectate) {
     const watchers = spectators.get(room) ?? new Set<WebSocket>();
     if (watchers.size >= 16) { send(ws, { t: "error", reason: "That room has enough spectators." }); return; }
-    watchers.add(ws); spectators.set(room, watchers); seats.set(ws, { room, slot: -1 });
+    watchers.add(ws); spectators.set(room, watchers); seats.set(ws, { room, slot: -1 }); watchingSince.set(ws, Date.now());
     send(ws, { t: "joined", code: room.code, slot: -1, level: room.options.level, options: room.options });
     send(ws, { ...room.snapshot(false), events: [] }); return;
   }
@@ -150,6 +160,7 @@ function seat(ws: WebSocket, room: Room, spectate = false, profile?: PlayerProfi
 }
 
 function attachPlayer(ws: WebSocket, room: Room, slot: number): void {
+  room.markRemote(slot); // every socket is someone on another device: an idle seat is removed (idlePolicy.ts)
   const list = sockets.get(room) ?? Array(room.options.capacity).fill(null);
   list[slot] = ws;
   sockets.set(room, list);
@@ -306,6 +317,10 @@ let acc = 0;
 setInterval(() => {
   // A close handshake can outlive its player. Do not hold a human seat while the socket is closing.
   for (const ws of seats.keys()) if (ws.readyState !== ws.OPEN) leave(ws);
+  const nowMs = Date.now();
+  for (const [ws, seat] of seats) {
+    if (seat.slot < 0 && nowMs - (watchingSince.get(ws) ?? nowMs) > IDLE.spectatorMax * 1000) kick(ws, WATCH_REASON);
+  }
   const now = performance.now();
   acc += now - last;
   last = now;
@@ -315,6 +330,10 @@ setInterval(() => {
     steps++;
     for (const room of rooms.values()) {
       room.step();
+      for (const slot of room.takeIdleKicks()) {
+        const ws = sockets.get(room)?.[slot];
+        if (ws) kick(ws, KICK_REASON);
+      }
       if (room.round !== (announcedRounds.get(room) ?? 1)) {
         announcedRounds.set(room, room.round);
         const message = JSON.stringify({ t: "round", options: room.options, round: room.round } satisfies ServerMsg);

@@ -5,9 +5,10 @@
 //           handing out credentials once it passes MONTHLY_LIMIT_GB. Online rooms then fail closed (offline play
 //           still works, nobody's address is exposed) until the month turns over.
 // Usage   : const verdict = await budgetVerdict(env, store, fetch, now)   // { allowed, usedGb, reason }
-// Notes   : The analytics dataset and field names are settings (USAGE_DATASET, USAGE_TIME_FIELD, USAGE_SUM_FIELDS)
-//           with defaults that were NOT checked against Cloudflare's docs (they were unreachable when written):
-//           verify on deploy with GET /api/turn/usage (docs/DEPLOY_SERVER.md). The reading is cached 10 minutes;
+// Notes   : The analytics dataset and byte fields are settings
+//           (USAGE_DATASET, USAGE_SUM_FIELDS). Defaults follow Cloudflare's TURN analytics page (2026-11-09 edition,
+//           pasted by BAMF69): callsTurnUsageAdaptiveGroups, sum { egressBytes ingressBytes }, filtered by date_geq /
+//           date_leq. Check on deploy with GET /api/turn/usage (docs/DEPLOY_SERVER.md). The reading is cached 10 minutes;
 //           if it cannot be refreshed, the last good one is used for up to 24 h, then credentials stop (fail closed).
 //           Credentials already handed out keep working until they expire (TURN_TTL), so the cutoff is a little late.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
@@ -20,7 +21,6 @@ export interface BudgetEnv {
   /** API token with Account Analytics: Read only. */
   ANALYTICS_TOKEN?: string;
   USAGE_DATASET?: string;
-  USAGE_TIME_FIELD?: string;
   USAGE_SUM_FIELDS?: string;
 }
 
@@ -41,15 +41,16 @@ const GB = 1e9;
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,80}$/;
 
 export const monthOf = (now: number): string => new Date(now).toISOString().slice(0, 7);
-const monthStart = (now: number): string => `${monthOf(now)}-01T00:00:00Z`;
+const monthStart = (now: number): string => `${monthOf(now)}-01`;
+const today = (now: number): string => new Date(now).toISOString().slice(0, 10);
 
 export function usageQuery(env: BudgetEnv): { query: string; fields: string[]; dataset: string } {
   const dataset = env.USAGE_DATASET || "callsTurnUsageAdaptiveGroups";
-  const time = env.USAGE_TIME_FIELD || "datetimeMinute";
   const fields = (env.USAGE_SUM_FIELDS || "egressBytes,ingressBytes").split(",").map((f) => f.trim()).filter(Boolean);
-  for (const name of [dataset, time, ...fields]) if (!NAME.test(name)) throw new Error(`bad analytics name: ${name}`);
-  const query = `query($account: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $account }) {
-    ${dataset}(limit: 1, filter: { ${time}_geq: $start, ${time}_lt: $end }) { sum { ${fields.join(" ")} } } } } }`;
+  for (const name of [dataset, ...fields]) if (!NAME.test(name)) throw new Error(`bad analytics name: ${name}`);
+  // No dimensions: one row summed over the whole range (this month, both directions counted: the safe side).
+  const query = `query($account: String!, $start: Date!, $end: Date!) { viewer { accounts(filter: { accountTag: $account }) {
+    ${dataset}(limit: 1, filter: { date_geq: $start, date_leq: $end }) { sum { ${fields.join(" ")} } } } } }`;
   return { query, fields, dataset };
 }
 
@@ -75,7 +76,7 @@ export async function readUsage(env: BudgetEnv, fetchFn: Fetch, now: number): Pr
   const res = await fetchFn("https://api.cloudflare.com/client/v4/graphql", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.ANALYTICS_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query, variables: { account: env.ACCOUNT_ID, start: monthStart(now), end: new Date(now).toISOString() } }),
+    body: JSON.stringify({ query, variables: { account: env.ACCOUNT_ID, start: monthStart(now), end: today(now) } }),
   });
   const body = await res.json().catch(() => null);
   if (!res.ok && !(body as { errors?: unknown } | null)?.errors) throw new Error(`analytics answered ${res.status}`);

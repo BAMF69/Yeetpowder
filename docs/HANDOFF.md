@@ -20,6 +20,8 @@
   Worker has a monthly cutoff (turnBudget.ts). Its analytics names are unverified: check /api/turn/usage on deploy.
 - Not verified: compression between two real browsers over PeerJS (the broker is blocked here; unit tests and the
   socket test only), older Safari without CompressionStream (falls back to plain text by design).
+- Idle safeguards (idlePolicy.ts): remote players idle 3 min in play are warned at 2:30 then removed (bot takes the
+  seat), spectators dropped after 30 min. Tunables in `IDLE`. Needs playtest: is 3 min right for couch phones?
 - Still open: release builds never try the match server (`MATCH_SERVER` in partySession.ts).
 
 ## 2026-12-13: Industrial Yard landmarks, branch art/industrial-scenery (from main 8ddbf83)

@@ -49,13 +49,13 @@ before (or with) the next GitHub Pages release. ADR 0013.
 4. Check:
    - Open `https://yeetpowder.com/api/turn` in the browser: `{"error":"origin"}` (403) is correct (a typed URL
      sends no Origin).
-   - **The cutoff can see your usage** (its analytics names were not checked against Cloudflare's docs):
+   - **The cutoff can see your usage** (its query follows Cloudflare's TURN analytics page, but has not run yet):
      ```bash
      curl -H "Authorization: Bearer <your ADMIN_KEY>" https://yeetpowder.com/api/turn/usage
      ```
      Good: `{"allowed":true,"usedGb":0.0,...}` with a number close to the dashboard's Realtime usage.
      `"usage unknown (refresh failed: analytics: ...)"` means the dataset or field names are wrong: paste that
-     message to Claude, or fix `USAGE_DATASET` / `USAGE_TIME_FIELD` / `USAGE_SUM_FIELDS` in `wrangler.toml`.
+     message to Claude, or fix `USAGE_DATASET` / `USAGE_SUM_FIELDS` in `wrangler.toml`.
      While usage is unknown for over 24 h, rooms are refused (fail closed).
    - In the game, Party → Code room → the room opens; in `chrome://webrtc-internals` a joined friend's selected
      candidate pair is type `relay`.

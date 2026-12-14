@@ -64,6 +64,10 @@ export class NetClient implements Transport {
           if (validVoiceRoster(msg.members)) this.voice.setRoster(msg.members);
           return;
         }
+        if (msg.t === "kicked") {
+          this.failReason = msg.reason; // the server closes the socket next; onclose keeps this reason
+          return;
+        }
         if (msg.t === "voiceRelay") {
           if (!this.voiceId || !validVoiceRelay(msg.relay)) return;
           this.voiceRelay = msg.relay;

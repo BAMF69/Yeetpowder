@@ -98,6 +98,8 @@ export interface Snapshot {
   owner?: number;
   profiles?: PlayerProfile[];
   displays?: SeatDisplay[];
+  /** Remote seats about to be removed for being idle: [slot, seconds left] (idlePolicy.ts). */
+  afk?: Array<[number, number]>;
   round?: number;
   /** Sent once at the end; retained by the session while its world loads. */
   replay?: ReplayClip | null;
@@ -109,6 +111,8 @@ export interface Snapshot {
 
 export type ServerMsg =
   | VoiceRoster
+  /** This seat or spectator was removed (idle, or watched too long): show the reason; the link closes next. */
+  | { t: "kicked"; reason: string }
   | import("./voiceRelay").VoiceRelayMsg
   | { t: "round"; options: RoomOptions; round: number }
   /** `pad`: this code is a shared screen's controller host (TvHost), not a room a full client can play in. */

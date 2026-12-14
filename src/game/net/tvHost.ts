@@ -21,6 +21,7 @@ import { phoneJson, tvHasSeat, TV_SILENT_S } from "../../net/tvCouch";
 import { parse, PREFIX, reasonFor } from "./peerLink";
 import { LocalListener } from "./localLink";
 import { Outbox, Wire } from "../../net/wireZip";
+import { KICK_REASON } from "../../net/idlePolicy";
 import { peerOptions, type PeerSetup } from "./peerRelay";
 import type { NetStatus } from "./transport";
 
@@ -121,6 +122,7 @@ export class TvHost {
 
   /** Every snapshot the TV takes goes to every phone (each shows its own slot's health and ammo). */
   broadcast(snap: Snapshot): void {
+    for (const slot of this.room.takeIdleKicks()) this.kickIdle(slot);
     if (!this.conns.size) return;
     const wire = new Wire(phoneJson(snap)); // compressed once for every phone that reads it (wireZip.ts)
     for (const { conn } of this.conns.values()) if (conn.open) this.out(conn).send(wire);
@@ -158,6 +160,17 @@ export class TvHost {
    *   in     -> its inputs into the room;  profile -> rename / operator;  start / rematch -> only the owner's count
    *   closed -> its seat goes back to a bot (or empty), and the TV's views close up
    */
+  /** A phone the room removed for being idle (its seat already went back to a bot): say why, then close. */
+  private kickIdle(slot: number): void {
+    const held = this.conns.get(slot);
+    if (!held) return;
+    this.conns.delete(slot);
+    this.out(held.conn).send(JSON.stringify({ t: "kicked", reason: KICK_REASON } satisfies ServerMsg));
+    window.setTimeout(() => held.conn.close(), 1000);
+    this.onLeave(slot);
+    Log.info("net", `TV_PHONE_IDLE slot=${slot}`);
+  }
+
   /** Each phone's ordered, possibly compressed, outgoing queue (wireZip.ts). */
   private readonly outboxes = new WeakMap<LinkConn, Outbox>();
   private out(conn: LinkConn): Outbox {
@@ -214,6 +227,7 @@ export class TvHost {
     } else {
       if (!tvHasSeat(room.present)) { send({ t: "error", reason: "The TV is full (4 players)." }); return; }
       slot = room.join(msg.profile);
+      if (slot >= 0) room.markRemote(slot); // a phone: an idle seat is removed (idlePolicy.ts)
       if (slot < 0) { send({ t: "error", reason: room.match.phase === "finished" ? "This match just ended: join when the rematch starts." : "No free seat in this match." }); return; }
       this.conns.set(slot, { conn, token, seen: performance.now() });
       Log.info("net", `TV_PHONE_JOINED slot=${slot} phones=${this.conns.size}`);

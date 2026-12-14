@@ -15,10 +15,9 @@ TURN_TTL = "28800"
 MONTHLY_LIMIT_GB = "900"
 # Your Cloudflare account ID (dashboard, right side of the account home page). Not a secret.
 ACCOUNT_ID = ""
-# Analytics names: defaults not yet checked against Cloudflare's docs. If /api/turn/usage shows an analytics error,
-# fix them here (docs/DEPLOY_SERVER.md).
+# Analytics names (defaults from Cloudflare's TURN analytics page). Only change them if /api/turn/usage shows an
+# analytics error (docs/DEPLOY_SERVER.md).
 # USAGE_DATASET = "callsTurnUsageAdaptiveGroups"
-# USAGE_TIME_FIELD = "datetimeMinute"
 # USAGE_SUM_FIELDS = "egressBytes,ingressBytes"
 # Secrets (wrangler secret put): TURN_KEY_ID, TURN_TOKEN, ANALYTICS_TOKEN (Account Analytics: Read), ADMIN_KEY
 
