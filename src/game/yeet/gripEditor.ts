@@ -1,5 +1,8 @@
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
 import type { PoseInput, V3 } from "./operativePose";
+import { setOperatorDetailOverride } from "./operatorArt";
+import { setOffsetOverride, shippedOffsets, type OffsetDelta, type OperatorOffsets } from "./operatorGripOffsets";
+import { baseOf, type OperatorId } from "../../net/profile";
 
 export interface HandAdjustment {
   position: V3;
@@ -31,6 +34,7 @@ type PosePresets = Record<Stance, GripPresets>;
 export type EditorPresets = PosePresets & { special?: Record<string, PosePresets> };
 const STORAGE_KEY = "yeetpowder.grip-editor.poses.v1";
 const LEGACY_STORAGE_KEY = "yeetpowder.grip-editor.v1";
+const OFFSETS_STORAGE_KEY = "yeetpowder.grip-offsets.v1";
 const FIRST_PERSON_STORAGE_KEY = "yeetpowder.first-person-grips.v2";
 const LEGACY_FIRST_PERSON_STORAGE_KEY = "yeetpowder.first-person-grips.v1";
 
@@ -139,6 +143,8 @@ export function makeGripEditor(
   defaults?: EditorPresets,
   firstPerson = false,
   crossView?: CrossViewCopy,
+  /** Which operator and model detail the previewed skin is (what per-operator offsets are keyed by). */
+  offsetContext?: () => { operator: OperatorId; detail: "hd" | "low" } | null,
 ) {
   const editorTitle = firstPerson ? "First-person grip editor" : "Third-person grip editor";
   const storageKey = firstPerson ? FIRST_PERSON_STORAGE_KEY : STORAGE_KEY;
@@ -146,7 +152,14 @@ export function makeGripEditor(
   let poses = savedEditorPresets(firstPerson, defaults);
   let weapon = startWeapon;
   let target: AdjustmentTarget = "right";
-  const history: EditorPresets[] = [];
+  const history: { poses: EditorPresets; offsets: OperatorOffsets }[] = [];
+  // Per-operator offsets on top of the shared grips (operatorGripOffsets.ts): third person only. Saved in this browser.
+  let offsets: OperatorOffsets = shippedOffsets();
+  if (!firstPerson) {
+    try { const saved = localStorage.getItem(OFFSETS_STORAGE_KEY); if (saved) offsets = JSON.parse(saved)?.operators ?? offsets; } catch { /* shipped table */ }
+    setOffsetOverride(offsets);
+  }
+  let offsetMode = false;
   let activeEdit: HTMLInputElement | null = null;
   const panel = document.createElement("section");
   panel.setAttribute("aria-label", editorTitle);
@@ -187,6 +200,21 @@ export function makeGripEditor(
   }
   field("Operator", operator);
   operator.onchange = () => operators.select(operator.value);
+  // Which model the figure wears: the Display setting (Auto), or forced HD / Standard to tune each.
+  const detail = document.createElement("select");
+  detail.add(new Option("Auto (setting)", "auto")); detail.add(new Option("HD", "hd")); detail.add(new Option("Standard", "standard"));
+  const urlDetail = new URLSearchParams(location.search).get("operator-detail");
+  detail.value = urlDetail === "hd" || urlDetail === "standard" ? urlDetail : "auto";
+  detail.onchange = () => { setOperatorDetailOverride(detail.value === "auto" ? null : detail.value as "hd" | "standard"); };
+  if (!firstPerson) field("Model detail", detail);
+  const offsetToggle = document.createElement("input");
+  offsetToggle.type = "checkbox";
+  offsetToggle.title = "Edit a nudge for this operator, weapon and model detail, on top of the shared grip. The sliders then show the nudge, not the grip.";
+  const offsetField = field("Edit this operator's offset", offsetToggle);
+  offsetField.hidden = firstPerson || !offsetContext;
+  const offsetNote = document.createElement("div");
+  Object.assign(offsetNote.style, { marginTop: "4px", fontSize: "12px", opacity: "0.8" });
+  if (!firstPerson && offsetContext) panel.append(offsetNote);
   const animation = document.createElement("input");
   animation.type = "checkbox";
   field("Animation", animation);
@@ -275,12 +303,30 @@ export function makeGripEditor(
     return override ? { ...normal, ...override } : normal;
   };
   const current = () => adjustment(weapon)?.[target];
+  /** The offsets entry being edited: this operator's, for this weapon, model detail and part (undefined when none yet). */
+  const offsetKeys = () => { const c = offsetContext?.(); return c ? { base: baseOf(c.operator), detail: c.detail } : null; };
+  const offsetEntry = (create = false): OffsetDelta | undefined => {
+    const k = offsetKeys();
+    if (!k) return undefined;
+    if (!create) return (offsets[k.base]?.[weapon]?.[k.detail] as Record<string, OffsetDelta> | undefined)?.[target];
+    const details = ((offsets[k.base] ??= {})[weapon] ??= {});
+    const parts = (details[k.detail] ??= {}) as Record<string, OffsetDelta>;
+    return parts[target] ??= { position: [0, 0, 0], rotation: [0, 0, 0] };
+  };
+  /** An offset's position in the stance being shown (the aimed stance has its own, falling back to the ready one). */
+  const stancePosition = (e: OffsetDelta | undefined): V3 => (poseName() === "aimed" ? e?.aimed ?? e?.position : e?.position) ?? [0, 0, 0];
+  /** What the sliders show: the shared grip's part, or in offset mode this operator's nudge of it. */
+  const shown = (): { position: V3; rotation: V3 } | undefined => offsetMode
+    ? { position: stancePosition(offsetEntry()), rotation: offsetEntry()?.rotation ?? [0, 0, 0] } : current();
   const save = () => {
-    try { localStorage.setItem(storageKey, JSON.stringify(poses)); } catch { /* export still works */ }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(poses));
+      if (!firstPerson) localStorage.setItem(OFFSETS_STORAGE_KEY, JSON.stringify({ version: 1, operators: offsets }));
+    } catch { /* export still works */ }
   };
   const remember = (control: HTMLInputElement | null = null) => {
     if (control && activeEdit === control) return;
-    history.push(structuredClone(poses));
+    history.push({ poses: structuredClone(poses), offsets: structuredClone(offsets) });
     if (history.length > 100) history.shift();
     activeEdit = control;
     undoButton.disabled = false;
@@ -307,7 +353,17 @@ export function makeGripEditor(
     row.append(caption, slider, input);
     panel.append(row);
     const apply = (value: number, control: HTMLInputElement) => {
-      if (value === (current()?.[kind][index] ?? 0)) return;
+      if (value === (shown()?.[kind][index] ?? 0)) return;
+      if (offsetMode) {
+        if (!offsetKeys()) return;
+        remember(control);
+        const entry = offsetEntry(true)!;
+        if (kind === "position" && poseName() === "aimed") (entry.aimed ??= [...(entry.position ?? [0, 0, 0])] as V3)[index] = value;
+        else entry[kind]![index] = value;
+        setOffsetOverride(offsets);
+        save();
+        return;
+      }
       remember(control);
       const entry = presets()[weapon] ??= {};
       const values = entry[target] ??= structuredClone(current() ?? { position: [0, 0, 0], rotation: [0, 0, 0] });
@@ -326,7 +382,7 @@ export function makeGripEditor(
     });
     input.addEventListener("blur", () => {
       activeEdit = null;
-      input.value = String(current()?.[kind][index] ?? 0);
+      input.value = String(shown()?.[kind][index] ?? 0);
     });
     return { input, slider, caption, row, axis, kind, index };
   }));
@@ -349,21 +405,21 @@ export function makeGripEditor(
     const otherPose = aim.checked ? "unaimed" : "aimed";
     copyHands.textContent = `Copy hands to ${otherPose}`;
     copyHandsAndGun.textContent = `Copy hands + ${weapon === "shield" ? "pistol and shield" : "gun"} to ${otherPose}`;
-    const preset = current();
+    const preset = shown();
     const hand = target === "left" || target === "right";
     const elbow = target === "leftElbow" || target === "rightElbow";
-    pinField.style.display = hand ? "flex" : "none";
+    pinField.style.display = hand && !offsetMode ? "flex" : "none";
     // Third-person presets store the body attachment as the explicit override.
-    const pinned = Boolean(preset?.pinned);
+    const pinned = Boolean(current()?.pinned);
     pin.checked = hand && (firstPerson ? pinned : !pinned);
     for (const { input, slider, caption, row, axis, kind, index } of controls) {
-      row.hidden = elbow ? kind !== "rotation" || index > 1 : kind === "position" && !hand && target !== "gun" && target !== "shield";
+      row.hidden = offsetMode ? false : elbow ? kind !== "rotation" || index > 1 : kind === "position" && !hand && target !== "gun" && target !== "shield";
       row.style.display = row.hidden ? "none" : "grid";
-      const label = elbow ? (index === 0 ? "Elbow swivel (°)" : "Elbow bend (°)") : kind === "position"
+      const label = offsetMode ? `${kind === "position" ? "Offset" : "Wrist"} change ${axis} (${kind === "position" ? "m" : "°"})` : elbow ? (index === 0 ? "Elbow swivel (°)" : "Elbow bend (°)") : kind === "position"
         ? `${pinned ? (firstPerson ? "Gun" : "Body") : "Offset"} ${axis} (m)`
         : `${hand ? "Wrist" : "Rotation"} ${axis} (°)`;
       if (kind === "position") {
-        const limit = hand ? 1.25 : 0.5;
+        const limit = offsetMode ? 0.3 : hand ? 1.25 : 0.5;
         input.min = slider.min = String(-limit);
         input.max = slider.max = String(limit);
       }
@@ -378,6 +434,7 @@ export function makeGripEditor(
     }
     if (destination.selectedOptions[0]?.disabled) destination.value = "all";
   };
+  offsetToggle.onchange = () => { offsetMode = offsetToggle.checked; refresh(); };
   weapons.onchange = () => { weapon = weapons.value as WeaponId; selectWeapon(weapon); refresh(); };
   targets.onchange = () => { target = targets.value as AdjustmentTarget; refresh(); };
   aim.onchange = refresh;
@@ -418,7 +475,9 @@ export function makeGripEditor(
   const undo = () => {
     const previous = history.pop();
     if (!previous) return;
-    poses = previous;
+    poses = previous.poses;
+    offsets = previous.offsets;
+    if (!firstPerson) setOffsetOverride(offsets);
     undoButton.disabled = history.length === 0;
     save();
     refresh();
@@ -433,6 +492,17 @@ export function makeGripEditor(
     undo();
   }, { capture: true, signal: pointerEvents.signal });
   button("Reset adjustment", () => {
+    if (offsetMode) {
+      const k = offsetKeys();
+      const parts = k ? offsets[k.base]?.[weapon]?.[k.detail] as Record<string, OffsetDelta> | undefined : undefined;
+      if (!k || !parts?.[target]) return;
+      remember();
+      delete parts[target];
+      setOffsetOverride(offsets);
+      save();
+      refresh();
+      return;
+    }
     if (!entries(poseName(), special.value)[weapon]?.[target]) return;
     remember();
     const active = presets();
@@ -447,6 +517,15 @@ export function makeGripEditor(
     const link = document.createElement("a");
     link.href = url;
     link.download = firstPerson ? "yeetpowder-first-person-grips.json" : "yeetpowder-third-person-grips.json";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  if (!firstPerson) button("Export offsets", () => {
+    const file = new Blob([JSON.stringify({ version: 1, operators: offsets }, null, 1) + "\n"], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "operator-grip-offsets.json";
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
@@ -596,11 +675,22 @@ export function makeGripEditor(
   button("Load base file", () => { void importPoses(false); });
   button("Load selected pose", () => { void importPoses(true); });
   panel.append(status);
+  // The skin arrives after the operator is picked (and changes with the model detail): keep the note and sliders on it.
+  let contextKey = "";
+  const syncContext = () => {
+    if (firstPerson || !offsetContext) return;
+    const c = offsetContext();
+    const key = c ? `${c.operator}|${c.detail}` : "";
+    if (key === contextKey) return;
+    contextKey = key;
+    offsetNote.textContent = c ? `Offsets are for ${c.operator} · ${c.detail === "hd" ? "HD" : "Standard"} · ${TUNING.weapons[weapon].name}.` : "Waiting for the operator's skin...";
+    if (offsetMode) refresh();
+  };
   refresh();
   host.append(panel);
   return {
     setWeapon(id: WeaponId) { if (weapon !== id) { weapon = id; refresh(); } },
-    adjustment(id: WeaponId) { return adjustment(id) ?? null; },
+    adjustment(id: WeaponId) { syncContext(); return adjustment(id) ?? null; },
     angle: () => angles.valueAsNumber * Math.PI / 180,
     elevation: () => elevation * Math.PI / 180,
     distance: () => distance.valueAsNumber,

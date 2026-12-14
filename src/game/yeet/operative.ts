@@ -1,4 +1,5 @@
 import { calibratedGrip } from "./thirdPersonGrips";
+import { withOperatorOffset, type ModelDetail } from "./operatorGripOffsets";
 import { hasHdOperator, loadOperatorArt, operatorArtEnabled, operatorHdAllowed } from "./operatorArt";
 import { DetailLod, type Detail } from "../../core/operatorDetail";
 // ---------------------------------------------------------------------------
@@ -62,7 +63,16 @@ const ROCKET_RELOAD_PITCH = 0.06;
 
 export interface Operative extends DummyFigure {
   setOperator(operator: OperatorId): void;
+  /**
+   * Menu portraits: wear HD whenever the operator has an HD model (whatever the Display setting or distance say), and
+   * report skinReady() so the caller can keep the figure hidden until the chosen operator's skin is on (no low-res flash).
+   */
+  preferHd(on: boolean): void;
+  /** True once the skin of the selected operator is worn (or art is off, so none will come). */
+  skinReady(): boolean;
   setTargetGlow(on: boolean): void;
+  /** Dev (grip editor): the centre of the worn skin's hand mesh relative to the held gun's grip point, in this figure's own space. */
+  gripGap(side?: "right" | "left", finger?: "extent"): V3 | null;
   /** What the operative is doing (operativePose.ts): applied, eased, on the next update. */
   setPose(input: PoseInput): void;
   /** Ragdoll-lite spring limbs on or off for this figure (on by default; ragdollRig.ts). */
@@ -81,6 +91,12 @@ export interface Operative extends DummyFigure {
   useSkin(source: THREE.Object3D | null): void;
   setEquipment(model: THREE.Object3D | null): void;
   setGripAdjustment(value: GripAdjustment | null): void;
+  /** A grip chosen by the caller (replays, the weapon sandbox) with this operator's offsets added for the skin it wears. */
+  withOffset(grip: GripAdjustment | null, weapon: string | null, aim?: number): GripAdjustment | null;
+  /** Dev (grip editor): how far the arm is stretched (hand's distance from the shoulder over arm length, 0 to 1): low means folded into the chest. */
+  armReach(side?: "right" | "left"): number | null;
+  /** Which operator and model detail the worn skin is (what offsets are keyed by); null until a skin is on. */
+  skinContext(): { operator: OperatorId; detail: ModelDetail } | null;
   gripHandPosition(side: "right" | "left", pinned: boolean): V3 | null;
   captureGripHand(side: "right" | "left", pinned: boolean): HandAdjustment | undefined;
   /** The held gun's model, its mount, both wrists and the left hand's foregrip offset: for copying grips between views. */
@@ -138,6 +154,10 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   /** HD or low-res skin by camera distance (core/operatorDetail.ts); requestedDetail is what was last asked for. */
   const lod = new DetailLod();
   let requestedDetail: Detail | null = null;
+  let hdPreferred = false;
+  /** The operator whose skin is on the figure now. */
+  let skinnedOperator: OperatorId | null = null;
+  let skinnedDetail: ModelDetail | null = null;
   const lodTmp = new THREE.Vector3();
   let sourceSkin: THREE.Object3D | null = null;
   let disposed = false;
@@ -297,6 +317,12 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   let equipment: THREE.Object3D | null = null;
   let adjustedGrip: GripAdjustment | null = null;
   let gripOverride: GripAdjustment | null | undefined;
+  /** The shipped grip for the current pose, with this operator's offsets for the skin it wears (operatorGripOffsets.ts). */
+  const refreshGrip = () => {
+    adjustedGrip = gripOverride === undefined
+      ? (input.weapon && hasWeaponArt(input.weapon) ? withOperatorOffset(calibratedGrip(input), skinnedOperator, input.weapon, skinnedDetail, input.aim) : null)
+      : gripOverride;
+  };
   let rightAdjusted = false;
   let leftAdjusted = false;
   let time = 0;
@@ -507,7 +533,8 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
           .sub(tmpB.copy(launcherPivot).applyQuaternion(held.holder.quaternion));
       }
       p.lerp(want, k);
-      if (input.weapon === "copter" && !interrupted) drumGrip = held.mount.getObjectByName("magazine_grip");
+      // Only while reloading: the rest of the time the left hand rests on the top carry handle (the shared grip's fore point).
+      if (input.weapon === "copter" && !interrupted && (held.animation?.wantsSupportHand?.(reload) ?? reload > 0)) drumGrip = held.mount.getObjectByName("magazine_grip");
     }
     body.updateMatrixWorld(true);
     // arms: onto the gun (two-bone solve) or posed freely
@@ -634,8 +661,52 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     }
   };
 
+
   const api: Operative = {
     root,
+    gripGap(side = "right", finger) {
+      const hand = side === "left" ? worn?.leftHand : worn?.rightHand, g = input.weapon ? guns.get(input.weapon === "shield" ? "pistol" : input.weapon) : undefined;
+      if (!hand || !g || !worn) return null;
+      root.updateMatrixWorld(true);
+      // The hand's own mesh, not its bone: the bone sits at the same place on every skin, the palm does not.
+      const bone = hand.getWorldPosition(tmpA.set(0, 0, 0)), p = new THREE.Vector3(), pts: THREE.Vector3[] = [];
+      worn.root.traverse((o) => {
+        const mesh = o as THREE.SkinnedMesh;
+        if (!mesh.isSkinnedMesh) return;
+        const at = mesh.skeleton.bones.indexOf(hand);
+        if (at < 0) return;
+        const index = mesh.geometry.getAttribute("skinIndex"), weight = mesh.geometry.getAttribute("skinWeight");
+        for (let v = 0; v < index.count; v++) {
+          let w = 0;
+          for (let k = 0; k < 4; k++) if (index.getComponent(v, k) === at) w += weight.getComponent(v, k);
+          if (w < 0.5) continue;
+          mesh.getVertexPosition(v, p).applyMatrix4(mesh.matrixWorld);
+          if (p.distanceTo(bone) > 0.1) continue;
+          pts.push(root.worldToLocal(p.clone()));
+        }
+      });
+      if (!pts.length) return null;
+      const mount = root.worldToLocal(g.mount.getWorldPosition(tmpB));
+      if (finger) {
+        // The rigs have no finger bones, so the pointer finger is read off the hand's shape: across (its centre), and how far
+        // up and forward the hand reaches (the trigger finger is the high, forward part of a hand on a pistol grip).
+        const top = (axis: "y" | "z") => pts.map((q) => q[axis]).sort((x, y) => x - y)[Math.floor(pts.length * 0.95)];
+        return [pts.reduce((t, q) => t + q.x, 0) / pts.length - mount.x, top("y") - mount.y, top("z") - mount.z];
+      }
+      const sum = pts.reduce((t, q) => t.add(q), new THREE.Vector3()).divideScalar(pts.length);
+      return [sum.x - mount.x, sum.y - mount.y, sum.z - mount.z];
+    },
+    skinContext() { return skinnedOperator && skinnedDetail ? { operator: skinnedOperator, detail: skinnedDetail } : null; },
+    withOffset(grip, weapon, aim = 0) { return withOperatorOffset(grip, skinnedOperator, weapon, skinnedDetail, aim); },
+    armReach(side = "right") {
+      const hand = side === "left" ? worn?.leftHand : worn?.rightHand, fore = hand?.parent, upper = fore?.parent;
+      if (!hand || !fore || !upper) return null;
+      root.updateMatrixWorld(true);
+      const a = upper.getWorldPosition(new THREE.Vector3()), b = fore.getWorldPosition(new THREE.Vector3()), c = hand.getWorldPosition(new THREE.Vector3());
+      return a.distanceTo(c) / (a.distanceTo(b) + b.distanceTo(c));
+    },
+    preferHd(on) { hdPreferred = on; },
+    skinReady() { return !operatorArtEnabled() || (selectedOperator !== null && skinnedOperator === selectedOperator); },
     setOperator(operator) { if (selectedOperator === operator) return; selectedOperator = operator; cloth.color.set(OPERATORS[operator].color); tintSkin(); },
     setRagdoll(on) {
       ragdoll.enabled = on;
@@ -645,7 +716,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
         guns.get(input.weapon === "shield" ? "pistol" : input.weapon)?.animation?.reset();
       }
       input = p;
-      adjustedGrip = gripOverride === undefined ? (p.weapon && hasWeaponArt(p.weapon) ? calibratedGrip(p) : null) : gripOverride;
+      refreshGrip();
     },
     useSkin(source) {
       if (sourceSkin === source) return;
@@ -764,13 +835,13 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       if (operatorArtEnabled() && selectedOperator) {
         const id = selectedOperator;
         const distance = camera.getWorldPosition(lodTmp).distanceTo(root.getWorldPosition(tmpA));
-        const detail = lod.pick(distance, dt, operatorHdAllowed() && hasHdOperator(id));
+        const detail = hdPreferred && hasHdOperator(id) ? "hd" : lod.pick(distance, dt, operatorHdAllowed() && hasHdOperator(id));
         if (requestedOperator !== id || requestedDetail !== detail) {
           requestedOperator = id; requestedDetail = detail;
           Log.info("art", `OPERATOR_DETAIL ${id} ${detail} at ${distance.toFixed(1)} m`);
           // HD failing to load (null) keeps the low skin: ask for it instead, so a figure is never left bare
           void loadOperatorArt(id, detail === "hd").then(source => source ?? (detail === "hd" ? loadOperatorArt(id) : null)).then(source => {
-            if (source && !disposed && selectedOperator === id && requestedDetail === detail && operatorArtEnabled()) api.useSkin(source);
+            if (source && !disposed && selectedOperator === id && requestedDetail === detail && operatorArtEnabled()) { api.useSkin(source); skinnedOperator = id; skinnedDetail = detail; refreshGrip(); }
           });
         }
       }

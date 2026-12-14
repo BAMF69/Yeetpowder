@@ -339,7 +339,7 @@ export class MatchReplay {
       const pose = replayPose(p, frame.time);
       op.setPose(pose);
       // shipped third-person grips JSON with the recorded move state, as live play applies it
-      op.setGripAdjustment(p.weapon && hasWeaponArt(p.weapon) ? blendGrip(THIRD_PERSON_GRIPS, pose, p.grip) : null);
+      op.setGripAdjustment(p.weapon && hasWeaponArt(p.weapon) ? op.withOffset(blendGrip(THIRD_PERSON_GRIPS, pose, p.grip), p.weapon, pose.aim) : null);
       op.update(dt, this.camera, intro);
     });
   }

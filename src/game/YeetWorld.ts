@@ -74,6 +74,7 @@ import { makeOperative, type Operative } from "./yeet/operative";
 import { loadLevelArt } from "./yeet/levelArt";
 import { FIRST_PERSON_GRIPS } from "./yeet/firstPersonGrips";
 import { blendGrip, THIRD_PERSON_GRIPS } from "./yeet/thirdPersonGrips";
+import { setOffsetOverride } from "./yeet/operatorGripOffsets";
 import { isGripStorageKey, makeGripEditor, savedEditorPresets, type EditorPresets, type GripAdjustment } from "./yeet/gripEditor";
 import { addReloadEditor } from "./yeet/reloadEditor";
 import { GripCopier } from "./yeet/gripCopier";
@@ -555,6 +556,7 @@ export class YeetWorld implements World {
     }
     this.body = makeOperative(OPERATORS[localProfile().operator].color || PLAYER_SUIT);
     this.body.setOperator(localProfile().operator);
+    if (this.editingGrips) (window as unknown as { __gripBody?: unknown }).__gripBody = this.body; (window as unknown as { __setOffsets?: unknown }).__setOffsets = setOffsetOverride; // dev: measured by the grip tuning script
     this.body.setHp(1);
     this.body.root.visible = false;
     this.scene.add(this.body.root);
@@ -666,7 +668,7 @@ export class YeetWorld implements World {
           this.gripCopyBody = { grip, aimed: stance === "aimed", frames, done };
         }));
         return copier.copy(this.editingFirstPerson, want, this.gripEditor?.adjustment(want.weapon) ?? {});
-      });
+      }, () => this.body.skinContext());
     }
     progress(0.8);
     if (shell.params.has("operative") && import.meta.env.DEV) {
@@ -2442,9 +2444,9 @@ export class YeetWorld implements World {
         ? { ...livePose, speed: 2.5 }
         : livePose;
     this.gripEditor?.setWeapon(pl.weapon);
-    if (this.gripEditor) this.body.setGripAdjustment(this.gripCopyBody?.grip ?? this.gripEditor.adjustment(pl.weapon) ?? {});
+    if (this.gripEditor) this.body.setGripAdjustment(this.gripCopyBody?.grip ?? this.body.withOffset(this.gripEditor.adjustment(pl.weapon) ?? {}, pl.weapon, this.gripEditor.aiming() ? 1 : 0)); // with this operator's offsets, as in play
     else if (this.sandboxGrips) {
-      this.body.setGripAdjustment(blendGrip(this.sandboxGrips.third, livePose, this.gripState));
+      this.body.setGripAdjustment(this.body.withOffset(blendGrip(this.sandboxGrips.third, livePose, this.gripState), livePose.weapon, livePose.aim));
     }
     const previewPose = this.gripEditor
       ? { ...bodyIn, ...this.gripEditor.specialPose(this.time), previewShieldPistol: this.gripEditor.adjustingShieldPistol() }
