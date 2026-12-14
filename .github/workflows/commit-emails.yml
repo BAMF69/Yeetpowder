@@ -1,0 +1,42 @@
+# ---------------------------------------------------------------------------
+# commit-emails.yml
+# Purpose : The repo is public, so every commit's author and committer email is public. This fails a pull request
+#           whose commits carry a personal address, before it is merged into main.
+# Notes   : Allowed: GitHub noreply addresses (<id>+<name>@users.noreply.github.com, noreply@github.com) and the
+#           tools' own addresses. Fix a flagged commit with your noreply email (GitHub > Settings > Emails), e.g.
+#           git config user.email "<id>+<name>@users.noreply.github.com", then git commit --amend --reset-author
+#           (or a rebase for older commits) on your own branch. Never lists the addresses it found in the log beyond
+#           the failing commit's hash.
+# Authored: Written with Claude
+# ---------------------------------------------------------------------------
+name: commit-emails
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  emails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check commit emails
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          allowed='(@users\.noreply\.github\.com|^noreply@github\.com|^noreply@anthropic\.com|^codex@openai\.com)$'
+          bad=0
+          while read -r sha author committer; do
+            for e in "$author" "$committer"; do
+              if ! printf '%s' "$e" | grep -qE "$allowed"; then
+                echo "::error::commit $sha uses a personal email (author or committer). Use your GitHub noreply address."
+                bad=1
+              fi
+            done
+          done < <(git log --format='%h %ae %ce' "$BASE..$HEAD")
+          exit $bad
