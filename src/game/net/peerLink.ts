@@ -20,7 +20,8 @@ import { Peer, type DataConnection } from "peerjs";
 import { Log } from "../../core/log";
 import { TUNING } from "../../core/yeet/tuning";
 import { makeCode, MAX_CLIENT_WIRE_BYTES, MAX_SERVER_WIRE_BYTES, parseWireJson, secureRandom, SNAP_EVERY, type ClientMsg, type NetInput, type ServerMsg } from "../../net/protocol";
-import { splitWire, WireJoiner } from "../../net/wireChunks";
+import { WireJoiner } from "../../net/wireChunks";
+import { canZip, Inbox, Outbox, Wire } from "../../net/wireZip";
 import { shell } from "../../shell/app";
 import { trackLocalWeaponKos } from "../weaponKos";
 import { Room } from "../../net/room";
@@ -72,9 +73,6 @@ function tickWorker(fn: () => void): () => void {
   }
 }
 
-function sendParts(conn: DataConnection, parts: readonly string[]): void {
-  for (const part of parts) conn.send(part);
-}
 
 // ---- host ----------------------------------------------------------------------------
 export class PeerHost implements Transport {
@@ -206,6 +204,7 @@ export class PeerHost implements Transport {
   private accept(conn: DataConnection): void {
     let slot = -1;
     let watching = false;
+    const out = this.out(conn);
     conn.on("data", (raw) => {
       const msg = parse(raw) as ClientMsg | null;
       if (!msg || !this.room) return;
@@ -219,9 +218,9 @@ export class PeerHost implements Transport {
         else this.voiceGuests.delete(conn);
         this.broadcastVoice();
       }
-      else if (msg.t === "ping") conn.send(JSON.stringify({ t: "pong", at: msg.at } satisfies ServerMsg));
+      else if (msg.t === "ping") out.send(JSON.stringify({ t: "pong", at: msg.at } satisfies ServerMsg));
       else if (msg.t === "display" && slot >= 0) {
-        if (!this.room.setDisplay(slot, msg.display)) conn.send(JSON.stringify({ t: "error", reason: "All four shared views are in use." } satisfies ServerMsg));
+        if (!this.room.setDisplay(slot, msg.display)) out.send(JSON.stringify({ t: "error", reason: "All four shared views are in use." } satisfies ServerMsg));
       }
       else if (msg.t === "profile" && slot >= 0) this.room.setProfile(slot, msg.profile);
       else if (msg.t === "in" && slot >= 0 && Array.isArray(msg.inputs)) this.room.push(slot, msg.inputs);
@@ -234,7 +233,7 @@ export class PeerHost implements Transport {
         this.conns[slot] = null;
         slot = -1; watching = true; this.watchers.add(conn);
         if (this.voiceGuests.delete(conn)) this.broadcastVoice();
-        conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
+        out.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
       }
       else if (msg.t === "cancelClaim") this.room.cancelJoin(conn);
       else if (msg.t === "claim" && watching) {
@@ -244,32 +243,33 @@ export class PeerHost implements Transport {
           watching = false;
           this.watchers.delete(conn);
           this.conns[slot] = conn;
-          conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: room.options.level, options: room.options } satisfies ServerMsg));
+          out.send(JSON.stringify({ t: "joined", code: this.code, slot, level: room.options.level, options: room.options } satisfies ServerMsg));
           this.broadcastVoice();
         };
         if (msg.wait) room.queueJoin(conn, msg.profile, admit);
         else {
           const joined = room.join(msg.profile);
-          if (joined < 0) conn.send(JSON.stringify({ t: "error", reason: "That room is full." } satisfies ServerMsg));
+          if (joined < 0) out.send(JSON.stringify({ t: "error", reason: "That room is full." } satisfies ServerMsg));
           else admit(joined);
         }
       }
       else if (msg.t === "join" && slot < 0 && !watching) {
+        out.zip = msg.zip === true; // the guest's page can inflate binary messages
         if (msg.spectate) {
-          if (this.watchers.size >= 16) { conn.send(JSON.stringify({ t: "error", reason: "Too many spectators." } satisfies ServerMsg)); return; }
+          if (this.watchers.size >= 16) { out.send(JSON.stringify({ t: "error", reason: "Too many spectators." } satisfies ServerMsg)); return; }
           watching = true; this.watchers.add(conn);
-          conn.send(JSON.stringify({ t: "joined", code: this.code, slot: -1, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
-          sendParts(conn, splitWire(JSON.stringify({ ...this.room.snapshot(false), events: [] }))); return;
+          out.send(JSON.stringify({ t: "joined", code: this.code, slot: -1, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
+          out.send(JSON.stringify({ ...this.room.snapshot(false), events: [] })); return;
         }
         slot = this.room.join(msg.profile, false, msg.display);
         if (slot < 0) {
-          conn.send(JSON.stringify({ t: "error", reason: "That room is full." } satisfies ServerMsg));
+          out.send(JSON.stringify({ t: "error", reason: "That room is full." } satisfies ServerMsg));
           return;
         }
         this.conns[slot] = conn;
-        conn.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
+        out.send(JSON.stringify({ t: "joined", code: this.code, slot, level: this.room.options.level, options: this.room.options } satisfies ServerMsg));
         this.broadcastVoice();
-        sendParts(conn, splitWire(JSON.stringify(this.room.snapshot(false))));
+        out.send(JSON.stringify(this.room.snapshot(false)));
         this.onMsg(this.room.snapshot(false));
         Log.debug("net", `player ${slot + 1} joined`);
       }
@@ -286,6 +286,14 @@ export class PeerHost implements Transport {
     };
     conn.on("close", gone);
     conn.on("error", gone);
+  }
+
+  /** Each guest's ordered, possibly compressed, outgoing queue (wireZip.ts). */
+  private readonly outboxes = new WeakMap<DataConnection, Outbox>();
+  private out(conn: DataConnection): Outbox {
+    let box = this.outboxes.get(conn);
+    if (!box) this.outboxes.set(conn, (box = new Outbox(conn)));
+    return box;
   }
 
   private updateHostVoice(): void {
@@ -305,10 +313,10 @@ export class PeerHost implements Transport {
     const packet = JSON.stringify({ t: "voiceRoster", members } satisfies VoiceRoster);
     const available = JSON.stringify({ t: "voiceRoster", members: [] } satisfies VoiceRoster);
     if (target) {
-      if (target.open) target.send(packet);
+      if (target.open) this.out(target).send(packet);
       return;
     }
-    for (const conn of this.conns) if (conn?.open) conn.send(this.voiceGuests.has(conn) ? packet : available);
+    for (const conn of this.conns) if (conn?.open) this.out(conn).send(this.voiceGuests.has(conn) ? packet : available);
     this.voice?.setRoster(members);
   }
 
@@ -327,14 +335,15 @@ export class PeerHost implements Transport {
       if (room.round !== this.announcedRound) {
         this.announcedRound = room.round;
         const message = { t: "round", options: { ...room.options }, round: room.round } as const;
-        for (const c of [...this.conns, ...this.watchers]) if (c?.open) c.send(JSON.stringify(message));
+        const json = JSON.stringify(message);
+        for (const c of [...this.conns, ...this.watchers]) if (c?.open) this.out(c).send(json);
         this.onMsg(message);
       }
       if (room.tick % SNAP_EVERY !== 0) continue;
       const snap = room.snapshot();
-      const parts = splitWire(JSON.stringify(snap));
-      for (const c of this.conns) if (c?.open) sendParts(c, parts);
-      for (const c of this.watchers) if (c.open) sendParts(c, parts);
+      const wire = new Wire(JSON.stringify(snap)); // compressed once for every guest that reads it
+      for (const c of this.conns) if (c?.open) this.out(c).send(wire);
+      for (const c of this.watchers) if (c.open) this.out(c).send(wire);
       this.onMsg(snap);
     }
     if (steps === MAX_STEPS_PER_TICK) this.acc = 0;
@@ -393,8 +402,9 @@ export class PeerGuest implements Transport {
       const conn = this.peer.connect(PREFIX + msg.code, CONNECT);
       this.conn = conn;
       this.joiner = new WireJoiner(); // a half-received message of an old link is no use
-      conn.on("open", () => conn.send(JSON.stringify(msg)));
-      conn.on("data", (raw) => { if (this.conn === conn) this.receive(raw); });
+      conn.on("open", () => conn.send(JSON.stringify({ ...msg, zip: canZip() })));
+      const inbox = new Inbox(); // inflates compressed snapshots, keeps arrival order
+      conn.on("data", (raw) => { if (this.conn === conn) inbox.push(raw, (data) => { if (this.conn === conn) this.receive(data); }); });
       conn.on("error", (error) => {
         if (this.conn !== conn || conn.open) return;
         Log.warn("net", `guest data connection: ${String(error)}`);

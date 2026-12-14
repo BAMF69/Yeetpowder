@@ -20,13 +20,14 @@ import type { RoomOptions } from "../../net/roomOptions";
 import { phoneJson, tvHasSeat, TV_SILENT_S } from "../../net/tvCouch";
 import { parse, PREFIX, reasonFor } from "./peerLink";
 import { LocalListener } from "./localLink";
+import { Outbox, Wire } from "../../net/wireZip";
 import { peerOptions, type PeerSetup } from "./peerRelay";
 import type { NetStatus } from "./transport";
 
 /** One phone's connection, whatever carries it (a PeerJS DataConnection or the local test channel). */
 export interface LinkConn {
   readonly open: boolean;
-  send(data: string): void;
+  send(data: string | Uint8Array): void;
   close(): void;
   on(event: "data", fn: (raw: unknown) => void): void;
   on(event: "close" | "error", fn: () => void): void;
@@ -88,19 +89,19 @@ export class TvHost {
   sendSeat(slot: number, actual: number, options: RoomOptions, snap: Snapshot): void {
     const conn = this.conns.get(slot)?.conn;
     if (!conn?.open) return;
-    conn.send(JSON.stringify({ t: "joined", code: this.code, slot: actual, level: options.level, options, pad: true } satisfies ServerMsg));
-    conn.send(phoneJson(snap));
+    this.out(conn).send(JSON.stringify({ t: "joined", code: this.code, slot: actual, level: options.level, options, pad: true } satisfies ServerMsg));
+    this.out(conn).send(phoneJson(snap));
   }
 
   rejectSeat(slot: number, reason: string): void {
     const conn = this.conns.get(slot)?.conn;
-    if (conn?.open) conn.send(JSON.stringify({ t: "error", reason } satisfies ServerMsg));
+    if (conn?.open) this.out(conn).send(JSON.stringify({ t: "error", reason } satisfies ServerMsg));
     this.free(slot, "left");
   }
 
   sendSnapshot(slot: number, snap: Snapshot): void {
     const conn = this.conns.get(slot)?.conn;
-    if (conn?.open) conn.send(phoneJson(snap));
+    if (conn?.open) this.out(conn).send(phoneJson(snap));
   }
 
   constructor(private readonly room: Room, local: boolean) {
@@ -115,14 +116,14 @@ export class TvHost {
   /** A new round (the captain changed map or rules): every phone rebuilds its copy of the level. */
   announce(): void {
     const json = JSON.stringify({ t: "round", options: { ...this.room.options }, round: this.room.round } satisfies ServerMsg);
-    for (const { conn } of this.conns.values()) if (conn.open) conn.send(json);
+    for (const { conn } of this.conns.values()) if (conn.open) this.out(conn).send(json);
   }
 
   /** Every snapshot the TV takes goes to every phone (each shows its own slot's health and ammo). */
   broadcast(snap: Snapshot): void {
     if (!this.conns.size) return;
-    const json = phoneJson(snap);
-    for (const { conn } of this.conns.values()) if (conn.open) conn.send(json);
+    const wire = new Wire(phoneJson(snap)); // compressed once for every phone that reads it (wireZip.ts)
+    for (const { conn } of this.conns.values()) if (conn.open) this.out(conn).send(wire);
   }
 
   /**
@@ -157,11 +158,19 @@ export class TvHost {
    *   in     -> its inputs into the room;  profile -> rename / operator;  start / rematch -> only the owner's count
    *   closed -> its seat goes back to a bot (or empty), and the TV's views close up
    */
+  /** Each phone's ordered, possibly compressed, outgoing queue (wireZip.ts). */
+  private readonly outboxes = new WeakMap<LinkConn, Outbox>();
+  private out(conn: LinkConn): Outbox {
+    let box = this.outboxes.get(conn);
+    if (!box) this.outboxes.set(conn, (box = new Outbox(conn)));
+    return box;
+  }
+
   private accept(conn: LinkConn): void {
     const seat = { slot: -1 };
     this.pending.add(conn);
     Log.info("net", `TV_PHONE_KNOCKING ice=${conn.peerConnection?.iceConnectionState ?? "n/a"}`);
-    const send = (m: ServerMsg) => conn.send(JSON.stringify(m));
+    const send = (m: ServerMsg) => this.out(conn).send(JSON.stringify(m));
     conn.on("data", (raw) => {
       const msg = parse(raw) as ClientMsg | null;
       if (!msg) return;
@@ -210,8 +219,9 @@ export class TvHost {
       Log.info("net", `TV_PHONE_JOINED slot=${slot} phones=${this.conns.size}`);
     }
     seat.slot = slot; this.pending.delete(conn);
+    this.out(conn).zip = msg.zip === true; // the phone's page can inflate binary messages
     send({ t: "joined", code: this.listener.code, slot, level: room.options.level, options: room.options, pad: true });
-    conn.send(phoneJson({ ...room.snapshot(false), events: [] }));
+    this.out(conn).send(phoneJson({ ...room.snapshot(false), events: [] }));
     this.onJoin(slot, room.profiles[slot]);
   }
 

@@ -33,10 +33,38 @@ before (or with) the next GitHub Pages release. ADR 0013.
    `wrangler.toml` routes `yeetpowder.com/api/turn` to the Worker and allows only `https://yeetpowder.com` and
    `www.` pages. If wrangler rejects the `[[ratelimits]]` block, delete it, deploy, and add a rate-limiting rule for
    `/api/turn` in the dashboard instead (Security → WAF → Rate limiting rules).
-3. Check: open `https://yeetpowder.com/api/turn` in the browser: `{"error":"origin"}` (403) is correct (a typed URL
-   sends no Origin). Then in the game, Party → Code room → the room opens; in `chrome://webrtc-internals` a joined
-   friend's selected candidate pair is type `relay`.
-4. In the Cloudflare dashboard, set a billing or usage notification for Realtime TURN.
+3. **Spending cutoff** (stops credentials before the bill grows; Cloudflare has no hard cap of its own):
+   - In `wrangler.toml`, set `ACCOUNT_ID` (dashboard: account home, right-hand side) and keep or change
+     `MONTHLY_LIMIT_GB` (900 by default: 1,000 GB a month is free).
+   - Dashboard → My Profile → API Tokens → Create Token → Custom: permission **Account → Account Analytics → Read**,
+     your account only. Then:
+     ```bash
+     npx wrangler secret put ANALYTICS_TOKEN
+     ```
+   - Make up a long random admin key (a password manager can generate one) for the usage check:
+     ```bash
+     npx wrangler secret put ADMIN_KEY
+     ```
+   - `npx wrangler deploy` again.
+4. Check:
+   - Open `https://yeetpowder.com/api/turn` in the browser: `{"error":"origin"}` (403) is correct (a typed URL
+     sends no Origin).
+   - **The cutoff can see your usage** (its analytics names were not checked against Cloudflare's docs):
+     ```bash
+     curl -H "Authorization: Bearer <your ADMIN_KEY>" https://yeetpowder.com/api/turn/usage
+     ```
+     Good: `{"allowed":true,"usedGb":0.0,...}` with a number close to the dashboard's Realtime usage.
+     `"usage unknown (refresh failed: analytics: ...)"` means the dataset or field names are wrong: paste that
+     message to Claude, or fix `USAGE_DATASET` / `USAGE_TIME_FIELD` / `USAGE_SUM_FIELDS` in `wrangler.toml`.
+     While usage is unknown for over 24 h, rooms are refused (fail closed).
+   - In the game, Party → Code room → the room opens; in `chrome://webrtc-internals` a joined friend's selected
+     candidate pair is type `relay`.
+5. In the Cloudflare dashboard, also turn on billing notifications (a second line of defence; the cutoff counts
+   only from credentials it hands out, and ones already handed out keep working up to 8 h).
+
+What it costs: game traffic is compressed (about 10x), so a full 8-player room is roughly 1-2 GB of relay traffic
+per hour and a two-player room well under 1 GB (estimates; the usage check above shows the real numbers). The free
+1,000 GB covers several hundred full-room hours a month; past it, $0.05 per GB.
 
 Builds hosted somewhere else (itch.io) must be built with `VITE_YEET_TURN_URL=https://yeetpowder.com/api/turn` and
 their page origin added to `ALLOWED_ORIGINS` in `wrangler.toml`, or their online rooms are refused.

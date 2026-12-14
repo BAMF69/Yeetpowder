@@ -331,6 +331,9 @@ setInterval(() => {
 
 const wss = new WebSocketServer({
   port: DUEL_PORT, host: "0.0.0.0", maxPayload: 64 * 1024,
+  // Snapshots are ~15 KB of repetitive JSON 30 times a second; standard WebSocket compression (every browser speaks
+  // it) cuts that about 10x. maxPayload still limits what a client's message inflates to.
+  perMessageDeflate: { threshold: 512, zlibDeflateOptions: { level: 3 }, concurrencyLimit: 10 },
   // another website's page may not open sockets here (it could fill rooms from every visitor's browser)
   verifyClient: ({ origin, req }: { origin: string; req: IncomingMessage }) => {
     const ok = originAllowed(origin, req.headers.host, allowedOrigins);

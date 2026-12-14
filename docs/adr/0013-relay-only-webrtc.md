@@ -23,8 +23,10 @@ of this kind.
 ## Consequences
 - Rooms depend on the Worker and Cloudflare TURN being up; if either fails, online code rooms fail (offline play
   still works).
-- Relay traffic is billed by Cloudflare past the free allowance: game snapshots now also pass through it (roughly
-  1-3 GB per host-hour for a full room, an estimate: measure it). Set a usage alert.
+- Relay traffic is billed by Cloudflare past 1,000 GB a month. Uncompressed, a full room measured ~15 KB per
+  snapshot (~3.6 Mbit/s per guest, 12-23 GB per hour through the relay), so room traffic is now deflated
+  (`src/net/wireZip.ts`, ~10x; the match server uses WebSocket permessage-deflate), and the Worker stops handing out
+  credentials past `MONTHLY_LIMIT_GB` (`server/turnBudget.ts`, fail closed when it cannot read usage).
 - A few ms of extra latency (Cloudflare's edge is near most players).
 - The PeerJS broker (0.peerjs.com) still sees addresses while setting up links: name it in the privacy policy, or
   self-host a PeerServer later.

@@ -10,8 +10,11 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { cloudflareRelay } from "./cloudflareTurn";
+import { budgetVerdict, type BudgetEnv, type Reading, type ReadingStore } from "./turnBudget";
 
-export interface TurnWorkerEnv {
+export interface TurnWorkerEnv extends BudgetEnv {
+  /** Secret for GET /api/turn/usage (header "Authorization: Bearer <ADMIN_KEY>"); unset: that page is off. */
+  ADMIN_KEY?: string;
   TURN_KEY_ID: string;
   TURN_TOKEN: string;
   /** Comma-separated page origins, e.g. "https://yeetpowder.com,https://www.yeetpowder.com". */
@@ -32,7 +35,32 @@ function json(body: unknown, status: number, origin: string | null): Response {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-export async function handleTurn(request: Request, env: TurnWorkerEnv, fetchFn: typeof fetch = fetch): Promise<Response> {
+/** The last usage reading, kept in the Worker's cache between requests (no extra binding needed). */
+export function cacheStore(): ReadingStore {
+  const key = new Request("https://turn-usage.invalid/reading");
+  const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
+  return {
+    async get() { const hit = await cache?.match(key); return hit ? (await hit.json()) as Reading : null; },
+    async put(reading) { await cache?.put(key, new Response(JSON.stringify(reading), { headers: { "Cache-Control": "max-age=172800" } })); },
+  };
+}
+
+function sameSecret(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export async function handleTurn(request: Request, env: TurnWorkerEnv, fetchFn: typeof fetch = fetch,
+  store: ReadingStore = cacheStore(), now = Date.now()): Promise<Response> {
+  const budgetFetch = fetchFn as unknown as Parameters<typeof budgetVerdict>[2];
+  if (new URL(request.url).pathname.endsWith("/usage")) {
+    // For BAMF69's deploy check: what the cutoff reads. Needs the admin key; never reachable from the game.
+    const auth = request.headers.get("Authorization") ?? "";
+    if (!env.ADMIN_KEY || !sameSecret(auth, `Bearer ${env.ADMIN_KEY}`)) return json({ error: "not found" }, 404, null);
+    return json(await budgetVerdict(env, store, budgetFetch, now), 200, null);
+  }
   const origin = request.headers.get("Origin");
   if (!originAllowedFor(origin, env.ALLOWED_ORIGINS ?? "")) return json({ error: "origin" }, 403, null);
   if (request.method === "OPTIONS") {
@@ -42,6 +70,11 @@ export async function handleTurn(request: Request, env: TurnWorkerEnv, fetchFn: 
   if (env.TURN_LIMIT) {
     const { success } = await env.TURN_LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" });
     if (!success) return json({ error: "slow down" }, 429, origin);
+  }
+  const budget = await budgetVerdict(env, store, budgetFetch, now);
+  if (!budget.allowed) {
+    console.warn(`TURN credentials withheld: ${budget.reason}`);
+    return json({ error: "relay paused" }, 503, origin);
   }
   try {
     const relay = await cloudflareRelay({ YEET_CF_TURN_KEY_ID: env.TURN_KEY_ID, YEET_CF_TURN_TOKEN: env.TURN_TOKEN, YEET_TURN_TTL: env.TURN_TTL },

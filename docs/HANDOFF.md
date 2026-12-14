@@ -16,6 +16,10 @@
 - Verified: check, tests (peerRelay, peerRelayLink, voiceRelay new), smoke, test_party_network with a relay set,
   and a production preview with the relay down (no PeerJS contact, offline fallback). Not verified: the Worker
   and Cloudflare's TURN API for real, a relayed room between two real devices, relay bandwidth per match.
+- Room traffic is compressed (wireZip.ts, ~15 KB -> ~1.6 KB per snapshot; server: permessage-deflate) and the TURN
+  Worker has a monthly cutoff (turnBudget.ts). Its analytics names are unverified: check /api/turn/usage on deploy.
+- Not verified: compression between two real browsers over PeerJS (the broker is blocked here; unit tests and the
+  socket test only), older Safari without CompressionStream (falls back to plain text by design).
 - Still open: release builds never try the match server (`MATCH_SERVER` in partySession.ts).
 
 ## 2026-12-13: Industrial Yard landmarks, branch art/industrial-scenery (from main 8ddbf83)

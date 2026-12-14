@@ -73,7 +73,7 @@ export type ClientMsg =
   /** Change your name or operator mid-match (the respawn screen, the pause menu). Sanitised by the room. */
   | { t: "profile"; profile: PlayerProfile }
   /** `seat`: TV couch (ADR 0010) - a phone's seat token, so a phone that reconnects gets its own seat back. */
-  | { t: "join"; code: string; spectate?: boolean; profile?: PlayerProfile; seat?: string; display?: SeatDisplay }
+  | { t: "join"; code: string; spectate?: boolean; profile?: PlayerProfile; seat?: string; display?: SeatDisplay; /** this guest reads compressed binary messages (wireZip.ts) */ zip?: boolean }
   | { t: "in"; inputs: NetInput[] }
   | { t: "ping"; at: number };
 
