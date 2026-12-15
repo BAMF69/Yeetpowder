@@ -3,6 +3,18 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.3 (2026-12-14)
+
+### Added
+- Streamer protection for phone controllers: a phone that scans a TV or split-screen code now waits until the host
+  allows it ("Player wants to join: Allow / Deny"). The host can lock the room (new phones hear "This room is
+  locked") and kick a phone, which then cannot get back in with its old seat while the room is locked.
+
+### Fixed
+- The room no longer times out while you are still answering the "are you a person" check.
+- When the privacy relay refuses a room, the message says why.
+- The room code box joins with the button or Enter even where web forms are blocked (embedded pages).
+
 ## 0.2.2 (2026-12-14)
 
 ### Fixed

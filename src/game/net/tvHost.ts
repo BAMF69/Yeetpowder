@@ -9,6 +9,8 @@
 //           invite room (ADR 0004); ?local-link swaps in a same-browser BroadcastChannel for tests (localLink.ts).
 //           At most four phones (tvCouch.ts TV_SEATS: the split screen's 2x2 grid); a fifth hears "The TV is full".
 //           No spectators here: anyone else can watch the TV. DEBUG: ?debug logs joins and leaves on "net".
+//           Streamer protection (couchGuard.ts): a new phone waits until the host allows it (allow / deny), the host
+//           can lock the room (lock) and remove a phone (kick). Log lines TV_PHONE_ASKING / _ALLOWED / _DENIED / _KICKED.
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5), 2026-11-28
 // ---------------------------------------------------------------------------
 import { Peer, type DataConnection } from "peerjs";
@@ -18,12 +20,24 @@ import type { PlayerProfile } from "../../net/profile";
 import type { Room } from "../../net/room";
 import type { RoomOptions } from "../../net/roomOptions";
 import { phoneJson, tvHasSeat, TV_SILENT_S } from "../../net/tvCouch";
+import { ASKING_TEXT, BUSY_REASON, CouchGuard, DENIED_REASON, KICKED_REASON, LOCKED_REASON, ASK_TIMEOUT_REASON } from "../../net/couchGuard";
 import { parse, PREFIX, reasonFor } from "./peerLink";
 import { LocalListener } from "./localLink";
 import { Outbox, Wire } from "../../net/wireZip";
 import { KICK_REASON } from "../../net/idlePolicy";
 import { peerOptions, type PeerSetup } from "./peerRelay";
 import type { NetStatus } from "./transport";
+import type { CouchMenu } from "../../shell/host";
+
+/** The host's lock, Allow / Deny and (with `kicks`) Kick controls for this shared screen, for menus and lobbies. */
+export function couchMenu(tv: TvHost, kicks: boolean): CouchMenu {
+  return {
+    locked: tv.guard.locked,
+    toggleLock: () => tv.lock(!tv.guard.locked),
+    requests: tv.guard.requests.map((r) => ({ id: r.id, name: r.name, allow: () => tv.allow(r.id), deny: () => tv.deny(r.id) })),
+    phones: kicks ? tv.phones().map((p) => ({ name: p.name, kick: () => tv.kick(p.slot) })) : undefined,
+  };
+}
 
 /** One phone's connection, whatever carries it (a PeerJS DataConnection or the local test channel). */
 export interface LinkConn {
@@ -79,6 +93,11 @@ export class TvHost {
   /** Phones that reached the TV through the matchmaker but have not taken a seat yet (their link is opening). */
   private readonly pending = new Set<LinkConn>();
   private failedAt = 0;
+  /** Lock, approval and kick rules (engine-free, tested in tests/couchGuard.test.ts). */
+  readonly guard = new CouchGuard();
+  /** Phones waiting on the host's Allow / Deny, by request id. */
+  private readonly asking = new Map<number, { conn: LinkConn; seat: { slot: number }; msg: Extract<ClientMsg, { t: "join" }>; send: (m: ServerMsg) => void }>();
+  private askId = 0;
   /** The world's answer to a captain's setup message (ArenaWorld: reconfigure the room, rebuild the world). */
   onSetup: (slot: number, options: Partial<RoomOptions>) => void = () => {};
   private failedIce = "";
@@ -146,7 +165,58 @@ export class TvHost {
     return "";
   }
 
+  /** Seated phones, for the host's Kick buttons. */
+  phones(): { slot: number; name: string }[] {
+    return [...this.conns.keys()].sort((a, b) => a - b).map((slot) => ({ slot, name: this.room.profiles[slot]?.name ?? `Player ${slot + 1}` }));
+  }
+
+  /** Lock or unlock the room; locking refuses every phone still waiting. */
+  lock(locked: boolean): void {
+    for (const r of this.guard.setLocked(locked)) this.refuseAsk(r.id, LOCKED_REASON);
+    Log.info("net", `TV_ROOM_${locked ? "LOCKED" : "UNLOCKED"}`);
+  }
+
+  /** The host's Allow: the phone takes a seat now (or hears why there is none). */
+  allow(id: number): void {
+    const wait = this.asking.get(id);
+    this.asking.delete(id);
+    if (!this.guard.allow(id) || !wait || !wait.conn.open) return;
+    Log.info("net", `TV_PHONE_ALLOWED id=${id}`);
+    this.takeSeat(wait.conn, wait.seat, wait.msg, wait.send);
+  }
+
+  /** The host's Deny: the phone hears a clear refusal. */
+  deny(id: number): void {
+    if (!this.guard.deny(id)) return;
+    Log.info("net", `TV_PHONE_DENIED id=${id}`);
+    this.refuseAsk(id, DENIED_REASON);
+  }
+
+  /** The host removed a seated phone: it is told, its seat frees, and its seat token no longer gets it back in. */
+  kick(slot: number): void {
+    const held = this.conns.get(slot);
+    if (!held) return;
+    this.guard.kicked(held.token);
+    if (held.conn.open) this.out(held.conn).send(JSON.stringify({ t: "kicked", reason: KICKED_REASON } satisfies ServerMsg));
+    const conn = held.conn;
+    this.conns.delete(slot);
+    this.room.leave(slot);
+    this.onLeave(slot);
+    window.setTimeout(() => conn.close(), 1000); // after the reason reaches the phone
+    Log.info("net", `TV_PHONE_KICKED slot=${slot} phones=${this.conns.size}`);
+  }
+
+  private refuseAsk(id: number, reason: string): void {
+    const wait = this.asking.get(id);
+    this.asking.delete(id);
+    if (!wait) return;
+    if (wait.conn.open) wait.send({ t: "error", reason });
+    window.setTimeout(() => wait.conn.close(), 1000);
+  }
+
   close(): void {
+    for (const { conn } of this.asking.values()) conn.close();
+    this.asking.clear();
     for (const c of this.pending) c.close();
     this.pending.clear();
     for (const { conn } of this.conns.values()) conn.close();
@@ -200,6 +270,7 @@ export class TvHost {
     });
     const gone = () => {
       this.pending.delete(conn);
+      for (const [id, wait] of this.asking) if (wait.conn === conn) { this.asking.delete(id); this.guard.cancel(id); }
       const held = seat.slot >= 0 ? this.conns.get(seat.slot) : undefined;
       if (held?.conn === conn) this.free(seat.slot, "left");
       seat.slot = -1;
@@ -212,12 +283,33 @@ export class TvHost {
    * A join, pseudocode:
    *   its seat token matches a held seat -> the same phone came back (reload, lock, Try again): hand it that seat,
    *                                         drop the old connection without freeing the seat
-   *   else a free seat and fewer than 4 phones -> take one; else an error in words
+   *   else the guard (couchGuard.ts): locked -> refused; a phone the host allowed before -> a seat;
+   *        otherwise it waits for the host's Allow / Deny
+   *   a seat: a free seat and fewer than 4 phones -> take one; else an error in words
    */
   private seat(conn: LinkConn, seat: { slot: number }, msg: Extract<ClientMsg, { t: "join" }>, send: (m: ServerMsg) => void): void {
-    const room = this.room, token = typeof msg.seat === "string" ? msg.seat.slice(0, 40) : "";
+    const token = typeof msg.seat === "string" ? msg.seat.slice(0, 40) : "";
     let slot = -1;
     for (const [s, held] of this.conns) if (token && held.token === token) slot = s;
+    const decision = this.guard.decide(token, slot >= 0);
+    if (decision === "locked" || decision === "busy") { send({ t: "error", reason: decision === "locked" ? LOCKED_REASON : BUSY_REASON }); return; }
+    if (decision === "ask") {
+      if (!tvHasSeat(this.room.present)) { send({ t: "error", reason: "The TV is full (4 players)." }); return; } // never ask about a seat there is not
+      if ([...this.asking.values()].some((w) => w.conn === conn)) return; // already waiting
+      const id = ++this.askId;
+      this.guard.ask(id, typeof msg.profile?.name === "string" ? msg.profile.name : "", token, performance.now() / 1000);
+      this.asking.set(id, { conn, seat, msg, send });
+      send({ t: "pending", reason: ASKING_TEXT });
+      Log.info("net", `TV_PHONE_ASKING id=${id}`);
+      return;
+    }
+    if (decision === "admit") slot = -1;
+    this.takeSeat(conn, seat, msg, send, slot);
+  }
+
+  private takeSeat(conn: LinkConn, seat: { slot: number }, msg: Extract<ClientMsg, { t: "join" }>, send: (m: ServerMsg) => void, back = -1): void {
+    const room = this.room, token = typeof msg.seat === "string" ? msg.seat.slice(0, 40) : "";
+    let slot = back;
     if (slot >= 0) {
       const old = this.conns.get(slot)!.conn;
       this.conns.set(slot, { conn, token, seen: performance.now() });
@@ -256,6 +348,7 @@ export class TvHost {
    */
   tick(): void {
     const now = performance.now();
+    for (const r of this.guard.expire(now / 1000)) this.refuseAsk(r.id, ASK_TIMEOUT_REASON);
     for (const [slot, held] of [...this.conns]) if (now - held.seen > TV_SILENT_S * 1000) this.free(slot, "silent");
   }
 }

@@ -84,6 +84,7 @@ export function codeLobby(shell: Shell, session: PartySession, play: () => void)
   };
 
   const stampNow = () => JSON.stringify([host, voiceControls?.available, remote, connectionError, showPad, session.split?.host.code ?? "",
+    session.split?.host.guard.locked, session.split?.host.guard.requests.map((r) => r.id),
     seats().map((s) => [s.device, s.note, s.profile.name, s.profile.operator])]);
 
   /** Redraws when something visible changed; typing in a name box keeps its text and caret. */
@@ -192,6 +193,21 @@ export function codeLobby(shell: Shell, session: PartySession, play: () => void)
     if (session.split?.host.failReason && showPad) middle.append(val(session.split.host.failReason, "mk-status"));
     if (remote.length) middle.append(tl(i, "room.joinedPlayers", "mk-status", { names: remote.join(", ") }));
     if (note) middle.append(val(note, "mk-status", "room.status"));
+    // phone controllers for this screen (streamer protection, couchGuard.ts): Allow / Deny each request, and Lock
+    const pads = session.split?.host;
+    if (pads) {
+      for (const r of pads.guard.requests) {
+        const ask = el("div", "mk-seat mk-ask");
+        ask.append(val(i.t("room.wantsJoin", { name: r.name }), "mk-seat-op"),
+          small(menu, `allow-${r.id}`, "plus", "room.allow", () => { pads.allow(r.id); refresh(true); }),
+          small(menu, `deny-${r.id}`, "minus", "room.deny", () => { pads.deny(r.id); refresh(true); }));
+        middle.append(ask);
+      }
+      if (showPad || pads.guard.locked) {
+        middle.append(small(menu, "room-lock", "lock", pads.guard.locked ? "room.unlock" : "room.lock", () => { pads.lock(!pads.guard.locked); refresh(true); }));
+        if (pads.guard.locked) middle.append(tl(i, "room.lockedNote", "mk-status"));
+      }
+    }
 
     // around it: this screen's players, then the buttons that add one
     const cards = seats().map((seat) => card(menu, seat));

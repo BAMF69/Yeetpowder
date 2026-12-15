@@ -179,7 +179,7 @@ export class PadWorld implements World {
       this.transport.send({ t: "join", code: this.code, profile: localProfile(), seat: seatToken(this.code) });
     }
     if (this.transport.status === "closed" && !this.error) this.error = this.transport.failReason || "Lost the TV.";
-    if (this.slot < 0 && !this.error) this.joinFrame();
+    if (this.slot < 0 && !this.error && !this.askingHost) this.joinFrame();
     this.frameDt = dt;
     if (!menuOpen) this.readTouch();
     const me = this.me();
@@ -200,6 +200,9 @@ export class PadWorld implements World {
    * Still joining: the stage in words, and give up after JOIN_TIMEOUT_MS with advice instead of hanging (the
    * 2026-11-29 Fire TV test sat on "Joining TV" forever: the direct link to the TV never opened).
    */
+  /** Set while the shared screen's host has not answered this phone's join yet (their Allow / Deny). */
+  private askingHost = "";
+
   private joinFrame(): void {
     const progress = this.transport.joinProgress?.() ?? { brokerOpen: this.transport.status === "open" };
     const s = joinStage({ ...progress, elapsedMs: performance.now() - this.started });
@@ -300,6 +303,8 @@ export class PadWorld implements World {
 
   private receive(m: ServerMsg): void {
     if (m.t === "error") { this.error = m.reason; return; }
+    // the TV's host decides (couchGuard.ts): no join timeout while the question is on their screen
+    if (m.t === "pending") { this.askingHost = m.reason; this.stage = m.reason; return; }
     if (m.t === "kicked") { this.error = m.reason; this.idleBanner.update(undefined, -1); return; }
     if (m.t === "joined") {
       this.latest = null;

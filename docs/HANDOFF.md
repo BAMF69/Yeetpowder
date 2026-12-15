@@ -7,6 +7,14 @@
 **Branch:** claude/tutorial-handoff (codex/tutorial-discovery b7becc4 + main 3ff809e)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-14: phone controller protection for streamers, branch net/couch-guard (0.2.3)
+- A phone joining by a TV or split-screen controller code waits for the host's Allow / Deny (overlay card, pause menu,
+  code lobby); Lock refuses new phones; Kick (TV pause menu; split screen's Remove) frees the seat and voids its token.
+  Rules: `src/net/couchGuard.ts` (tests/couchGuard.test.ts), applied in `TvHost`. Code-room players (PeerHost) are not gated.
+- Also ported from the OpenGame build: room clock after the human check, relay refusal words, room code box without forms.
+- Verified: check, tests (two load-timing flakes, wireZip also on main), smoke, `node tools/test_tv_browser.mjs` (allow,
+  deny, lock via pause menu, kick, reclaim while locked). Not verified: real phones over PeerJS, a pad answering by eye.
+
 ## 2026-12-14: relay-only WebRTC (ADR 0013), branch claude/voice-relay-only
 - Players no longer see each other's IPs: browser-hosted rooms (codes, static Quick Play, TV couch, pads) and
   match-server voice go through Cloudflare TURN only (`peerRelay.ts`, `voiceRelay.ts`). On the public site no relay

@@ -119,6 +119,8 @@ export type ServerMsg =
   | { t: "joined"; code: string; slot: number; level: LevelId; voiceId?: string; options?: RoomOptions; display?: SeatDisplay; pad?: true }
   | Snapshot
   | { t: "error"; reason: string }
+  /** A shared screen's controller code (TvHost): this phone waits for the host's Allow (couchGuard.ts). */
+  | { t: "pending"; reason: string }
   | { t: "pong"; at: number };
 
 /**

@@ -22,7 +22,7 @@ import { glyphName, glyphSet, promptBinding } from "../core/bindings";
 import { roomQrSvg } from "../game/net/roomQr";
 import type { Screen, Shell } from "./app";
 import { creditsText } from "./credits";
-import type { GameKey } from "./host";
+import type { CouchMenu, GameKey } from "./host";
 import { GAME_NAME, GAME_VERSION } from "./meta";
 import { settingsScreen } from "./settingsScreen";
 import { Menu, buttonItem, el, glyph, glyphText, tl, val } from "./ui";
@@ -389,6 +389,7 @@ export function pause(shell: Shell): Screen {
       root.append(p);
     }, { cancel: () => shell.resumeGame() });
   }
+  let couchStamp = "", ticks = 0;
   return built("pause", "dim", (root, m) => {
     const p = panel("narrow");
     const online = shell.host?.onlineMenu?.();
@@ -417,6 +418,22 @@ export function pause(shell: Shell): Screen {
       remove.el.textContent = `${shell.i18n.t("room.removeLocal")} · ${player.name}`;
       list.append(remove.el);
     }
+    if (online?.couch) {
+      const couch = online.couch, again = () => { if (shell.topId === "pause") shell.rerender(); };
+      for (const r of couch.requests) {
+        for (const [key, run] of [["room.allow", r.allow], ["room.deny", r.deny]] as const) {
+          const item = m.add(buttonItem(shell.i18n, key, () => { run(); again(); }, `${key === "room.allow" ? "allow" : "deny"}-${r.id}`));
+          item.el.textContent = `${shell.i18n.t(key)} · ${shell.i18n.t("room.wantsJoin", { name: r.name })}`;
+          list.append(item.el);
+        }
+      }
+      list.append(m.add(buttonItem(shell.i18n, couch.locked ? "room.unlock" : "room.lock", () => { couch.toggleLock(); again(); }, "room-lock")).el);
+      for (const [index, phone] of (couch.phones ?? []).entries()) {
+        const kick = m.add(buttonItem(shell.i18n, "room.kick", () => { phone.kick(); again(); }, `kick-${index}`));
+        kick.el.textContent = `${shell.i18n.t("room.kick")} · ${phone.name}`;
+        list.append(kick.el);
+      }
+    }
     if (shell.localSeatOptions || shell.enableLocalPlayers) {
       list.append(m.add(buttonItem(shell.i18n, "mk.manage_players", () => shell.manageLocalPlayers(), "mk.players")).el);
     }
@@ -437,7 +454,19 @@ export function pause(shell: Shell): Screen {
     if (online?.preferences) side?.append(online.preferences);
     if (side) p.append(side);
     root.append(p);
-  }, { cancel: () => shell.resumeGame() });
+    couchStamp = stampOf(online?.couch);
+  }, {
+    cancel: () => shell.resumeGame(),
+    // a phone asking to join while the menu is open shows up here (twice a second: onlineMenu builds DOM)
+    tick: () => {
+      if (++ticks % 30 || shell.topId !== "pause") return;
+      if (stampOf(shell.host?.onlineMenu?.()?.couch) !== couchStamp) shell.rerender();
+    },
+  });
+}
+
+function stampOf(couch: CouchMenu | undefined): string {
+  return couch ? JSON.stringify([couch.locked, couch.requests.map((r) => r.id), couch.phones?.map((p) => p.name)]) : "";
 }
 
 export function localPlayers(shell: Shell): Screen {

@@ -47,7 +47,7 @@ import { roomInvite, roomPreferences } from "./net/roomPresentation";
 import { DummyViews } from "./yeet/dummyViews";
 import { OnlineSplit, type SplitGuest } from "./net/onlineSplit";
 import { PartySession } from "./net/partySession";
-import { TvHost } from "./net/tvHost";
+import { couchMenu, TvHost } from "./net/tvHost";
 import { reportTvCode } from "./net/tvCast";
 import { prepareTv, type CouchSetup } from "./couchSetup";
 import { CouchControls } from "./couchControls";
@@ -412,9 +412,11 @@ export class ArenaWorld implements World {
 
   onlineMenu(): import("../shell/host").OnlineMenu | null {
     const session = this.session;
-    if (!session) return null;
+    // TV couch: no room session, but the host still locks the room, answers join requests and kicks phones
+    if (!session) return this.tv && this.mode === "tv" ? { room: "", invite: "", couch: couchMenu(this.tv, true) } : null;
     const split = this.onlineSplit;
     return {
+      ...(split ? { couch: couchMenu(split.host, false) } : {}),
       room: session.offline ? "" : session.code, invite: roomInvite(session.code, session.lan),
       preferences: session.watching ? undefined : roomPreferences(session),
       ...(split ? {
@@ -453,6 +455,7 @@ export class ArenaWorld implements World {
     if (this.session) this.matchChanged();
     if (this.scoresHeld) this.overlay.board(this.sim.kos.flatMap((score, i) => this.active[i] || this.room?.present[i]
       ? [[this.profile(i).name, `${score} KOs${this.room?.options.mode === "lives" ? ` · ${this.match.lives[i]} lives` : ""}`] as [string, string]] : []));
+    this.showAsks();
     if (this.room) {
       if (this.mode === "couch") this.couchInput(dt, menuOpen);
       if (this.tv) this.tvFrame();
@@ -734,6 +737,17 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     }
   }
 
+  /** Phones waiting for the host's Allow / Deny (couchGuard.ts), on screen over the play: TV couch or an online split. */
+  private showAsks(): void {
+    const tv = this.mode === "tv" ? this.tv : this.onlineSplit?.host;
+    const i = shell.i18n;
+    this.overlay.asks((tv?.guard.requests ?? []).map((r) => ({
+      id: r.id, question: i.t("room.wantsJoin", { name: r.name }),
+      allow: { text: i.t("room.allow"), action: () => tv!.allow(r.id) },
+      deny: { text: i.t("room.deny"), action: () => tv!.deny(r.id) },
+    })), i.t("room.requestHint"));
+  }
+
   /** TV: re-lay the views when a phone joins or leaves, and keep the join card current. */
   private tvFrame(): void {
     const room = this.room!, tv = this.tv!;
@@ -743,7 +757,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     // never put "localhost" in a phone's QR; the same-browser test link must stay on this origin (one channel)
     const { base, warning } = shell.params.has("local-link") ? { base: location.origin + location.pathname, warning: "" } : joinBase(location.href, LAN_HOSTS);
     const waiting = room.match.phase === "waiting" && !room.options.botFill;
-    const status = this.couchLobby && tv.code ? "Join from Couch → Join or scan the QR" : tv.status === "closed" ? tv.failReason || "The room could not open."
+    const status = tv.guard.locked && tv.code ? shell.i18n.t("room.lockedNote") : this.couchLobby && tv.code ? "Join from Couch → Join or scan the QR" : tv.status === "closed" ? tv.failReason || "The room could not open."
       : !tv.code ? "Opening the room..."
       : warning ? warning
       : tv.linkNote() ? tv.linkNote()
