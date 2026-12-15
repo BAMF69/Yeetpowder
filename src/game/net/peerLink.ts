@@ -97,12 +97,17 @@ export class PeerHost implements Transport {
   /** Relay-only on the public site (peerRelay.ts): players never learn the host's address, nor it theirs. */
   private peerSetup: PeerSetup = {};
 
+  private preparing = true;
+  settingUp(): boolean { return this.preparing; }
+
   constructor(private readonly onMsg: (m: ServerMsg) => void) {
     peerOptions().then((setup) => {
+      this.preparing = false;
       if (this.status === "closed") return;
       this.peerSetup = setup;
       this.register(0);
     }, (error: Error) => {
+      this.preparing = false;
       this.failReason = error.message;
       this.status = "closed";
     });
@@ -396,13 +401,16 @@ export class PeerGuest implements Transport {
   private outbox: NetInput[] = [];
   private joiner = new WireJoiner();
   private readonly pinger: number;
+  private preparing = true;
+  settingUp(): boolean { return this.preparing; }
 
   constructor(private readonly onMsg: (m: ServerMsg) => void) {
     this.voice = new RoomVoice(null, (enabled) => {
       if (this.conn?.open) this.conn.send(JSON.stringify({ t: "voiceOptIn", enabled } satisfies VoiceRequest));
     });
     // Relay-only on the public site (peerRelay.ts): the host and other players never learn this player's address.
-    peerOptions().then((setup) => { if (this.status !== "closed") this.start(new Peer(setup)); }, (error: Error) => {
+    peerOptions().then((setup) => { this.preparing = false; if (this.status !== "closed") this.start(new Peer(setup)); }, (error: Error) => {
+      this.preparing = false;
       this.failReason = error.message;
       this.status = "closed";
     });

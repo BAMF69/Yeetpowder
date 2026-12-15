@@ -62,6 +62,6 @@ describe("browser-hosted rooms on the public site", () => {
     await settle();
     expect(made).toHaveLength(0);
     expect(host.status).toBe("closed");
-    expect(host.failReason).toBe(RELAY_FAILED);
+    expect(host.failReason.startsWith(RELAY_FAILED)).toBe(true);
   });
 });

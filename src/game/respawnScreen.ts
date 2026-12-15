@@ -167,7 +167,7 @@ export class RespawnScreen {
           if (event.detail !== 0 || !shell.input.lastDevice.startsWith("pad_")) return;
           openRoomCodeEntry(shell, input.value, (code) => {
             input.value = code;
-            form.requestSubmit();
+            submit();
           });
         });
         input.autocomplete = "off";
@@ -180,13 +180,19 @@ export class RespawnScreen {
         form.addEventListener("keydown", (event) => event.stopPropagation());
         const go = this.roomSubmit = document.createElement("button");
         go.className = "bz-btn";
-        go.type = "submit";
+        // never a form submission: OpenGame's frame has no allow-forms and form-action 'none', so the browser drops
+        // submit events there and the code went nowhere (2026-12-14). Click and Enter call submit() directly.
+        go.type = "button";
         go.setAttribute("aria-label", t("room.join"));
         go.append(icon("next"));
-        form.addEventListener("submit", (event) => {
-          event.preventDefault();
+        const submit = (): void => {
           if (input.value.length === 4 && !go.disabled) o.onRoomCode?.(input.value, toggle.checked);
+        };
+        go.addEventListener("click", submit);
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") { event.preventDefault(); submit(); }
         });
+        form.addEventListener("submit", (event) => event.preventDefault()); // any submission that does fire stays put
         const split = document.createElement("label");
         split.className = "rs-local-split";
         const toggle = document.createElement("input");

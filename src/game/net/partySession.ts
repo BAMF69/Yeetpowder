@@ -268,11 +268,13 @@ function connect(factory: (receive: (message: ServerMsg) => void) => Transport,
       transport.close(); reject(response ? new RoomResponseError(reason) : new Error(reason));
     };
     const aborted = () => fail("Cancelled");
-    const started = performance.now();
+    let started = performance.now();
     const timer = window.setInterval(() => {
       if (signal.aborted) { aborted(); return; }
       if (transport.status === "closed") { fail(transport.failReason || "Connection closed"); return; }
       if (!sent && transport.status === "open") { sent = true; transport.send(request); }
+      // the human check can wait on a click for up to 90 s and fails with its own message: the room's clock starts after it
+      if (transport.settingUp?.()) started = performance.now();
       if (performance.now() - started > timeoutMs) {
         const peerJoin = transport.joinProgress?.();
         fail(peerJoin && sent

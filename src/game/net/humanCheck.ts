@@ -42,7 +42,7 @@ function loadScript(): Promise<Turnstile> {
 export async function humanToken(siteKey: string): Promise<string> {
   const turnstile = await loadScript().catch(() => { throw new Error(HUMAN_FAILED); });
   const box = document.createElement("div");
-  Object.assign(box.style, { position: "fixed", left: "50%", bottom: "12%", transform: "translateX(-50%)", zIndex: "60" });
+  Object.assign(box.style, { position: "fixed", left: "50%", bottom: "12%", transform: "translateX(-50%)", zIndex: "2147483647" });
   document.body.append(box);
   let id = "";
   try {
@@ -53,7 +53,8 @@ export async function humanToken(siteKey: string): Promise<string> {
         appearance: "interaction-only",
         action: "online-room",
         callback: (token: string) => { window.clearTimeout(timer); resolve(token); },
-        "error-callback": () => { window.clearTimeout(timer); reject(new Error(HUMAN_FAILED)); },
+        // the code says why (e.g. 110200: this page's address is not on the site key's hostname list)
+        "error-callback": (code?: string) => { window.clearTimeout(timer); reject(new Error(code ? `${HUMAN_FAILED} (Cloudflare error ${code})` : HUMAN_FAILED)); },
         "expired-callback": () => { window.clearTimeout(timer); reject(new Error(HUMAN_FAILED)); },
       });
     });
