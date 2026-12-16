@@ -14,6 +14,7 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { inBatches, withRetry } from "./assetFetch";
+import { launchEvent, launchEvents } from "./launchSounds";
 import { barkEvents, barkFiles, barkVoiceOf, BARKS } from "./barkData";
 import eventsJson from "../../../data/audio_events.json";
 import type { AudioSliders } from "../../core/audioAccess";
@@ -33,6 +34,7 @@ import { MusicPlayer } from "../../shell/musicPlayer";
 import { shell } from "../../shell/app";
 
 const EVENTS = eventsJson as unknown as EventsFile;
+const LAUNCH_EVENTS = launchEvents();
 const tutorialEvents: EventsFile["events"] = Object.fromEntries(tutorialVoice.map((id) => [
   `vo_tutorial_${id}`, { bus: "dialogue", files: [`vo/tutorial/${id}.mp3`], max_voices: 1 },
 ]));
@@ -51,7 +53,8 @@ const eventFiles = (events: EventsFile["events"]) => [...new Set(Object.values(e
 const greetingEvents: EventsFile["events"] = Object.fromEntries(Object.entries(barkEvents).filter(([name]) => name.endsWith("_spawn")));
 const menuFiles = eventFiles(menuEvents);
 const frontEndFiles = new Set([...eventFiles(introEvents), ...menuFiles]);
-const matchFiles = eventFiles(EVENTS.events).filter((file) => !frontEndFiles.has(file));
+const matchFiles = eventFiles(EVENTS.events).filter((file) => !frontEndFiles.has(file))
+  .concat(Object.values(LAUNCH_EVENTS).flatMap((event) => event.files));
 
 /** Cache batches across worlds and the menu, including their decoded audio. */
 const decoded = new Map<string, Promise<Record<string, AudioBuffer>>>();
@@ -226,7 +229,7 @@ export class YeetSound {
     }
     this.musicWanted = true;
     const soundtrack = shell.params.has("nomusic") ? undefined : preloadTitleAudio().then(() => loadMusic(this.track));
-    await this.loadPlayer({ ...EVENTS.events, ...barkEvents, ...(tutorial !== null ? tutorialEvents : {}) }, ready, soundtrack);
+    await this.loadPlayer({ ...EVENTS.events, ...LAUNCH_EVENTS, ...barkEvents, ...(tutorial !== null ? tutorialEvents : {}) }, ready, soundtrack);
   }
 
   async loadMenu(title: boolean): Promise<void> {
@@ -336,7 +339,7 @@ export class YeetSound {
   }
 
   /** offsetDb: extra gain (e.g. falloffDb(distance) for a sound far from the listener); -Infinity skips it. */
-  play(name: string, offsetDb = 0, caption = true): PlayResult | undefined {
+  play(name: string, offsetDb = 0, caption = true, captionAs = name): PlayResult | undefined {
     if (!this.player || this.ctx?.state !== "running" || offsetDb === -Infinity) return;
     if (!this.openingSpectator && !name.startsWith("vo_")) offsetDb += this.fadeDb(); // the match fades in; the announcer never does
     const played = this.player.play(name, undefined, offsetDb);
@@ -344,11 +347,16 @@ export class YeetSound {
     for (const layer of LAYERS[name] ?? []) this.player.play(layer, undefined, offsetDb); // no caption: the key's covers it
     // sound captions (Settings: access.captions_sfx, off by default; SOP-20), throttled per sound
     const now = performance.now();
-    if (caption && now - (this.captionAt.get(name) ?? -1e9) >= CAPTION_EVERY * 1000) { // your own body needs none
-      this.captionAt.set(name, now);
-      shell.subtitles.caption(name);
+    if (caption && now - (this.captionAt.get(captionAs) ?? -1e9) >= CAPTION_EVERY * 1000) { // your own body needs none
+      this.captionAt.set(captionAs, now);
+      shell.subtitles.caption(captionAs);
     }
     return played;
+  }
+
+  /** A launch, small or large by its speed (m/s). Captioned as the whistle whichever takes play. */
+  yeet(speed: number, offsetDb = 0): void {
+    this.play(launchEvent(speed, (name) => name in LAUNCH_EVENTS), offsetDb, true, "whistle");
   }
 
   /**

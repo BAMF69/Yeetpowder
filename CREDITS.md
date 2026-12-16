@@ -142,6 +142,10 @@
 
 - — (license: Project's own; source: Original Wavesmith recipes in tools/audio/yeet_sounds.py; made with AI assistance (pre-generated); modified)
 
+## Launch (yeet) sounds: 4 small and 4 large layered takes
+
+- none required (license: ElevenLabs Terms (Creative Terms Exhibit 4) for the whoosh layers: in-game use only, no loose files in a public repo; source: Mixed by Claude for BAMF69 from boing_1/boing_2 (A-0001) and five ElevenLabs sound effects chosen by BAMF69 (originals kept outside the repo); modified)
+
 ## Layered Pea Pistol and Boomstick
 
 - SnakeF8 credited under A-0027 (license: Same source terms as A-0001 and A-0027; source: Original procedural effects (A-0001) mixed with SnakeF8 9mm and 20-gauge recordings (A-0027); modified)

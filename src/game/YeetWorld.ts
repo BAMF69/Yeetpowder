@@ -477,6 +477,7 @@ export class YeetWorld implements World {
     this.cinema.onCue = (id) => this.announce(id) > 0;
     this.cinema.onSound = (s, at) => {
       const db = at ? falloffDb(at.distanceTo(this.camera.position)) : 0;
+      if (s.type === "yeet") return this.sound.yeet(s.speed ?? 0, db);
       for (const name of replaySoundNames(s)) this.sound.play(name, db);
     };
     if (this.link) this.link.onVoice = (id) => this.announce(id);
@@ -2025,7 +2026,7 @@ export class YeetWorld implements World {
         break;
       case "yeet":
         if (this.third < 0.5) this.hud.pop("YEET!");
-        this.sound.play("whistle");
+        this.sound.yeet(e.speed);
         // Boomstick launches stay in first person: the legs swinging into view sell those (playtest)
         if (this.sim.player.weapon !== "shotgun") this.startKick(e.speed);
         break;
@@ -2964,7 +2965,7 @@ export class YeetWorld implements World {
         this.sound.play("bonk", this.otherDb(e.p));
         break;
       case "yeet":
-        this.sound.play("whistle", this.otherDb(e.p));
+        this.sound.yeet(e.speed, this.otherDb(e.p));
         break;
       case "yeetSlam": {
         const p = this.sim.players[e.p];
