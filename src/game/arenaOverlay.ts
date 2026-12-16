@@ -67,7 +67,16 @@ const CSS = `
 .ya-join.at-2 { left: 50%; top: 50%; transform: translate(-50%, -50%); } /* between the crosshairs, clear of the plates */
 .ya-join.at-3 { left: 75%; top: 75%; transform: translate(-50%, -50%); }
 .ya-join.at-3 .qr { width: min(26vh, 22vw); height: min(26vh, 22vw); }
+.ya-ask { position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; pointer-events: auto; }
+.ya-ask[hidden] { display: none; }
+.ya-ask .row { display: flex; align-items: center; gap: 10px; font: 400 calc(18px * var(--tk))/1 var(--stencil); text-transform: uppercase; color: var(--cream); }
+.ya-ask button { font: 400 calc(15px * var(--tk))/1 var(--stencil); text-transform: uppercase; letter-spacing: .06em; padding: 6px 12px; border: 0; cursor: pointer; background: var(--cream); color: #1b1c1f; }
+.ya-ask button.cta { background: var(--pink); color: #fff; }
+.ya-ask .hint { font: 500 calc(13px * var(--tk))/1.1 var(--num); text-transform: uppercase; color: var(--dim); }
 `;
+
+/** A phone waiting for the host's answer (couchGuard.ts): its question and the two buttons. */
+export interface JoinAsk { id: number; question: string; allow: { text: string; action: () => void }; deny: { text: string; action: () => void } }
 
 /** A bar button: text (also the chip's name), what it does, and optionally an icon path (16x16) and a lit state. */
 export interface BarButton { text: string; action: () => void; icon?: string; on?: boolean }
@@ -100,6 +109,8 @@ export class ArenaOverlay {
   private readonly barEl = document.createElement("div");
   private readonly boardEl = document.createElement("div");
   private readonly joinEl = document.createElement("div");
+  private readonly askEl = document.createElement("div");
+  private askKey = "";
   private joinKey = "";
   private shownLink = "";
 
@@ -110,7 +121,32 @@ export class ArenaOverlay {
     this.boardEl.className = "ya ya-plate ya-board"; this.boardEl.hidden = true;
     this.joinEl.className = "ya ya-plate ya-join";
     this.joinEl.innerHTML = `<div class="qr"></div><div class="txt"><div class="cta ya-sten">Scan to join</div><div class="code"></div><div class="link"></div><div class="note"></div><div class="status"></div></div>`;
-    document.body.append(this.barEl, this.boardEl, this.joinEl);
+    this.askEl.className = "ya ya-plate ya-ask"; this.askEl.hidden = true;
+    this.askEl.setAttribute("role", "alert");
+    document.body.append(this.barEl, this.boardEl, this.joinEl, this.askEl);
+  }
+
+  /**
+   * Phones asking to join (streamer protection): one row each, "<name> wants to join" with Allow and Deny for the
+   * mouse and keyboard (Tab, Enter); a pad answers from the pause menu, which the hint names. Redraws only on change.
+   */
+  asks(list: JoinAsk[], hint: string): void {
+    const key = JSON.stringify([list.map((a) => [a.id, a.question]), hint]);
+    if (key === this.askKey) return;
+    this.askKey = key;
+    this.askEl.hidden = !list.length;
+    this.askEl.replaceChildren();
+    for (const a of list) {
+      const row = document.createElement("div"); row.className = "row";
+      const q = document.createElement("span"); q.textContent = a.question;
+      const button = (b: { text: string; action: () => void }, cls: string) => {
+        const e = document.createElement("button"); e.type = "button"; e.textContent = b.text; e.className = cls; e.onclick = b.action; return e;
+      };
+      row.append(q, button(a.allow, "cta"), button(a.deny, ""));
+      this.askEl.append(row);
+    }
+    const h = document.createElement("div"); h.className = "hint"; h.textContent = hint;
+    if (list.length) this.askEl.append(h);
   }
 
   /**
@@ -186,7 +222,7 @@ export class ArenaOverlay {
   }
 
   dispose(): void {
-    this.style.remove(); this.barEl.remove(); this.boardEl.remove(); this.joinEl.remove();
+    this.style.remove(); this.barEl.remove(); this.boardEl.remove(); this.joinEl.remove(); this.askEl.remove();
   }
 }
 

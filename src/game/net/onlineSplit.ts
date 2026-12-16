@@ -38,7 +38,7 @@ export class OnlineSplit {
 
   removeGuest(guest: SplitGuest): void {
     if (guest.phone !== undefined) {
-      this.host.rejectSeat(guest.phone, "The local screen removed your controller.");
+      this.host.kick(guest.phone); // its seat token no longer gets it back in (couchGuard.ts)
       return;
     }
     for (const [index, device] of this.devices) if (device === guest) {

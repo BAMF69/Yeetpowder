@@ -483,5 +483,13 @@
  "mk.host_screen": "Host a shared screen",
  "mk.invincibility": "Invincibility",
  "mk.start_lobby": "Start a lobby",
- "mk.manage_players": "Add / remove players"
+ "mk.manage_players": "Add / remove players",
+ "room.lock": "Lock room",
+ "room.unlock": "Unlock room",
+ "room.lockedNote": "Room locked: new phones are refused",
+ "room.wantsJoin": "{name} wants to join",
+ "room.allow": "Allow",
+ "room.deny": "Deny",
+ "room.kick": "Kick",
+ "room.requestHint": "Allow or Deny here, or in the menu (Esc / START)"
 }

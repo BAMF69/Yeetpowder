@@ -5,7 +5,8 @@
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
 import { describe, expect, it } from "vitest";
-import { relayRequired } from "../src/game/net/peerRelay";
+import { ORIGIN_REFUSED, refusal, relayRequired } from "../src/game/net/peerRelay";
+import { HUMAN_FAILED } from "../src/game/net/humanCheck";
 import { handleTurn, originAllowedFor, type TurnWorkerEnv } from "../server/turnWorker";
 
 describe("relay policy for browser-hosted rooms", () => {
@@ -95,5 +96,17 @@ describe("human check (Turnstile) in the TURN Worker", () => {
       expect(res.status).toBe(403);
       expect(cf.seen.some((u) => u.includes("rtc.live.cloudflare.com"))).toBe(false);
     }
+  });
+});
+
+describe("refusal (the relay's 403, in words)", () => {
+  it("names an address the relay does not list", () => {
+    expect(refusal({ error: "origin" })).toBe(ORIGIN_REFUSED);
+  });
+  it("keeps the human check's reason", () => {
+    expect(refusal({ error: "human check", why: "token from another site: x" })).toBe(`${HUMAN_FAILED} (token from another site: x)`);
+  });
+  it("falls back to the human check message on an unreadable answer", () => {
+    expect(refusal(null)).toBe(HUMAN_FAILED);
   });
 });

@@ -21,6 +21,17 @@ export interface OnlineMenu {
   localPlayers?: { name: string; remove: () => void }[];
   /** The local split-screen join card (QR): shown now, and a toggle (a gamepad can hide it from the menu). */
   localQr?: { shown: boolean; toggle: () => void };
+  /** Phone controllers on a shared screen (TvHost, couchGuard.ts): lock, waiting requests, and Kick (TV only). */
+  couch?: CouchMenu;
+}
+
+/** The host's controls for phones joining a shared screen by its code (streamer protection). */
+export interface CouchMenu {
+  locked: boolean;
+  toggleLock: () => void;
+  requests: { id: number; name: string; allow: () => void; deny: () => void }[];
+  /** Seated phones with Kick; absent where the screen already lists them with Remove (online split screen). */
+  phones?: { name: string; kick: () => void }[];
 }
 
 export interface GameHost {

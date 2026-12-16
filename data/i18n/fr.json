@@ -483,5 +483,13 @@
  "mk.host_screen": "Héberger un écran partagé",
  "mk.invincibility": "Invincibilité",
  "mk.start_lobby": "Créer un salon",
- "mk.manage_players": "Ajouter / retirer des joueurs"
+ "mk.manage_players": "Ajouter / retirer des joueurs",
+ "room.lock": "Verrouiller la salle",
+ "room.unlock": "Déverrouiller la salle",
+ "room.lockedNote": "Salle verrouillée : les nouveaux téléphones sont refusés",
+ "room.wantsJoin": "{name} veut rejoindre",
+ "room.allow": "Autoriser",
+ "room.deny": "Refuser",
+ "room.kick": "Expulser",
+ "room.requestHint": "Autorisez ou refusez ici, ou dans le menu (Échap / START)"
 }

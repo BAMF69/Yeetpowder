@@ -25,4 +25,7 @@ export interface Transport {
   close(): void;
   /** While joining (a peer guest only): is the matchmaker answering, and the direct connection's ICE state. */
   joinProgress?(): { brokerOpen: boolean; ice?: string };
+  /** True while the link waits on the human check and relay credentials (peerRelay.ts), which have their own time
+   *  limits and failure messages; connect() starts its own clock only after this. */
+  settingUp?(): boolean;
 }
