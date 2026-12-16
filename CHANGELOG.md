@@ -3,6 +3,13 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.5 (2026-12-16)
+
+### Added
+- Text chat in online rooms: press Enter to type, Enter to send, Esc to cancel. Obscenities are masked (`f***`), and
+  phone numbers, emails, links and street addresses are hidden as `[hidden]`, so nobody gives theirs away by accident.
+  Spectators can read but not write. Turn it off any time in the pause menu ("Chat: On/Off").
+
 ## 0.2.4 (2026-12-15)
 
 ### Changed
