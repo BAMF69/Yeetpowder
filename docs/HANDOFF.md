@@ -14,11 +14,12 @@
   `PeerHost`; receivers filter again. UI: `src/game/net/chatPanel.ts`, owned by `DuelLink`.
 - Verified: check, 1185 tests (chatFilter, chatRoom new), smoke, `node tools/test_chat_network.mjs` (real server, two players and a
   spectator) and `node tools/test_chat_browser.mjs` (real browser against the server, with screenshots).
+- Spectators read the feed (read-only `ChatPanel` in `ArenaWorld`). Click a name to mute; pause menu has "Unmute · name" (`src/net/chatMutes.ts`:
+  by seat, dropped when the seat empties, not saved). Browser test covers a watcher (joins by code with `?spectate`) and the mute flow.
 - Not verified: chat between two browsers over PeerJS (the broker is blocked here; the PeerHost path is typed and reviewed only),
-  phones (the Chat chip, soft keyboard, layout under the touch buttons), a gamepad player (no way to open chat), real pointer lock
-  handoff (headless cannot lock the mouse), Fire TV.
-- Not done: spectators do not see the feed; no mute-one-player or report; names not run through the word list (BLOCKED_WORDS is
-  still empty); BAMF69 must review `data/chat_filter.json`. Local ones: `tools/test_chat_*.mjs` need the server with
+  phones (the Chat chip, tapping a name to mute, soft keyboard, layout under the touch buttons), a gamepad player (no way to open chat
+  or mute), real pointer lock handoff (headless cannot lock the mouse: the test resumes the game it pauses), Fire TV.
+- Not done: no report button; names not run through the word list (BLOCKED_WORDS is still empty); BAMF69 must review `data/chat_filter.json`. Local ones: `tools/test_chat_*.mjs` need the server with
   `YEET_SOCKETS_PER_IP=100 YEET_ROOMS_PER_IP=50`; the browser test starts Vite itself (dev build is what tries the match server).
 
 ## 2026-12-14: phone controller protection for streamers, branch net/couch-guard (0.2.3)

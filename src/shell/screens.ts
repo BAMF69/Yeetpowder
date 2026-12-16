@@ -409,6 +409,11 @@ export function pause(shell: Shell): Screen {
     if (online?.chat) {
       const chat = online.chat;
       list.append(m.add(buttonItem(shell.i18n, chat.on ? "room.chatOn" : "room.chatOff", () => { chat.toggle(); shell.rerender(); }, "chat-toggle")).el);
+      for (const [index, who] of (chat.muted ?? []).entries()) {
+        const item = m.add(buttonItem(shell.i18n, "room.unmute", () => { who.unmute(); shell.rerender(); }, `unmute-${index}`));
+        item.el.textContent = `${shell.i18n.t("room.unmute")} · ${who.name}`;
+        list.append(item.el);
+      }
     }
     if (online?.addLocal) {
       list.append(m.add(buttonItem(shell.i18n, "room.addLocal", online.addLocal)).el);

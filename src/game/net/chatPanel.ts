@@ -13,6 +13,8 @@
 // ---------------------------------------------------------------------------
 import { Log } from "../../core/log";
 import { CHAT, incomingChat } from "../../net/chatFilter";
+import { ChatMutes } from "../../net/chatMutes";
+import type { OnlineMenu } from "../../shell/host";
 
 const PREF = "yeet.chat";
 /** Chat is on unless this player turned it off (the pause menu). */
@@ -33,8 +35,12 @@ export const CHAT_UI = {
 export interface ChatHooks {
   /** Sends the typed text to the room. */
   send(text: string): void;
-  /** Seated, online, and in play (not behind a menu): false hides chat and ignores the open key. */
+  /** Seated, online, and in play (not behind a menu): false ignores the open key and hides the box. */
   canChat(): boolean;
+  /** Show the feed? Defaults to canChat. A spectator reads but cannot write: canRead true, canChat false. */
+  canRead?(): boolean;
+  /** This player's own seat (-1 for a spectator): you cannot mute yourself. */
+  mySlot?(): number;
 }
 
 const css = (el: HTMLElement, style: Partial<CSSStyleDeclaration>) => { Object.assign(el.style, style); return el; };
@@ -48,7 +54,8 @@ export class ChatPanel {
   private readonly feed = document.createElement("div");
   private readonly input = document.createElement("input");
   private readonly chip = document.createElement("button");
-  private readonly lines: { el: HTMLElement; at: number }[] = [];
+  private readonly lines: { el: HTMLElement; at: number; slot: number }[] = [];
+  private readonly mutes = new ChatMutes();
   private typingNow = false;
   private enabled = chatEnabled();
   private readonly timer: number;
@@ -84,18 +91,38 @@ export class ChatPanel {
     this.refresh();
   }
 
-  /** A line from the room (already filtered by the host; checked again here). */
+  /** A line from the room (already filtered by the host; checked again here). Muted seats are dropped. */
   receive(m: unknown): void {
     const line = incomingChat(m);
-    if (!line || !this.enabled) return;
+    if (!line || !this.enabled || this.mutes.has(line.slot)) return;
     Log.debug("chat", `${line.name}: ${line.text}`);
-    this.add(line.text, line.name);
+    this.add(line.text, line.name, line.slot);
+  }
+
+  /** Each snapshot: a seat that emptied loses its mute. */
+  seats(present: readonly boolean[]): void { this.mutes.forgetAbsent(present); }
+
+  /** Mute a player: their lines vanish now and stay away. Unmuting is in the pause menu (see menu()). */
+  mute(slot: number, name: string): void {
+    if (slot === this.hooks.mySlot?.() || this.mutes.has(slot)) return;
+    this.mutes.mute(slot, name);
+    for (const l of this.lines.filter((x) => x.slot === slot)) l.el.remove();
+    this.lines.splice(0, this.lines.length, ...this.lines.filter((x) => x.slot !== slot));
+    this.note(`Muted ${name}. Unmute them in the pause menu.`);
+  }
+
+  /** The pause menu's chat controls: on/off and the muted players with a way to unmute each. */
+  menu(): NonNullable<OnlineMenu["chat"]> {
+    return {
+      on: this.enabled, toggle: () => this.setOn(!this.enabled),
+      muted: this.mutes.list().map(({ slot, name }) => ({ name, unmute: () => this.mutes.unmute(slot) })),
+    };
   }
 
   /** A word from the room to this player alone ("Slow down."). */
   note(text: unknown): void {
     if (typeof text !== "string" || !this.enabled) return;
-    this.add(text.slice(0, 80), null);
+    this.add(text.slice(0, 80), null, -1);
   }
 
   open(): void {
@@ -125,23 +152,29 @@ export class ChatPanel {
     this.root.remove();
   }
 
-  private add(text: string, name: string | null): void {
+  private add(text: string, name: string | null, slot: number): void {
     const el = document.createElement("div");
     css(el, { padding: "2px 8px", background: "rgba(20,20,22,0.62)", wordBreak: "break-word", opacity: name ? "1" : "0.75" });
     if (name) {
       const who = document.createElement("b"); who.textContent = `${name}: `;
+      // a click mutes (needs a free mouse: while typing, in menus, and for spectators)
+      if (slot !== this.hooks.mySlot?.()) {
+        who.title = "Click to mute"; who.setAttribute("role", "button");
+        css(who, { cursor: "pointer", pointerEvents: "auto", textDecoration: "underline dotted" });
+        who.addEventListener("click", () => this.mute(slot, name));
+      }
       el.append(who, document.createTextNode(text));
     } else {
       el.style.fontStyle = "italic"; el.textContent = text;
     }
     this.feed.append(el);
-    this.lines.push({ el, at: performance.now() });
+    this.lines.push({ el, at: performance.now(), slot });
     while (this.lines.length > CHAT_UI.feedLines) this.lines.shift()?.el.remove();
     this.refresh();
   }
 
   private refresh(): void {
-    const show = this.enabled && this.hooks.canChat();
+    const show = this.enabled && (this.hooks.canRead?.() ?? this.hooks.canChat());
     this.root.style.display = show || this.typingNow ? "block" : "none";
     const now = performance.now();
     for (const l of this.lines) l.el.style.display = this.typingNow || now - l.at < CHAT_UI.lineLife ? "block" : "none";

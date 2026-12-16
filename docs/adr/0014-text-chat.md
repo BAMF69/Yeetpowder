@@ -14,15 +14,18 @@ obscenities, and no personal information a player (often a child or a streamer) 
   `{t:"chatNote", text}` to the sender alone ("Slow down.", "Personal information was removed...").
   Sent as one-off messages, not in the 30-per-second snapshots.
 - Receivers filter again (`incomingChat`): a room hosted in a modified browser cannot put unfiltered text on others' screens.
-- Who talks: seated humans in online rooms. Spectators read only, bots never talk. No chat in offline play, local
+- Who talks: seated humans in online rooms. Spectators read only (the same panel, read-only, in `ArenaWorld`), bots never talk. No chat in offline play, local
   couch / split screen (same room) or TV-couch phones (controllers).
 - Limits: 120 characters, a burst of 3 lines then one per 1.5 s, the same line twice within 10 s dropped
   (`CHAT` in chatFilter.ts).
+- Muting is the receiver's own choice and sends nothing: click a name in the feed to mute that player (lines vanish and stay
+  away); the pause menu lists "Unmute · name". A mute is by seat (`src/net/chatMutes.ts`) and ends when the seat empties,
+  so it never lands on the next person there. Not saved between visits.
 - On by default; each player can turn it off (pause menu "Chat: On/Off", stored locally). Enter opens the box
   (T is push-to-talk), Esc cancels, a "Chat" chip on touch screens.
 
 ## Consequences
 - The filter is basic: it catches common disguises, not every one, and a few ordinary phrases are hidden by mistake
   (listed in the file header). BAMF69 reviews `data/chat_filter.json` before public release.
-- Not done: spectators do not see the feed yet (they receive the lines; the spectator view has no panel), no
-  mute-one-player, no report button, no mention of chat in the Gamepad flow, names are not run through the word list.
+- Not done: no report button, no way to open chat from a gamepad, names are not run through the word list. A player who
+  changes their name keeps the same seat and stays muted.

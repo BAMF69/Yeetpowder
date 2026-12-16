@@ -8,7 +8,8 @@ Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `
 ### Added
 - Text chat in online rooms: press Enter to type, Enter to send, Esc to cancel. Obscenities are masked (`f***`), and
   phone numbers, emails, links and street addresses are hidden as `[hidden]`, so nobody gives theirs away by accident.
-  Spectators can read but not write. Turn it off any time in the pause menu ("Chat: On/Off").
+  Spectators can read the chat but not write. Click a player's name to mute them, and unmute from the pause menu.
+  Turn chat off any time in the pause menu ("Chat: On/Off").
 
 ## 0.2.4 (2026-12-15)
 

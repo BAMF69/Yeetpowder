@@ -170,6 +170,7 @@
  "room.voiceChat": "Voice Chat",
  "room.chatOn": "Chat: On",
  "room.chatOff": "Chat: Off",
+ "room.unmute": "Unmute",
  "room.micLive": "Microphone live",
  "room.holdToTalk": "Hold to talk",
  "controls.voice_mouse": "Push-to-talk mouse button",

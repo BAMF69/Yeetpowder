@@ -35,6 +35,7 @@ import { SceneryViews } from "./yeet/scenery";
 import { Room } from "../net/room";
 import { trackLocalWeaponKos } from "./weaponKos";
 import { SNAP_EVERY } from "../net/protocol";
+import { ChatPanel } from "./net/chatPanel";
 import { roomLevel, type MatchStatus, type RoomOptions } from "../net/roomOptions";
 import { joinBase, padLink, tvHasSeat, tvViewSlots, TV_MAX_LAG, TV_SEATS } from "../net/tvCouch";
 import LAN_HOSTS from "virtual:lan-hosts";
@@ -319,8 +320,14 @@ export class ArenaWorld implements World {
       this.canvas.addEventListener("wheel", this.zoomSpectator, { passive: false });
       window.addEventListener("blur", this.stopFlying);
     }
+    // spectators read the chat (the room delivers it to them) but cannot write; split screens have no chat
+    const watched = this.session && !this.onlineSplit && !this.session.offline ? this.session : null;
+    if (watched) this.chat = new ChatPanel({ send: () => {}, canChat: () => false, canRead: () => watched.watching && !!shell.top?.gameplay });
     this.session?.subscribe((m) => {
+      if (m.t === "chat") { this.chat?.receive(m); return; }
+      if (m.t === "chatNote") { this.chat?.note(m.text); return; }
       if (m.t !== "snap") return;
+      this.chat?.seats(m.present);
       this.sim.importState(m.state); this.remote.push(performance.now(), m.state.players);
       this.active = m.active ?? m.present; this.match = m.match ?? this.match;
       if (m.replay !== undefined) this.replay = m.replay;
@@ -410,6 +417,9 @@ export class ArenaWorld implements World {
     return rect;
   }
 
+  /** Spectator chat feed (read-only), with muting. */
+  private chat: ChatPanel | null = null;
+
   onlineMenu(): import("../shell/host").OnlineMenu | null {
     const session = this.session;
     // TV couch: no room session, but the host still locks the room, answers join requests and kicks phones
@@ -419,6 +429,7 @@ export class ArenaWorld implements World {
       ...(split ? { couch: couchMenu(split.host, false) } : {}),
       room: session.offline ? "" : session.code, invite: roomInvite(session.code, session.lan),
       preferences: session.watching ? undefined : roomPreferences(session),
+      ...(this.chat ? { chat: this.chat.menu() } : {}),
       ...(split ? {
         addLocal: () => {
           if (!split.primaryEnabled) split.restorePrimary();
@@ -1329,7 +1340,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     if (shell.localSeatOptions === this.couchSeatOptions) shell.localSeatOptions = null;
     renderBudget.split = 1;
     this.stopCastReport(); if (!this.handedOff) this.tv?.close(); this.joinScreen?.dispose();
-    this.overlay.dispose(); window.removeEventListener("keyup", this.keyUp);
+    this.overlay.dispose(); this.chat?.dispose(); window.removeEventListener("keyup", this.keyUp);
     this.canvas.removeEventListener("pointermove", this.moveSpectator);
     this.canvas.removeEventListener("wheel", this.zoomSpectator);
     window.removeEventListener("blur", this.stopFlying);

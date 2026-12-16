@@ -190,7 +190,7 @@ export class DuelLink {
     window.addEventListener("keydown", this.scoreDown); window.addEventListener("keyup", this.scoreUp);
     this.party = party;
     this.chat = party && !party.offline && !party.split
-      ? new ChatPanel({ send: (text) => this.net?.send({ t: "chat", text }), canChat: () => this.slot >= 0 && !!shell.top?.gameplay })
+      ? new ChatPanel({ send: (text) => this.net?.send({ t: "chat", text }), canChat: () => this.slot >= 0 && !!shell.top?.gameplay, mySlot: () => this.slot })
       : null;
     this.predictor = new Predictor(0, party?.options, party?.inputSeq);
     this.serverMode = params.get("net") === "server";
@@ -336,6 +336,7 @@ export class DuelLink {
     this.idleBanner.update(s.afk, this.slot);
     const wasFull = this.full;
     this.present = s.present;
+    this.chat?.seats(s.present);
     this.profiles = s.profiles ?? [];
     this.bots = s.bots ?? s.present.map(() => null);
     this.active = s.active ?? s.present;

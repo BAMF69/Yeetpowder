@@ -16,9 +16,18 @@ const browser = await chromium.launch({ headless: true });
 const errors = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let bravo;
+// two pages share one browser: keep the player's page in front, and resume if the game paused itself (focus loss, or no mouse lock in headless)
+let playerPage;
+const resume = async () => {
+  await playerPage.bringToFront();
+  const r = playerPage.locator('[data-item="pause.resume"]');
+  if (await r.isVisible().catch(() => false)) await r.click();
+  await sleep(200);
+};
 try {
   const p = await browser.newPage({ viewport: { width: 960, height: 600 } });
   p.setDefaultTimeout(90000);
+  playerPage = p;
   p.on('pageerror', (e) => errors.push(String(e)));
   await p.addInitScript(() => localStorage.setItem('chat-qa/settings.json', JSON.stringify({ version: 1, display: { frame_cap: 30 }, telemetry: { consent: 'no' } })));
   await p.goto(`${base}?data-dir=chat-qa&noart&quick`, { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -38,6 +47,16 @@ try {
   for (let i = 0; i < 200 && !bravo.joined; i++) await sleep(50);
   assert.ok(bravo.joined, 'bravo joined');
 
+  // a watch-only page: joins by code with ?spectate, so it has no seat
+  const spec = await browser.newPage({ viewport: { width: 960, height: 600 } });
+  spec.setDefaultTimeout(90000);
+  spec.on('pageerror', (e) => errors.push(String(e)));
+  await spec.addInitScript(() => localStorage.setItem('chat-qa/settings.json', JSON.stringify({ version: 1, display: { frame_cap: 30 }, telemetry: { consent: 'no' } })));
+  await spec.goto(`${base}?data-dir=chat-qa&noart&online&room=${bravo.joined.code}&spectate`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await spec.locator('[data-item="go"]').last().click({ timeout: 4000 }).catch(() => {}); // the deep link usually joins by itself
+  await spec.locator('[data-screen="loading"]').waitFor({ state: 'detached', timeout: 90000 }).catch(() => {});
+  await sleep(4000);
+
   const feed = p.locator('[role="log"]');
   await feed.waitFor({ state: 'attached' });
   bravo.ws.send(JSON.stringify({ t: 'chat', text: 'hello you, fuck yeah' }));
@@ -47,8 +66,21 @@ try {
   assert.doesNotMatch(shown, /fuck/);
   await p.screenshot({ path: 'captures/progress/chat-01-received.png' });
 
+  // the watcher reads the next line too, and has no way to write
+  await sleep(1600);
+  bravo.ws.send(JSON.stringify({ t: 'chat', text: 'hello watcher' }));
+  await spec.screenshot({ path: 'captures/progress/chat-04-spectator.png' });
+  await spec.locator('[role="log"] >> text=hello watcher').waitFor({ timeout: 15000 });
+  await spec.keyboard.press('Enter');
+  await sleep(300);
+  assert.equal(await spec.locator('input[aria-label="Chat message"]').isVisible(), false, 'a spectator has no typing box');
+  await spec.screenshot({ path: 'captures/progress/chat-04-spectator.png' });
+  await sleep(1600);
+
+
   // Enter opens the box; no pause menu; keys type text instead of playing
   const input = p.locator('input[aria-label="Chat message"]');
+  await resume();
   await p.keyboard.press('Enter');
   await input.waitFor({ state: 'visible' });
   assert.equal(await input.evaluate((el) => document.activeElement === el), true, 'box has focus');
@@ -63,6 +95,7 @@ try {
 
   // personal info: sender is told, bravo sees the mark
   await sleep(1600);
+  await resume();
   await p.keyboard.press('Enter');
   await input.waitFor({ state: 'visible' });
   await p.keyboard.type('text 555-123-4567 pls');
@@ -74,12 +107,38 @@ try {
 
   // Escape cancels without sending
   const sent = bravo.chats.length;
+  await resume();
   await p.keyboard.press('Enter'); await input.waitFor({ state: 'visible' });
   await p.keyboard.type('never sent'); await p.keyboard.press('Escape');
   await input.waitFor({ state: 'hidden' }); await sleep(300);
   assert.equal(bravo.chats.length, sent);
 
   await p.screenshot({ path: 'captures/progress/chat-03-notes.png' });
+  // headless Chromium cannot take the mouse back after the box closes, so the game paused itself (as designed): resume
+  await sleep(600);
+  await resume();
+  // muting: click a name; their lines go and stay away; the pause menu unmutes them
+  await sleep(1600);
+  bravo.ws.send(JSON.stringify({ t: 'chat', text: 'mute me please' }));
+  await p.locator('[role="log"] >> text=mute me please').waitFor({ timeout: 10000 }).catch(async (e) => { await p.screenshot({ path: 'captures/progress/chat-debug.png' }); console.log('FEED:', JSON.stringify(await feed.innerText()), 'bravo sent', bravo.chats.length); throw e; });
+  await p.locator('[role="log"] b[role="button"]').last().click();
+  await p.locator('[role="log"] >> text=Muted Bravo').waitFor({ timeout: 5000 });
+  assert.ok(!(await feed.innerText()).includes('mute me please'), 'their old lines left the feed');
+  await sleep(1600);
+  bravo.ws.send(JSON.stringify({ t: 'chat', text: 'still talking' }));
+  await sleep(1000);
+  assert.ok(!(await feed.innerText()).includes('still talking'), 'a muted player stays muted');
+  await p.keyboard.press('Escape');
+  const unmute = p.locator('[data-item="unmute-0"]');
+  await unmute.waitFor({ timeout: 10000 });
+  assert.match(await unmute.innerText(), /unmute · bravo/i);
+  await p.screenshot({ path: 'captures/progress/chat-05-unmute.png' });
+  await unmute.click();
+  await p.locator('[data-item="pause.resume"]').click();
+  await sleep(1600);
+  bravo.ws.send(JSON.stringify({ t: 'chat', text: 'back again' }));
+  await p.locator('[role="log"] >> text=back again').waitFor({ timeout: 10000 });
+
   assert.deepEqual(errors, []);
   console.log('CHAT_BROWSER_OK');
 } catch (error) {
