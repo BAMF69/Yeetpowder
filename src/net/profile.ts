@@ -74,7 +74,7 @@ export const RESERVED_NAMES: readonly string[] = ["admin", "administrator", "mod
 export const BLOCKED_WORDS: readonly string[] = [];
 
 /** Cyrillic and Greek letters that look like Latin ones, folded so "АDMIN" (Cyrillic A) still matches "admin". */
-const LOOKALIKE: Record<string, string> = { "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x",
+export const LOOKALIKE: Record<string, string> = { "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x",
   "і": "i", "ј": "j", "ѕ": "s", "к": "k", "м": "m", "т": "t", "в": "b", "н": "h", "α": "a", "ο": "o", "ρ": "p",
   "ε": "e", "ι": "i", "κ": "k", "ν": "v", "τ": "t", "υ": "u", "χ": "x" };
 const fold = (name: string) => [...name.toLowerCase()].map((c) => LOOKALIKE[c] ?? c).join("")
