@@ -79,6 +79,9 @@ const LOW_PROBE = 0.35; // m above the feet: wall probe for steering
  */
 const HOP_MARGIN = 0.05;
 const LAUNCH_PITCH = -0.75; // rad: Boomstick aimed down and back: the push goes up and forward
+const GEAR_LAUNCH_LAND = 4; // m: a kit-fetching launch must come to rest this close to the pickup
+const GEAR_LAUNCH_FLAT = -0.45; // rad: the flattest kit-fetching launch it considers
+const GEAR_LAUNCH_GAIN = 8; // m: ...and save at least this much walking
 const LAUNCH_UP_PITCH = -1.35; // rad: nearly straight down: a mostly vertical pop onto a ledge right in front
 const GUN_PATIENCE = 12; // s chasing the Gatling before giving it up for GUN_COOLDOWN (it may sit on a roof)
 const GUN_COOLDOWN = 20;
@@ -136,7 +139,8 @@ export class BotBrain {
   private strafeUntil = 0;
   private plant = false;
   private aimDown = false;
-  private launch: { yaw: number; until: number; pitch: number } | null = null;
+  /** `still`: stop and fire from a standstill, so the shot matches its predicted landing (kit-fetching launches). */
+  private launch: { yaw: number; until: number; pitch: number; still?: boolean } | null = null;
   private gunSince = -1;
   private gunBlockedUntil = 0;
   private roam: Vec3 | null = null;
@@ -209,12 +213,14 @@ export class BotBrain {
     const input: YeetInput = { ...NO_INPUT };
     let gun = this.wantGun;
     let firing = false;
+    const settling = !!this.launch?.still;
     if (this.launch) {
       // the launch: Boomstick, aimed away from the goal and down; fire once lined up, then fly
       gun = "shotgun";
       look = { yaw: this.launch.yaw, pitch: this.launch.pitch };
       const lined = Math.abs(wrap(look.yaw - pl.yaw)) < LAUNCH_ALIGN && Math.abs(look.pitch - pl.pitch) < LAUNCH_ALIGN;
-      if (lined && pl.weapon === "shotgun" && pl.cooldown <= 0 && pl.mag.shotgun > 0 && pl.reloading === 0 && pl.onGround) {
+      const stopped = !this.launch.still || Math.hypot(pl.vel.x, pl.vel.z) <= PLANT_SPEED;
+      if (lined && stopped && pl.weapon === "shotgun" && pl.cooldown <= 0 && pl.mag.shotgun > 0 && pl.reloading === 0 && pl.onGround) {
         input.firePressed = true; // over water, the footing check below can still call it off
         this.launch = null;
       } else if (now > this.launch.until) {
@@ -256,7 +262,7 @@ export class BotBrain {
 
     // move: steer toward the goal (planting the feet for a heavy shot, if this bot does that)
     const holdStill = this.plant && visible && (pl.weapon === "shotgun" || pl.weapon === "sniper") && this.state === "engage";
-    if (goal && !holdStill) {
+    if (goal && !holdStill && !settling) {
       const steer = this.steer(sim, pl, goal);
       if (steer) {
         const keys = keysFor(steer.dx, steer.dz, pl.yaw);
@@ -411,19 +417,41 @@ export class BotBrain {
     this.plant = this.rand() < k.plantFeet;
     if (!visible) this.aimDown = this.rand() < k.aimed;
 
-    // travel by recoil: a Boomstick floor launch toward a far goal
-    if (!this.launch && (this.state === "hunt" || this.state === "gun") && pl.onGround && pl.owned.includes("shotgun")
-        && pl.mag.shotgun > 0 && this.rand() < k.launch * this.t.bot.decideEvery * 10) {
+    // travel by recoil: a Boomstick floor launch toward a far goal (personas launch eagerly to fetch their kit)
+    const launchRate = this.state === "gear" && craft ? craft.gearLaunch : k.launch;
+    if (!this.launch && (this.state === "hunt" || this.state === "gun" || this.state === "gear") && pl.onGround
+        && pl.owned.includes("shotgun") && pl.mag.shotgun > 0 && this.rand() < launchRate * this.t.bot.decideEvery * 10) {
       const goal = this.goalFor(sim, pl, null, dist, now);
       const flat = goal ? Math.hypot(goal.x - pl.pos.x, goal.z - pl.pos.z) : 0;
       // ...or a mostly vertical pop onto a ledge just ahead that a jump cannot reach (a roof, the crusher)
       const ledge = goal && goal.y - pl.pos.y > this.t.player.jumpSpeed ** 2 / (2 * this.t.gravity) && flat > 1.5 && flat < this.t.bot.launchFrom;
-      if (goal && (flat >= this.t.bot.launchFrom || ledge)) {
-        // the push is opposite the aim: face away from the goal to fly toward it
-        const away = Math.atan2(goal.x - pl.pos.x, goal.z - pl.pos.z);
+      // the push is opposite the aim: face away from the goal to fly toward it
+      const away = goal ? Math.atan2(goal.x - pl.pos.x, goal.z - pl.pos.z) : 0;
+      if (goal && this.state === "gear") {
+        // fetching kit: only a launch predicted to come down near the pickup (a flat-out launch overshoots ~15 m)
+        const pitch = this.gearLaunchPitch(sim, pl, goal, away, flat);
+        if (pitch !== null) this.launch = { yaw: away, until: now + LAUNCH_TIMEOUT, pitch, still: true };
+      } else if (goal && (flat >= this.t.bot.launchFrom || ledge)) {
         this.launch = { yaw: away, until: now + LAUNCH_TIMEOUT, pitch: ledge ? LAUNCH_UP_PITCH : LAUNCH_PITCH };
       }
     }
+  }
+
+  /**
+   * The Boomstick pitch whose launch (shotLanding: kick, hop, flight, slide) settles nearest a pickup at `goal`, or
+   * null when none is worth it: it must land within GEAR_LAUNCH_LAND of the pickup and save GEAR_LAUNCH_GAIN m of
+   * walking. Steeper aims go higher and shorter, so the scan trades distance for a softer arc.
+   */
+  private gearLaunchPitch(sim: YeetSim, pl: PlayerState, goal: Vec3, away: number, flat: number): number | null {
+    if (flat < GEAR_LAUNCH_GAIN) return null;
+    // shallow to steep: the first arc that comes down close enough is the quickest trip
+    for (let pitch = GEAR_LAUNCH_FLAT; pitch >= LAUNCH_UP_PITCH; pitch -= 0.075) {
+      const land = shotLanding(sim, pl.pos, { x: 0, y: 0, z: 0 }, away, pitch, "shotgun", false, true); // fired standing still
+      if (!land) continue;
+      const miss = Math.hypot(land.x - goal.x, land.z - goal.z);
+      if (miss <= GEAR_LAUNCH_LAND && flat - miss >= GEAR_LAUNCH_GAIN) return pitch;
+    }
+    return null;
   }
 
   /** The gun this bot would pick for a fight at this range (from the guns it owns). */

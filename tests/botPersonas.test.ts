@@ -75,6 +75,26 @@ describe("persona kit and supplies", () => {
     d.run(120 * 20, false);
     expect(d.me.owned.includes("shield") || d.me.owned.includes("sakura")).toBe(true);
   });
+  it("Boomstick-launches itself toward far kit, and gets there sooner than walking", () => {
+    const run = (gearLaunch: number) => {
+      const d = duel("sword", "hard", [], null);
+      const craft = PERSONA_DATA.sword.craft.hard, keep = craft.gearLaunch;
+      craft.gearLaunch = gearLaunch;
+      let firstKit = -1;
+      for (let i = 0; i < 120 * 20 && firstKit < 0; i++) {
+        d.run(1, false);
+        if (mine(d.events, "pickup").some((e) => e.type === "pickup" && (e.weapon === "shield" || e.weapon === "sakura"))) firstKit = i;
+      }
+      craft.gearLaunch = keep;
+      const launches = mine(d.events, "fire").filter((e) => e.type === "fire" && e.weapon === "shotgun").length;
+      return { firstKit, launches };
+    };
+    const launching = run(PERSONA_DATA.sword.craft.hard.gearLaunch), walking = run(0);
+    expect(launching.launches).toBeGreaterThan(0);
+    expect(walking.launches).toBe(0);
+    expect(launching.firstKit).toBeGreaterThan(0);
+    expect(launching.firstKit).toBeLessThan(walking.firstKit);
+  });
   it("fetches a health pack when hurt with no heals left, then heals", () => {
     const d = duel("boom", "hard", [], null);
     d.me.hp = 20; d.me.healthUses = 0;

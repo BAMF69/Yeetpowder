@@ -36,6 +36,8 @@ export interface PersonaCraft {
   healthSeek: number;
   /** m: how far it walks for a kit weapon or a health pack. */
   gearRange: number;
+  /** Chance per decision (0.1 s) to Boomstick-launch toward a far kit weapon or health pack, like a player would. */
+  gearLaunch: number;
 }
 
 export interface Persona {
@@ -51,9 +53,9 @@ export interface Persona {
 
 /** Shared craft scale: easy bots barely know their own playstyle, hard ones live it. */
 const CRAFT = (guard: [number, number, number], tricks: [number, number, number]): Record<BotSkill, PersonaCraft> => ({
-  easy: { guard: guard[0], tricks: tricks[0], healthSeek: 0.25, gearRange: 25 },
-  medium: { guard: guard[1], tricks: tricks[1], healthSeek: 0.4, gearRange: 45 },
-  hard: { guard: guard[2], tricks: tricks[2], healthSeek: 0.5, gearRange: 70 },
+  easy: { guard: guard[0], tricks: tricks[0], healthSeek: 0.25, gearRange: 25, gearLaunch: 0.1 },
+  medium: { guard: guard[1], tricks: tricks[1], healthSeek: 0.4, gearRange: 45, gearLaunch: 0.4 },
+  hard: { guard: guard[2], tricks: tricks[2], healthSeek: 0.5, gearRange: 70, gearLaunch: 0.8 },
 });
 
 export const PERSONA_DATA: Record<PersonaId, Persona> = {
