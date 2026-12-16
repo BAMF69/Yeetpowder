@@ -174,7 +174,10 @@ export class DuelLink {
   private readonly netLine: HTMLDivElement | null;
   /** "Move or you'll be removed" before the room drops an idle remote seat (idlePolicy.ts). */
   private readonly idleBanner = new IdleBanner();
-  /** Text chat: only in an online room, never offline or on a split screen (the people are in the same room). */
+  /**
+   * Text chat: online rooms, never a split screen (the people are in the same room). Offline rooms show it read-only:
+   * only the bots talk there (botChat.ts).
+   */
   readonly chat: ChatPanel | null;
   private readonly voiceControls?: RoomVoiceControls;
   private snapTimes: number[] = [];
@@ -189,8 +192,10 @@ export class DuelLink {
   constructor(params: URLSearchParams, party: PartySession | null = null) {
     window.addEventListener("keydown", this.scoreDown); window.addEventListener("keyup", this.scoreUp);
     this.party = party;
-    this.chat = party && !party.offline && !party.split
-      ? new ChatPanel({ send: (text) => this.net?.send({ t: "chat", text }), canChat: () => this.slot >= 0 && !!shell.top?.gameplay })
+    this.chat = party && !party.split
+      ? new ChatPanel(party.offline
+        ? { send: () => {}, canChat: () => !!shell.top?.gameplay, readOnly: true }
+        : { send: (text) => this.net?.send({ t: "chat", text }), canChat: () => this.slot >= 0 && !!shell.top?.gameplay })
       : null;
     this.predictor = new Predictor(0, party?.options, party?.inputSeq);
     this.serverMode = params.get("net") === "server";

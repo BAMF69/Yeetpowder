@@ -35,6 +35,8 @@ export interface ChatHooks {
   send(text: string): void;
   /** Seated, online, and in play (not behind a menu): false hides chat and ignores the open key. */
   canChat(): boolean;
+  /** Show the feed but never open the box: an offline room, where only the bots talk (botChat.ts). */
+  readOnly?: boolean;
 }
 
 const css = (el: HTMLElement, style: Partial<CSSStyleDeclaration>) => { Object.assign(el.style, style); return el; };
@@ -54,6 +56,7 @@ export class ChatPanel {
   private readonly timer: number;
 
   constructor(private readonly hooks: ChatHooks, touch = window.matchMedia?.("(pointer: coarse)").matches ?? false) {
+    if (Log.debugEnabled) Log.enableChannel("chat"); // ?debug logs each line, as the header promises
     css(this.root, { position: "fixed", left: "12px", bottom: "calc(128px + env(safe-area-inset-bottom, 0px))", width: "min(420px, 60vw)", zIndex: "35", display: "none",
       font: "600 clamp(12px, 1.6vw, 16px) system-ui, sans-serif", color: "#f3ead8", pointerEvents: "none" });
     this.feed.setAttribute("role", "log");
@@ -64,7 +67,7 @@ export class ChatPanel {
     css(this.input, { display: "none", width: "100%", boxSizing: "border-box", marginTop: "4px", padding: "6px 8px",
       background: "rgba(20,20,22,0.9)", color: "#f3ead8", border: "2px solid #f3ead8", font: "inherit", pointerEvents: "auto" });
     this.chip.type = "button"; this.chip.textContent = "Chat";
-    css(this.chip, { display: touch ? "inline-block" : "none", marginTop: "4px", padding: "4px 12px", background: "rgba(20,20,22,0.8)",
+    css(this.chip, { display: touch && !hooks.readOnly ? "inline-block" : "none", marginTop: "4px", padding: "4px 12px", background: "rgba(20,20,22,0.8)",
       color: "#f3ead8", border: "2px solid #f3ead8", font: "inherit", pointerEvents: "auto" });
     this.chip.addEventListener("click", () => this.open());
     this.input.addEventListener("keydown", this.onInputKey);
@@ -99,7 +102,7 @@ export class ChatPanel {
   }
 
   open(): void {
-    if (this.typingNow || !this.enabled || !this.hooks.canChat()) return;
+    if (this.typingNow || this.hooks.readOnly || !this.enabled || !this.hooks.canChat()) return;
     this.typingNow = true; // before the mouse is freed, so the game does not take that for Esc and pause
     this.input.style.display = "block"; this.chip.style.display = "none";
     this.onOpen();
@@ -113,7 +116,7 @@ export class ChatPanel {
     const text = this.input.value;
     this.typingNow = false;
     this.input.style.display = "none"; this.input.blur();
-    this.chip.style.display = window.matchMedia?.("(pointer: coarse)").matches ? "inline-block" : "none";
+    this.chip.style.display = !this.hooks.readOnly && window.matchMedia?.("(pointer: coarse)").matches ? "inline-block" : "none";
     if (send && text.trim()) this.hooks.send(text);
     this.onClose();
     this.refresh();
@@ -152,7 +155,7 @@ export class ChatPanel {
     if (this.typingNow || e.code !== "Enter" || e.repeat) return;
     const t = e.target;
     if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
-    if (!this.enabled || !this.hooks.canChat()) return;
+    if (this.hooks.readOnly || !this.enabled || !this.hooks.canChat()) return;
     e.preventDefault();
     this.open();
   };

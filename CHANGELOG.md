@@ -3,6 +3,12 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.7 (2026-12-16)
+
+### Added
+- Bots talk in the chat: "glhf" when a match starts, "gg" at the end, and trash talk after they knock you out
+  ("pwned", "git gud"), typos included. Offline matches now show the chat feed too, so you can read the bots there.
+
 ## 0.2.6 (2026-12-16)
 
 ### Added

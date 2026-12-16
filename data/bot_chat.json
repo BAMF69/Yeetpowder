@@ -1,0 +1,27 @@
+{
+  "_comment": "Bot chat lines and how often bots say them (src/core/yeet/botChat.ts). Keep lines clean: receivers run the chat filter and would mask a listed word. Every line must stay under 120 characters.",
+  "greet": ["glhf", "gl hf", "lets go", "LETS GOOO", "hi", "yo", "sup", "gl", "hf all", "ready to yeet", "here we go", "o7", "glhf everyone", "lets gooo"],
+  "ggWin": ["gg", "gg ez", "ggs", "ez", "too easy", "gg wp", "gg go next", "carried"],
+  "ggLose": ["gg", "gg wp", "ggs", "wp all", "good games", "rigged", "lag", "close one", "rematch?", "gg go next"],
+  "taunt": ["pwned", "ez", "git gud", "owned", "sit", "rekt", "get yeeted", "bye bye", "lol", "too easy", "nice try", "yeet", "outplayed", "L", "skill issue", "cya", "sit down", "ez clap"],
+  "personaTaunt": {
+    "sniper": ["no scope btw", "headshot", "camping is a strategy", "saw you from across the map", "spin to win"],
+    "boom": ["splash damage", "boom", "noob tube ftw", "kaboom", "it was the splash", "explosions solve everything"],
+    "sword": ["brought a sword", "parried", "slice", "sword beats gun", "melee or die"]
+  },
+  "chance": {
+    "greet": 0.5,
+    "gg": 0.6,
+    "taunt": 0.3,
+    "personaTaunt": 0.35
+  },
+  "delay": {
+    "greet": [1, 6],
+    "gg": [0.5, 4],
+    "taunt": [0.6, 2.5]
+  },
+  "botCooldown": 12,
+  "roomGap": 1.5,
+  "typo": { "easy": 0.35, "medium": 0.2, "hard": 0.1 },
+  "lowercase": 0.3
+}
