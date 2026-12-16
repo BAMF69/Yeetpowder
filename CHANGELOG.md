@@ -7,7 +7,6 @@ Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `
 
 ### Changed
 - Other players' yeet wooshes, bonks, slashes and crashes get quieter with distance instead of playing at full volume across the map.
-- Bots' and other players' gunshots no longer play the yeetpowder fizz. Your own shots still do.
 
 ## 0.2.3 (2026-12-14)
 
