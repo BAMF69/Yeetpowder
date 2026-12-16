@@ -18,7 +18,7 @@ export interface ReplayFrame { time: number; actors: (ReplayActor | null)[] }
 /** The match's best knockout. `slot` is the player knocked out (the camera follows them; `speed` is theirs, playtest
  *  2026-11-29), `shooter` who did it (kept in frame). */
 /** A sound-making moment in the clip (playtest 2026-11-30: the replay was silent): what happened, who, when. */
-export interface ReplaySound { time: number; type: string; weapon?: WeaponId; p?: number; at?: Vec3; how?: string; charged?: boolean; hit?: boolean }
+export interface ReplaySound { time: number; type: string; weapon?: WeaponId; p?: number; at?: Vec3; how?: string; charged?: boolean; hit?: boolean; speed?: number }
 /** Event types the replay replays as sound. */
 const SOUND_EVENTS = new Set(["fire", "bonk", "yeet", "crash", "pvpDown", "slash", "ultraslash", "yeetreap", "explode", "grenadeSlash", "shieldBash", "heroLanding", "yeetSlam", "overheat", "finisher", "down", "playerDown", "environmentDown"]);
 
@@ -32,6 +32,7 @@ export function captureReplaySounds(time: number, events: readonly TaggedEvent[]
       p: e.p ?? (e.type === "pvpDown" ? e.by : e.type === "environmentDown" ? e.target : undefined),
       at: "at" in e && e.at ? { ...e.at } : undefined,
       how: "how" in e ? e.how : e.type === "bonk" && e.who === "player" ? "player" : e.type === "explode" ? e.kind : undefined,
+      speed: e.type === "yeet" ? e.speed : undefined,
       charged: e.type === "shieldBash" ? e.charged : undefined, hit: e.type === "shieldBash" ? e.hits > 0 : undefined }];
   }).sort((a, b) => a.time - b.time);
 }

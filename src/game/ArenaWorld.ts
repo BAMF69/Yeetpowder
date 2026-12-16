@@ -971,7 +971,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       this.actors[e.p]?.fireAlternate("axe");
       mine?.gun.firedAlternate();
     }
-    if (e.type === "yeet") this.sound.play("whistle");
+    if (e.type === "yeet") this.sound.yeet(e.speed);
     if (e.type === "bonk") this.sound.play("bonk");
     if (e.type === "tumble") this.sound.play("tumble");
     if (e.type === "yeetSlam" && e.p !== undefined) {

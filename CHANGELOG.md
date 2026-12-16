@@ -3,6 +3,12 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.4 (2026-12-15)
+
+### Changed
+- New launch sounds: a boing and whoosh, with a bigger set for big yeets (builds that include the private audio).
+- Other players' yeet wooshes, bonks, slashes and crashes get quieter with distance instead of playing at full volume across the map.
+
 ## 0.2.3 (2026-12-14)
 
 ### Added

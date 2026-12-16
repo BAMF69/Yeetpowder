@@ -97,3 +97,6 @@ cheat-watch.jsonl*
 
 # OpenGame CLI deploy state
 .opengame/
+
+# Audio that may ship in a build but not as loose files in a public repo (ElevenLabs terms; ASSET_LOG A-0067)
+/public/assets/audio/sfx/private/
