@@ -168,6 +168,8 @@
  "action.jump": "Sauter",
  "action.attack": "Attaquer",
  "room.voiceChat": "Chat vocal",
+ "room.chatOn": "Chat écrit : activé",
+ "room.chatOff": "Chat écrit : désactivé",
  "room.micLive": "Microphone actif",
  "room.holdToTalk": "Maintenir pour parler",
  "controls.voice_mouse": "Bouton de souris pour parler",

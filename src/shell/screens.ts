@@ -406,6 +406,10 @@ export function pause(shell: Shell): Screen {
     if (online?.openVoiceChat) {
       list.append(m.add(buttonItem(shell.i18n, "room.voiceChat", online.openVoiceChat)).el);
     }
+    if (online?.chat) {
+      const chat = online.chat;
+      list.append(m.add(buttonItem(shell.i18n, chat.on ? "room.chatOn" : "room.chatOff", () => { chat.toggle(); shell.rerender(); }, "chat-toggle")).el);
+    }
     if (online?.addLocal) {
       list.append(m.add(buttonItem(shell.i18n, "room.addLocal", online.addLocal)).el);
     }

@@ -17,6 +17,8 @@ export interface OnlineMenu {
   invite: string;
   preferences?: HTMLElement;
   openVoiceChat?: () => void;
+  /** Text chat on or off for this player (chatPanel.ts); absent where there is no chat (offline, split screen). */
+  chat?: { on: boolean; toggle: () => void };
   addLocal?: () => void;
   localPlayers?: { name: string; remove: () => void }[];
   /** The local split-screen join card (QR): shown now, and a toggle (a gamepad can hide it from the menu). */

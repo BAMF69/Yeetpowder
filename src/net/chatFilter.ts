@@ -179,3 +179,18 @@ export class ChatThrottle {
   /** A seat left: forget it, so the next player in that slot starts with a full burst. */
   forget(slot: number): void { this.seats.delete(slot); }
 }
+
+// ---- receiving ------------------------------------------------------------------------------------------------
+
+/**
+ * A chat line from the network, checked again on arrival: the host already filtered it, but a room hosted in someone's
+ * browser could be modified, and this is cheap. Returns what to draw, or null when it is malformed or empty.
+ */
+export function incomingChat(m: unknown): { slot: number; name: string; text: string } | null {
+  if (!m || typeof m !== "object") return null;
+  const { slot, name, text } = m as Record<string, unknown>;
+  if (typeof slot !== "number" || !Number.isInteger(slot) || slot < 0 || slot > 15) return null;
+  const said = filterChat(text);
+  if (!said.ok) return null;
+  return { slot, name: cleanChat(name).slice(0, 20) || `Player ${slot + 1}`, text: said.text };
+}

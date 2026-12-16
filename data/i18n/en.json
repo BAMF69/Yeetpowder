@@ -168,6 +168,8 @@
  "action.jump": "Jump",
  "action.attack": "Attack",
  "room.voiceChat": "Voice Chat",
+ "room.chatOn": "Chat: On",
+ "room.chatOff": "Chat: Off",
  "room.micLive": "Microphone live",
  "room.holdToTalk": "Hold to talk",
  "controls.voice_mouse": "Push-to-talk mouse button",
