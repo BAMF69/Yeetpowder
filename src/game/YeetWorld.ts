@@ -2943,10 +2943,10 @@ export class YeetWorld implements World {
       case "slash":
       case "ultraslash":
         if (this.others[e.p]) this.slashTrail(false, this.others[e.p].root);
-        this.sound.play(e.hits > 0 ? "shing" : "swish");
+        this.sound.play(e.hits > 0 ? "shing" : "swish", this.otherDb(e.p));
         break;
       case "shieldBash":
-        this.sound.play(e.hits ? "bonk" : "swish");
+        this.sound.play(e.hits ? "bonk" : "swish", this.otherDb(e.p));
         break;
       case "axeCanisterCue": {
         const actor = this.others[e.p];
@@ -2955,16 +2955,16 @@ export class YeetWorld implements World {
       }
       case "grenadeSlash":
         this.others[e.p]?.fireAlternate("axe");
-        this.sound.play("swish");
+        this.sound.play("swish", this.otherDb(e.p));
         break;
       case "yeetreap":
-        this.sound.play("kaboom"); // their YEETREAP: the feed names it; the stamps are yours
+        this.sound.play("kaboom", this.otherDb(e.p)); // their YEETREAP: the feed names it; the stamps are yours
         break;
       case "bonk":
-        this.sound.play("bonk");
+        this.sound.play("bonk", this.otherDb(e.p));
         break;
       case "yeet":
-        this.sound.play("whistle");
+        this.sound.play("whistle", this.otherDb(e.p));
         break;
       case "yeetSlam": {
         const p = this.sim.players[e.p];
@@ -2977,12 +2977,19 @@ export class YeetWorld implements World {
         break;
       }
       case "crash":
-        this.sound.play("kaboom");
+        this.sound.play("kaboom", falloffDb(this.tmpA.set(e.at.x, e.at.y, e.at.z).distanceTo(this.camera.position)));
         this.fx.puff(this.tmpA.set(e.at.x, e.at.y + 0.3, e.at.z), true);
         break;
       default:
         break;
     }
+  }
+
+  /** How much quieter another player's sound is from here. Every sound they make goes through a falloff:
+   *  unscaled, a bot's yeet across the map was as loud as your own (playtest 2026-12-15). */
+  private otherDb(slot: number): number {
+    const at = this.others[slot]?.root.position;
+    return at ? falloffDb(at.distanceTo(this.camera.position)) : 0;
   }
 
   /** The dummies' balls: a pool of meshes, one per live ball. */
