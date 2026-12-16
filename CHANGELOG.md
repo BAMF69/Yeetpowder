@@ -3,6 +3,16 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.6 (2026-12-16)
+
+### Added
+- Bots now play like real players, each with a silly name that hints at how it plays. Sniper King scopes in with the
+  Spin Doctor and pulls Reaper's Kick when you get close. King Explosion lobs grenades, fires rockets at your feet and
+  swings the Kaboomerax. Sword to a Gunfight runs at you behind the Yeet Shield and cuts with the Six-Shot Sakura.
+  They fill bot seats in every room on easy, medium and hard.
+- These bots go and get their favourite weapons and health packs, and Boomstick-launch themselves across the map to
+  reach them.
+
 ## 0.2.5 (2026-12-16)
 
 ### Added

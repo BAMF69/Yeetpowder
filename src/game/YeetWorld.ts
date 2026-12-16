@@ -67,6 +67,7 @@ import { koRoll, settleRoll } from "../core/yeet/koRoll";
 const PAD_JOIN_KEYBOARD_MS = 3000;
 import { takeParty } from "./net/partySession";
 import { BotBrain } from "../core/yeet/bot";
+import { botName, isPersona, PERSONA_DATA } from "../core/yeet/botPersonas";
 import { INTERP_MS } from "./net/remote";
 import type { World } from "./threeHost";
 import { makeDummy, makeStars, PIVOT, type DummyFigure, type Stars } from "./yeet/figures";
@@ -274,8 +275,11 @@ export class YeetWorld implements World {
   private readonly tutorialLaunchSign = this.training ? new TutorialBillboard(this.scene) : null;
   private padSprint = false;
   /** The bot's brain (src/core/yeet/bot.ts). Its seed only varies matches (?botseed=N replays one). */
+  private readonly botSeed = Number(shell.params.get("botseed") ?? Math.floor(Math.random() * 1e6));
+  /** ?persona=sniper|boom|sword: the bot plays as that persona (botPersonas.ts); unset, the all-round bot. */
+  private readonly botPersona = isPersona(shell.params.get("persona")) ? shell.params.get("persona") as "sniper" | "boom" | "sword" : null;
   private readonly brain = this.botSkill
-    ? new BotBrain(TUNING, 1, this.botSkill, Number(shell.params.get("botseed") ?? Math.floor(Math.random() * 1e6)))
+    ? new BotBrain(TUNING, 1, this.botSkill, this.botSeed, this.botPersona)
     : null;
   /** ?debug against a bot: its aim and goal lines (the label is in the HUD). */
   private readonly botLines = this.brain && shell.params.has("debug") ? YeetWorld.makeBotLines() : null;
@@ -1190,7 +1194,7 @@ export class YeetWorld implements World {
           : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
       knockoutStamp: this.showSelfKnockout,
       kos: fight ? this.kos : null,
-      duelScore: vsBot ? `You ${this.sim.kos[0]} · ${this.sim.kos[1]} Bot` : undefined,
+      duelScore: vsBot ? `You ${this.sim.kos[0]} · ${this.sim.kos[1]} ${this.botPersona ? this.playerName(1) : "Bot"}` : undefined,
       level: this.training ? "" : duel?.party ? `${this.sim.level.name} · ${duel.party.options.mode === "ringout" ? `DAMAGE ${Math.round(pl.damage)}% · ` : ""}You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
         ? `Duel · room ${duel.code} · You ${this.sim.kos[duel.slot]} – ${this.sim.kos[other]} Player ${other + 1}`
         : vsBot ? `Duel vs ${this.playerName(1)} · You ${this.sim.kos[0]} – ${this.sim.kos[1]}` : this.sim.level.name,
@@ -2649,6 +2653,7 @@ export class YeetWorld implements World {
   /** "Player 2", or "Hard bot" for the bot. */
   private playerName(j: number): string {
     if (this.link?.party) return this.link.name(j);
+    if (this.botSkill && j === 1 && this.botPersona) return botName(this.botPersona, this.botSeed);
     if (this.botSkill && j === 1) return `${this.botSkill[0].toUpperCase()}${this.botSkill.slice(1)} bot`;
     return `Player ${j + 1}`;
   }
@@ -2693,7 +2698,7 @@ export class YeetWorld implements World {
     (this.botLines.aim.material as THREE.LineBasicMaterial).color.set(d.visible ? "#ff3fa4" : "#888888");
     if (!this.botLines.aim.parent) this.scene.add(this.botLines.aim, this.botLines.goal);
     const head = this.tmpA.set(st.pos.x, st.pos.y + 2.2, st.pos.z).project(this.camera);
-    const label = `${this.botSkill} · ${d.state}${d.launching ? " · LAUNCH" : ""} · aim ${(d.aimError * 57.3).toFixed(0)}°`;
+    const label = `${d.persona ? `${PERSONA_DATA[d.persona].label} ` : ""}${this.botSkill} · ${d.state}${d.launching ? " · LAUNCH" : ""} · aim ${(d.aimError * 57.3).toFixed(0)}°`;
     this.hud.debugTag(head.z < 1 ? label : null, head.x, head.y);
   }
 

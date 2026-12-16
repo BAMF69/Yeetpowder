@@ -2,7 +2,7 @@
 // botFooting.ts
 // Purpose : Where a bot can stand on a level with water (Shark Island): is there solid ground under a point, and
 //           where would a shot's recoil carry it? The bot's retreat redirect, its combat shots and its Boomstick
-//           launch all ask this, so "safe" means one thing.
+//           launch all ask this, so "safe" means one thing. Personas also aim kit-fetching launches with it.
 // Usage   : solidGround(sim, x, z, maxTop) ; shotLanding(sim, pos, vel, yaw, pitch, weapon, aimed, onGround) and
 //           bodyLanding(sim, pos, vel, onGround) -> where it can stand still again, or null (the water)
 // Notes   : No three import. shotLanding is a prediction, not the sim: the same kick, hop, gravity, air drag and
@@ -24,12 +24,17 @@ const DRY = 0.2; // m: a top this far above the water counts as land
 const HORIZON = 6; // s: a body still moving after this is treated as lost
 const STAND = 0.05; // m: ground this close under the feet is the ground being stood on
 
-/** Is there land above the water under (x, z), with a top no higher than `maxTop`? */
+/**
+ * Is there land above the water under (x, z), with a top no higher than `maxTop`? The foot's centre and corners
+ * must each stand on some such box: floors built of strips (the Coliseum's 1 m rings) count as one surface.
+ */
 export function solidGround(sim: YeetSim, x: number, z: number, maxTop: number): boolean {
   const water = sim.level.water;
   const minTop = water ? water.y + DRY : -Infinity;
-  return sim.arena.boxes.some((b) => b.max.y >= minTop && b.max.y <= maxTop
-    && b.min.x <= x - FOOT && b.max.x >= x + FOOT && b.min.z <= z - FOOT && b.max.z >= z + FOOT);
+  const tops = sim.arena.boxes.filter((b) => b.max.y >= minTop && b.max.y <= maxTop
+    && b.min.x <= x + FOOT && b.max.x >= x - FOOT && b.min.z <= z + FOOT && b.max.z >= z - FOOT);
+  const under = (px: number, pz: number) => tops.some((b) => b.min.x <= px && b.max.x >= px && b.min.z <= pz && b.max.z >= pz);
+  return under(x, z) && under(x - FOOT, z - FOOT) && under(x + FOOT, z - FOOT) && under(x - FOOT, z + FOOT) && under(x + FOOT, z + FOOT);
 }
 
 /**
