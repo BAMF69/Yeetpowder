@@ -26,3 +26,13 @@ obscenities, and no personal information a player (often a child or a streamer) 
   (listed in the file header). BAMF69 reviews `data/chat_filter.json` before public release.
 - Not done: spectators do not see the feed yet (they receive the lines; the spectator view has no panel), no
   mute-one-player, no report button, no mention of chat in the Gamepad flow, names are not run through the word list.
+
+## Addendum (2026-12-16): bots talk
+BAMF69 asked for bots that chat like players: greetings ("glhf", "lets go") when play starts, "gg" at the end and
+trash talk after a knockout ("pwned", "ez", "git gud"), sometimes with typos. `src/core/yeet/botChat.ts` (lines and
+numbers in `data/bot_chat.json`) picks the lines, seeded; `Room` triggers them and `Room.takeChat()` hands due lines
+to the host, which sends them like a human's line (match server, PeerHost, and the offline LocalParty). Bot lines go
+through `filterChat` too. Pacing: a chance per event, a typing delay, a 12 s cooldown per bot, one line per 1.5 s
+across the room, no line repeated while it is recent. Offline rooms now show the chat feed read-only (no box, no chip),
+so solo players see the banter; split screens still have no chat.
+

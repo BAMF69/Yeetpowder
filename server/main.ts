@@ -343,6 +343,10 @@ setInterval(() => {
         const ws = sockets.get(room)?.[slot];
         if (ws) kick(ws, KICK_REASON);
       }
+      for (const line of room.takeChat()) { // bots' banter, sent like a human's line
+        const message = JSON.stringify(line);
+        for (const ws of [...(sockets.get(room) ?? []), ...(spectators.get(room) ?? [])]) if (ws && ws.readyState === ws.OPEN) ws.send(message);
+      }
       if (room.round !== (announcedRounds.get(room) ?? 1)) {
         announcedRounds.set(room, room.round);
         const message = JSON.stringify({ t: "round", options: room.options, round: room.round } satisfies ServerMsg);

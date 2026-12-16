@@ -386,6 +386,11 @@ export class PeerHost implements Transport {
       steps++;
       room.step();
       this.removeIdle(room);
+      for (const line of room.takeChat()) { // bots' banter, sent like a human's line
+        const json = JSON.stringify(line);
+        for (const c of [...this.conns, ...this.watchers]) if (c?.open) this.out(c).send(json);
+        this.onMsg(line);
+      }
       if (room.round !== this.announcedRound) {
         this.announcedRound = room.round;
         const message = { t: "round", options: { ...room.options }, round: room.round } as const;

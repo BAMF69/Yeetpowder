@@ -12,6 +12,8 @@ Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `
   They fill bot seats in every room on easy, medium and hard.
 - These bots go and get their favourite weapons and health packs, and Boomstick-launch themselves across the map to
   reach them.
+- Bots talk in the chat: "glhf" when a match starts, "gg" at the end, and trash talk after they knock you out
+  ("pwned", "git gud"), typos included. Offline matches now show the chat feed too, so you can read the bots there.
 
 ## 0.2.5 (2026-12-16)
 

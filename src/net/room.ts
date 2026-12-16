@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 import { IDLE, isActiveInput } from "./idlePolicy";
 import { BotBrain, type BotSkill } from "../core/yeet/bot";
+import { BotBanter, type Talker } from "../core/yeet/botChat";
 import { botName, personaForSeat } from "../core/yeet/botPersonas";
 import { roomOptions, roomLevel, type RoomOptions, type MatchStatus } from "./roomOptions";
 import { NO_INPUT, YeetSim, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
@@ -69,6 +70,10 @@ export class Room {
   readonly profiles: PlayerProfile[];
   round = 1;
   private finishedTick = 0;
+  /** Bots' chat lines ("glhf", "pwned", "gg"); the host sends what takeChat() returns, like a human's line. */
+  private readonly banter: BotBanter;
+  /** The match phase the banter last saw: a change to playing or finished is a greeting or a gg. */
+  private banterPhase: MatchStatus["phase"] = "waiting";
   readonly displays: SeatDisplay[];
   private finishTail: YeetSim | null = null;
   readonly present: boolean[];
@@ -112,6 +117,7 @@ export class Room {
     const n = this.options.capacity;
     this.profiles = Array.from({ length: n }, (_, i) => playerProfile(undefined, `Player ${i + 1}`));
     this.sim = new YeetSim(TUNING, roomLevel(this.options), n);
+    this.banter = new BotBanter(this.sim.level.seed * 7919 + code.length);
     this.present = Array(n).fill(false);
     this.bots = Array(n).fill(null);
     this.brains = Array(n).fill(null);
@@ -131,6 +137,7 @@ export class Room {
 
   private fill(slot: number, bot = this.options.botFill): void {
     const was = !!this.bots[slot];
+    this.banter.forget(slot); // a new occupant: the old bot's pending lines go with it
     const mix: readonly BotSkill[] = this.options.botMix ?? ["easy", "medium"];
     const skill: BotSkill = !this.options.botSkill || this.options.botSkill === "mixed" ? mix[slot % mix.length] : this.options.botSkill;
     // Bot seats take turns among the personas (botPersonas.ts); each bot names itself, a name no one else here has.
@@ -256,6 +263,35 @@ export class Room {
     };
   }
 
+  /** Room time in seconds: keeps running across rounds (each round's sim starts again at 0). */
+  private get clock(): number { return this.tick * TUNING.step; }
+
+  private talker(slot: number): Talker {
+    return { slot, skill: this.bots[slot]!, persona: this.brains[slot]?.persona ?? null };
+  }
+
+  /** Greetings when play starts, a gg when the match ends (checked at the top of each step). */
+  private banterOnPhase(): void {
+    const phase = this.match.phase;
+    if (phase === this.banterPhase) return;
+    const bots = this.bots.flatMap((skill, slot) => skill ? [this.talker(slot)] : []);
+    if (phase === "playing") this.banter.matchStart(bots, this.clock);
+    if (phase === "finished" && this.banterPhase === "playing") this.banter.matchEnd(bots, this.match.winners, this.clock);
+    this.banterPhase = phase;
+  }
+
+  /**
+   * Bot chat lines that are due, filtered like a human's (Room.say), for the host to send to everyone. A seat that
+   * is no longer a bot says nothing.
+   */
+  takeChat(): ChatLine[] {
+    return this.banter.take(this.clock).flatMap(({ slot, text }) => {
+      const clean = filterChat(text);
+      if (!this.bots[slot] || !clean.ok) return [];
+      return [{ t: "chat" as const, slot, name: this.profiles[slot]?.name ?? `Player ${slot + 1}`, text: clean.text }];
+    });
+  }
+
   /** A seated human renames or swaps operator; the next snapshot's roster carries it to everyone. */
   setProfile(slot: number, profile: unknown): void {
     if (slot < 0 || slot >= this.present.length || !this.present[slot] || !profile || typeof profile !== "object") return;
@@ -360,6 +396,7 @@ export class Room {
 
   step(): void {
     this.tick++;
+    this.banterOnPhase();
     this.checkIdle();
     this.applyRenames();
     if (this.match.phase === "finished") {
@@ -428,6 +465,9 @@ export class Room {
     if (this.legacy || this.match.phase === "playing") {
       for (const event of stepEvents) {
         if (event.type === "pvpDown" && event.weapon && event.by >= 0 && event.by !== event.target) this.onWeaponKo?.(event);
+        if (event.type === "pvpDown" && event.by >= 0 && event.by !== event.target && this.bots[event.by]) {
+          this.banter.knockout(this.talker(event.by), this.clock);
+        }
       }
     }
     if (this.legacy) return; // Keep the original unbounded duel flow; configured rooms own match rules.
@@ -500,6 +540,7 @@ export class Room {
     this.match.winners = []; this.match.lives.fill(this.options.lives); this.startedAt = null; this.events = [];
     delete this.match.nextRoundIn;
     this.finishTail = null;
+    this.banter.clear(); this.banterPhase = "waiting";
     this.recorder = new HighlightRecorder(); this.replaySent = false; this.startAsked = this.options.waitForHost === true || this.mixedCouch; this.soloLivesWaiting = false;
     for (let s = 0; s < this.present.length; s++) {
       this.queues[s].length = 0;

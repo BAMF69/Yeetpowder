@@ -151,6 +151,7 @@ class LocalParty implements Transport {
       while (this.accumulator >= TUNING.step) {
         this.accumulator -= TUNING.step;
         this.room.step();
+        for (const line of this.room.takeChat()) this.broadcast(line); // bots' banter (read-only offline)
         if (this.room.round !== this.announcedRound) { this.announcedRound = this.room.round; this.broadcast({ t: "round", options: { ...this.room.options }, round: this.room.round }); }
         if (this.room.tick % SNAP_EVERY === 0) this.broadcast(this.room.snapshot());
       }
