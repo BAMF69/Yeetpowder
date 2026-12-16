@@ -230,6 +230,15 @@ function onMessage(ws: WebSocket, raw: string): void {
   if (msg.t === "display") { const s = seats.get(ws); if (s && s.slot >= 0 && !s.room.setDisplay(s.slot, msg.display)) send(ws, { t: "error", reason: "All four shared views are in use." }); return; }
   if (msg.t === "profile") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.setProfile(s.slot, msg.profile); return; }
   if (msg.t === "next") { const s = seats.get(ws); if (s && s.slot >= 0) s.room.nextRound(s.slot); return; }
+  if (msg.t === "chat") {
+    // seated players only; the room filters and limits (Room.say), then everyone in it hears, spectators too
+    const s = seats.get(ws);
+    if (!s || s.slot < 0) return;
+    const said = s.room.say(s.slot, msg.text);
+    if (said.note) send(ws, { t: "chatNote", text: said.note });
+    if (said.line) for (const to of [...(sockets.get(s.room) ?? []), ...(spectators.get(s.room) ?? [])]) if (to) send(to, said.line);
+    return;
+  }
   if (msg.t === "voiceOptIn") {
     const seat = seats.get(ws);
     if (!seat?.voiceId || !seat.voiceRelay || typeof msg.enabled !== "boolean") return;

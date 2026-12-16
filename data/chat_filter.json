@@ -1,0 +1,12 @@
+{
+  "_note": "Chat obscenity lists (src/net/chatFilter.ts). Lower case letters only: the filter folds leetspeak, lookalike letters and spacing before matching. BAMF69 reviews and extends these before public release.",
+  "safe": [
+    "fuck", "shit", "bitch", "bastard", "piss", "asshole", "dumbass", "jackass", "fatass", "whore", "slut",
+    "dickhead", "cocksucker", "wanker", "bollocks", "douchebag", "dildo", "blowjob", "handjob",
+    "nigger", "nigga", "faggot"
+  ],
+  "exact": [
+    "ass", "asses", "arse", "cock", "dick", "twat", "tit", "cum", "cunt", "prick", "wank", "rape", "raped", "rapist",
+    "kys", "retard", "retarded", "tranny", "trannies", "fag", "spic", "kike", "chink"
+  ]
+}

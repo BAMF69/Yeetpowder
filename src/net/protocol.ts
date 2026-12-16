@@ -72,6 +72,8 @@ export type ClientMsg =
   | { t: "leave" }
   /** Change your name or operator mid-match (the respawn screen, the pause menu). Sanitised by the room. */
   | { t: "profile"; profile: PlayerProfile }
+  /** A chat line from a seated player. Raw text: the HOST filters it (Room.say, chatFilter.ts), never the sender. */
+  | { t: "chat"; text: string }
   /** `seat`: TV couch (ADR 0010) - a phone's seat token, so a phone that reconnects gets its own seat back. */
   | { t: "join"; code: string; spectate?: boolean; profile?: PlayerProfile; seat?: string; display?: SeatDisplay; /** this guest reads compressed binary messages (wireZip.ts) */ zip?: boolean }
   | { t: "in"; inputs: NetInput[] }
@@ -121,7 +123,14 @@ export type ServerMsg =
   | { t: "error"; reason: string }
   /** A shared screen's controller code (TvHost): this phone waits for the host's Allow (couchGuard.ts). */
   | { t: "pending"; reason: string }
-  | { t: "pong"; at: number };
+  | { t: "pong"; at: number }
+  /** A filtered chat line for everyone in the room, spectators included (Room.say). */
+  | ChatLine
+  /** Said only to the sender of a chat line: it was slowed down, or had personal information removed. */
+  | { t: "chatNote"; text: string };
+
+/** One chat line as the room sends it. `text` is already filtered; receivers filter again (chatFilter.ts). */
+export interface ChatLine { t: "chat"; slot: number; name: string; text: string }
 
 /**
  * A uniform number in [0, 1) from the platform's cryptographic generator (Web Crypto: browsers and Node 22), for room

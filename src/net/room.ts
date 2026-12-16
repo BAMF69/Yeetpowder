@@ -15,7 +15,8 @@ import { BotBrain, type BotSkill } from "../core/yeet/bot";
 import { roomOptions, roomLevel, type RoomOptions, type MatchStatus } from "./roomOptions";
 import { NO_INPUT, YeetSim, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
 import { TUNING } from "../core/yeet/tuning";
-import { MAX_QUEUE, type NetInput, type Snapshot } from "./protocol";
+import { MAX_QUEUE, type ChatLine, type NetInput, type Snapshot } from "./protocol";
+import { ChatThrottle, filterChat } from "./chatFilter";
 import { LookLimiter } from "./lookLimit";
 import type { CheatWatch } from "./cheatWatch";
 
@@ -230,6 +231,26 @@ export class Room {
     return this.last[slot] ? heldOf(this.last[slot]) : NO_INPUT;
   }
 
+  private readonly chatLimit = new ChatThrottle();
+
+  /**
+   * A seated human says something. Only people count: a bot or an empty seat says nothing, and spectators have no
+   * seat to call this with. Returns the line for everyone (null when nothing is left to say) and a word for the
+   * sender when the line was slowed or had personal information removed. `now` is passed in by tests.
+   */
+  say(slot: number, raw: unknown, now = Date.now()): { line: ChatLine | null; note?: string } {
+    if (slot < 0 || slot >= this.present.length || !this.present[slot] || this.bots[slot]) return { line: null };
+    const result = filterChat(raw);
+    if (!result.ok) return { line: null, note: result.hidden ? "Personal information is not sent in chat." : undefined };
+    const verdict = this.chatLimit.allow(slot, now, result.text);
+    if (verdict === "slow") return { line: null, note: "Slow down." };
+    if (verdict === "repeat") return { line: null };
+    return {
+      line: { t: "chat", slot, name: this.profiles[slot]?.name ?? `Player ${slot + 1}`, text: result.text },
+      note: result.hidden ? "Personal information was removed from your message." : undefined,
+    };
+  }
+
   /** A seated human renames or swaps operator; the next snapshot's roster carries it to everyone. */
   setProfile(slot: number, profile: unknown): void {
     if (slot < 0 || slot >= this.present.length || !this.present[slot] || !profile || typeof profile !== "object") return;
@@ -291,6 +312,7 @@ export class Room {
   leave(slot: number): void {
     if (slot < 0 || slot >= this.present.length || !this.present[slot]) return;
     this.remote.delete(slot);
+    this.chatLimit.forget(slot);
     this.watch?.seatLeft(slot);
     this.present[slot] = false;
     this.readySeats.delete(slot);
