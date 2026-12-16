@@ -3,7 +3,7 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
-## 0.2.5 (2026-12-16)
+## 0.2.6 (2026-12-16)
 
 ### Added
 - Bots now play like real players, each with a silly name that hints at how it plays. Sniper King scopes in with the
@@ -12,6 +12,13 @@ Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `
   They fill bot seats in every room on easy, medium and hard.
 - These bots go and get their favourite weapons and health packs, and Boomstick-launch themselves across the map to
   reach them.
+
+## 0.2.5 (2026-12-16)
+
+### Added
+- Text chat in online rooms: press Enter to type, Enter to send, Esc to cancel. Obscenities are masked (`f***`), and
+  phone numbers, emails, links and street addresses are hidden as `[hidden]`, so nobody gives theirs away by accident.
+  Spectators can read but not write. Turn it off any time in the pause menu ("Chat: On/Off").
 
 ## 0.2.4 (2026-12-15)
 

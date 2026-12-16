@@ -154,6 +154,7 @@ export class PeerHost implements Transport {
       return;
     }
     if (msg.t === "profile") { this.room?.setProfile(this.hostSlot, msg.profile); return; }
+    if (msg.t === "chat") { this.say(this.hostSlot, msg.text, this.onMsg); return; }
     if (msg.t === "releaseSeat" && this.room && this.hostSlot >= 0) {
       this.room.leave(this.hostSlot);
       this.hostSlot = -1;
@@ -229,6 +230,7 @@ export class PeerHost implements Transport {
         if (!this.room.setDisplay(slot, msg.display)) out.send(JSON.stringify({ t: "error", reason: "All four shared views are in use." } satisfies ServerMsg));
       }
       else if (msg.t === "profile" && slot >= 0) this.room.setProfile(slot, msg.profile);
+      else if (msg.t === "chat" && slot >= 0) this.say(slot, msg.text, (m) => out.send(JSON.stringify(m)));
       else if (msg.t === "in" && slot >= 0 && Array.isArray(msg.inputs)) this.room.push(slot, msg.inputs);
       else if (msg.t === "next" && slot >= 0) this.room.nextRound(slot);
       else if (msg.t === "rematch" && slot >= 0) this.room.restart(slot);
@@ -331,6 +333,20 @@ export class PeerHost implements Transport {
     let box = this.outboxes.get(conn);
     if (!box) this.outboxes.set(conn, (box = new Outbox(conn)));
     return box;
+  }
+
+  /**
+   * A chat line from `slot` (a guest's, or yours): the room filters and limits it, then it goes to every guest,
+   * every spectator and this tab. `reply` carries a word back to the sender only (slowed, or info removed).
+   */
+  private say(slot: number, text: unknown, reply: (m: ServerMsg) => void): void {
+    const said = this.room?.say(slot, text);
+    if (!said) return;
+    if (said.note) reply({ t: "chatNote", text: said.note });
+    if (!said.line) return;
+    const json = JSON.stringify(said.line);
+    for (const c of [...this.conns, ...this.watchers]) if (c?.open) this.out(c).send(json);
+    this.onMsg(said.line);
   }
 
   private updateHostVoice(): void {

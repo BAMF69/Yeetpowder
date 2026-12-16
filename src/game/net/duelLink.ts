@@ -35,6 +35,7 @@ import type { ReplayClip } from "../../net/highlight";
 import type { PlayerProfile } from "../../net/profile";
 import { RoomVoiceControls } from "./roomVoiceControls";
 import { IdleBanner } from "./idleBanner";
+import { ChatPanel } from "./chatPanel";
 
 const CSS = `
 .yd { position: fixed; inset: var(--play-top, 0px) auto auto var(--play-left, 0px); width: var(--play-width, 100%); height: var(--play-height, 100%); box-sizing: border-box; z-index: 8; /* over the touch controls (6) and HUD (7): the lobby needs taps */ display: flex; align-items: center; justify-content: center;
@@ -173,6 +174,8 @@ export class DuelLink {
   private readonly netLine: HTMLDivElement | null;
   /** "Move or you'll be removed" before the room drops an idle remote seat (idlePolicy.ts). */
   private readonly idleBanner = new IdleBanner();
+  /** Text chat: only in an online room, never offline or on a split screen (the people are in the same room). */
+  readonly chat: ChatPanel | null;
   private readonly voiceControls?: RoomVoiceControls;
   private snapTimes: number[] = [];
   private corrections: number[] = [];
@@ -186,6 +189,9 @@ export class DuelLink {
   constructor(params: URLSearchParams, party: PartySession | null = null) {
     window.addEventListener("keydown", this.scoreDown); window.addEventListener("keyup", this.scoreUp);
     this.party = party;
+    this.chat = party && !party.offline && !party.split
+      ? new ChatPanel({ send: (text) => this.net?.send({ t: "chat", text }), canChat: () => this.slot >= 0 && !!shell.top?.gameplay })
+      : null;
     this.predictor = new Predictor(0, party?.options, party?.inputSeq);
     this.serverMode = params.get("net") === "server";
     this.lagMs = Number(params.get("lag")) || 0;
@@ -283,6 +289,7 @@ export class DuelLink {
     this.root.remove(); this.inviteEl?.remove();
     this.netLine?.remove();
     this.idleBanner.dispose();
+    this.chat?.dispose();
     this.style.remove();
   }
 
@@ -307,6 +314,10 @@ export class DuelLink {
       this.showWaiting();
     } else if (m.t === "snap") {
       this.onSnapshot(m);
+    } else if (m.t === "chat") {
+      this.chat?.receive(m);
+    } else if (m.t === "chatNote") {
+      this.chat?.note(m.text);
     }
   }
 

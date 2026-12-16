@@ -465,7 +465,8 @@ export class YeetWorld implements World {
     this.pendingTutorialPitch = 0;
     // Esc frees the mouse: open the pause menu so the game never runs on without you
     if (!this.editingGrips && !this.fps.locked && !this.autoplay && !this.cinema.playing && !this.respawn?.visible
-      && !this.showSelfKnockout && !this.resultReplay && this.link?.match?.phase !== "finished" && shell.top?.gameplay) shell.pauseGame();
+      && !this.showSelfKnockout && !this.resultReplay && this.link?.match?.phase !== "finished" && !this.link?.chat?.typing
+      && shell.top?.gameplay) shell.pauseGame();
   };
 
   constructor(aspect: number) {
@@ -485,6 +486,15 @@ export class YeetWorld implements World {
       for (const name of replaySoundNames(s)) this.sound.play(name, db);
     };
     if (this.link) this.link.onVoice = (id) => this.announce(id);
+    const chat = this.link?.chat;
+    if (chat) {
+      chat.onOpen = () => this.fps.unlock(); // typing needs the mouse; onLockChange knows not to pause
+      chat.onClose = () => {
+        this.fps.lock();
+        // the browser may refuse to take the mouse back at once: then pause, as for Esc, rather than run on unattended
+        window.setTimeout(() => { if (!this.disposed && !chat.typing && !this.fps.locked && !this.touch) this.onLockChange(); }, 300);
+      };
+    }
     if (this.link) this.link.onMatchReset = () => {
       this.cinema.stop();
       this.killFrames = [];
@@ -760,6 +770,7 @@ export class YeetWorld implements World {
       room: party.offline ? "" : party.code, invite: roomInvite(party.code, party.lan),
       preferences: roomPreferences(party),
       openVoiceChat: this.link?.voiceChatAvailable ? () => this.link?.openVoiceChat() : undefined,
+      chat: this.link?.chat ? { on: this.link.chat.on, toggle: () => this.link?.chat?.setOn(!this.link.chat.on) } : undefined,
       addLocal: () => { party.split ??= new OnlineSplit(party); party.reloadWorld(true); },
       localPlayers: [{ name: localProfile().name, remove: () => {
         party.split ??= new OnlineSplit(party);
