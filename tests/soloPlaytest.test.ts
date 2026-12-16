@@ -9,6 +9,7 @@ import { quickOptions } from "../src/net/roomOptions";
 import { playerProfile } from "../src/net/profile";
 import { HighlightRecorder } from "../src/net/highlight";
 import { BotBrain } from "../src/core/yeet/bot";
+import { PERSONA_DATA } from "../src/core/yeet/botPersonas";
 
 const step = (sim: YeetSim, n: number) => { const events: TaggedEvent[] = []; for (let i = 0; i < n; i++) events.push(...sim.step(NO_INPUT)); return events; };
 describe("solo playtest fixes", () => {
@@ -97,7 +98,9 @@ describe("profiles, next matches and kill-qualified highlights", () => {
   it("sanitizes names, persists normalized operator choices in snapshots and labels bots", () => {
     expect(playerProfile({ name: "  <BAMF69>\n", operator: "ninja~green" })).toEqual({ name: "BAMF69", operator: "ninja~green" });
     const room = new Room("NAME", quickOptions()); room.join({ name: "BAMF69", operator: "navy~pink" });
-    expect(room.snapshot().profiles![0]).toEqual({ name: "BAMF69", operator: "navy~pink" }); expect(room.profiles[1].name).toContain("bot");
+    expect(room.snapshot().profiles![0]).toEqual({ name: "BAMF69", operator: "navy~pink" }); expect(room.bots[1]).not.toBeNull();
+    // bots name themselves like players (botPersonas.ts, 2026-12-16): a gamer tag from their persona's list
+    expect(Object.values(PERSONA_DATA).flatMap((p) => p.names)).toContain(room.profiles[1].name);
   });
   it("rotates public rooms after exactly 30 seconds, keeps humans, clears scores and rejects old-round inputs", () => {
     const room = new Room("NEXT", { ...quickOptions(), scoreLimit: 1 }); room.join({ name: "BAMF69", operator: "ninja~green" }); room.step(); room.sim.kos[0] = 1; room.step();

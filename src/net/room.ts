@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 import { IDLE, isActiveInput } from "./idlePolicy";
 import { BotBrain, type BotSkill } from "../core/yeet/bot";
+import { botName, personaForSeat } from "../core/yeet/botPersonas";
 import { roomOptions, roomLevel, type RoomOptions, type MatchStatus } from "./roomOptions";
 import { NO_INPUT, YeetSim, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
 import { TUNING } from "../core/yeet/tuning";
@@ -131,9 +132,13 @@ export class Room {
     const was = !!this.bots[slot];
     const mix: readonly BotSkill[] = this.options.botMix ?? ["easy", "medium"];
     const skill: BotSkill = !this.options.botSkill || this.options.botSkill === "mixed" ? mix[slot % mix.length] : this.options.botSkill;
-    this.profiles[slot] = playerProfile({ name: `${skill[0].toUpperCase() + skill.slice(1)} bot ${slot + 1}`, operator: pickBotOperator(this.operatorsBesides(slot)) });
+    // Bot seats take turns among the personas (botPersonas.ts); each bot names itself, a name no one else here has.
+    const seed = this.sim.level.seed * 101 + slot;
+    const persona = personaForSeat(slot, this.sim.level.seed + this.round);
+    const taken = this.profiles.filter((_, s) => s !== slot && (this.present[s] || !!this.bots[s])).map((p) => p.name);
+    this.profiles[slot] = playerProfile({ name: botName(persona, seed + this.round, taken), operator: pickBotOperator(this.operatorsBesides(slot)) });
     this.bots[slot] = bot ? skill : null;
-    this.brains[slot] = bot ? new BotBrain(TUNING, slot, skill, this.sim.level.seed * 101 + slot) : null;
+    this.brains[slot] = bot ? new BotBrain(TUNING, slot, skill, seed, persona) : null;
     if (!bot) { this.sim.players[slot].hp = 0; this.sim.players[slot].dead = 1e9; }
     else if (!was && this.sim.players[slot].dead >= 1e9) this.sim.resetSlot(slot); // an empty seat's bot spawns
   }

@@ -5,10 +5,12 @@
 //           switch and a turn of the view. Same guns, recoil, tumbles, bonks, ammo and hp as you; difficulty is how
 //           human its hands and judgment are (TUNING.bot): how late it reacts, how fast and steadily it aims, whether
 //           it picks the right gun, plants its feet, side-steps, and travels by Boomstick floor launch.
-// Usage   : const brain = new BotBrain(TUNING, 1, "medium", seed);
+//           A persona (botPersonas.ts, 2026-12-16) adds a player's taste on top: favourite weapons it fetches from
+//           the map and fights with (gunblades, rockets, grenades, the shield), a self-chosen name, health packs.
+// Usage   : const brain = new BotBrain(TUNING, 1, "medium", seed); (a persona: new BotBrain(..., seed, "sword"))
 //           each sim step: const out = brain.think(sim); sim.look(out.dYaw, out.dPitch, 1); inputs[1] = out.input
 //           brain.debug: its state, target, goal and aim error (the ?debug view)
-// Notes   : Guns only for now (gunblades come later): Pea Pistol, Boomstick, Spin Doctor, the Gatling pickup.
+// Notes   : Without a persona: guns only (Pea Pistol, Boomstick, Spin Doctor, the Gatling pickup), as before.
 //           Three layers (SOP-14): perception (line of sight, a reaction-delayed memory of where others were),
 //           decision (an FSM, re-decided every TUNING.bot.decideEvery s), movement (steering with wall probes, plus
 //           the launch maneuver). Engine-free and seeded: a bot match replays exactly (tests/bot.test.ts).
@@ -19,21 +21,27 @@
 //   remember where everyone is now (a short history, for the reaction delay)
 //   knocked out, tumbling or stunned -> "recover": no input
 //   target = nearest living opponent; visible = in range and nothing in the line of sight
-//   every decideEvery s: state = retreat (low hp, close) | gun (Gatling worth getting) | engage (visible) | hunt
+//   every decideEvery s: state = retreat (low hp, close) | gear (persona: a health pack or a kit weapon to fetch)
+//     | gun (Gatling worth getting, no persona) | engage (visible) | hunt
 //     + which gun suits the range, which way to side-step, whether to plant feet, aim down sights, or launch
 //   act: goal and where to look from the state; the launch maneuver overrides the look (aim away + down, fire)
+//   persona look: rockets at the feet with lead, grenades at the pitch whose arc lands on the target
 //   aim: turn toward the look target (capped turn rate, gain, wobble); fire when the error is inside the cone
+//   persona buttons: blade in reach -> slash (Sakura lunge, Kaboomerax grenade slash); shield up while closing in,
+//     bash in reach; no rocket or grenade inside its own blast; the Kaboomerax fires aimed (hip fire hits its feet)
 //   steer: goal direction -> wall probes -> WASD relative to where it faces; jump low obstacles
 
 import { rayArena } from "./arena";
 import { nextWaypoint, walkable } from "./botNav";
 import { bodyLanding, shotLanding, solidGround } from "./botFooting";
+import { PERSONA_DATA, type KitEntry, type PersonaCraft, type PersonaId } from "./botPersonas";
+import { grenadeLanding } from "./grenadeAim";
 import { NO_INPUT, type PlayerState, type YeetInput, type YeetSim } from "./sim";
-import { INPUT_WEAPONS, type Tuning, type WeaponId } from "./tuning";
-import type { Vec3 } from "./vec";
+import { GUNBLADES, INPUT_WEAPONS, type Tuning, type WeaponId } from "./tuning";
+import { aimDir, type Vec3 } from "./vec";
 
 export type BotSkill = "easy" | "medium" | "hard";
-export type BotState = "recover" | "engage" | "hunt" | "gun" | "retreat";
+export type BotState = "recover" | "engage" | "hunt" | "gun" | "gear" | "retreat";
 export const BOT_SKILLS: BotSkill[] = ["easy", "medium", "hard"];
 
 export interface BotOutput {
@@ -49,10 +57,18 @@ export interface BotDebug {
   goal: Vec3 | null;
   aimError: number;
   launching: boolean;
+  persona: PersonaId | null;
 }
 
-/** The guns a bot uses for now (no gunblades yet). */
+/** The guns a bot without a persona uses. */
 const BOT_GUNS: WeaponId[] = ["pistol", "shotgun", "sniper", "copter"];
+/** A persona fires these too (each has its own rules in personaButtons). */
+const PERSONA_GUNS: WeaponId[] = [...BOT_GUNS, "reaper", "sakura", "rocket", "grenade", "axe", "shield"];
+const GEAR_PATIENCE = 15; // s walking to one pickup before giving it up for GEAR_COOLDOWN (it may be across water)
+const GEAR_COOLDOWN = 25;
+const BLAST_MARGIN = 1.5; // m outside its own rocket or grenade blast before it fires one
+const SLASH_REACH = 0.9; // of a blade's range: close enough to swing
+const SLASH_ARC = 0.5; // rad off the target it still swings
 const CHEST = 1.1; // m above the feet: where it aims
 const HALF_WIDTH = 0.45; // m: a player's half width, for the fire cone
 const LOW_PROBE = 0.35; // m above the feet: wall probe for steering
@@ -108,7 +124,7 @@ export function keysFor(dx: number, dz: number, yaw: number): { moveX: number; m
 }
 
 export class BotBrain {
-  readonly debug: BotDebug = { state: "hunt", target: -1, visible: false, goal: null, aimError: 0, launching: false };
+  readonly debug: BotDebug = { state: "hunt", target: -1, visible: false, goal: null, aimError: 0, launching: false, persona: null };
   private readonly rand: () => number;
   private state: BotState = "hunt";
   private nextDecision = 0;
@@ -128,11 +144,25 @@ export class BotBrain {
   /** A level waypoint (botNav.ts) toward the goal when the straight walk is blocked, re-planned each decision. */
   private via: { to: Vec3 | null; goal: Vec3; until: number } | null = null;
   private readonly wobble: [number, number, number, number];
+  /** Persona: the pickup it is walking to (a kit weapon or a health pack) and since when, and pickups given up on. */
+  private gear: { pos: Vec3; key: string; since: number } | null = null;
+  private readonly gearBlocked = new Map<string, number>();
+  /** Persona: this decision's rolls for its craft (raise the shield or scope, try a trick). */
+  private guard = false;
+  private trick = false;
+  /** Persona: the grenade pitch that lands on the target, re-solved each decision. */
+  private grenadePitch: number | null = null;
 
-  constructor(private readonly t: Tuning, readonly me: number, readonly skill: BotSkill, seed: number) {
+  constructor(private readonly t: Tuning, readonly me: number, readonly skill: BotSkill, seed: number,
+    readonly persona: PersonaId | null = null) {
     this.rand = rng(seed * 7919 + me * 104729 + BOT_SKILLS.indexOf(skill) * 31);
     // two slow drifts per axis, at rates and phases of their own: a hand on a mouse, not a sine wave
     this.wobble = [0.7 + this.rand() * 0.6, this.rand() * 6.28, 0.9 + this.rand() * 0.7, this.rand() * 6.28];
+    this.debug.persona = persona;
+  }
+
+  private get craft(): PersonaCraft | null {
+    return this.persona ? PERSONA_DATA[this.persona].craft[this.skill] : null;
   }
 
   private get k() {
@@ -166,6 +196,7 @@ export class BotBrain {
     if (now >= this.nextDecision) {
       this.nextDecision = now + this.t.bot.decideEvery;
       this.decide(sim, pl, visible, dist, now);
+      this.grenadePitch = this.persona && visible && seen && pl.weapon === "grenade" ? this.solveGrenade(sim, eye, seen.pos) : null;
     }
 
     // where to go and where to look
@@ -173,6 +204,7 @@ export class BotBrain {
     let look = seen && visible ? lookAngles(eye, v3(seen.pos.x, seen.pos.y + CHEST, seen.pos.z)) : null;
     if (!look && goal) look = { yaw: Math.atan2(-(goal.x - pl.pos.x), -(goal.z - pl.pos.z)), pitch: 0 };
     if (!look) look = { yaw: pl.yaw, pitch: 0 };
+    if (this.persona && look && seen && visible) look = this.personaLook(pl, eye, seen, dist, look);
 
     const input: YeetInput = { ...NO_INPUT };
     let gun = this.wantGun;
@@ -189,7 +221,7 @@ export class BotBrain {
         this.launch = null;
       }
     } else if ((this.state === "engage" || this.state === "retreat") && visible && seen) {
-      firing = this.shouldFire(pl, eye, seen, dist, now);
+      firing = this.shouldFire(pl, look, dist, now);
     }
     this.debug.launching = !!this.launch || input.firePressed;
 
@@ -218,6 +250,9 @@ export class BotBrain {
     } else if (this.aimDown && visible && (pl.weapon === "sniper" || pl.weapon === "pistol")) {
       input.aiming = true;
     }
+    if (this.persona && (this.state === "engage" || this.state === "retreat") && visible && seen) {
+      this.personaButtons(pl, input, dist, Math.abs(wrap(look.yaw - pl.yaw)), now);
+    }
 
     // move: steer toward the goal (planting the feet for a heavy shot, if this bot does that)
     const holdStill = this.plant && visible && (pl.weapon === "shotgun" || pl.weapon === "sniper") && this.state === "engage";
@@ -230,7 +265,9 @@ export class BotBrain {
         input.jump = steer.jump;
       }
       const far = Math.hypot(goal.x - pl.pos.x, goal.z - pl.pos.z) > 8;
-      input.sprint = k.sprint && far && (this.state === "hunt" || this.state === "gun");
+      input.sprint = k.sprint && far && (this.state === "hunt" || this.state === "gun" || this.state === "gear");
+      // the sword guy runs at you (a sprinting shield bash hits harder)
+      if (this.persona === "sword" && k.sprint && this.state === "engage" && dist > 6) input.sprint = true;
     }
     if (holdStill && input.firePressed && Math.hypot(pl.vel.x, pl.vel.z) > PLANT_SPEED && pl.onGround) {
       input.firePressed = false; // still sliding: wait a moment so the shot does not tumble it
@@ -253,6 +290,7 @@ export class BotBrain {
         input.firePressed = false; input.fireHeld = false; this.launch = null;
         // the Gatling is across water (Shark Island's is on a platform): walking cannot reach it, so drop it now
         if (this.state === "gun") { this.gunBlockedUntil = now + GUN_COOLDOWN; this.gunSince = -1; }
+        if (this.state === "gear" && this.gear) { this.gearBlocked.set(this.gear.key, now + GEAR_COOLDOWN); this.gear = null; }
       }
     }
     if (sim.level.water) this.keepFooting(sim, pl, input, pl.yaw + dYaw, pl.pitch + dPitch);
@@ -261,7 +299,7 @@ export class BotBrain {
     this.debug.target = target;
     this.debug.visible = visible;
     this.debug.goal = goal;
-    if (pl.weapon === "shield") input.aiming = false; // offensive shield use is the hip Pea Pistol
+    if (pl.weapon === "shield" && !this.persona) input.aiming = false; // offensive shield use is the hip Pea Pistol
     input.heal = pl.hp < this.t.player.hp && pl.healthUses > 0 && pl.healCooldown === 0 && pl.healing === 0;
     return { input, dYaw, dPitch };
   }
@@ -275,6 +313,15 @@ export class BotBrain {
     // A hop while still sliding fast (after a shot's kick) turns friction's stop into a flight off the shore.
     if (input.jump && pl.onGround && !bodyLanding(sim, pl.pos, jumpVel, false)) input.jump = false;
     const jumping = input.jump && pl.onGround;
+    // the Kaboomerax grenade slash is no shot: it leaps forward (sim.ts grenadeSlash), so judge the leap instead
+    if (pl.weapon === "axe" && input.slashHeld && input.firePressed) {
+      const f = aimDir(yaw, 0), a = this.t.axe;
+      if (!bodyLanding(sim, pl.pos, { x: f.x * a.leap, y: Math.max(pl.vel.y, 0) + a.leapUp, z: f.z * a.leap }, false)) {
+        input.slashHeld = false;
+        input.firePressed = false;
+      }
+      return;
+    }
     // Any shot (a launch, recoil away from an enemy inland, a mid-air shot's doubled kick) must leave it on land.
     if ((input.firePressed || input.fireHeld) && !shotLanding(sim, pl.pos, jumping ? jumpVel : pl.vel, yaw, pitch,
       pl.weapon, input.aiming, pl.onGround && !jumping)) {
@@ -339,8 +386,10 @@ export class BotBrain {
     const gatlingRange = sim.level.id.startsWith("industrial") ? this.t.bot.industrialGatlingRange : this.t.bot.gatlingRange;
     const gatling = sim.pickups.find((p) => p.weapon === "copter" && !p.taken
       && Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z) <= gatlingRange);
+    const gear = this.persona ? this.gearGoal(sim, pl, visible, dist, now) : null;
     if (k.retreatHp > 0 && hp < k.retreatHp && visible && dist < 12) this.state = "retreat";
-    else if (k.gatling && gatling && !pl.owned.includes("copter") && (!visible || dist > 16) && now >= this.gunBlockedUntil) this.state = "gun";
+    else if (gear) this.state = "gear";
+    else if (!this.persona && k.gatling && gatling && !pl.owned.includes("copter") && (!visible || dist > 16) && now >= this.gunBlockedUntil) this.state = "gun";
     else if (visible) this.state = "engage";
     else this.state = "hunt";
     // a Gatling on a roof the bot cannot reach must not hold it at the wall all match
@@ -348,7 +397,13 @@ export class BotBrain {
     else if (this.gunSince < 0) this.gunSince = now;
     else if (now - this.gunSince > GUN_PATIENCE) { this.gunBlockedUntil = now + GUN_COOLDOWN; this.gunSince = -1; this.state = visible ? "engage" : "hunt"; }
 
+    if (this.state === "gear" && gear) {
+      if (this.gear?.key !== gear.key) this.gear = { ...gear, since: now };
+      else if (now - this.gear.since > GEAR_PATIENCE) { this.gearBlocked.set(gear.key, now + GEAR_COOLDOWN); this.gear = null; this.state = visible ? "engage" : "hunt"; }
+    } else this.gear = null;
     if (this.rand() < k.switchSkill || !pl.owned.includes(this.wantGun)) this.wantGun = this.bestGun(pl, dist);
+    const craft = this.craft;
+    if (craft) { this.guard = this.rand() < craft.guard; this.trick = this.rand() < craft.tricks; }
     if (now >= this.strafeUntil) {
       this.strafeDir = this.rand() < 0.5 ? -1 : 1;
       this.strafeUntil = now + 0.4 + this.rand() * 1.2;
@@ -373,6 +428,8 @@ export class BotBrain {
 
   /** The gun this bot would pick for a fight at this range (from the guns it owns). */
   private bestGun(pl: PlayerState, dist: number): WeaponId {
+    const kit = this.kitFor(pl, dist);
+    if (kit) return kit.weapon;
     const r = this.t.bot.ranges;
     const owns = (w: WeaponId) => pl.owned.includes(w) && BOT_GUNS.includes(w);
     if (dist < r.shotgun && owns("shotgun")) return "shotgun";
@@ -388,11 +445,13 @@ export class BotBrain {
       const g = sim.pickups.find((p) => p.weapon === "copter" && !p.taken);
       if (g) return g.pos;
     }
+    if (this.state === "gear" && this.gear) return this.gear.pos;
     if ((this.state === "engage" || this.state === "retreat") && seen) {
       const dx = seen.pos.x - pl.pos.x;
       const dz = seen.pos.z - pl.pos.z;
       const d = Math.max(0.01, Math.hypot(dx, dz));
-      const hold = this.t.bot.hold[pl.weapon as keyof typeof this.t.bot.hold] ?? 10;
+      const hold = (this.persona ? this.kitFor(pl, d, pl.weapon)?.hold : undefined)
+        ?? this.t.bot.hold[pl.weapon as keyof typeof this.t.bot.hold] ?? 10;
       // in or out along the line to the target, plus a side-step
       const radial = this.state === "retreat" ? -1 : clamp((d - hold) / 4, -1, 1);
       const side = this.strafeDir * k.strafe;
@@ -412,15 +471,107 @@ export class BotBrain {
   }
 
   // ---- action --------------------------------------------------------------------------
-  private shouldFire(pl: PlayerState, eye: Vec3, seen: Snap, dist: number, now: number): boolean {
+  /** Fire now? `want` is where it means to look (the chest; a persona's rocket or grenade aim). */
+  private shouldFire(pl: PlayerState, want: { yaw: number; pitch: number }, dist: number, now: number): boolean {
     const w = this.t.weapons[pl.weapon === "shield" ? "pistol" : pl.weapon];
-    if (!BOT_GUNS.includes(pl.weapon)) return false;
+    if (!(this.persona ? PERSONA_GUNS : BOT_GUNS).includes(pl.weapon)) return false;
     if (now - this.seenSince < this.k.reaction) return false; // still taking in what it just saw
-    if (pl.cooldown > 0 || pl.reloading > 0 || pl.mag[pl.weapon === "shield" ? "pistol" : pl.weapon] <= 0 || dist > w.range) return false;
-    const want = lookAngles(eye, v3(seen.pos.x, seen.pos.y + CHEST, seen.pos.z));
+    // rockets and grenades have no hitscan range: the persona's kit says how far it lobs them
+    const range = w.range > 0 ? w.range : this.kitFor(pl, dist, pl.weapon)?.max ?? 0;
+    if (pl.cooldown > 0 || pl.reloading > 0 || pl.mag[pl.weapon === "shield" ? "pistol" : pl.weapon] <= 0 || dist > range) return false;
     const err = Math.hypot(wrap(want.yaw - pl.yaw), want.pitch - pl.pitch);
     const cone = this.k.fireCone * Math.atan2(HALF_WIDTH, Math.max(1, dist));
     return err < cone;
+  }
+
+  // ---- persona ------------------------------------------------------------------------
+  /**
+   * The kit entry for this range (only weapons it owns), or for `weapon` alone. No band fits (between two)? The owned
+   * entry whose band is nearest. Null without a persona or with none of its kit in hand.
+   */
+  private kitFor(pl: PlayerState, dist: number, weapon?: WeaponId): KitEntry | null {
+    if (!this.persona) return null;
+    const kit = PERSONA_DATA[this.persona].kit.filter((e) => pl.owned.includes(e.weapon) && (!weapon || e.weapon === weapon));
+    const gap = (e: KitEntry) => Math.max(0, e.min - dist, dist - e.max);
+    return kit.find((e) => gap(e) === 0) ?? [...kit].sort((a, b) => gap(a) - gap(b))[0] ?? null;
+  }
+
+  /** A pickup worth walking to: a health pack when hurt and out of heals, else the nearest kit weapon it lacks. */
+  private gearGoal(sim: YeetSim, pl: PlayerState, visible: boolean, dist: number, now: number): { pos: Vec3; key: string } | null {
+    const craft = this.craft!;
+    const near = (want: (w: WeaponId | "health") => boolean) => sim.pickups
+      .map((p, i) => ({ p, key: `${p.weapon}@${i}`, d: Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z) }))
+      .filter(({ p, key, d }) => want(p.weapon) && !p.taken && !p.disabled && d <= craft.gearRange && now >= (this.gearBlocked.get(key) ?? 0))
+      .sort((a, b) => a.d - b.d)[0];
+    if (pl.hp / this.t.player.hp < craft.healthSeek && pl.healthUses === 0 && (!visible || dist > 6)) {
+      const pack = near((w) => w === "health");
+      if (pack) return { pos: pack.p.pos, key: pack.key };
+    }
+    if (visible && dist < 16) return null; // mid-fight: fight with what it has
+    // the nearest kit weapon it lacks (a player grabs what is close first, not the far one on its wish list)
+    const missing = PERSONA_DATA[this.persona!].kit.map((e) => e.weapon).filter((w) => !pl.owned.includes(w));
+    const pick = near((w) => missing.includes(w as WeaponId));
+    return pick ? { pos: pick.p.pos, key: pick.key } : null;
+  }
+
+  /** Where a persona looks to hit with the gun in hand: rockets at the feet (with lead), grenades along their arc. */
+  private personaLook(pl: PlayerState, eye: Vec3, seen: Snap, dist: number, look: { yaw: number; pitch: number }): { yaw: number; pitch: number } {
+    const blade = GUNBLADES.includes(pl.weapon) && dist <= this.bladeRange(pl.weapon) * 1.5;
+    if (pl.weapon === "rocket" || (pl.weapon === "axe" && !blade)) {
+      const lag = dist / this.t.projectile.rocket.speed;
+      return lookAngles(eye, v3(seen.pos.x + seen.vel.x * lag, seen.pos.y + 0.2, seen.pos.z + seen.vel.z * lag));
+    }
+    if (pl.weapon === "grenade" && this.grenadePitch !== null) return { yaw: look.yaw, pitch: this.grenadePitch };
+    return look;
+  }
+
+  /** The hip-throw pitch whose grenade lands nearest `at` (grenadeAim.ts flies the real arc), or null if none is close. */
+  private solveGrenade(sim: YeetSim, eye: Vec3, at: Vec3): number | null {
+    const yaw = Math.atan2(-(at.x - eye.x), -(at.z - eye.z));
+    let best: { pitch: number; miss: number } | null = null;
+    for (let pitch = -0.3; pitch <= 1.0; pitch += 0.1) {
+      const path = grenadeLanding(sim.arena, eye, aimDir(yaw, pitch), this.t, false);
+      const end = path[path.length - 1];
+      if (!end) continue;
+      const miss = Math.hypot(end.x - at.x, end.z - at.z);
+      if (!best || miss < best.miss) best = { pitch, miss };
+    }
+    return best && best.miss < 4 ? best.pitch : null;
+  }
+
+  private bladeRange(w: WeaponId): number {
+    return w === "reaper" ? this.t.reaper.slash.range : w === "sakura" ? this.t.sakura.slash.range : w === "axe" ? this.t.axe.slash.range : 0;
+  }
+
+  /** The persona's own buttons on top of plain shooting: blades, the shield, explosives kept outside their blast. */
+  private personaButtons(pl: PlayerState, input: YeetInput, dist: number, yawErr: number, now: number): void {
+    const w = pl.weapon;
+    const reacted = now - this.seenSince >= this.k.reaction;
+    const ready = reacted && yawErr < SLASH_ARC && pl.slashCd === 0;
+    const reach = this.bladeRange(w);
+    if (w === "shield") {
+      const bash = this.t.shield.bash.reach;
+      if (ready && dist <= bash * SLASH_REACH) { input.slash = true; input.firePressed = false; input.aiming = false; }
+      else if (this.guard && dist > bash) { input.aiming = true; input.firePressed = false; } // raised: no shooting
+      return;
+    }
+    if (GUNBLADES.includes(w) && dist <= reach * SLASH_REACH) {
+      input.firePressed = false;
+      input.fireHeld = false;
+      if (w === "axe" && this.trick && reacted && pl.grenadeCd <= 0 && pl.axeGrenades > 0 && pl.axeGrenadeReload === 0) {
+        input.slashHeld = true; // F held + fire: the grenade slash, a leap through them
+        input.firePressed = true;
+      } else if (ready) input.slash = true;
+      return;
+    }
+    // the Sakura: a shot during a swing's recovery lunges into the next cut
+    if (w === "sakura" && this.trick && reacted && pl.slashRecover > 0 && dist < 6 && pl.mag.sakura > 0) input.firePressed = true;
+    // never inside its own blast; the Kaboomerax's rocket only from the shoulder (from the hip it goes into its feet)
+    if ((w === "rocket" || w === "axe") && dist < this.t.projectile.rocket.blast.radius + BLAST_MARGIN) input.firePressed = false;
+    if (w === "grenade" && (dist < this.t.projectile.grenade.blast.radius + BLAST_MARGIN || this.grenadePitch === null)) input.firePressed = false;
+    if (w === "grenade") input.aiming = false; // the pitch was solved for a hip throw
+    if (w === "axe" && input.firePressed) input.aiming = true;
+    if (w === "sniper" && this.guard) input.aiming = true;
   }
 
   /** The direction to walk toward `goal`, turned away from walls; jump when a low wall is in the way. */

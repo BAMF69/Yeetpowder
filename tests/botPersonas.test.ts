@@ -1,0 +1,161 @@
+// ---------------------------------------------------------------------------
+// botPersonas.test.ts
+// Purpose : Bot personas (botPersonas.ts, bot.ts): names, seat filling, fetching the kit and health packs, and each
+//           persona's weapon handling (blades, the shield, explosives kept outside their own blast), plus the
+//           SOP-14 pair: a hard persona out-fights an easy one of the same kind.
+// Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
+// ---------------------------------------------------------------------------
+import { describe, expect, it } from "vitest";
+import { BotBrain, type BotSkill } from "../src/core/yeet/bot";
+import { botName, PERSONA_DATA, PERSONAS, personaForSeat, type PersonaId } from "../src/core/yeet/botPersonas";
+import { levelById } from "../src/core/yeet/levels";
+import { NO_INPUT, YeetSim, type TaggedEvent } from "../src/core/yeet/sim";
+import { TUNING, type WeaponId } from "../src/core/yeet/tuning";
+import { Room } from "../src/net/room";
+
+const v = (x: number, y: number, z: number) => ({ x, y, z });
+
+/** Player 0 is the bot under test; player 1 stands still at `foe` (or is gone when null). */
+function duel(persona: PersonaId, skill: BotSkill, weapons: WeaponId[], foe: { x: number; z: number } | null, level = "coliseum") {
+  const sim = new YeetSim(TUNING, levelById(level), 2);
+  const me = sim.players[0];
+  me.pos = v(0, 0, 0); me.vel = v(0, 0, 0); me.yaw = 0; me.pitch = 0; me.onGround = true;
+  for (const w of weapons) { if (!me.owned.includes(w)) me.owned.push(w); me.mag[w] = TUNING.weapons[w].mag; }
+  if (weapons[0]) me.weapon = weapons[0];
+  const other = sim.players[1];
+  if (foe) { other.pos = v(foe.x, 0, foe.z); other.vel = v(0, 0, 0); other.onGround = true; }
+  else { other.hp = 0; other.dead = 1e9; }
+  if (foe) for (const p of sim.pickups) { p.taken = true; p.respawn = 1e9; } // a fight test: no pickups to wander onto
+  const brain = new BotBrain(TUNING, 0, skill, 3, persona);
+  const events: TaggedEvent[] = [];
+  const inputs: ReturnType<BotBrain["think"]>["input"][] = [];
+  /** Its distance to the target at each step it fired. */
+  const firedAt: number[] = [];
+  const run = (steps: number, pin = true) => {
+    for (let i = 0; i < steps; i++) {
+      const out = brain.think(sim); sim.look(out.dYaw, out.dPitch, 0); inputs.push(out.input);
+      const step = sim.step([out.input, NO_INPUT]);
+      if (foe && step.some((e) => e.type === "fire" && e.p === 0)) firedAt.push(Math.hypot(me.pos.x - foe.x, me.pos.z - foe.z));
+      events.push(...step);
+      if (pin && foe) { other.pos = v(foe.x, 0, foe.z); other.vel = v(0, 0, 0); other.hp = TUNING.player.hp; } // a target that stays put
+    }
+  };
+  return { sim, me, brain, events, inputs, run, firedAt };
+}
+const mine = (events: TaggedEvent[], type: string) => events.filter((e) => e.type === type && e.p === 0);
+
+describe("persona names and seats", () => {
+  it("gives every persona gamer tags within the 20-character profile limit, each one unique", () => {
+    const all = PERSONAS.flatMap((p) => PERSONA_DATA[p].names);
+    expect(new Set(all).size).toBe(all.length);
+    for (const n of all) expect(n.length).toBeLessThanOrEqual(20);
+  });
+  it("picks a seeded name nobody in the room has, and numbers one when its whole list is taken", () => {
+    expect(botName("boom", 7)).toBe(botName("boom", 7));
+    const first = botName("sword", 7);
+    expect(botName("sword", 7, [first])).not.toBe(first);
+    const full = [...PERSONA_DATA.sniper.names];
+    expect(full).not.toContain(botName("sniper", 7, full));
+    expect(botName("sniper", 7, full).length).toBeLessThanOrEqual(20);
+  });
+  it("fills a room's bot seats with all three personas, each bot under its own name", () => {
+    const room = new Room("PERS", { capacity: 8, botFill: true });
+    room.join({ name: "BAMF69", operator: "navy~pink" });
+    const bots = room.profiles.filter((_, s) => room.bots[s]).map((p) => p.name);
+    expect(bots).toHaveLength(7);
+    expect(new Set(bots).size).toBe(7);
+    for (const p of PERSONAS) expect(bots.some((n) => PERSONA_DATA[p].names.includes(n))).toBe(true);
+    expect(new Set([0, 1, 2].map((s) => personaForSeat(s, 11))).size).toBe(3);
+  });
+});
+
+describe("persona kit and supplies", () => {
+  it("walks to the nearest weapon of its kit and picks it up", () => {
+    const d = duel("sword", "hard", [], null);
+    d.run(120 * 20, false);
+    expect(d.me.owned.includes("shield") || d.me.owned.includes("sakura")).toBe(true);
+  });
+  it("fetches a health pack when hurt with no heals left, then heals", () => {
+    const d = duel("boom", "hard", [], null);
+    d.me.hp = 20; d.me.healthUses = 0;
+    d.run(120 * 25, false);
+    expect(mine(d.events, "healthPack").length).toBeGreaterThan(0);
+    expect(d.me.hp).toBeGreaterThan(20);
+  });
+  it("chooses its kit weapon by range: the Spin Doctor far away, Reaper's Kick up close", () => {
+    const far = duel("sniper", "hard", ["sniper", "reaper"], { x: 0, z: -30 });
+    far.run(120 * 2);
+    expect(far.me.weapon).toBe("sniper");
+    // (a Reaper's Kick shot flips it away, after which the Spin Doctor fits again: check the first choice)
+    const near = duel("sniper", "hard", ["sniper", "reaper"], { x: 0, z: -4 });
+    near.run(60);
+    expect(mine(near.events, "switch")[0]).toMatchObject({ weapon: "reaper" });
+  });
+});
+
+describe("persona weapon handling", () => {
+  it("swings Reaper's Kick at a target in reach", () => {
+    const d = duel("sniper", "hard", ["reaper"], { x: 0, z: -2 });
+    d.run(120 * 2);
+    expect(mine(d.events, "slash").some((e) => e.type === "slash" && e.weapon === "reaper")).toBe(true);
+  });
+  it("raises the shield while closing in (no shooting behind it) and bashes in reach", () => {
+    const d = duel("sword", "hard", ["shield"], { x: 0, z: -14 });
+    d.run(120);
+    const raised = d.inputs.filter((i) => i.aiming);
+    expect(raised.length).toBeGreaterThan(60);
+    expect(raised.every((i) => !i.firePressed && !i.fireHeld)).toBe(true);
+    const close = duel("sword", "hard", ["shield"], { x: 0, z: -2.5 });
+    close.run(120);
+    expect(mine(close.events, "shieldBash").length).toBeGreaterThan(0);
+  });
+  it("cuts with the Six-Shot Sakura up close", () => {
+    const d = duel("sword", "hard", ["sakura"], { x: 0, z: -2 });
+    d.run(120 * 2);
+    expect(mine(d.events, "slash").filter((e) => e.type === "slash" && e.weapon === "sakura").length).toBeGreaterThan(1);
+  });
+  it("never fires a rocket inside its own blast (backs off first), and does from a safe range", () => {
+    const close = duel("boom", "hard", ["rocket"], { x: 0, z: -3 });
+    close.run(120 * 2);
+    for (const d of close.firedAt) expect(d).toBeGreaterThan(TUNING.projectile.rocket.blast.radius);
+    const safe = duel("boom", "hard", ["rocket"], { x: 0, z: -15 });
+    safe.run(120 * 3);
+    expect(mine(safe.events, "fire").length).toBeGreaterThan(0);
+  });
+  it("lobs grenades from range", () => {
+    const d = duel("boom", "hard", ["grenade"], { x: 0, z: -15 });
+    d.run(120 * 3);
+    expect(mine(d.events, "fire").some((e) => e.type === "fire" && e.weapon === "grenade")).toBe(true);
+  });
+  it("fires the Kaboomerax's rocket only from the shoulder (from the hip it goes into its own feet)", () => {
+    const d = duel("boom", "hard", ["axe"], { x: 0, z: -14 });
+    d.run(120 * 3);
+    const shots = d.inputs.filter((i) => i.firePressed && !i.slashHeld);
+    expect(shots.length).toBeGreaterThan(0);
+    expect(shots.every((i) => i.aiming)).toBe(true);
+  });
+});
+
+describe("SOP-14 pair: skill still decides", () => {
+  it("a hard Sword to a Gunfight out-fights an easy one", () => {
+    const sim = new YeetSim(TUNING, levelById("coliseum"), 2);
+    const hard = new BotBrain(TUNING, 0, "hard", 5, "sword"), easy = new BotBrain(TUNING, 1, "easy", 9, "sword");
+    const dealt = [0, 0];
+    for (let i = 0; i < 120 * 60; i++) {
+      const a = hard.think(sim), b = easy.think(sim);
+      sim.look(a.dYaw, a.dPitch, 0); sim.look(b.dYaw, b.dPitch, 1);
+      for (const e of sim.step([a.input, b.input])) if (e.type === "pvpHit") dealt[e.by] += e.damage;
+    }
+    expect(dealt[0]).toBeGreaterThan(dealt[1]);
+  });
+});
+
+describe("persona footing on Shark Island", () => {
+  it("does not grenade-slash itself off the shore with the Kaboomerax", () => {
+    // facing out to sea at the east shore, target just past the edge (on the water-side lip)
+    const d = duel("boom", "hard", ["axe"], { x: 12.9, z: 0 }, "island");
+    d.me.pos = v(11.2, 0, 0); d.me.yaw = -Math.PI / 2;
+    d.run(120 * 2);
+    expect(d.events.filter((e) => e.type === "sharkApproach" && e.p === 0)).toEqual([]);
+  });
+});
