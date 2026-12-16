@@ -3,6 +3,11 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.4 (2026-12-15)
+
+### Changed
+- Bots' and other players' gunshots no longer play the yeetpowder fizz. Your own shots still do.
+
 ## 0.2.3 (2026-12-14)
 
 ### Added

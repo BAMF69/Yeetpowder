@@ -2932,7 +2932,7 @@ export class YeetWorld implements World {
         const db = shooter ? falloffDb(shooter.distanceTo(this.camera.position)) : 0;
         this.sound.play(e.weapon === "rocket" ? "rocket_backblast" : FIRE_SOUND[e.weapon], db);
         this.others[e.p]?.fire(e.weapon);
-        this.sound.play("fizz", db - (e.weapon === "pistol" || e.weapon === "shotgun" ? 8 : 0));
+        // no yeetpowder fizz here: under every bot's gun it read as one constant sweep (playtest 2026-12-15)
         for (const t of e.tracers) {
           const muzzle = e.weapon === "copter" ? this.others[e.p]?.muzzleWorld(e.weapon, this.tmpA) : null;
           this.fx.tracer(muzzle ?? this.tmpA.set(t.from.x, t.from.y - 0.2, t.from.z), this.tmpB.set(t.to.x, t.to.y, t.to.z), t.hit);
