@@ -251,6 +251,8 @@ export interface PlayerState {
   slashRecover: number;
   combo: number;
   lastSlashAt: number;
+  /** The last flip (Reaper's Kick, the Kaboomerax grenade slash): when, which, which side. Replays turn the figure by it. */
+  lastFlip?: { at: number; kind: FlipKind; side: number };
   /** How long F has been held (s); whether this hold already tried its move. */
   holdT: number;
   holdUsed: boolean;
@@ -1492,6 +1494,7 @@ export class YeetSim {
       const face = aimDir(pl.yaw, 0);
       if (side) addScaled(pl.vel, vec(-face.z * side, 0, face.x * side), t.reaper.flipLunge);
       else if (kind === "frontflip") addScaled(pl.vel, face, t.reaper.flipLunge);
+      pl.lastFlip = { at: this.time, kind, side };
       ev.push({ type: "flip", kind, side, big: bigFlip });
     }
     if (dash) {
@@ -1706,6 +1709,7 @@ export class YeetSim {
     pl.axeGrenades--;
     if (pl.axeGrenades === 0) pl.axeGrenadeReload = a.grenadeReload;
     ev.push({ type: "slash", weapon: "axe", hits, reap: false, combo: 1 });
+    pl.lastFlip = { at: this.time, kind: "frontflip", side: 0 };
     ev.push({ type: "flip", kind: "frontflip", side: 0, big: false });
     ev.push({ type: "grenadeSlash" });
   }

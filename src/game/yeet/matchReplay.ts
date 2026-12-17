@@ -53,9 +53,25 @@ export function spectatorCamera(camera: THREE.PerspectiveCamera, arena: Arena, v
 }
 const SPECTATOR = { maxSep: 45, towardShooter: 0.35, minDist: 7, perMetre: 0.55, maxDist: 24 };
 
-/** A recorded figure as the pose input live play builds (aim, stance, slash, hook, healing, tumbling). */
+/** Flip turns as live play draws them (YeetWorld FLIP_AXIS): pitch for back/front flips, roll for a cartwheel. */
+const FLIP_AXIS = { backflip: [1, 0], frontflip: [-1, 0], cartwheel: [0, 1] } as const;
+const X_AXIS = new THREE.Vector3(1, 0, 0), Z_AXIS = new THREE.Vector3(0, 0, 1);
+
+/**
+ * How far through its last flip a recorded figure is at `time`: k (0..1), the turn so far (radians, eased as live)
+ * and the flip's axes, or null when it is not flipping (or reduce motion is on).
+ */
+export function replayFlip(p: ReplayActor, time: number, reduceMotion = false): { k: number; turn: number; pitch: number; roll: number } | null {
+  if (!p.flip || reduceMotion) return null;
+  const k = (time - p.flip.at) / TUNING.reaper.flipTime;
+  if (!(k >= 0 && k < 1)) return null;
+  const [pitch, r] = FLIP_AXIS[p.flip.kind];
+  return { k, turn: Math.PI * 2 * (k * k * (3 - 2 * k)), pitch, roll: r * (p.flip.side || 1) };
+}
+
+/** A recorded figure as the pose input live play builds (aim, stance, slash, hook, healing, tumbling, flip). */
 export function replayPose(p: ReplayActor, time: number): PoseInput {
-  return { weapon: p.weapon, speed: p.speed, onGround: p.ground, aim: p.aiming ? 1 : 0, pitch: p.pitch, fling: p.ground ? 0 : 1,
+  return { flip: replayFlip(p, time)?.k ?? 0, weapon: p.weapon, speed: p.speed, onGround: p.ground, aim: p.aiming ? 1 : 0, pitch: p.pitch, fling: p.ground ? 0 : 1,
     tumbling: !!p.tumbling, dead: p.dead, kneel: 0, stance: p.weapon === "sakura" && !!p.stance,
     slash: p.slashAt === undefined ? 0 : slashProgress(p.weapon, time - p.slashAt),
     hook: p.weapon === "reaper" && !!p.hook, healing: !!p.healing };
@@ -75,6 +91,7 @@ export class MatchReplay {
   private shark: SharkView | undefined;
   private readonly prevPosition = new THREE.Vector3();
   private readonly prevRotation = new THREE.Quaternion();
+  private readonly flipQ = new THREE.Quaternion();
   private cameraPrimed = false;
   private voice: SpeechSynthesisUtterance | null = null;
   private title: HTMLDivElement | null = null;
@@ -318,7 +335,9 @@ export class MatchReplay {
       const killer = frame.actors[slot];
       if (killer) {
         this.camera.position.set(killer.x, killer.y + TUNING.player.eyeHeight, killer.z);
-        this.camera.rotation.set(killer.pitch, killer.yaw, 0, "YXZ");
+        // the killer's own flip turns the view once, as it did for them (pitch for flips, roll for a cartwheel)
+        const flip = replayFlip(killer, frame.time, shell.settings.access.reduce_motion);
+        this.camera.rotation.set(killer.pitch + (flip ? flip.pitch * flip.turn : 0), killer.yaw, flip ? -flip.roll * flip.turn : 0, "YXZ");
         this.camera.fov = fovForAspect(killer.aiming ? TUNING.aim.fov[killer.weapon] : TUNING.aim.hipFov, this.camera.aspect);
         if (this.killGun) {
           if (this.killGun.weapon !== killer.weapon) this.killGun.show(killer.weapon);
@@ -343,6 +362,10 @@ export class MatchReplay {
       op.root.visible = !!p && i !== hide && (intro ? i === focus : !p.hidden);
       if (!p) return;
       op.root.position.set(p.x, p.y + PIVOT, p.z); op.root.rotation.set(0, p.yaw + Math.PI, 0);
+      // a Reaper's Kick flip turns the whole figure once, as live play turns other players (YeetWorld.otherPose)
+      const flip = replayFlip(p, frame.time, shell.settings.access.reduce_motion);
+      if (flip?.pitch) op.root.quaternion.multiply(this.flipQ.setFromAxisAngle(X_AXIS, -flip.pitch * flip.turn));
+      if (flip?.roll) op.root.quaternion.multiply(this.flipQ.setFromAxisAngle(Z_AXIS, flip.roll * flip.turn));
       // the recorded aim and move state pick the same third-person grip as live play (thirdPersonGrips.ts)
       const pose = replayPose(p, frame.time);
       op.setPose(pose);

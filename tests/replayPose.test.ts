@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { captureReplayFrame, KillcamRecorder, replayGripState } from "../src/net/highlight";
+import { captureReplayFrame, KillcamRecorder, replayFrame, replayGripState } from "../src/net/highlight";
 import { duelLevel } from "../src/core/yeet/levels";
-import { YeetSim } from "../src/core/yeet/sim";
+import { NO_INPUT, YeetSim } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
 
 // Playtest 2026-12-06: kill cams and Yeet of the match sometimes showed the old grips, because replay frames kept
@@ -15,6 +15,23 @@ describe("replay frames keep the pose state that picks a grip", () => {
     const frame = captureReplayFrame(3, sim.players, [true, true], [{ aiming: true }, { aiming: false }]);
     expect(frame.actors[0]).toMatchObject({ aiming: true, stance: true, slashAt: 1.25, healing: true, tumbling: false });
     expect(frame.actors[1]).toMatchObject({ aiming: true, tumbling: true }); // a raised shield is the aimed grip
+  });
+
+  it("records a Reaper's Kick flip so the kill cam can turn the figure (2026-12-17: no flips in the kill cam)", () => {
+    const sim = new YeetSim(TUNING, duelLevel(), 2);
+    const a = sim.players[0];
+    if (!a.owned.includes("reaper")) a.owned.push("reaper");
+    a.weapon = "reaper"; a.mag.reaper = TUNING.weapons.reaper.mag;
+    const before = captureReplayFrame(sim.time, sim.players, [true, true]);
+    expect(before.actors[0]?.flip).toBeUndefined();
+    const fired = sim.step([{ ...NO_INPUT, firePressed: true }, NO_INPUT]);
+    const flip = fired.find((e) => e.type === "flip");
+    expect(flip).toBeTruthy();
+    const after = captureReplayFrame(sim.time, sim.players, [true, true]);
+    expect(after.actors[0]?.flip).toMatchObject({ kind: flip!.type === "flip" ? flip!.kind : "", at: sim.time });
+    // between two frames, a flip that began before the playback time shows from the later frame on time
+    const mid = replayFrame({ slot: 0, speed: 0, peak: 0, frames: [before, after] }, sim.time);
+    expect(mid.actors[0]?.flip?.at).toBe(sim.time);
   });
 
   it("without held input only the shield counts as aiming", () => {

@@ -3,6 +3,15 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.9 (2026-12-17)
+
+### Fixed
+- Reaper's Kick flips now show in the kill cam and the Yeet of the match: the figure flips, and the killer's view
+  turns with it, as in live play. Before, replays did not record flips at all.
+- Bots no longer fire Reaper's Kick faster than a person can. A player's view spins through every flip and then has
+  to find the target again; bots now wait out the flip and a re-aim too (about 0.9 s between shots on hard, 1.1 s on
+  medium, 1.35 s on easy, where they fired every 0.7 s).
+
 ## 0.2.8 (2026-12-17)
 
 ### Changed
