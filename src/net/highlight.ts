@@ -1,5 +1,5 @@
 // Bounded, authoritative transform recording. Units stay 1:1 with physics; only the displayed name changes.
-import type { PlayerState, TaggedEvent } from "../core/yeet/sim";
+import type { FlipKind, PlayerState, TaggedEvent } from "../core/yeet/sim";
 import type { Vec3 } from "../core/yeet/vec";
 import type { OperatorId } from "./profile";
 import type { WeaponId } from "../core/yeet/tuning";
@@ -10,6 +10,8 @@ import type { WeaponId } from "../core/yeet/tuning";
  */
 export interface ReplayActor { x: number; y: number; z: number; yaw: number; pitch: number; speed: number; weapon: WeaponId; dead: boolean; ground: boolean; hidden?: boolean; shotAt?: number; aiming?: boolean;
   stance?: boolean; slashAt?: number; hook?: boolean; healing?: boolean; tumbling?: boolean;
+  /** The last flip (time, kind, side), so the kill cam turns the figure through it as live play does. */
+  flip?: { at: number; kind: FlipKind; side: number };
   /** The move grip state (Sakura ultra / dash), as live play passes to blendGrip. */
   grip?: string }
 /** What a seat holds down, as far as replays care (YeetInput fits). */
@@ -43,7 +45,7 @@ export function captureReplayFrame(time: number, players: PlayerState[], active:
     x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: p.pitch,
     speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon, dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed, shotAt: p.lastShotAt,
     aiming: !!held?.[s]?.aiming || !!p.shielding, stance: p.stance, slashAt: p.lastSlashAt, hook: p.hook >= 0,
-    healing: p.healing > 0, tumbling: p.tumbling > 0, grip: replayGripState(p),
+    healing: p.healing > 0, tumbling: p.tumbling > 0, grip: replayGripState(p), ...(p.lastFlip ? { flip: { ...p.lastFlip } } : {}),
   } : null) };
 }
 
@@ -202,7 +204,9 @@ export function replayFrame(clip: ReplayClip, time: number): ReplayFrame {
     const q = b.actors[i]; if (!p || !q) return p;
     const angle = Math.atan2(Math.sin(q.yaw - p.yaw), Math.cos(q.yaw - p.yaw));
     return { ...p, x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, z: p.z + (q.z - p.z) * k,
-      yaw: p.yaw + angle * k, pitch: p.pitch + (q.pitch - p.pitch) * k, speed: p.speed + (q.speed - p.speed) * k };
+      yaw: p.yaw + angle * k, pitch: p.pitch + (q.pitch - p.pitch) * k, speed: p.speed + (q.speed - p.speed) * k,
+      // a flip that began between the two frames starts on time, not a frame late
+      ...(q.flip && q.flip.at <= time ? { flip: q.flip } : {}) };
   }) };
 }
 

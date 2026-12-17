@@ -138,6 +138,22 @@ describe("persona weapon handling", () => {
     d.run(120 * 2);
     expect(mine(d.events, "slash").some((e) => e.type === "slash" && e.weapon === "reaper")).toBe(true);
   });
+  it("waits out its own Reaper's Kick flip and a re-aim before the next shot, as a player must", () => {
+    let pairs = 0;
+    for (const skill of ["easy", "medium", "hard"] as const) {
+      const d = duel("sniper", skill, ["reaper"], { x: 0, z: -5 }); // outside slash reach: it shoots
+      const shots: number[] = [];
+      for (let i = 0; i < 120 * 8; i++) {
+        const before = d.events.length;
+        d.run(1);
+        if (d.events.slice(before).some((e) => e.type === "fire" && e.p === 0 && e.weapon === "reaper")) shots.push(d.sim.time);
+      }
+      const gap = TUNING.reaper.flipTime + TUNING.bot.skills[skill].reaction;
+      for (let i = 1; i < shots.length; i++) expect(shots[i] - shots[i - 1], skill).toBeGreaterThan(gap);
+      pairs += Math.max(0, shots.length - 1);
+    }
+    expect(pairs).toBeGreaterThanOrEqual(3); // it did keep shooting
+  });
   it("raises the shield while closing in (no shooting behind it) and bashes in reach", () => {
     const d = duel("sword", "hard", ["shield"], { x: 0, z: -14 });
     d.run(120);
