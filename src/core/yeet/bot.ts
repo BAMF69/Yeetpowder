@@ -77,6 +77,8 @@ const CAMP_TRIES = 4; // nearest perches checked for a launch pad
 const CAMP_LAND = 3;
 /** Launch-pad candidates tried per perch (nearest the bot first), and the answers kept per arena. */
 const PAD_TRIES = 24;
+/** s after a Reaper's Kick flip (past the spin and its reaction) to bring the aim back on: a player's re-aim. */
+const FLIP_REAIM = 0.25;
 const PAD_CACHE = new WeakMap<object, Map<string, { pos: Vec3; pitch: number } | null>>(); // m: a launch landing on the perch's top this close to the spot is good (it walks the rest)
 const BLAST_MARGIN = 1.5; // m outside its own rocket or grenade blast before it fires one
 const SLASH_REACH = 0.9; // of a blade's range: close enough to swing
@@ -686,6 +688,12 @@ export class BotBrain {
   /** The persona's own buttons on top of plain shooting: blades, the shield, explosives kept outside their blast. */
   private personaButtons(pl: PlayerState, input: YeetInput, dist: number, yawErr: number, now: number): void {
     const w = pl.weapon;
+    // Reaper's Kick flips a player's whole view for flipTime; they find the target again before the next shot. The
+    // bot's aim never spins, so it waits the same (2026-12-17 playtest: it fired on the bare 0.7 s cooldown)
+    if (w === "reaper" && now - pl.lastShotAt < this.t.reaper.flipTime + this.k.reaction + FLIP_REAIM) {
+      input.firePressed = false;
+      input.fireHeld = false;
+    }
     const reacted = now - this.seenSince >= this.k.reaction;
     const ready = reacted && yawErr < SLASH_ARC && pl.slashCd === 0;
     const reach = this.bladeRange(w);
