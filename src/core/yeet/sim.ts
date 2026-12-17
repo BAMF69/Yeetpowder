@@ -322,6 +322,8 @@ export interface Projectile {
   /** Fuse time used before release, separate from flight age for owner collision grace. */
   cooked?: number;
   age: number;
+  /** A homing rocket's lock: the index of the airborne player it is chasing. */
+  target?: number;
 }
 
 export interface PickupState {
@@ -761,6 +763,7 @@ export class YeetSim {
       const spec = t.projectile[p.kind];
       let boom: Vec3 | null = null;
       if (p.kind === "rocket") {
+        if (p.weapon === "rocket") this.steerRocket(p, dt);
         const speed = len(p.vel);
         const dir = normalize(copy(p.vel));
         const reach = speed * dt + spec.radius;
@@ -798,6 +801,41 @@ export class YeetSim {
       ev.push({ type: "blast", kind: p.kind, at: boom, radius: spec.blast.radius, p: p.owner } as YeetEvent);
       this.blastAt(boom, spec.blast, p.owner, spec.self, -1, undefined, p.weapon ?? p.kind, p.kind === "grenade");
     }
+  }
+
+  /** Turns a Rocket Launcher rocket toward a player who is high in the air (TUNING.projectile.rocket.homing). */
+  private steerRocket(p: Projectile, dt: number): void {
+    const h = this.t.projectile.rocket.homing;
+    const speed = len(p.vel);
+    if (speed === 0) return;
+    const dir = normalize(copy(p.vel));
+    const down = vec(0, -1, 0);
+    const chest = (v: PlayerState) => vec(v.pos.x, v.pos.y + this.t.player.height / 2, v.pos.z);
+    const high = (j: number) => {
+      const v = this.players[j];
+      return !!v && j !== p.owner && v.dead === 0 && v.sharkT === 0 && !v.onGround &&
+        rayArena(this.arena, vec(v.pos.x, v.pos.y + 0.05, v.pos.z), down, h.minHeight + 1) >= h.minHeight;
+    };
+    if (p.target !== undefined && !high(p.target)) p.target = undefined;
+    if (p.target === undefined) {
+      let best = Math.cos(h.cone);
+      this.players.forEach((v, j) => {
+        if (!high(j)) return;
+        const at = chest(v), to = vec(at.x - p.pos.x, at.y - p.pos.y, at.z - p.pos.z), dist = len(to);
+        if (dist === 0 || dist > h.range) return;
+        const n = normalize(to), facing = n.x * dir.x + n.y * dir.y + n.z * dir.z;
+        if (facing < best || rayArena(this.arena, p.pos, n, dist + 1) < dist) return;
+        best = facing;
+        p.target = j;
+      });
+      if (p.target === undefined) return;
+    }
+    const at = chest(this.players[p.target]);
+    const want = normalize(vec(at.x - p.pos.x, at.y - p.pos.y, at.z - p.pos.z));
+    const angle = Math.acos(Math.max(-1, Math.min(1, want.x * dir.x + want.y * dir.y + want.z * dir.z)));
+    const k = angle > 1e-6 ? Math.min(1, (h.turn * dt) / angle) : 1;
+    const turned = normalize(vec(dir.x + (want.x - dir.x) * k, dir.y + (want.y - dir.y) * k, dir.z + (want.z - dir.z) * k));
+    p.vel = vec(turned.x * speed, turned.y * speed, turned.z * speed);
   }
 
   /** Distance along a ray to the first standing body (players, dummies), or Infinity. The owner is skipped early on. */
@@ -1677,7 +1715,10 @@ export class YeetSim {
         victim.shortGetUp = true;
         victim.tumbling = bash.getup;
         victim.tumbleAge = 1e-6;
-        victim.tumbleRoll = 0;
+        // spin while airborne, then lie on the back until the get-up: with no roll the body stood upright while down
+        victim.tumbleRoll = this.t.tumble.roll;
+        victim.sniperBackFall = true;
+        victim.grenadeRecovery = false;
         victim.shielding = false;
       }
       victims.push(slot);

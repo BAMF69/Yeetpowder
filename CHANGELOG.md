@@ -3,7 +3,7 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
-## 0.2.9 (2026-12-17)
+## 0.2.11 (2026-12-17)
 
 ### Fixed
 - Reaper's Kick flips now show in the kill cam and the Yeet of the match: the figure flips, and the killer's view
@@ -11,6 +11,20 @@ Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `
 - Bots no longer fire Reaper's Kick faster than a person can. A player's view spins through every flip and then has
   to find the target again; bots now wait out the flip and a re-aim too (about 0.9 s between shots on hard, 1.1 s on
   medium, 1.35 s on easy, where they fired every 0.7 s).
+
+## 0.2.10 (2026-12-17)
+
+### Changed
+- Rocket Launcher rockets home in on players who are high in the air, so you can shoot down a Gatling Copter.
+
+### Fixed
+- In the Yeet of the match, Rex waits until you have seen the knockout before his quip about the distance or the orbit.
+
+## 0.2.9 (2026-12-17)
+
+### Fixed
+- Getting knocked down by a sprinting shield bash no longer leaves your character standing still in third person. You
+  tumble through the air, land on your back and get up from there.
 
 ## 0.2.8 (2026-12-17)
 
