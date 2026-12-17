@@ -2881,7 +2881,7 @@ export class YeetWorld implements World {
     }
     if (e.p !== me && this.onWorldEvent(e)) return;
     if (e.type === "pvpHit") {
-      if (e.damage === 0) {
+      if (e.blocked) { // only a real block: the Sakura finisher's 0-damage knock is not one (2026-12-17 playtest)
         if (e.target === me) this.hud.pop("SHIELD BLOCK");
         const away = this.sim.players[e.target]?.pos;
         if (away) this.sound.play("shield_block", e.target === me ? 0 : falloffDb(Math.hypot(away.x - this.camera.position.x, away.y - this.camera.position.y, away.z - this.camera.position.z)));

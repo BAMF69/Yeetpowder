@@ -108,9 +108,16 @@ export function botName(persona: PersonaId, seed: number, taken: readonly string
   for (let n = 2; ; n++) if (!taken.includes(`${base}${n}`)) return `${base}${n}`;
 }
 
-/** Which persona fills a bot seat: the three take turns, offset by the room's seed so maps vary who sits where. */
-export function personaForSeat(slot: number, seed: number): PersonaId {
-  return PERSONAS[(slot + Math.abs(Math.floor(seed))) % PERSONAS.length];
+/**
+ * Which persona fills a bot seat, or null for a plain bot: one of each persona per room (BAMF69, 2026-12-17), the
+ * first free one from this seat's turn (offset by the room's seed, so maps vary who sits where).
+ */
+export function personaForSeat(slot: number, seed: number, inUse: readonly (PersonaId | null)[] = []): PersonaId | null {
+  for (let k = 0; k < PERSONAS.length; k++) {
+    const p = PERSONAS[(slot + k + Math.abs(Math.floor(seed))) % PERSONAS.length];
+    if (!inUse.includes(p)) return p;
+  }
+  return null;
 }
 
 export const isPersona = (s: string | null | undefined): s is PersonaId => PERSONAS.includes(s as PersonaId);

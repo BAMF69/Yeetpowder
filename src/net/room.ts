@@ -13,7 +13,7 @@
 import { IDLE, isActiveInput } from "./idlePolicy";
 import { BotBrain, type BotSkill } from "../core/yeet/bot";
 import { BotBanter, type Talker } from "../core/yeet/botChat";
-import { botName, personaForSeat } from "../core/yeet/botPersonas";
+import { botName, PERSONAS, personaForSeat, type PersonaId } from "../core/yeet/botPersonas";
 import { roomOptions, roomLevel, type RoomOptions, type MatchStatus } from "./roomOptions";
 import { NO_INPUT, YeetSim, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
 import { TUNING } from "../core/yeet/tuning";
@@ -140,11 +140,14 @@ export class Room {
     this.banter.forget(slot); // a new occupant: the old bot's pending lines go with it
     const mix: readonly BotSkill[] = this.options.botMix ?? ["easy", "medium"];
     const skill: BotSkill = !this.options.botSkill || this.options.botSkill === "mixed" ? mix[slot % mix.length] : this.options.botSkill;
-    // Bot seats take turns among the personas (botPersonas.ts); each bot names itself, a name no one else here has.
+    // One bot of each persona per room (botPersonas.ts), each naming itself; the other seats get plain bots that say
+    // "bot" in their name, so players can tell.
     const seed = this.sim.level.seed * 101 + slot;
-    const persona = personaForSeat(slot, this.sim.level.seed + this.round);
+    const inUse = this.brains.map((b, s) => s !== slot && this.bots[s] ? b?.persona ?? null : null);
+    const persona = bot ? personaForSeat(slot, this.sim.level.seed + this.round, inUse) : null;
     const taken = this.profiles.filter((_, s) => s !== slot && (this.present[s] || !!this.bots[s])).map((p) => p.name);
-    this.profiles[slot] = playerProfile({ name: botName(persona, seed + this.round, taken), operator: pickBotOperator(this.operatorsBesides(slot)) });
+    const name = persona ? botName(persona, seed + this.round, taken) : `${skill[0].toUpperCase() + skill.slice(1)} bot ${slot + 1}`;
+    this.profiles[slot] = playerProfile({ name, operator: pickBotOperator(this.operatorsBesides(slot)) });
     this.bots[slot] = bot ? skill : null;
     this.brains[slot] = bot ? new BotBrain(TUNING, slot, skill, seed, persona) : null;
     if (!bot) { this.sim.players[slot].hp = 0; this.sim.players[slot].dead = 1e9; }
@@ -180,6 +183,30 @@ export class Room {
       if (this.present[s]) continue;
       const bot = left > 0; if (bot) left--;
       if (bot !== !!this.bots[s] || (!bot && this.sim.players[s].dead < 1e9)) this.fill(s, bot);
+    }
+    this.keepPersonas();
+  }
+
+  /**
+   * A persona whose bot lost its seat (a human took it) moves to a plain bot, from the last seat down (humans fill
+   * the first seats), so the room keeps one of each while it has bots to spare. The bot keeps its body; it gets the
+   * persona's brain and names itself.
+   */
+  /** The persona playing a seat (null for a human, an empty seat or a plain bot). */
+  personaOf(slot: number): PersonaId | null { return this.bots[slot] ? this.brains[slot]?.persona ?? null : null; }
+
+  private keepPersonas(): void {
+    for (const persona of PERSONAS) {
+      if (this.brains.some((b, s) => this.bots[s] && b?.persona === persona)) continue;
+      let plain = this.bots.length - 1;
+      while (plain >= 0 && !(this.bots[plain] && !this.brains[plain]?.persona)) plain--;
+      if (plain < 0) return;
+      const skill = this.bots[plain]!;
+      const seed = this.sim.level.seed * 101 + plain;
+      const taken = this.profiles.filter((_, s) => s !== plain && (this.present[s] || !!this.bots[s])).map((p) => p.name);
+      this.brains[plain] = new BotBrain(TUNING, plain, skill, seed, persona);
+      this.profiles[plain] = playerProfile({ ...this.profiles[plain], name: botName(persona, seed + this.round, taken) });
+      this.banter.forget(plain);
     }
   }
 
@@ -222,6 +249,7 @@ export class Room {
     this.last[slot] = { ...NO_INPUT, seq: 0, dYaw: 0, dPitch: 0 };
     this.sim.resetSlot(slot); this.sim.kos[slot] = 0;
     this.rebalance();
+    this.keepPersonas();
     this.unclashBots();
     if (this.soloLivesWaiting && this.active.filter(Boolean).length > 1) this.soloLivesWaiting = false;
     return slot;

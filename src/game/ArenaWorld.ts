@@ -936,7 +936,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       this.fx.explosion(new THREE.Vector3(e.at.x, e.at.y, e.at.z), e.type === "blast" ? e.radius : TUNING.explosive[e.kind].radius * 0.7);
       this.sound.play("kaboom");
     }
-    if (e.type === "pvpHit" && e.damage === 0) {
+    if (e.type === "pvpHit" && e.blocked) {
       const t = this.sim.players[e.target];
       if (t) this.sound.play("shield_block", this.viewOf(e.target) ? 0 : falloffDb(Math.min(...this.views.map((v) => Math.hypot(t.pos.x - v.camera.position.x, t.pos.y - v.camera.position.y, t.pos.z - v.camera.position.z)))));
     }

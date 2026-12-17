@@ -143,8 +143,10 @@ export const TUNING = {
     bounce: 0.25,
     /**
      * A bonk hurts (tablet playtest 2026-11-28): `damage` hp, plus `damagePerSpeed` per m/s of impact above `speed`,
-     * at most `damageMax`. A knockout from a bonk goes to whoever launched you lately (the water's credit window).
+     * at most `damageMax`. A knockout from a bonk goes to whoever hit you within `credit` s, unless you launched yourself since.
      */
+    /** s: a bonk knockout goes to the last hitter only this soon after the hit (and only if you did not launch yourself since). */
+    credit: 4,
     damage: 7, // playtest 2026-11-29: all three -30 % (10, 1.5, 40)
     damagePerSpeed: 1.05,
     damageMax: 28,

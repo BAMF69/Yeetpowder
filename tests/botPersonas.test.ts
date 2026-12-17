@@ -58,14 +58,33 @@ describe("persona names and seats", () => {
     expect(full).not.toContain(botName("sniper", 7, full));
     expect(botName("sniper", 7, full).length).toBeLessThanOrEqual(20);
   });
-  it("fills a room's bot seats with all three personas, each bot under its own name", () => {
+  it("fills a room with one bot of each persona; the other bots are plain and say bot in their name", () => {
     const room = new Room("PERS", { capacity: 8, botFill: true });
     room.join({ name: "BAMF69", operator: "navy~pink" });
-    const bots = room.profiles.filter((_, s) => room.bots[s]).map((p) => p.name);
-    expect(bots).toHaveLength(7);
-    expect(new Set(bots).size).toBe(7);
-    for (const p of PERSONAS) expect(bots.some((n) => PERSONA_DATA[p].names.includes(n))).toBe(true);
+    const seats = room.profiles.flatMap((p, s) => room.bots[s] ? [{ name: p.name, persona: room.personaOf(s) }] : []);
+    expect(seats).toHaveLength(7);
+    expect(new Set(seats.map((b) => b.name)).size).toBe(7);
+    for (const p of PERSONAS) {
+      const mine = seats.filter((b) => b.persona === p);
+      expect(mine).toHaveLength(1);
+      expect(PERSONA_DATA[p].names).toContain(mine[0].name);
+    }
+    for (const b of seats.filter((b) => !b.persona)) expect(b.name).toMatch(/ bot \d$/);
     expect(new Set([0, 1, 2].map((s) => personaForSeat(s, 11))).size).toBe(3);
+    expect(personaForSeat(0, 11, [...PERSONAS])).toBeNull();
+  });
+  it("keeps one of each persona through rounds and seat changes", () => {
+    const room = new Room("PERS", { capacity: 8, botFill: true });
+    const me = room.join({ name: "BAMF69", operator: "navy~pink" });
+    const count = () => PERSONAS.map((p) => room.profiles.filter((_, s) => room.personaOf(s) === p).length);
+    for (let i = 0; i < 4; i++) {
+      const other = room.join({ name: `Guest${i}`, operator: "navy~pink" });
+      expect(count().every((n) => n <= 1)).toBe(true);
+      room.leave(other);
+      expect(count().every((n) => n <= 1)).toBe(true);
+    }
+    room.leave(me);
+    expect(count()).toEqual([1, 1, 1]);
   });
 });
 
