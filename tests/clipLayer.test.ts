@@ -101,3 +101,20 @@ describe("clip rig fingers", () => {
     expect(dst.chain[0].quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(0.8, 3);
   });
 });
+
+describe("get-up weight", () => {
+  it("holds full weight every frame while a get-up plays (no fall back once it reaches 1)", async () => {
+    const { getUpWeight } = await import("../src/game/yeet/clipLayer");
+    let w = 0;
+    for (const dt of [1 / 60, 0.1, 0.1, 1 / 60, 0.05, 0.1]) {
+      w = getUpWeight(w, true, dt);
+      expect(w).toBe(1);
+    }
+  });
+  it("fades out over getUpOut once it ends", async () => {
+    const { getUpWeight, CLIP_LAYER } = await import("../src/game/yeet/clipLayer");
+    expect(getUpWeight(1, false, CLIP_LAYER.getUpOut / 2)).toBeCloseTo(0.5);
+    expect(getUpWeight(0.2, false, 1)).toBe(0);
+    expect(getUpWeight(1, false, 0)).toBe(0);
+  });
+});

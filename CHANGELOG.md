@@ -3,6 +3,13 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.14 (2026-12-17)
+
+### Fixed
+- Getting up after being knocked down (a Spin Doctor fall on your back, a blast) plays the whole get-up again. It used
+  to flicker between the get-up and standing every other frame, so on a slow frame rate you seemed to squirm on the
+  ground and then pop up standing.
+
 ## 0.2.13 (2026-12-17)
 
 ### Fixed
