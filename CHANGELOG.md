@@ -3,6 +3,14 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.10 (2026-12-17)
+
+### Changed
+- Rocket Launcher rockets home in on players who are high in the air, so you can shoot down a Gatling Copter.
+
+### Fixed
+- In the Yeet of the match, Rex waits until you have seen the knockout before his quip about the distance or the orbit.
+
 ## 0.2.9 (2026-12-17)
 
 ### Fixed
