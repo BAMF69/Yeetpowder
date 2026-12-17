@@ -502,7 +502,8 @@ export class ArenaWorld implements World {
       const held = this.heldOf(i);
       const aim = localView?.aim ?? Number(held.aiming || !!(view?.state ?? p).shielding);
       op.setPose(inputFromPlayer(view?.state ?? p, this.sim.time, aim, 0));
-      op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp);
+      if ((this.room?.options ?? this.session?.options)?.mode === "ringout") op.setDamagePercent(p.damage, p.dead === 0);
+      else op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp);
       op.update(dt, this.camera, false, op.root.visible && !localView ? this.weaponCue : undefined);
     });
     this.dummyViews.update(dt, this.sim.dummies, this.camera);
@@ -828,13 +829,14 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
       showHeat: p.weapon === "copter" || p.heat > 0, speed, stunned: p.stun > 0, locked: true, autoplay: false,
       rush: Math.max(0, (speed - 10) / 14), reduceMotion: shell.settings.access.reduce_motion,
       scoped: view.gun.scoped && !(p.sharkT > 0 || p.swallowed),
+      damagePercent: ringout ? p.damage : undefined,
       owned: TUNING.weaponOrder.map((w) => p.owned.includes(w)), hp: this.sim.level.infiniteHp ? null : p.hp / TUNING.player.hp,
       banner: p.swimT > 0 && p.dead === 0 ? `SHARK INCOMING! ${Math.max(0, TUNING.shark.approach - p.swimT).toFixed(1)} s` : "",
       kos: null, level: this.sim.level.name, stamina: p.stamina / TUNING.sprint.stamina, winded: p.winded,
       tumbling: p.tumbling > 0 && p.dead === 0, ammo: p.mag[firearmId(p.weapon)], magSize: TUNING.weapons[firearmId(p.weapon)].mag,
       reload: p.weapon === "axe" && p.axeGrenadeReload > 0 ? p.axeGrenadeReload / TUNING.axe.grenadeReload
         : p.reloading > 0 ? p.reloading / TUNING.weapons[firearmId(p.weapon)].reload : 0,
-      extra: (ringout ? `DAMAGE ${Math.round(p.damage)}% ` : "") + shieldStatus(p) + (p.weapon === "axe" ? `GRENADES ${p.axeGrenades}/${TUNING.axe.grenadeMag}` : ""),
+      extra: shieldStatus(p) + (p.weapon === "axe" ? `GRENADES ${p.axeGrenades}/${TUNING.axe.grenadeMag}` : ""),
       heal: { uses: p.healthUses, max: TUNING.supplies.healthUses, applying: p.healing, cooldown: p.healCooldown },
       mags: TUNING.weaponOrder.map((w) => p.mag[firearmId(w)]),
     };
@@ -992,7 +994,7 @@ ${guest.phone === undefined ? "LB / RB to change operator" : "Change operator on
     }
     if (e.type === "pickup") { mine.hud.feedNote(`PICKED UP · ${TUNING.weapons[e.weapon].name}`); this.sound.play("pickup"); }
     if (e.type === "healthPack") { mine.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); mine.hud.notice(this.mode === "tv" ? "TAP + TO HEAL" : this.controls?.keyboard && e.p === 0 ? "V TO HEAL" : "TRIANGLE / Y TO HEAL"); }
-    if (e.type === "heal") mine.hud.notice(`+${Math.round(e.amount)} HEALTH`);
+    if (e.type === "heal") mine.hud.notice(e.ringOut ? `−${Math.round(e.amount)}% DAMAGE` : `+${Math.round(e.amount)} HEALTH`);
     if (e.type === "yeet") mine.hud.pop("YEET!");
     if (e.type === "bonk" && e.who === "player") {
       mine.hud.pop("BONK!", false, true);

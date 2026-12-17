@@ -410,7 +410,7 @@ export const TUNING = {
    * Ring Out (infinite hp, BAMF69 2026-11-27): damage you take adds up as a percentage instead, and every hit and
    * blast throws you `perDamage` x that much harder (100% = twice the knockback). Back to 0 when you are knocked out.
    */
-  ringOut: { perDamage: 0.01 },
+  ringOut: { perDamage: 0.01, healAmount: 100 },
 
   /** Right-click aim: field of view per gun (degrees; hip fire is 75) and how fast the zoom moves (s). */
   aim: {

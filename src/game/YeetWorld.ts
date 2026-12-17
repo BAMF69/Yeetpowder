@@ -588,7 +588,7 @@ export class YeetWorld implements World {
       manualRespawn: this.sim.level.manualRespawn,
       onProfile: (p) => this.profileChanged(p),
       onOperatorStep: () => this.sound.play("popin"),
-      onLeave: () => this.training ? shell.leaveTutorial("solo") : shell.quitToMenu(),
+      onLeave: () => shell.quitToMenu(),
     });
     this.scoreOverlay = this.link ? null : new ScoreOverlay(() => this.sim.players.map((_, i) => `${i === 0 ? localProfile().name : this.playerName(i)} · ${this.sim.kos[i] + (i === 0 ? this.kos : 0)} KOs`));
     this.hud.setVisible(!shell.params.has("mapview"));
@@ -1146,7 +1146,8 @@ export class YeetWorld implements World {
     if (alive && !this.wasAlive) this.captureMouseOnSpawn();
     this.wasAlive = alive;
     const hpShown = !this.sim.level.infiniteHp;
-    this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, pl.hp >= TUNING.player.hp, hpShown);
+    const ringOut = this.link?.party?.options.mode === "ringout";
+    this.touch?.setHealth(pl.healthUses, pl.healing, pl.healCooldown, ringOut ? pl.damage <= 0 : pl.hp >= TUNING.player.hp, hpShown || !!ringOut);
     if (this.vm.weapon !== pl.weapon) this.vm.show(pl.weapon);
     const weaponState = weaponAnimationState(pl);
     this.vm.setWeaponAnimationState(this.editorReload ? { ...weaponState, alternateReload: this.editorReload.alternate } : weaponState);
@@ -1190,13 +1191,14 @@ export class YeetWorld implements World {
       tips: tipsEnabled ? this.gameplayTip(pl) : "",
       owned: TUNING.weaponOrder.map((w) => pl.owned.includes(w)),
       hp: hpShown ? pl.hp / TUNING.player.hp : null,
+      damagePercent: duel?.party?.options.mode === "ringout" ? pl.damage : undefined,
       banner: this.showSelfKnockout ? `${shell.i18n.t("hud.knocked_out_by")}\n${this.killer}`
         : pl.swimT > 0 && pl.dead === 0 ? `SHARK INCOMING! GET OUT: ${Math.max(0, TUNING.shark.approach - pl.swimT).toFixed(1)} s`
           : pl.dead > 0 && !this.respawn ? `KNOCKED OUT by ${this.killer}` : "",
       knockoutStamp: this.showSelfKnockout,
       kos: fight ? this.kos : null,
       duelScore: vsBot ? `You ${this.sim.kos[0]} · ${this.sim.kos[1]} ${this.botPersona ? this.playerName(1) : "Bot"}` : undefined,
-      level: this.training ? "" : duel?.party ? `${this.sim.level.name} · ${duel.party.options.mode === "ringout" ? `DAMAGE ${Math.round(pl.damage)}% · ` : ""}You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
+      level: this.training ? "" : duel?.party ? `${this.sim.level.name} · You ${this.sim.kos[duel.slot]} KOs` : duel && duel.ready
         ? `Duel · room ${duel.code} · You ${this.sim.kos[duel.slot]} – ${this.sim.kos[other]} Player ${other + 1}`
         : vsBot ? `Duel vs ${this.playerName(1)} · You ${this.sim.kos[0]} – ${this.sim.kos[1]}` : this.sim.level.name,
       stamina: pl.stamina / TUNING.sprint.stamina,
@@ -1281,7 +1283,7 @@ export class YeetWorld implements World {
       if (enabled) shell.resumeGame();
       else shell.rerender();
     };
-    const exit = { label: "tutorial.exit", run: () => shell.leaveTutorial("solo") };
+    const exit = { label: "pause.quit", run: () => shell.quitToMenu() };
     const retry = { label: "tutorial.retry", run: () => shell.leaveTutorial("retry") };
     shell.tutorial = {
       prompt: () => guide.availableLessons.length === STATIONS.length && guide.step === "free-practice"
@@ -2157,7 +2159,7 @@ export class YeetWorld implements World {
         this.vm.primeGrenade();
         this.hud.notice(shell.i18n.t("hud.grenadePrimed"));
         break;
-      case "heal": this.hud.notice(`+${Math.round(e.amount)} HEALTH`); this.sound.play("heal_done"); break;
+      case "heal": this.hud.notice(e.ringOut ? `−${Math.round(e.amount)}% DAMAGE` : `+${Math.round(e.amount)} HEALTH`); this.sound.play("heal_done"); break;
       case "healthPack": this.hud.feedNote(`PICKED UP · HEALTH PACK ×${TUNING.supplies.healthUses}`); this.hud.notice(shell.input.lastDevice === "pad_playstation" ? "TRIANGLE TO HEAL" : shell.input.lastDevice.startsWith("pad_") ? "Y TO HEAL" : this.touch ? "TAP + TO HEAL" : "V TO HEAL"); this.sound.play("popin"); break;
       case "healing": this.hud.notice("HEALING"); this.sound.play("heal_start"); this.healTicks = 0; break;
       case "reload":
@@ -2832,7 +2834,8 @@ export class YeetWorld implements World {
       facing(v.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[j]));
       const aiming = link.predictor.heldBy(j)?.aiming ?? false;
       fig.setPose(this.otherPose(j, st, aiming, this.sim.kneelDepth(st), dt, fig.root.quaternion));
-      fig.setHp(st.hp / TUNING.player.hp);
+      if (link.party?.options.mode === "ringout") fig.setDamagePercent(st.damage, st.dead === 0);
+      else fig.setHp(st.hp / TUNING.player.hp);
       fig.update(dt, this.camera, false, (name) => this.sound.play(name, falloffDb(fig.root.position.distanceTo(this.camera.position))));
     });
   }

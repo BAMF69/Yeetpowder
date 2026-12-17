@@ -237,6 +237,22 @@ describe("King Explosion against a Gatling Copter flyer", () => {
     expect(events.some((e) => e.type === "fire" && e.p === 0)).toBe(true);
     expect(homed).toBe(true);
   });
+  it("locks on and hits a flyer above normal sight and rocket travel distance", () => {
+    const { run, fly, sim } = flyerFight();
+    sim.arena.boxes = sim.arena.boxes.filter(box => box.kind !== "ceiling");
+    const rocket = TUNING.projectile.rocket;
+    const altitude = Math.max(TUNING.bot.sightRange, rocket.speed * rocket.life) + 30;
+    let locked = false;
+    for (let i = 0; i < 1200; i++) {
+      fly.pos = v(0, altitude, -25); fly.vel = v(0, 0, 0); fly.onGround = false;
+      run(1);
+      locked ||= sim.projectiles.some(p => p.owner === 0 && p.target === 2);
+      if (fly.lastHitBy === 0 && fly.hp < TUNING.player.hp) break;
+    }
+    expect(locked).toBe(true);
+    expect(fly.lastHitBy).toBe(0);
+    expect(fly.hp).toBeLessThan(TUNING.player.hp);
+  });
   it("does not chase a flyer out of homing range", () => {
     const { run, fly, me } = flyerFight();
     for (let i = 0; i < 300; i++) { run(1); fly.pos = v(0, 12, -(TUNING.projectile.rocket.homing.range + 20)); fly.onGround = false; }

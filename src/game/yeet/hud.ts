@@ -56,6 +56,7 @@ export interface HudState {
   owned: boolean[];
   /** 0..1 health, or null when nothing can hurt you (Sandbox). */
   hp: number | null;
+  damagePercent?: number;
   /** Shown big in the middle while knocked out ("" when not). */
   banner: string;
   knockoutStamp?: boolean;
@@ -236,6 +237,8 @@ ${AIM_HUD_CSS}
 .yh-rail::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #0e0e10 calc(10% - 2px) 10%); }
 .yh-hp .yh-rail { left: calc(74px * var(--k)); top: calc(27px * var(--k)); width: calc(120px * var(--k)); }
 .yh-hp.low .yh-rail b { background: linear-gradient(180deg, #ff5aa3, #d81f6f); }
+.yh .yh-hp.damage .val { width: auto; top: 50%; transform: translateY(-50%); line-height: 1; }
+.yh .yh-hp.damage :is(.lbl, .yh-rail) { display: none !important; }
 .yh-hp.low .val, .yh-hp.low .lbl { color: var(--pink); }
 /* low health (playtest 2026-11-29: "more obvious"): the plate grows and glows pink, pulsing */
 .yh-hp { transform-origin: left bottom; transition: transform .25s ease-out; }
@@ -795,8 +798,16 @@ export class YeetHud {
     this.notices.classList.toggle("on", this.noticeT > 0);
 
     // health and heal uses
-    this.hp.style.display = s.hp === null ? "none" : "block";
-    if (s.hp !== null) {
+    const damage = s.damagePercent;
+    this.hp.style.display = s.hp === null && damage === undefined ? "none" : "block";
+    this.hp.classList.toggle("damage", damage !== undefined);
+    if (damage !== undefined) {
+      setText(this.hpVal, `${Math.round(damage)}%`);
+      this.hp.classList.remove("low", "mid", "healing");
+      this.low.classList.remove("on");
+      this.xhp.classList.remove("on");
+      this.healFx.classList.remove("on");
+    } else if (s.hp !== null) {
       const hp = Math.max(0, Math.min(1, s.hp));
       setText(this.hpVal, String(Math.ceil(hp * TUNING.player.hp)));
       this.hpFill.style.width = `${Math.ceil(hp * 100)}%`;

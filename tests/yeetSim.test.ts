@@ -791,6 +791,17 @@ describe("gunblades (vertical slice)", () => {
 });
 
 describe("wall bonk", () => {
+  it("adds Ring Out damage from a wall bonk without reducing HP", () => {
+    const sim = newSim();
+    sim.level.infiniteHp = true;
+    sim.player.pos = vec(17, 0.5, 10);
+    sim.player.vel = vec(25, 0, 0);
+    sim.player.onGround = false;
+    expect(has(run(sim, 0.3), "bonk")).toBe(true);
+    expect(sim.player.damage).toBeGreaterThan(0);
+    expect(sim.player.hp).toBe(TUNING.player.hp);
+  });
+
   it("hitting a wall fast stuns you and bounces you back", () => {
     const sim = newSim();
     sim.player.pos = vec(17, 0.5, 10);

@@ -337,7 +337,7 @@ export class PadWorld implements World {
     if (e.type === "pickup") this.hud.feedNote(`PICKED UP · ${TUNING.weapons[e.weapon].name}`);
     if (e.type === "healthPack") this.hud.notice("TAP + TO HEAL");
     if (e.type === "grenadePrimed") this.hud.notice(shell.i18n.t("hud.grenadePrimed"));
-    if (e.type === "heal") this.hud.notice(`+${Math.round(e.amount)} HEALTH`);
+    if (e.type === "heal") this.hud.notice(e.ringOut ? `−${Math.round(e.amount)}% DAMAGE` : `+${Math.round(e.amount)} HEALTH`);
   }
 
   private me() { return this.sim && this.slot >= 0 ? this.sim.players[this.slot] : null; }
@@ -346,11 +346,13 @@ export class PadWorld implements World {
     const down = p.dead > 0;
     this.hud.setVisible(!down);
     if (p.grenadeCook === undefined) this.hud.clearNotice(shell.i18n.t("hud.grenadePrimed"));
-    this.touch.setHealth(p.healthUses, p.healing, p.healCooldown, p.hp >= TUNING.player.hp, !this.sim!.level.infiniteHp);
+    const ringOut = this.options?.mode === "ringout";
+    this.touch.setHealth(p.healthUses, p.healing, p.healCooldown, ringOut ? p.damage <= 0 : p.hp >= TUNING.player.hp, ringOut || !this.sim!.level.infiniteHp);
     this.hud.update(dt, {
       weapon: TUNING.weaponOrder.indexOf(p.weapon), heat: p.heat / TUNING.copter.heatMax, overheated: p.overheated,
       showHeat: p.weapon === "copter" || p.heat > 0, speed: 0, stunned: false, locked: true, autoplay: false, rush: 0,
       reduceMotion: shell.settings.access.reduce_motion, scoped: false, owned: TUNING.weaponOrder.map((w) => p.owned.includes(w)),
+      damagePercent: this.options?.mode === "ringout" ? p.damage : undefined,
       hp: this.sim!.level.infiniteHp ? null : p.hp / TUNING.player.hp, banner: "", kos: null, level: "",
       stamina: p.stamina / TUNING.sprint.stamina, winded: p.winded, tumbling: false, ammo: p.mag[firearmId(p.weapon)],
       magSize: TUNING.weapons[firearmId(p.weapon)].mag, reload: p.reloading > 0 ? p.reloading / TUNING.weapons[firearmId(p.weapon)].reload : 0,

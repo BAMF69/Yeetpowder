@@ -209,7 +209,8 @@ export class BotBrain {
     const eye = v3(pl.pos.x, pl.pos.y + this.t.player.eyeHeight, pl.pos.z);
     const target = this.nearestOpponent(sim, pl);
     const tp = target >= 0 ? sim.players[target] : null;
-    const visible = !!tp && this.canSee(sim, eye, tp);
+    this.flyerShot = this.rocketsForFlyer(pl, tp);
+    const visible = !!tp && this.canSee(sim, eye, tp, this.flyerShot);
     if (visible && tp) {
       if (this.seenSince < 0) this.seenSince = now;
       this.lastSeen = { pos: { ...tp.pos }, t: now };
@@ -218,7 +219,6 @@ export class BotBrain {
     }
     const seen = target >= 0 ? this.perceived(target, now) : null;
     const dist = seen ? Math.hypot(seen.pos.x - pl.pos.x, seen.pos.z - pl.pos.z) : Infinity;
-    this.flyerShot = this.rocketsForFlyer(pl, tp);
     this.flyerAbove = this.flyerShot && !!tp && tp.pos.y - pl.pos.y > this.t.projectile.rocket.blast.radius;
 
     if (now >= this.nextDecision) {
@@ -235,7 +235,8 @@ export class BotBrain {
     if (this.persona && look && seen && visible) look = this.personaLook(pl, eye, seen, dist, look);
 
     const input: YeetInput = { ...NO_INPUT };
-    let gun = this.wantGun;
+    if (this.flyerShot && visible) this.launch = null;
+    let gun = this.flyerShot ? "rocket" : this.wantGun;
     let firing = false;
     const settling = !!this.launch?.still;
     if (this.launch) {
@@ -250,7 +251,8 @@ export class BotBrain {
       } else if (now > this.launch.until) {
         this.launch = null;
       }
-    } else if ((this.state === "engage" || this.state === "retreat" || this.state === "camp") && visible && seen) {
+    } else if (visible && seen && (this.flyerShot ? pl.weapon === "rocket" :
+      this.state === "engage" || this.state === "retreat" || this.state === "camp")) {
       firing = this.shouldFire(pl, look, dist, now);
     }
     this.debug.launching = !!this.launch || input.firePressed;
@@ -331,6 +333,7 @@ export class BotBrain {
     this.debug.goal = goal;
     if (pl.weapon === "shield" && !this.persona) input.aiming = false; // offensive shield use is the hip Pea Pistol
     input.heal = pl.hp < this.t.player.hp && pl.healthUses > 0 && pl.healCooldown === 0 && pl.healing === 0;
+    if (this.flyerShot && visible && pl.weapon === "rocket" && input.firePressed) input.rocketTarget = target;
     return { input, dYaw, dPitch };
   }
 
@@ -413,10 +416,10 @@ export class BotBrain {
     return best;
   }
 
-  private canSee(sim: YeetSim, eye: Vec3, p: PlayerState): boolean {
+  private canSee(sim: YeetSim, eye: Vec3, p: PlayerState, ignoreDistance = false): boolean {
     const to = v3(p.pos.x - eye.x, p.pos.y + CHEST - eye.y, p.pos.z - eye.z);
     const d = Math.hypot(to.x, to.y, to.z);
-    if (d > this.t.bot.sightRange || d < 1e-3) return d < 1e-3;
+    if ((!ignoreDistance && d > this.t.bot.sightRange) || d < 1e-3) return d < 1e-3;
     const dir = v3(to.x / d, to.y / d, to.z / d);
     return rayArena(sim.arena, eye, dir, d) >= d - 0.3;
   }
@@ -640,7 +643,8 @@ export class BotBrain {
     const range = this.flyerShot && pl.weapon === "rocket" ? this.t.projectile.rocket.homing.range
       : w.range > 0 ? w.range : this.kitFor(pl, dist, pl.weapon)?.max ?? 0;
     if (pl.cooldown > 0 || pl.reloading > 0 || pl.mag[pl.weapon === "shield" ? "pistol" : pl.weapon] <= 0 || dist > range) return false;
-    const err = Math.hypot(wrap(want.yaw - pl.yaw), want.pitch - pl.pitch);
+    const pitch = this.flyerShot ? clamp(want.pitch, -this.t.player.maxPitch, this.t.player.maxPitch) : want.pitch;
+    const err = Math.hypot(wrap(want.yaw - pl.yaw), pitch - pl.pitch);
     const cone = this.k.fireCone * Math.atan2(HALF_WIDTH, Math.max(1, dist));
     return err < cone;
   }
