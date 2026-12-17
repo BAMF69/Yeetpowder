@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { box } from "../src/core/yeet/arena";
 import { levelById } from "../src/core/yeet/levels";
+import { GET_UPS } from "../src/core/yeet/operatorMoves";
 import { NO_INPUT, YeetSim } from "../src/core/yeet/sim";
 import { cycleWeapon, TUNING, weaponInputSlot, type WeaponId } from "../src/core/yeet/tuning";
 
@@ -154,5 +155,18 @@ describe("shield bash lunge into walls", () => {
       if (p.weapon === "shield") expect(p.hp, `${id} #${k}`).toBe(TUNING.player.hp); // a pickup mid-slide swaps the shield away
     }
     expect(bonks).toBeGreaterThan(200);
+  });
+});
+
+describe("shield bash knockdown", () => {
+  it("puts the victim on their back, then plays a get-up from the back", () => {
+    const sim = lane("shield");
+    sim.players[0].vel.z = -TUNING.sprint.speed;
+    sim.step([{ ...NO_INPUT, aiming: true, firePressed: true }, NO_INPUT]);
+    const v = sim.players[1];
+    expect(v.sniperBackFall).toBe(true);
+    expect(v.tumbleRoll).not.toBe(0); // a roll of 0 drew them standing upright for the whole knockdown
+    for (let i = 0; i < 600 && v.getUp === 0; i++) sim.step([NO_INPUT, NO_INPUT]);
+    expect(GET_UPS[v.getUpId]?.from).toBe("back");
   });
 });

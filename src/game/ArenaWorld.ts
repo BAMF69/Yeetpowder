@@ -492,10 +492,11 @@ export class ArenaWorld implements World {
       const pos = view?.pos ?? p.pos;
       const faceDown = p.grenadeRecovery && p.getUp > getUpSeconds(p.getUpId);
       op.root.visible = this.active[i] && !p.swallowed;
-      op.root.position.set(pos.x, pos.y + (faceDown ? .24 : PIVOT), pos.z);
+      const onBack = p.sniperBackFall && p.onGround && p.getUp === 0 && p.tumbleAge > 0;
+      op.root.position.set(pos.x, pos.y + (faceDown || onBack ? .24 : PIVOT), pos.z);
       // tumbling and knocked out figures spin head over heels, as in YeetWorld (playtest 2026-12-06)
       const st = view?.state ?? p;
-      this.rolls[i] = faceDown ? Math.PI / 2 : koRoll(this.rolls[i] ?? 0, st, dt);
+      this.rolls[i] = faceDown ? Math.PI / 2 : onBack ? -Math.PI / 2 : koRoll(this.rolls[i] ?? 0, st, dt);
       op.root.rotation.set(this.rolls[i], (view?.yaw ?? p.yaw) + Math.PI, 0, "YXZ");
       const localView = this.viewOf(i);
       const held = this.heldOf(i);
