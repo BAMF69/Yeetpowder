@@ -27,7 +27,8 @@ const net = vi.hoisted(() => {
     close() { this.open = false; }
   }
   class Peer extends Emitter {
-    constructor(id?: string) { super(); if (id) hosts.set(id, this); }
+    // a guest is made with an options object and no id: only hosts are registered
+    constructor(id?: unknown) { super(); if (typeof id === "string") hosts.set(id, this); }
     connect(id: string) {
       const guest = new Conn(), host = new Conn();
       guest.other = host; host.other = guest;
@@ -53,19 +54,23 @@ function bigClip(): ReplayClip {
 
 interface HostGuts { room: { match: { phase: string }; recorder: { clip(): ReplayClip | null } }; last: number; tick(): void }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** A moment for anything that should NOT arrive (a second replay) to show up. */
 const drained = () => new Promise((resolve) => setTimeout(resolve, 50));
+/** Peers and compressed messages are asynchronous and take as long as the machine takes: wait for the result. */
+const until = (check: () => void) => vi.waitFor(check, { timeout: 15_000, interval: 10 });
 
 async function setUp() {
   const { PeerHost, PeerGuest, PREFIX } = await import("../src/game/net/peerLink");
+  const before = net.hosts.size;
   const host = new PeerHost(() => {});
-  await settle(); // peers are made after the relay check (peerRelay.ts)
+  // peers are made after the relay check (peerRelay.ts)
+  await until(() => expect(net.hosts.size).toBeGreaterThan(before));
   host.send({ t: "create" });
   const guts = host as unknown as HostGuts;
   const code = [...net.hosts.keys()].at(-1)!.slice(PREFIX.length);
   const got: ServerMsg[] = [];
   const guest = new PeerGuest((m) => got.push(m));
-  await settle();
+  await until(() => expect((guest as unknown as { preparing: boolean }).preparing).toBe(false));
   const finish = () => { guts.room.match.phase = "finished"; guts.room.recorder.clip = () => bigClip(); };
   const replays = () => got.filter((m): m is Snapshot => m.t === "snap" && !!m.replay);
   return { host, guest, guts, code, got, finish, replays };
@@ -74,6 +79,7 @@ async function setUp() {
 describe("the replay over PeerJS", () => {
   beforeEach(() => {
     net.sent.length = 0;
+    net.hosts.clear(); // room codes come from a short word list: a second host can draw the first one's code
     vi.stubGlobal("window", { setInterval: () => 0, clearInterval: () => {} });
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -93,22 +99,24 @@ describe("the replay over PeerJS", () => {
     t.finish();
     t.guts.last = performance.now() - 40; // a few steps, so one snapshot is due
     t.guts.tick();
-    await drained(); // compressed messages are packed and unpacked asynchronously (wireZip.ts)
+    await until(() => expect(t.replays()).not.toHaveLength(0));
+    await drained();
     expect(t.replays()).toHaveLength(1);
     arrivesWhole(t.replays()[0].replay!);
     t.host.close(); t.guest.close();
-  });
+  }, 40_000);
 
   it("reaches a spectator who arrives after the match ended", async () => {
     const t = await setUp();
     t.finish();
     t.guest.send({ t: "join", code: t.code, spectate: true });
     (t.guest as unknown as { conn: { emit(name: string): void } }).conn.emit("open");
+    await until(() => expect(t.replays()).not.toHaveLength(0));
     await drained();
     expect(t.replays()).toHaveLength(1);
     arrivesWhole(t.replays()[0].replay!);
     t.host.close(); t.guest.close();
-  });
+  }, 40_000);
 });
 
 describe("splitWire and WireJoiner", () => {
