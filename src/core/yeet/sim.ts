@@ -2190,6 +2190,12 @@ export class YeetSim {
     pl.hp = this.t.player.hp;
     pl.healing = 0; pl.healCooldown = 0;
     if (!lv.reviveInPlace) pl.onGround = true;
+    else if (this.t.tumble.getUp) {
+      // revived where you fell: you lay there, so get up from it (2026-12-17 playtest: the Tutorial stood you up
+      // straight from lying down)
+      const id = pickGetUp(Math.round(this.time * 1000) * 31 + this.cur * 7919 + this.seed, "hit");
+      if (id >= 0) { pl.getUpId = id; pl.getUp = getUpSeconds(id); }
+    }
     pl.stamina = this.t.sprint.stamina;
     pl.winded = false;
     pl.reloading = 0;

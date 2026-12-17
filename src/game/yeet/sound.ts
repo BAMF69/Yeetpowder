@@ -36,7 +36,8 @@ import { shell } from "../../shell/app";
 const EVENTS = eventsJson as unknown as EventsFile;
 const LAUNCH_EVENTS = launchEvents();
 const tutorialEvents: EventsFile["events"] = Object.fromEntries(tutorialVoice.map((id) => [
-  `vo_tutorial_${id}`, { bus: "dialogue", files: [`vo/tutorial/${id}.mp3`], max_voices: 1 },
+  // lazy: only the plain takes and the player's own device's are loaded with the world (loadTutorialVoices)
+  `vo_tutorial_${id}`, { bus: "dialogue", files: [`vo/tutorial/${id}.mp3`], max_voices: 1, lazy: true },
 ]));
 const MUSIC = musicJson as unknown as MusicFile;
 /** Events that play together (data/audio_layers.json): the real gunshots under the cartoon shots (A-0027). */
