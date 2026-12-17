@@ -38,15 +38,16 @@ describe("bot footing predictions", () => {
   });
   it("counts the doubled air recoil of a shot fired mid-air", () => {
     const sim = island();
-    const yaw = Math.PI / 2 + 0.3; // facing roughly -x: the kick pushes toward +x, the near east shore
-    const ground = shotLanding(sim, v(4.4, 0, 10), v(0, 0, 0), yaw, 0, "pistol", false, true);
-    const air = shotLanding(sim, v(4.4, 0.6, 10), v(9.5, 0, 2), yaw, -0.1, "pistol", false, false);
+    const yaw = Math.PI / 2; // facing -x: the kick pushes toward +x, the near east shore
+    // z 11.5: clear of the rock (to z 9.5) and the palm trunk (to z 10.6), which would stop the flight as in the game
+    const ground = shotLanding(sim, v(4.4, 0, 11.5), v(0, 0, 0), yaw, 0, "pistol", false, true);
+    const air = shotLanding(sim, v(4.4, 0.6, 11.5), v(9.5, 0, 2), yaw, -0.1, "pistol", false, false);
     expect(ground).not.toBeNull(); expect(air).toBeNull();
   });
   it("sees that a jump while sliding fast toward the shore ends in the water", () => {
     const sim = island();
-    expect(bodyLanding(sim, v(6.7, 0, 10.3), v(18.6, 0, 2.6), true)).not.toBeNull(); // friction stops it on land
-    expect(bodyLanding(sim, v(6.7, 0, 10.3), v(18.6, TUNING.player.jumpSpeed, 2.6), false)).toBeNull(); // a hop: it flies
+    expect(bodyLanding(sim, v(6.7, 0, 11.5), v(18.6, 0, 2.6), true)).not.toBeNull(); // friction stops it on land
+    expect(bodyLanding(sim, v(6.7, 0, 11.5), v(18.6, TUNING.player.jumpSpeed, 2.6), false)).toBeNull(); // a hop: it flies
   });
 });
 

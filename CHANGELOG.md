@@ -3,6 +3,21 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.8 (2026-12-17)
+
+### Changed
+- A match has at most one of each persona bot (one Sniper King, one King Explosion, one Sword to a Gunfight). The
+  other bot seats are ordinary bots named for their skill, like "Medium bot 5".
+- The Sniper King stops roaming once it has the Spin Doctor. It Boomstick-launches up to a roof, catwalk or ledge,
+  or hides in a corner, and holds still there until you come close.
+- During the Yeet of the match, Rex waits two seconds before his quip about the orbit or the launch.
+
+### Fixed
+- Knockouts from a wall bonk now go to whoever hit you only if the hit was in the last 4 seconds (it was 8), and
+  never if you launched yourself with the Boomstick after it. The same rule applies to falls into the water.
+- The SHIELD BLOCK stamp no longer appears without a shield: the Sakura finisher's knock (which does no damage)
+  was being read as a block.
+
 ## 0.2.7 (2026-12-16)
 
 ### Added

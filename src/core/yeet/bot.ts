@@ -34,6 +34,7 @@
 import { rayArena } from "./arena";
 import { nextWaypoint, walkable } from "./botNav";
 import { bodyLanding, shotLanding, solidGround } from "./botFooting";
+import { corner, perches, type Perch } from "./botPerch";
 import { PERSONA_DATA, type KitEntry, type PersonaCraft, type PersonaId } from "./botPersonas";
 import { grenadeLanding } from "./grenadeAim";
 import { NO_INPUT, type PlayerState, type YeetInput, type YeetSim } from "./sim";
@@ -41,7 +42,7 @@ import { GUNBLADES, INPUT_WEAPONS, type Tuning, type WeaponId } from "./tuning";
 import { aimDir, type Vec3 } from "./vec";
 
 export type BotSkill = "easy" | "medium" | "hard";
-export type BotState = "recover" | "engage" | "hunt" | "gun" | "gear" | "retreat";
+export type BotState = "recover" | "engage" | "hunt" | "gun" | "gear" | "camp" | "retreat";
 export const BOT_SKILLS: BotSkill[] = ["easy", "medium", "hard"];
 
 export interface BotOutput {
@@ -66,6 +67,17 @@ const BOT_GUNS: WeaponId[] = ["pistol", "shotgun", "sniper", "copter"];
 const PERSONA_GUNS: WeaponId[] = [...BOT_GUNS, "reaper", "sakura", "rocket", "grenade", "axe", "shield"];
 const GEAR_PATIENCE = 15; // s walking to one pickup before giving it up for GEAR_COOLDOWN (it may be across water)
 const GEAR_COOLDOWN = 25;
+// Sniper King camping (BAMF69, 2026-12-17): with its Spin Doctor it settles on a perch or in a corner and holds still
+const CAMP_FIGHT = 9; // m: an enemy this close is fought (Reaper's Kick), not sniped from the spot
+const CAMP_RANGE = 45; // m: farthest perch it goes for
+const CAMP_PATIENCE = 20; // s: a spot not reached in this long is given up (perch -> corner -> right here)
+const CAMP_CORNER = 16; // m: how far it looks for a corner
+const CAMP_ARRIVE = 1; // m: this close to the spot counts as there
+const CAMP_TRIES = 4; // nearest perches checked for a launch pad
+const CAMP_LAND = 3;
+/** Launch-pad candidates tried per perch (nearest the bot first), and the answers kept per arena. */
+const PAD_TRIES = 24;
+const PAD_CACHE = new WeakMap<object, Map<string, { pos: Vec3; pitch: number } | null>>(); // m: a launch landing on the perch's top this close to the spot is good (it walks the rest)
 const BLAST_MARGIN = 1.5; // m outside its own rocket or grenade blast before it fires one
 const SLASH_REACH = 0.9; // of a blade's range: close enough to swing
 const SLASH_ARC = 0.5; // rad off the target it still swings
@@ -97,6 +109,7 @@ interface Snap {
 }
 
 const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+const perchKey = (p: Perch) => `${p.pos.x.toFixed(1)},${p.pos.y.toFixed(1)},${p.pos.z.toFixed(1)}`;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -150,6 +163,9 @@ export class BotBrain {
   private readonly wobble: [number, number, number, number];
   /** Persona: the pickup it is walking to (a kit weapon or a health pack) and since when, and pickups given up on. */
   private gear: { pos: Vec3; key: string; since: number } | null = null;
+  /** Where the Sniper King camps: a perch (launch onto it), a corner, or right where it stood. */
+  private camp: { pos: Vec3; perch: Perch | null; corner: boolean; since: number; pad?: { pos: Vec3; pitch: number } } | null = null;
+  private readonly campBlocked = new Set<string>();
   private readonly gearBlocked = new Map<string, number>();
   /** Persona: this decision's rolls for its craft (raise the shield or scope, try a trick). */
   private guard = false;
@@ -180,6 +196,7 @@ export class BotBrain {
     if (!pl || pl.dead > 0 || pl.tumbling > 0 || pl.stun > 0) {
       this.state = this.debug.state = "recover";
       this.launch = null;
+      if (pl?.dead > 0) this.camp = null; // a respawn starts somewhere else: pick a new spot
       this.seenSince = -1;
       // a bot presses SPAWN every step it is down: it comes back the moment the button unlocks
       return { input: { ...NO_INPUT, spawn: pl?.dead > 0 }, dYaw: 0, dPitch: 0 };
@@ -226,7 +243,7 @@ export class BotBrain {
       } else if (now > this.launch.until) {
         this.launch = null;
       }
-    } else if ((this.state === "engage" || this.state === "retreat") && visible && seen) {
+    } else if ((this.state === "engage" || this.state === "retreat" || this.state === "camp") && visible && seen) {
       firing = this.shouldFire(pl, look, dist, now);
     }
     this.debug.launching = !!this.launch || input.firePressed;
@@ -256,7 +273,7 @@ export class BotBrain {
     } else if (this.aimDown && visible && (pl.weapon === "sniper" || pl.weapon === "pistol")) {
       input.aiming = true;
     }
-    if (this.persona && (this.state === "engage" || this.state === "retreat") && visible && seen) {
+    if (this.persona && (this.state === "engage" || this.state === "retreat" || this.state === "camp") && visible && seen) {
       this.personaButtons(pl, input, dist, Math.abs(wrap(look.yaw - pl.yaw)), now);
     }
 
@@ -271,7 +288,7 @@ export class BotBrain {
         input.jump = steer.jump;
       }
       const far = Math.hypot(goal.x - pl.pos.x, goal.z - pl.pos.z) > 8;
-      input.sprint = k.sprint && far && (this.state === "hunt" || this.state === "gun" || this.state === "gear");
+      input.sprint = k.sprint && far && (this.state === "hunt" || this.state === "gun" || this.state === "gear" || this.state === "camp");
       // the sword guy runs at you (a sprinting shield bash hits harder)
       if (this.persona === "sword" && k.sprint && this.state === "engage" && dist > 6) input.sprint = true;
     }
@@ -395,6 +412,7 @@ export class BotBrain {
     const gear = this.persona ? this.gearGoal(sim, pl, visible, dist, now) : null;
     if (k.retreatHp > 0 && hp < k.retreatHp && visible && dist < 12) this.state = "retreat";
     else if (gear) this.state = "gear";
+    else if (this.wantsCamp(sim, pl, visible, dist, now)) this.state = "camp";
     else if (!this.persona && k.gatling && gatling && !pl.owned.includes("copter") && (!visible || dist > 16) && now >= this.gunBlockedUntil) this.state = "gun";
     else if (visible) this.state = "engage";
     else this.state = "hunt";
@@ -418,7 +436,19 @@ export class BotBrain {
     if (!visible) this.aimDown = this.rand() < k.aimed;
 
     // travel by recoil: a Boomstick floor launch toward a far goal (personas launch eagerly to fetch their kit)
+    // only from below it (on its level: walk the rest) and within pad range (each try flies several predictions)
+    const below = this.camp?.perch && pl.pos.y < this.camp.perch.pos.y - 1
+      && Math.hypot(this.camp.perch.pos.x - pl.pos.x, this.camp.perch.pos.z - pl.pos.z) <= 16;
+    const perch = this.state === "camp" && below && !this.atCamp(pl) ? this.camp!.perch : null;
     const launchRate = this.state === "gear" && craft ? craft.gearLaunch : k.launch;
+    if (perch && !this.launch && pl.onGround && pl.owned.includes("shotgun") && pl.mag.shotgun > 0) {
+      // up to the perch: from its launch pad (or anywhere a launch already lands on its top), stop and fire
+      const away = Math.atan2(perch.pos.x - pl.pos.x, perch.pos.z - pl.pos.z);
+      const pad = this.camp!.pad;
+      const onPad = pad && Math.hypot(pad.pos.x - pl.pos.x, pad.pos.z - pl.pos.z) <= CAMP_ARRIVE;
+      const pitch = this.perchLaunchPitch(sim, pl.pos, perch, away) ?? (onPad ? pad.pitch : null);
+      if (pitch !== null) this.launch = { yaw: away, until: now + LAUNCH_TIMEOUT, pitch, still: true };
+    }
     if (!this.launch && (this.state === "hunt" || this.state === "gun" || this.state === "gear") && pl.onGround
         && pl.owned.includes("shotgun") && pl.mag.shotgun > 0 && this.rand() < launchRate * this.t.bot.decideEvery * 10) {
       const goal = this.goalFor(sim, pl, null, dist, now);
@@ -454,6 +484,82 @@ export class BotBrain {
     return null;
   }
 
+  /**
+   * Sniper King with its Spin Doctor camps (unless someone is close enough to fight). Keeps a spot, and gives up one
+   * it cannot reach in CAMP_PATIENCE: a perch, then a corner, then right where it is.
+   */
+  private wantsCamp(sim: YeetSim, pl: PlayerState, visible: boolean, dist: number, now: number): boolean {
+    if (this.persona !== "sniper" || !pl.owned.includes("sniper") || (visible && dist < CAMP_FIGHT)) return false;
+    if (this.camp && this.atCamp(pl)) this.camp.since = now; // patience counts time spent failing to get there
+    else if (this.camp && now - this.camp.since > CAMP_PATIENCE) {
+      if (this.camp.perch) this.campBlocked.add(perchKey(this.camp.perch));
+      const next = this.camp.perch ? corner(sim, pl.pos, CAMP_CORNER) : null;
+      this.camp = next ? { pos: next, perch: null, corner: true, since: now } : { pos: { ...pl.pos }, perch: null, corner: false, since: now };
+    }
+    if (!this.camp) {
+      // the nearest perches it can launch onto (a pad on its floor); a perch with no pad is skipped for good
+      const near = perches(sim)
+        .filter((p) => !this.campBlocked.has(perchKey(p)) && Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z) <= CAMP_RANGE)
+        .sort((a, b) => Math.hypot(a.pos.x - pl.pos.x, a.pos.z - pl.pos.z) - Math.hypot(b.pos.x - pl.pos.x, b.pos.z - pl.pos.z));
+      for (const perch of near.slice(0, CAMP_TRIES)) {
+        const pad = pl.owned.includes("shotgun") ? this.launchPad(sim, pl, perch) : null;
+        if (pad) { this.camp = { pos: perch.pos, perch, corner: false, since: now, pad }; break; }
+        this.campBlocked.add(perchKey(perch));
+      }
+      if (!this.camp) {
+        const spot = corner(sim, pl.pos, CAMP_CORNER);
+        this.camp = { pos: spot ?? { ...pl.pos }, perch: null, corner: !!spot, since: now };
+      }
+    }
+    return true;
+  }
+
+  private atCamp(pl: PlayerState): boolean {
+    const c = this.camp;
+    return !!c && pl.onGround && Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z) <= CAMP_ARRIVE && Math.abs(pl.pos.y - c.pos.y) < 0.5;
+  }
+
+  /** The flattest Boomstick pitch (fired standing still at `from`) that lands on the perch's top near its spot, or null. */
+  private perchLaunchPitch(sim: YeetSim, from: Vec3, perch: Perch, away: number): number | null {
+    for (let pitch = GEAR_LAUNCH_FLAT; pitch >= -1.5; pitch -= 0.05) { // finer than kit launches: a narrow band clears a ledge's edge
+      const land = shotLanding(sim, from, { x: 0, y: 0, z: 0 }, away, pitch, "shotgun", false, true);
+      if (land && Math.abs(land.y - perch.pos.y) < 0.3 && Math.hypot(land.x - perch.pos.x, land.z - perch.pos.z) <= CAMP_LAND) return pitch;
+    }
+    return null;
+  }
+
+  /**
+   * A floor spot (the bot's own floor height) 3-15 m from the perch, nearest the bot first, from which a standing
+   * launch lands on the perch's top: where to walk before launching. Null when none of the PAD_TRIES nearest works.
+   * Cached per arena, perch and floor (the answer never changes; the search runs moveBody flights, so it is costly).
+   */
+  private launchPad(sim: YeetSim, pl: PlayerState, perch: Perch): { pos: Vec3; pitch: number } | null {
+    const floor = Math.round(pl.pos.y * 10) / 10;
+    let cache = PAD_CACHE.get(sim.arena);
+    if (!cache) PAD_CACHE.set(sim.arena, cache = new Map());
+    const key = `${perchKey(perch)}@${floor}`;
+    if (cache.has(key)) return cache.get(key) ?? null;
+    const spots: { pos: Vec3; d: number }[] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      for (let r = 3; r <= 15; r += 2) {
+        const pos = v3(perch.pos.x + Math.sin(a) * r, floor, perch.pos.z + Math.cos(a) * r);
+        if (!solidGround(sim, pos.x, pos.z, floor + 0.05)) continue;
+        if (sim.arena.boxes.some((b) => b.min.y < floor + 1.6 && b.max.y > floor + 0.1
+          && b.min.x <= pos.x + 0.4 && b.max.x >= pos.x - 0.4 && b.min.z <= pos.z + 0.4 && b.max.z >= pos.z - 0.4)) continue; // inside something
+        spots.push({ pos, d: Math.hypot(pos.x - pl.pos.x, pos.z - pl.pos.z) });
+      }
+    }
+    spots.sort((p, q) => p.d - q.d);
+    let found: { pos: Vec3; pitch: number } | null = null;
+    for (const { pos } of spots.slice(0, PAD_TRIES)) {
+      const pitch = this.perchLaunchPitch(sim, pos, perch, Math.atan2(perch.pos.x - pos.x, perch.pos.z - pos.z));
+      if (pitch !== null) { found = { pos, pitch }; break; }
+    }
+    cache.set(key, found);
+    return found;
+  }
+
   /** The gun this bot would pick for a fight at this range (from the guns it owns). */
   private bestGun(pl: PlayerState, dist: number): WeaponId {
     const kit = this.kitFor(pl, dist);
@@ -474,6 +580,12 @@ export class BotBrain {
       if (g) return g.pos;
     }
     if (this.state === "gear" && this.gear) return this.gear.pos;
+    if (this.state === "camp" && this.camp) {
+      if (this.atCamp(pl)) return null; // there: hold still
+      // below a perch: to its launch pad first (on the perch's own level, walk the rest)
+      const pad = this.camp.pad;
+      return pad && pl.pos.y < this.camp.pos.y - 0.5 ? pad.pos : this.camp.pos;
+    }
     if ((this.state === "engage" || this.state === "retreat") && seen) {
       const dx = seen.pos.x - pl.pos.x;
       const dz = seen.pos.z - pl.pos.z;

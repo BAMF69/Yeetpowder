@@ -16,7 +16,7 @@ import { duelLevel, fightLevel, levelById, sandboxLevel, TOWER_TOP, type Level }
 // The outdoor maps as played: their scenery colliders are added by levelById (the 2026-11-26 level pass).
 const islandLevel = () => levelById("island"), industrialLevel = () => levelById("industrial"), junkyardLevel = () => levelById("junkyard");
 import { NO_INPUT, PLAYER_CODE, canSpawn, YeetSim, type TaggedEvent, type YeetEvent, type YeetInput } from "../src/core/yeet/sim";
-import { TUNING } from "../src/core/yeet/tuning";
+import { INPUT_WEAPONS, TUNING } from "../src/core/yeet/tuning";
 import { GET_UPS, getUpSeconds } from "../src/core/yeet/operatorMoves";
 import { aimDir, vec } from "../src/core/yeet/vec";
 
@@ -1101,6 +1101,42 @@ describe("bonks hurt (tablet playtest 2026-11-28)", () => {
     slam(sim, TUNING.bonk.speed + 10);
     expect(sim.player.dead).toBeGreaterThan(0);
   });
+  // BAMF69, 2026-12-17: KOs seemed to go to someone without a related shot. Credit is the last hit, not the most
+  // damage: only within bonk.credit s, and gone once the victim launches itself.
+  const creditedTo = (hitAgo: number, launchedAfter: boolean) => {
+    // the same room and wall as `slam`, with a second player who may have hit you
+    const sim = new YeetSim(structuredClone(TUNING), sandboxLevel(), 2);
+    parkDummies(sim);
+    run(sim, TUNING.bonk.credit + 2); // a clock to look back on
+    const pl = sim.players[0];
+    sim.players[1].pos = vec(-17, 0, -10);
+    pl.hp = 5;
+    pl.lastHitBy = 1; pl.lastHitAt = sim.time - hitAgo;
+    if (launchedAfter) pl.selfLaunchAt = sim.time - hitAgo / 2;
+    pl.pos = vec(17, 0.5, 10); pl.onGround = false;
+    pl.vel = vec(TUNING.bonk.speed + 10, 0, 0);
+    const ev: TaggedEvent[] = [];
+    for (let i = 0; i < 60 && pl.dead === 0; i++) ev.push(...sim.step([NO_INPUT, NO_INPUT]));
+    expect(pl.dead).toBeGreaterThan(0);
+    return ev.find((e) => e.type === "pvpDown")?.by ?? -1;
+  };
+  it("credits a bonk knockout to the last hitter, soon after the hit", () => {
+    expect(creditedTo(1, false)).toBe(1);
+  });
+  it("gives no credit for a bonk long after the hit, or after the victim launched itself", () => {
+    expect(creditedTo(TUNING.bonk.credit + 1, false)).toBe(-1);
+    expect(creditedTo(1, true)).toBe(-1);
+  });
+  it("marks a big recoil shot as a self-launch, not a pistol tap", () => {
+    const sim = newSim(); parkDummies(sim);
+    run(sim, 0.5, { select: INPUT_WEAPONS.indexOf("pistol") });
+    const fired = run(sim, 0.05, { firePressed: true });
+    expect(fired.some((e) => e.type === "fire")).toBe(true);
+    expect(sim.player.selfLaunchAt ?? -1).toBeLessThan(0);
+    run(sim, 0.5, { select: INPUT_WEAPONS.indexOf("shotgun") });
+    run(sim, 0.05, { firePressed: true });
+    expect(sim.player.selfLaunchAt).toBeGreaterThan(0);
+  });
 });
 
 describe("respawn screen rules (SPAWN unlocks at respawnUnlock, auto at respawnAuto)", () => {
@@ -1170,6 +1206,18 @@ describe("duels: two players (vertical slice netcode groundwork)", () => {
     expect(hit).toMatchObject({ by: 0, target: 1, damage: TUNING.weapons.pistol.damage, p: 0 });
     expect(sim.players[1].hp).toBe(TUNING.player.hp - TUNING.weapons.pistol.damage);
     expect(sim.players[1].vel.x).toBeGreaterThan(1); // pushed away along the shot
+  });
+
+  it("only a shield's block marks a hit blocked (the HUD's SHIELD BLOCK stamp reads it, not damage 0)", () => {
+    const sim = duel();
+    faceOff(sim, 10);
+    sim.players[1].weapon = "shield"; // facing the shooter: the front takes the bullet
+    const blockedHit = both(sim, 1 / 120, { firePressed: true }).find((e) => e.type === "pvpHit");
+    expect(blockedHit).toMatchObject({ target: 1, damage: 0, blocked: true });
+    const open = duel();
+    faceOff(open, 10);
+    const hit = both(open, 1 / 120, { firePressed: true }).find((e) => e.type === "pvpHit");
+    expect(hit && "blocked" in hit).toBe(false);
   });
 
   it("a Spin Doctor headshot KOs at full health, while a torso hit deals 70 damage", () => {

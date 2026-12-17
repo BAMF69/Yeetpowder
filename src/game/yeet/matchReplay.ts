@@ -12,6 +12,8 @@ import { yotmCue } from "../../core/announcerCues";
 
 /** Seconds between Rex's reactions to what a replay shows (was 0.65: he talked over the whole Yeet of the Match, BAMF69 2026-12-13). */
 const REPLAY_CUE_GAP = 4;
+/** s: Rex's quip about the shot (orbit, launch...) waits this long after "Yeet of the match!" (BAMF69, 2026-12-17). */
+const YOTM_QUIP_DELAY = 2;
 import { PIVOT } from "./figures";
 import { fovForAspect } from "../../core/yeet/view";
 import { Viewmodel } from "./viewmodel";
@@ -82,6 +84,8 @@ export class MatchReplay {
   private soundAt = 0;
   private soundTime = -Infinity;
   private replayCueAt = -Infinity;
+  /** Rex's quip, waiting for YOTM_QUIP_DELAY after the title call. */
+  private quip: { cue: string; at: number } | null = null;
   private playbackTime = 0;
   private readonly stamps = document.createElement("div");
   /** Plays a recorded moment's sound (set by the world: it owns the sound player); `at` is where it happened. */
@@ -194,9 +198,13 @@ export class MatchReplay {
       if (clip.frames.length === 0) { this.stop(); return; }
       this.overlay.querySelector(".yeet-result-flames")?.remove();
       if (!this.onCue?.("yotm")) this.announce("Yeet of the match!");
-      else this.onCue?.(yotmCue({ how: clip.how, speed: clip.speed,
-        height: Math.max(0, ...clip.frames.map((f) => f.actors[clip.slot]?.y ?? 0)) }));
-      this.replayCueAt = this.playbackTime + 2 * REPLAY_CUE_GAP; // "Yeet of the match!" and its call get the floor
+      else this.quip = { cue: yotmCue({ how: clip.how, speed: clip.speed,
+        height: Math.max(0, ...clip.frames.map((f) => f.actors[clip.slot]?.y ?? 0)) }), at: this.playbackTime + YOTM_QUIP_DELAY };
+      this.replayCueAt = this.playbackTime + YOTM_QUIP_DELAY + 2 * REPLAY_CUE_GAP; // "Yeet of the match!" and its call get the floor
+    }
+    if (this.quip && this.playbackTime >= this.quip.at) {
+      this.onCue?.(this.quip.cue);
+      this.quip = null;
       if (this.title) {
         this.title.className = "bz-plate bz-title";
         this.title.textContent = `Yeet of the match · ${clip.shooterName ? clip.shooterName + " yeeted " : ""}${clip.name ?? "Player " + (clip.slot + 1)} · ${clip.speed.toFixed(1)} yeters per second`;
@@ -355,6 +363,7 @@ export class MatchReplay {
   }
 
   stop(): void {
+    this.quip = null; // a skipped replay drops the quip too
     if (this.shark) this.shark.root.visible = false;
     if (this.voice) { window.speechSynthesis.cancel(); this.voice = null; }
     if (this.killGun) this.killGun.root.visible = false;

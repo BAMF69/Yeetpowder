@@ -6,15 +6,17 @@
 // Usage   : solidGround(sim, x, z, maxTop) ; shotLanding(sim, pos, vel, yaw, pitch, weapon, aimed, onGround) and
 //           bodyLanding(sim, pos, vel, onGround) -> where it can stand still again, or null (the water)
 // Notes   : No three import. shotLanding is a prediction, not the sim: the same kick, hop, gravity, air drag and
-//           ground friction (sim.ts shoot/move), but no steering, walls or tumble spin. Good enough to tell
+//           ground friction (sim.ts shoot/move), the game's moveBody for walls, roofs and tops (no bounce), no steering
+//           or tumble spin. Good enough to tell
 //           "stops on the island" from "lands 30 m out at sea" (2026-11-26: a launch toward the Gatling platform
 //           flew ~40 m, and hip shots at an enemy inland pushed retreating bots off the shore, to the shark).
 // Pseudocode
 //   shot: v = vel - aim * recoil (x airRecoil in the air) (+ hop, + tumble pop on the move) -> bodyLanding
 //   each step: grounded -> friction until run speed (the bot can stop: done) ; off the edge -> airborne
-//              airborne -> drag, gravity ; crossed a dry top -> grounded ; below the water -> null
+//              airborne -> drag, gravity, moveBody ; landed on a top -> grounded ; below the water -> null
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { moveBody } from "./arena";
 import type { YeetSim } from "./sim";
 import type { WeaponId } from "./tuning";
 import { aimDir, type Vec3 } from "./vec";
@@ -84,16 +86,13 @@ export function bodyLanding(sim: YeetSim, pos: Vec3, vel: Vec3, onGround: boolea
     v.z *= drag;
     if (v.y > 0) v.y *= drag;
     v.y -= t.gravity * dt;
-    const prevY = p.y;
-    p.x += v.x * dt;
-    p.y += v.y * dt;
-    p.z += v.z * dt;
-    if (v.y < 0 && solidGround(sim, p.x, p.z, prevY) && !solidGround(sim, p.x, p.z, p.y)) { // came down on a top
-      p.y = prevY;
+    // the game's own collision step: walls stop the drift, roofs the climb, a top catches the fall (as sim.ts)
+    const landed = moveBody(sim.arena, p, v, dt, pt.halfWidth, pt.height).onGround && v.y <= 0;
+    if (p.y < waterY) return null; // the seabed under the sea is a box too: the water comes first
+    if (landed && solidGround(sim, p.x, p.z, p.y + STAND)) { // caught by the rim only (centre past the edge): it slides off
       v.y = 0;
       grounded = true;
     }
-    if (p.y < waterY) return null;
   }
   return null;
 }

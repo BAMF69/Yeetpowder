@@ -143,7 +143,8 @@ export type YeetEvent =
   | { type: "stance"; on: boolean }
   | { type: "dash" }
   | { type: "ultraslash"; hits: number; round: number; last: boolean }
-  | { type: "pvpHit"; by: number; target: number; damage: number; at: Vec3; headshot?: true }
+  /** blocked: a shield took it (damage 0); other hits can also do 0 damage (the Sakura finisher's knock). */
+  | { type: "pvpHit"; by: number; target: number; damage: number; at: Vec3; headshot?: true; blocked?: true }
   /** A player knocked out another. `how`: the weapon, or "yeetreap", "blast", "bonk", "shark" (the kill feed's verb). */
   | { type: "pvpDown"; by: number; target: number; how?: string; weapon?: WeaponId; environment?: Vec3; headshot?: true }
   | { type: "environmentDown"; target: number; how: "blast" | "bonk" | "shark"; at: Vec3 }
@@ -241,6 +242,11 @@ export interface PlayerState {
   lastHitBy: number;
   lastHitWeapon?: WeaponId;
   lastHitAt: number;
+  /**
+   * When this player last launched itself (a shot's kick at bonk speed or more: the Boomstick, not a pistol tap). A launch after the last hit takes the
+   * hitter's claim on a bonk or a fall in the water: you flew there yourself (BAMF69, 2026-12-17).
+   */
+  selfLaunchAt?: number;
   slashCd: number;
   slashRecover: number;
   combo: number;
@@ -817,14 +823,23 @@ export class YeetSim {
       this.dummies.some((d) => d.down === 0 && near(d.pos));
   }
 
+  /**
+   * Who gets the knockout when the current player dies to a bonk or the water: the last player to hit them, if that
+   * was within `window` s and they have not launched themselves since. Not whoever did the most damage.
+   */
+  private creditFor(pl: PlayerState, window: number): number {
+    if (pl.lastHitBy < 0 || pl.lastHitBy === this.cur || this.time - pl.lastHitAt > window) return -1;
+    if ((pl.selfLaunchAt ?? -Infinity) > pl.lastHitAt) return -1;
+    return pl.lastHitBy;
+  }
+
   /** A wall bonk hurts, more the harder you hit; a bonk knockout goes to whoever launched you lately (TUNING.bonk). */
   private bonkDamage(pl: PlayerState, impact: number, ev: YeetEvent[]): void {
     const b = this.t.bonk;
     if (this.level.infiniteHp || this.level.invincible || pl.dead > 0 || pl.sharkT > 0) return;
     pl.hp -= Math.min(b.damageMax, b.damage + b.damagePerSpeed * Math.max(0, impact - b.speed));
     if (pl.hp > 0) return;
-    const recent = this.time - pl.lastHitAt <= this.t.water.credit;
-    const by = pl.lastHitBy >= 0 && pl.lastHitBy !== this.cur && recent ? pl.lastHitBy : -1;
+    const by = this.creditFor(pl, this.t.bonk.credit);
     this.knockOut(pl);
     if (by >= 0) { this.kos[by]++; ev.push({ type: "pvpDown", by, target: this.cur, how: "bonk", weapon: pl.lastHitWeapon }); }
     else ev.push({ type: "environmentDown", target: this.cur, how: "bonk", at: copy(pl.pos) });
@@ -873,8 +888,7 @@ export class YeetSim {
       return;
     }
     if (pl.swimT === 0) {
-      const recent = this.time - pl.lastHitAt <= this.t.water.credit;
-      pl.sharkBy = pl.lastHitBy >= 0 && pl.lastHitBy !== this.cur && recent ? pl.lastHitBy : -1;
+      pl.sharkBy = this.creditFor(pl, this.t.water.credit);
       ev.push({ type: "sharkApproach", at: vec(pl.pos.x, w.y, pl.pos.z) });
     }
     pl.swimT += dt;
@@ -959,7 +973,8 @@ export class YeetSim {
     const v = this.players[j];
     if (!v || v.dead > 0 || v.sharkT > 0) return;
     let upward = this.t.dummy.lift * Math.min(1, knockback / 4);
-    if (this.guarded(v, dir) && bullet) { damage = 0; knockback *= this.t.shield.forceScale; lift *= this.t.shield.forceScale; upward *= this.t.shield.forceScale; }
+    const blocked = bullet && this.guarded(v, dir);
+    if (blocked) { damage = 0; knockback *= this.t.shield.forceScale; lift *= this.t.shield.forceScale; upward *= this.t.shield.forceScale; }
     v.lastHitBy = machinery && j === this.cur ? -1 : this.cur;
     v.lastHitWeapon = machinery ? undefined : this.players[this.cur].weapon;
     v.lastHitAt = this.time;
@@ -972,7 +987,8 @@ export class YeetSim {
     }
     v.onGround = false;
     if (!this.level.infiniteHp && !this.level.invincible) v.hp -= damage;
-    ev.push({ type: "pvpHit", by: this.cur, target: j, damage, at, ...(headshot && damage > 0 ? { headshot: true } as const : {}) });
+    ev.push({ type: "pvpHit", by: this.cur, target: j, damage, at, ...(headshot && damage > 0 ? { headshot: true } as const : {}),
+      ...(blocked ? { blocked: true } as const : {}) });
     if (v.hp <= 0) {
       this.knockOut(v);
       if (machinery && j === this.cur) {
@@ -1438,6 +1454,7 @@ export class YeetSim {
       pl.vel.y = Math.max(pl.vel.y, 0) + hop;
       pl.onGround = false;
     }
+    if (Math.hypot(kick.x, kick.y, kick.z) >= t.bonk.speed) pl.selfLaunchAt = this.time; // a kick that alone can bonk you
     if (w.recoil > 0 && pl.onGround && aim.y < 0) pl.onGround = false; // a floor shot leaves the floor this step
     // hip fire twists you right; aimed, the gun is centred; in mid-air, some guns twist harder (airTwist)
     if (pl.weapon !== "sniper") pl.spin -= w.twist * (aimed ? w.aimedTwist : 1) * (grounded ? 1 : w.airTwist);
