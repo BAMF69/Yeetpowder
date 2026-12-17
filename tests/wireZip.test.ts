@@ -11,7 +11,13 @@ import { Room } from "../src/net/room";
 import { quickOptions } from "../src/net/roomOptions";
 import { TUNING } from "../src/core/yeet/tuning";
 
-const drained = () => new Promise((resolve) => setTimeout(resolve, 20));
+/**
+ * Waits for everything an Outbox or Inbox has queued so far. Compression takes as long as the machine takes: a fixed
+ * sleep here failed in most full-suite runs.
+ */
+const drained = (queue: Outbox | Inbox) => (queue as unknown as { tail: Promise<void> }).tail;
+/** These compress up to 2 MB while the rest of the suite competes for the CPU. */
+const SLOW = 30_000;
 
 function link() {
   const got: unknown[] = [];
@@ -22,7 +28,7 @@ function link() {
 async function receive(raw: unknown[]): Promise<string[]> {
   const inbox = new Inbox(), joiner = new WireJoiner(), texts: string[] = [];
   for (const r of raw) inbox.push(r, (data) => { const whole = joiner.push(data); if (typeof whole === "string") texts.push(whole); });
-  await drained();
+  await drained(inbox);
   return texts;
 }
 
@@ -47,7 +53,7 @@ describe("compressed room traffic", () => {
     const big = fullRoomSnapshot();
     out.send(new Wire(big));
     out.send(JSON.stringify({ t: "pong", at: 1 }));
-    await drained();
+    await drained(out);
     expect(got[0]).toBeInstanceOf(Uint8Array);
     expect(typeof got[1]).toBe("string");
     expect(await receive(got)).toEqual([big, '{"t":"pong","at":1}']);
@@ -67,10 +73,10 @@ describe("compressed room traffic", () => {
     for (let i = 0; noise.length < 200_000; i++) noise += Math.random().toString(36);
     const huge = JSON.stringify({ t: "snap", replay: noise });
     out.send(new Wire(huge));
-    await drained();
+    await drained(out);
     expect(got.every((part) => typeof part === "string" && part.length <= CHUNK_CHARS + 20)).toBe(true);
     expect(await receive(got)).toEqual([huge]);
-  });
+  }, SLOW);
 
   it("leaves tiny messages uncompressed", async () => {
     expect(await new Wire("x".repeat(ZIP_MIN - 1)).zipped()).toBeNull();
@@ -80,5 +86,5 @@ describe("compressed room traffic", () => {
     const bomb = await deflate("0".repeat(MAX_INFLATE + 1024));
     await expect(inflate(bomb)).rejects.toThrow(/over/);
     expect(await receive([bomb, '{"t":"ok"}'])).toEqual(['{"t":"ok"}']);
-  });
+  }, SLOW);
 });

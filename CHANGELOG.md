@@ -3,6 +3,10 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.12 (2026-12-17)
+
+No changes for players: two automated tests that failed at random are fixed.
+
 ## 0.2.11 (2026-12-17)
 
 ### Fixed
