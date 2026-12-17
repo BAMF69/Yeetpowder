@@ -33,7 +33,8 @@ export interface EventsFile {
   seed?: number;
   buses: Record<string, BusDef>;
   ducking?: DuckRule[];
-  events: Record<string, Omit<AudioEvent, "lengths_ms">>;
+  /** `lazy` events (Rex's per-device tutorial takes) may have files that load after the player is made. */
+  events: Record<string, Omit<AudioEvent, "lengths_ms"> & { lazy?: boolean }>;
 }
 
 export const dbToGain = (db: number): number => Math.pow(10, db / 20);
@@ -67,7 +68,8 @@ export class AudioPlayer {
     const events: Record<string, AudioEvent> = {};
     for (const [name, ev] of Object.entries(data.events)) {
       this.files[name] = ev.files;
-      events[name] = { ...ev, lengths_ms: ev.files.map((f) => this.buffer(f).duration * 1000) };
+      // a lazy file that has not loaded yet counts as 0 ms: callers check it has loaded before playing it
+      events[name] = { ...ev, lengths_ms: ev.files.map((f) => ev.lazy && !this.buffers[f] ? 0 : this.buffer(f).duration * 1000) };
     }
     this.director = new AudioDirector({ seed: data.seed, events, ducking: data.ducking });
     this.update(0);

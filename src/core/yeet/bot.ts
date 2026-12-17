@@ -174,6 +174,9 @@ export class BotBrain {
   private trick = false;
   /** Persona: the grenade pitch that lands on the target, re-solved each decision. */
   private grenadePitch: number | null = null;
+  /** Hunting a Gatling Copter flyer with homing rockets (set each step), and it is above the blast's reach. */
+  private flyerShot = false;
+  private flyerAbove = false;
 
   constructor(private readonly t: Tuning, readonly me: number, readonly skill: BotSkill, seed: number,
     readonly persona: PersonaId | null = null) {
@@ -215,6 +218,8 @@ export class BotBrain {
     }
     const seen = target >= 0 ? this.perceived(target, now) : null;
     const dist = seen ? Math.hypot(seen.pos.x - pl.pos.x, seen.pos.z - pl.pos.z) : Infinity;
+    this.flyerShot = this.rocketsForFlyer(pl, tp);
+    this.flyerAbove = this.flyerShot && !!tp && tp.pos.y - pl.pos.y > this.t.projectile.rocket.blast.radius;
 
     if (now >= this.nextDecision) {
       this.nextDecision = now + this.t.bot.decideEvery;
@@ -382,12 +387,24 @@ export class BotBrain {
     return { t: s.t, vel: s.vel, pos: v3(s.pos.x + s.vel.x * lag, s.pos.y + s.vel.y * lag * 0.5, s.pos.z + s.vel.z * lag) };
   }
 
+  /** A player up in a Gatling Copter: the one target a homing rocket is for (the Boomstick cannot reach it). */
+  private copterFlyer(p: PlayerState): boolean {
+    return p.weapon === "copter" && !p.onGround && p.dead === 0 && p.sharkT === 0;
+  }
+
+  /** The King Explosion with a rocket in hand and a copter flyer in homing range: it hunts that player first. */
+  private rocketsForFlyer(pl: PlayerState, p: PlayerState | null): boolean {
+    if (this.persona !== "boom" || !p || !pl.owned.includes("rocket") || !this.copterFlyer(p)) return false;
+    return Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z) <= this.t.projectile.rocket.homing.range;
+  }
+
   private nearestOpponent(sim: YeetSim, pl: PlayerState): number {
     let best = -1;
     let bestD = Infinity;
     sim.players.forEach((p, i) => {
       if (i === this.me || p.dead > 0) return;
-      const d = Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z);
+      // a flyer in range outranks anyone nearer: 1000 m is a head start no ground player can match
+      const d = Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z) - (this.rocketsForFlyer(pl, p) ? 1000 : 0);
       if (d < bestD) {
         bestD = d;
         best = i;
@@ -428,6 +445,7 @@ export class BotBrain {
       else if (now - this.gear.since > GEAR_PATIENCE) { this.gearBlocked.set(gear.key, now + GEAR_COOLDOWN); this.gear = null; this.state = visible ? "engage" : "hunt"; }
     } else this.gear = null;
     if (this.rand() < k.switchSkill || !pl.owned.includes(this.wantGun)) this.wantGun = this.bestGun(pl, dist);
+    if (this.flyerShot) this.wantGun = "rocket"; // homing rockets bring a Gatling Copter down; nothing else does
     const craft = this.craft;
     if (craft) { this.guard = this.rand() < craft.guard; this.trick = this.rand() < craft.tricks; }
     if (now >= this.strafeUntil) {
@@ -619,7 +637,8 @@ export class BotBrain {
     if (!(this.persona ? PERSONA_GUNS : BOT_GUNS).includes(pl.weapon)) return false;
     if (now - this.seenSince < this.k.reaction) return false; // still taking in what it just saw
     // rockets and grenades have no hitscan range: the persona's kit says how far it lobs them
-    const range = w.range > 0 ? w.range : this.kitFor(pl, dist, pl.weapon)?.max ?? 0;
+    const range = this.flyerShot && pl.weapon === "rocket" ? this.t.projectile.rocket.homing.range
+      : w.range > 0 ? w.range : this.kitFor(pl, dist, pl.weapon)?.max ?? 0;
     if (pl.cooldown > 0 || pl.reloading > 0 || pl.mag[pl.weapon === "shield" ? "pistol" : pl.weapon] <= 0 || dist > range) return false;
     const err = Math.hypot(wrap(want.yaw - pl.yaw), want.pitch - pl.pitch);
     const cone = this.k.fireCone * Math.atan2(HALF_WIDTH, Math.max(1, dist));
@@ -659,6 +678,11 @@ export class BotBrain {
   /** Where a persona looks to hit with the gun in hand: rockets at the feet (with lead), grenades along their arc. */
   private personaLook(pl: PlayerState, eye: Vec3, seen: Snap, dist: number, look: { yaw: number; pitch: number }): { yaw: number; pitch: number } {
     const blade = GUNBLADES.includes(pl.weapon) && dist <= this.bladeRange(pl.weapon) * 1.5;
+    // a flyer: the chest, led by its flight; the rocket homes in over the last stretch
+    if (pl.weapon === "rocket" && this.flyerShot) {
+      const lag = Math.hypot(seen.pos.x - eye.x, seen.pos.y - eye.y, seen.pos.z - eye.z) / this.t.projectile.rocket.speed;
+      return lookAngles(eye, v3(seen.pos.x + seen.vel.x * lag, seen.pos.y + CHEST + seen.vel.y * lag, seen.pos.z + seen.vel.z * lag));
+    }
     if (pl.weapon === "rocket" || (pl.weapon === "axe" && !blade)) {
       const lag = dist / this.t.projectile.rocket.speed;
       return lookAngles(eye, v3(seen.pos.x + seen.vel.x * lag, seen.pos.y + 0.2, seen.pos.z + seen.vel.z * lag));
@@ -715,7 +739,7 @@ export class BotBrain {
     // the Sakura: a shot during a swing's recovery lunges into the next cut
     if (w === "sakura" && this.trick && reacted && pl.slashRecover > 0 && dist < 6 && pl.mag.sakura > 0) input.firePressed = true;
     // never inside its own blast; the Kaboomerax's rocket only from the shoulder (from the hip it goes into its feet)
-    if ((w === "rocket" || w === "axe") && dist < this.t.projectile.rocket.blast.radius + BLAST_MARGIN) input.firePressed = false;
+    if ((w === "rocket" || w === "axe") && dist < this.t.projectile.rocket.blast.radius + BLAST_MARGIN && !(w === "rocket" && this.flyerAbove)) input.firePressed = false;
     if (w === "grenade" && (dist < this.t.projectile.grenade.blast.radius + BLAST_MARGIN || this.grenadePitch === null)) input.firePressed = false;
     if (w === "grenade") input.aiming = false; // the pitch was solved for a hip throw
     if (w === "axe" && input.firePressed) input.aiming = true;

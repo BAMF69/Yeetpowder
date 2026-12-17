@@ -62,7 +62,7 @@
  "version": "Version : {v}",
  "boot.loading": "Démarrage",
  "title.press": "Appuyez sur une touche ou un bouton",
- "title.joining": "Connexion à une partie…",
+ "title.joining": "Vérification que vous êtes humain…",
  "consent.title": "Aider à améliorer le jeu ?",
  "consent.body": "Le jeu peut-il noter les écrans que vous visitez et combien de temps vous jouez ? Ces données restent sur cet appareil (telemetry.csv) et ne sont jamais envoyées nulle part.",
  "consent.yes": "Oui, enregistrer",

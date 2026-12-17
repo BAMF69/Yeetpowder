@@ -3,6 +3,17 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.13 (2026-12-17)
+
+### Fixed
+- The Tutorial no longer crashes on load with "audio file vo/tutorial/pistol.pad.mp3 is not loaded".
+- In the Tutorial, being knocked out (by the truck, a tank, your own Spin Doctor) no longer stands you straight up
+  from lying down: you get up from where you fell.
+
+### Changed
+- The first click off the title screen says "Checking you're human" while the check runs.
+- The King Explosion bot goes for anyone flying a Gatling Copter first, with homing rockets.
+
 ## 0.2.12 (2026-12-17)
 
 No changes for players: two automated tests that failed at random are fixed.

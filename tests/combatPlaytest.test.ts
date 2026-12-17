@@ -170,3 +170,22 @@ describe("shield bash knockdown", () => {
     expect(GET_UPS[v.getUpId]?.from).toBe("back");
   });
 });
+
+describe("reviving in place", () => {
+  it("gets up from where you fell instead of standing straight up", () => {
+    const sim = new YeetSim(TUNING, { ...levelById("sandbox"), reviveInPlace: true }, 1);
+    const p = sim.players[0];
+    p.dead = 1; p.hp = 0;
+    sim.respawnPlayer(true);
+    expect(p.getUp).toBeGreaterThan(0);
+    expect(GET_UPS[p.getUpId]).toBeDefined();
+    for (let i = 0; i < 600 && p.getUp > 0; i++) sim.step([NO_INPUT]);
+    expect(p.getUp).toBe(0);
+  });
+  it("still stands you straight up at a normal respawn point", () => {
+    const sim = new YeetSim(TUNING, levelById("sandbox"), 1);
+    sim.players[0].dead = 1;
+    sim.respawnPlayer(true);
+    expect(sim.players[0].getUp).toBe(0);
+  });
+});

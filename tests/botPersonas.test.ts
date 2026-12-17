@@ -214,3 +214,32 @@ describe("persona footing on Shark Island", () => {
     expect(d.events.filter((e) => e.type === "sharkApproach" && e.p === 0)).toEqual([]);
   });
 });
+
+describe("King Explosion against a Gatling Copter flyer", () => {
+  /** The bot holds a Boomstick-range gun; a copter flyer hovers 12 m up, 25 m away, with a ground player nearer. */
+  function flyerFight() {
+    const f = duel("boom", "hard", ["rocket", "pistol"], { x: 0, z: -8 });
+    f.sim.players.push({ ...f.sim.players[1] });
+    const fly = f.sim.players[2];
+    fly.pos = v(0, 12, -25); fly.vel = v(0, 0, 0); fly.onGround = false; fly.dead = 0; fly.hp = TUNING.player.hp;
+    fly.owned = ["pistol", "copter"]; fly.weapon = "copter";
+    return { ...f, fly };
+  }
+  it("fires rockets at the flyer, not the nearer ground player, and they lock on", () => {
+    const { run, events, fly, sim, me } = flyerFight();
+    let homed = false;
+    for (let i = 0; i < 600; i++) {
+      run(1);
+      fly.pos = v(0, 12, -25); fly.vel = v(0, 0, 0); fly.onGround = false; fly.hp = TUNING.player.hp;
+      homed ||= sim.projectiles.some((p) => p.owner === 0 && p.target === 2);
+    }
+    expect(me.weapon).toBe("rocket");
+    expect(events.some((e) => e.type === "fire" && e.p === 0)).toBe(true);
+    expect(homed).toBe(true);
+  });
+  it("does not chase a flyer out of homing range", () => {
+    const { run, fly, me } = flyerFight();
+    for (let i = 0; i < 300; i++) { run(1); fly.pos = v(0, 12, -(TUNING.projectile.rocket.homing.range + 20)); fly.onGround = false; }
+    expect(me.weapon).not.toBe("copter");
+  });
+});
