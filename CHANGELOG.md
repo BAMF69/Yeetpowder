@@ -11,7 +11,7 @@ Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `
   from lying down: you get up from where you fell.
 
 ### Changed
-- The first click off the title screen says "Checking you're human, not joining a match" while the check runs.
+- The first click off the title screen says "Checking you're human" while the check runs.
 - The King Explosion bot goes for anyone flying a Gatling Copter first, with homing rockets.
 
 ## 0.2.12 (2026-12-17)

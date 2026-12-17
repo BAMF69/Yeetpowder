@@ -62,7 +62,7 @@
  "version": "Version {v}",
  "boot.loading": "Starting up",
  "title.press": "Press any key or button",
- "title.joining": "Checking you’re human, not joining a match…",
+ "title.joining": "Checking you’re human…",
  "consent.title": "Help improve the game?",
  "consent.body": "May the game record which screens you visit and how long you play? It stays on this device (telemetry.csv) and is never sent anywhere.",
  "consent.yes": "Yes, record it",
