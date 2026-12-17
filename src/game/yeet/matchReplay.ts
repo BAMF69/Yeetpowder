@@ -12,8 +12,12 @@ import { yotmCue } from "../../core/announcerCues";
 
 /** Seconds between Rex's reactions to what a replay shows (was 0.65: he talked over the whole Yeet of the Match, BAMF69 2026-12-13). */
 const REPLAY_CUE_GAP = 4;
-/** s: Rex's quip about the shot (orbit, launch...) waits this long after "Yeet of the match!" (BAMF69, 2026-12-17). */
-const YOTM_QUIP_DELAY = 2;
+/**
+ * s after "Yeet of the match!" before Rex's quip about the shot (orbit, launch...): he must not call it before the KO
+ * is on screen (BAMF69, 2026-12-17). With a shooter's view the KO lands YOTM_POV_KO s in; without one it comes sooner.
+ */
+const YOTM_POV_KO = 5;
+const YOTM_QUIP_DELAY = { pov: YOTM_POV_KO + 0.5, noPov: 3.5 };
 import { PIVOT } from "./figures";
 import { fovForAspect } from "../../core/yeet/view";
 import { Viewmodel } from "./viewmodel";
@@ -197,10 +201,11 @@ export class MatchReplay {
     if (wasIntro && !intro) {
       if (clip.frames.length === 0) { this.stop(); return; }
       this.overlay.querySelector(".yeet-result-flames")?.remove();
+      const quipDelay = clip.killAt !== undefined && clip.shooter !== undefined && clip.shooter !== clip.slot ? YOTM_QUIP_DELAY.pov : YOTM_QUIP_DELAY.noPov;
       if (!this.onCue?.("yotm")) this.announce("Yeet of the match!");
       else this.quip = { cue: yotmCue({ how: clip.how, speed: clip.speed,
-        height: Math.max(0, ...clip.frames.map((f) => f.actors[clip.slot]?.y ?? 0)) }), at: this.playbackTime + YOTM_QUIP_DELAY };
-      this.replayCueAt = this.playbackTime + YOTM_QUIP_DELAY + 2 * REPLAY_CUE_GAP; // "Yeet of the match!" and its call get the floor
+        height: Math.max(0, ...clip.frames.map((f) => f.actors[clip.slot]?.y ?? 0)) }), at: this.playbackTime + quipDelay };
+      this.replayCueAt = this.playbackTime + quipDelay + 2 * REPLAY_CUE_GAP; // "Yeet of the match!" and its call get the floor
     }
     if (this.quip && this.playbackTime >= this.quip.at) {
       this.onCue?.(this.quip.cue);

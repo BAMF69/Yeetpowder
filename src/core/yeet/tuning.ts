@@ -304,7 +304,16 @@ export const TUNING = {
    * `self.damage` of the damage and `self.force` of the push: a rocket jump hurts a little and launches a lot.
    */
   projectile: {
-    rocket: { speed: 34, life: 4, radius: 0.25, blast: { radius: 4.5, force: 20, lift: 9, damage: 80 }, self: { damage: 0.35, force: 1.3 } },
+    rocket: {
+      speed: 34, life: 4, radius: 0.25, blast: { radius: 4.5, force: 20, lift: 9, damage: 80 }, self: { damage: 0.35, force: 1.3 },
+      /**
+       * Rocket Launcher rockets chase players who are high up (BAMF69, 2026-12-17: the Gatling Copter was too hard to
+       * shoot down). A target must be `minHeight` m above whatever is under them, within `range` m, within `cone` rad
+       * of where the rocket is heading and in sight. The rocket then turns toward them at `turn` rad/s until they
+       * come down or are out. The Kaboomerax's rocket does not home.
+       */
+      homing: { minHeight: 4, range: 70, cone: 0.6, turn: 3 },
+    },
     grenade: {
       speed: 16, aimedSpeed: 27, up: 4, gravity: 1, bounce: 0.45, fuse: 1.5, radius: 0.15,
       handBlast: { up: 22, sideways: 12, extraGetUp: 1.5 },
