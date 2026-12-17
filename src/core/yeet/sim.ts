@@ -1674,7 +1674,10 @@ export class YeetSim {
         victim.shortGetUp = true;
         victim.tumbling = bash.getup;
         victim.tumbleAge = 1e-6;
-        victim.tumbleRoll = 0;
+        // spin while airborne, then lie on the back until the get-up: with no roll the body stood upright while down
+        victim.tumbleRoll = this.t.tumble.roll;
+        victim.sniperBackFall = true;
+        victim.grenadeRecovery = false;
         victim.shielding = false;
       }
       victims.push(slot);

@@ -3,6 +3,12 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.2.9 (2026-12-17)
+
+### Fixed
+- Getting knocked down by a sprinting shield bash no longer leaves your character standing still in third person. You
+  tumble through the air, land on your back and get up from there.
+
 ## 0.2.8 (2026-12-17)
 
 ### Changed
