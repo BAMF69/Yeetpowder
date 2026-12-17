@@ -36,8 +36,7 @@ export const CLIP_LAYER = {
   legsFull: 1.4,
   /** How fast the leg weight follows (1/s). */
   legsRate: 10,
-  /** Get-up blend in and out (s). */
-  getUpIn: 0.12,
+  /** Get-up blend out (s); it starts at full weight (getUpWeight). */
   getUpOut: 0.3,
   /** Moving further than this from straight ahead (rad) plays the stride backwards. */
   backAngle: (110 * Math.PI) / 180,
@@ -45,6 +44,17 @@ export const CLIP_LAYER = {
   legYawMax: (75 * Math.PI) / 180,
   legYawRate: 8,
 };
+
+/**
+ * The get-up's share of the whole body next frame. A get-up starts at full weight: the world stands the root upright
+ * the frame it starts, so fading in would flash the upright code pose between lying and the clip's first (lying)
+ * frame. It holds at 1 while it plays (it used to fall back by dt/getUpOut every other frame once it reached exactly 1,
+ * BAMF69's "teleported from lying to standing" after a Spin Doctor fall, 2026-12-17) and fades out over getUpOut.
+ */
+export function getUpWeight(body: number, playing: boolean, dt: number): number {
+  if (playing) return 1;
+  return dt <= 0 ? 0 : Math.max(0, body - dt / CLIP_LAYER.getUpOut);
+}
 
 interface Moves { scene: THREE.Object3D; clips: Map<string, THREE.AnimationClip> }
 const moves = new Map<string, Promise<Moves | null>>();
@@ -149,9 +159,7 @@ export class ClipLayer {
     const spec = input.getUp && GET_UPS[input.getUp.id];
     const gu = spec && this.getUps.has(`${sourceOf(spec)}|${spec.clip}`) ? input.getUp : null;
     if (gu) { this.lastGetUp = gu.id; this.lastElapsed = gu.elapsed; }
-    const bodyTarget = gu ? 1 : 0;
-    this.body = dt <= 0 ? bodyTarget
-      : bodyTarget > this.body ? Math.min(1, this.body + dt / C.getUpIn) : Math.max(0, this.body - dt / C.getUpOut);
+    this.body = getUpWeight(this.body, gu !== null, dt);
 
     // legs: walking or running on the ground, not doing anything that owns the legs
     const free = input.onGround && !input.tumbling && !input.dead && !gu && input.kneel < 0.05 && !(input.flip && input.flip > 0) && !input.blown; // thrown back: no run cycle

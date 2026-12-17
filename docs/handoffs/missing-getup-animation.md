@@ -39,3 +39,13 @@ animation." Earlier report (fixed, PR 119): "my character is just standing still
 - Reproduce with a screenshot sequence (0.3 s apart) as the sandbox `?tumble=hit` check did; add `?tumble=hit` variants.
 - Done: a failing test or a recorded screenshot sequence that shows the missing get-up, then the fix; `check`, `test`
   and `smoke` pass; PATCH version bump + CHANGELOG entry (CLAUDE.md).
+
+## Result (2026-12-17, branch fix/getup-explore, 0.2.14)
+- Reproduced with the new `?play&level=sandbox&tumble=back&offline` (the Spin Doctor back fall). The sim was right;
+  the renderer was not. `ClipLayer.update` faded the get-up in with `bodyTarget > body ? in : out`, so once the weight
+  reached exactly 1 the next frame took the fade-out branch (1 -> 0.67 at 10 fps, 0.94 at 60 fps). The drawn hips
+  jumped between the clip (0.18 m) and the standing code pose (0.45 m) every frame: "squirming", then standing.
+- Fix: `getUpWeight` (clipLayer.ts) holds 1 while a get-up plays and starts it at full weight (the world snaps the
+  root upright that frame, so a fade-in flashed the upright pose). Measured after: hips 0.15 -> 0.18 (sitting up)
+  -> 0.97 m, smooth. Test: tests/clipLayer.test.ts "get-up weight".
+- Not checked: hypotheses 3 to 6 above (other operators, a second hit mid get-up, remote bodies, reduce motion).

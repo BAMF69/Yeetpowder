@@ -1052,6 +1052,7 @@ export class YeetWorld implements World {
       this.tumbled = true;
       const evs: YeetEvent[] = [];
       this.sim.startTumble(evs, shell.params.get("tumble") === "hit" ? "hit" : "self"); // ?tumble=hit: as if thrown
+      if (shell.params.get("tumble") === "back") this.sim.player.sniperBackFall = true; // ?tumble=back: the Spin Doctor recoil fall
       for (const e of evs) this.onEvent(e);
       this.marks.push([this.sim.time + 0.4, "tumble"]);
       this.marks.sort((a, b) => a[0] - b[0]);
