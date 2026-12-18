@@ -197,7 +197,7 @@ export class Shell {
    * The landing page's warm start (src/game/warmStart.ts, set by main.ts: the shell imports no three): loads and
    * watches a Quick Play match behind the title; the title's first press drops in. Null: the title opens the menu.
    */
-  warm: { start(explicit?: boolean): void; canDropIn(): boolean; dropIn(waiting: () => void, fallback: () => void): void; cancel(): void } | null = null;
+  warm: { prefetch(): void; start(explicit?: boolean): void; canDropIn(): boolean; dropIn(waiting: () => void, fallback: () => void): void; cancel(): void } | null = null;
   readonly checks = { screens: 0, labels: 0, failures: [] as string[] };
   /** The open settings screen's Display staging (#308): pending changes and the keep-or-revert confirm. */
   staging: DisplayStaging | null = null;
@@ -299,6 +299,8 @@ export class Shell {
       // the warm start waits for the title intro: loading a match at the same time turned the intro into a slideshow
       // (deep links and drives are refused inside: warmStart.ts warmWanted)
       this.reset(screens.title(this, { intro: true, settled: () => { if (!this.drive) this.warm?.start(); } }));
+      // downloads only (no decoding) during the intro, so the warm start after it reads them from the cache
+      if (!this.drive) this.warm?.prefetch();
       Log.info("core", `BOOT_OK ${GAME_NAME}`);
       if (this.drive) {
         runDrive(this, this.drive).catch((err: unknown) => Log.error("drive", `DRIVE_ABORT ${this.drive}: ${err instanceof Error ? err.message : String(err)}`));

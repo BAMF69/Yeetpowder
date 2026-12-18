@@ -92,6 +92,11 @@ function loadSounds(key: string, files: string[], progress = (_v: number) => {},
   return work;
 }
 
+/** The files a match waits for (preloadSounds), for prefetch.ts. */
+export function matchSoundUrls(): string[] {
+  return [...eventFiles(introEvents), ...menuFiles, ...matchFiles].map((file) => AUDIO_ROOT + file);
+}
+
 function loadMusic(track: string) {
   return loadSounds(`music:${track}`, Object.values(MUSIC.tracks[track].stems), undefined, track === TITLE_TRACK ? "high" : "auto");
 }
@@ -110,9 +115,11 @@ function preloadTitleAudio() {
 
 /** Start title audio first. Arena music is fetched when its world loads. */
 export async function preloadSounds(progress: (v: number) => void = () => {}): Promise<Record<string, AudioBuffer>> {
-  const intro = shell.params.has("nomusic") ? await loadIntro() : (await preloadTitleAudio())[0];
-  const [menu, match] = await Promise.all([loadMenuCues(), loadSounds("match-sounds", matchFiles, (v) => progress(v * 0.95))]);
+  // a match waits only for its sounds and a few short voice lines (Rex's welcome and "play" lines, which it plays
+  // too); the title theme follows afterwards, so it never shares the connection with the match's start
+  const [intro, menu, match] = await Promise.all([loadIntro(), loadMenuCues(), loadSounds("match-sounds", matchFiles, (v) => progress(v * 0.95))]);
   progress(1);
+  if (!shell.params.has("nomusic")) void loadMusic(TITLE_TRACK).catch(() => {});
   return { ...intro, ...menu, ...match };
 }
 
@@ -229,8 +236,9 @@ export class YeetSound {
       void loadSounds(`ambience:${amb}`, [amb]).then((b) => { if (b[amb]) this.ambience = b[amb]; }, () => {});
     }
     this.musicWanted = true;
-    const soundtrack = shell.params.has("nomusic") ? undefined : preloadTitleAudio().then(() => loadMusic(this.track));
-    await this.loadPlayer({ ...EVENTS.events, ...LAUNCH_EVENTS, ...barkEvents, ...(tutorial !== null ? tutorialEvents : {}) }, ready, soundtrack);
+    // the level's music is not waited for: it starts when it lands (loadPlayer's setup), after the sounds the match needs
+    const soundtrack = shell.params.has("nomusic") ? undefined : ready.then(() => loadMusic(this.track));
+    await this.loadPlayer({ ...EVENTS.events, ...LAUNCH_EVENTS, ...barkEvents, ...(tutorial !== null ? tutorialEvents : {}) }, ready, soundtrack, false);
   }
 
   async loadMenu(title: boolean): Promise<void> {
@@ -303,7 +311,7 @@ export class YeetSound {
         if (this.musicWanted && ctx.state === "running") this.startMusic();
       });
       if (waitForMusic) await setup;
-      else void setup.catch((err) => Log.warn("audio", `title music did not load: ${String(err)}`));
+      else void setup.catch((err) => Log.warn("audio", `music did not load: ${String(err)}`));
     }
     Log.info("audio", `${Object.keys(buffers).length} sound files loaded, ${Object.keys(events).length} events`);
   }

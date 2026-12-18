@@ -92,7 +92,7 @@ const ICONS: Record<BaseOperatorId, string> = {
     `<path d="M33 37c0-12 8-18 17-18s17 6 17 18c-4-3-30-3-34 0z" fill="#9b8a5e"/>` +
     `<path d="M38 28h24v6H38z" fill="#2a2c30"/><ellipse cx="44" cy="31" rx="4" ry="2.6" fill="#55606c"/><ellipse cx="56" cy="31" rx="4" ry="2.6" fill="#55606c"/>` + SHADE,
 
-  // Black Widow: pale skin, black bob with bangs, black tank top on bare shoulders, a pendant
+  // Nightshade: pale skin, black bob with bangs, black tank top on bare shoulders, a pendant
   "tactical-shadow-4000": BG + shoulders("#e7d6cc") + `<path d="M34 100c0-14 4-24 8-28h16c4 4 8 14 8 28z" fill="#15161a"/>` +
     `<path d="M40 72l2-6M60 72l-2-6" stroke="#15161a" stroke-width="2.4"/><path d="M45 70q5 6 10 0" stroke="#9aa0a8" stroke-width="1.2" fill="none"/><circle cx="50" cy="76" r="1.6" fill="#9aa0a8"/>` +
     neck("#dcc8bc") + face("#efe0d6", 13, 16, 43) +

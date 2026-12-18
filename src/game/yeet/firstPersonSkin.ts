@@ -35,7 +35,7 @@ const FLAT_HAND_SHIFT = new THREE.Vector3(0.03, -0.03, 0.02);
 /**
  * A pose that reaches past the model's arm stretches the upper arm and forearm (joint offsets lengthened, so the skin
  * stretches across the blended elbow) up to this factor before the shoulder slides. Sliding alone showed where a
- * short arm (Ninja, Black Widow) is cut off on far forward grips such as the Gatling's (BAMF69, 2026-12-06).
+ * short arm (Ninja, Nightshade) is cut off on far forward grips such as the Gatling's (BAMF69, 2026-12-06).
  */
 const MAX_ARM_STRETCH = 1.45;
 const POLE = { right: new THREE.Vector3(1, -1, 0.25), left: new THREE.Vector3(-1, -1, 0.25) };

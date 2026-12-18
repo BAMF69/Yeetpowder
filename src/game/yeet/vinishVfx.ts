@@ -25,6 +25,11 @@ function texture(kind: VfxKind): THREE.Texture {
   return tex;
 }
 
+/** The sheets loadVinishVfx fetches (prefetch.ts). */
+export function vinishVfxUrls(): string[] {
+  return (Object.keys(VFX_PRESETS) as VfxKind[]).map((kind) => `assets/vfx/vinish/${VFX_PRESETS[kind].sheets["1024"]}`);
+}
+
 export function loadVinishVfx(): Promise<void> {
   return loading ??= Promise.all((Object.keys(VFX_PRESETS) as VfxKind[]).map(async (kind) => {
     const target = texture(kind);

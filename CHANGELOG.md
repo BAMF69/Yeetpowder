@@ -3,6 +3,14 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.3.1 (2026-12-17)
+
+### Changed
+- The first match shows up faster: the game downloads what it needs during the title animation, and the music no
+  longer holds up the start (it begins when it arrives).
+- Two operators have new names: Black Ops is now Night Ops and Black Widow is now Nightshade. Saved profiles keep their operator.
+- The gun-barrel loading screen is no longer shown.
+
 ## 0.2.14 (2026-12-17)
 
 ### Fixed

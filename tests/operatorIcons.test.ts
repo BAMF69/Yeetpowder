@@ -9,7 +9,7 @@ describe("operator icons", () => {
   it("uses the renamed display names (BAMF69, 2026-11-27)", () => {
     expect(OPERATORS["samurai-titan"].name).toBe("Viking");
     expect(OPERATORS["samurai-warrior"].name).toBe("Samurai");
-    expect(OPERATORS["shadow-vanguard"].name).toBe("Black Ops");
-    expect(OPERATORS["tactical-shadow-4000"].name).toBe("Black Widow");
+    expect(OPERATORS["shadow-vanguard"].name).toBe("Night Ops");
+    expect(OPERATORS["tactical-shadow-4000"].name).toBe("Nightshade");
   });
 });

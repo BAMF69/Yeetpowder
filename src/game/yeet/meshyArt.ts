@@ -82,6 +82,12 @@ interface WeaponArt {
 const RUNTIME_WEAPON_ROOT = "assets/models/approved/weapons/";
 const RIG_ROOT = "assets/models/meshy/rigs/";
 
+/** The art loadMeshyArt fetches (prefetch.ts warms it during the title intro); declared after WEAPONS. */
+export function meshyArtUrls(): string[] {
+  return [...Object.values(WEAPONS).map((w) => w.url), RIG_ROOT + "shield.glb", RIG_ROOT + "axe-grenade.glb",
+    RUNTIME_WEAPON_ROOT + "at-2x-rocket.glb", "assets/models/approved/equipment/health-pack.glb"];
+}
+
 const WEAPONS = {
   pistol: { url: RIG_ROOT + "pistol.glb", magazineRig: "pistol", fit: 0.18,
     grip: [0.65, -0.31, 0], fore: null, muzzle: [-1, 0.49, 0] },

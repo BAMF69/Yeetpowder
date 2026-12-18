@@ -60,6 +60,12 @@ export function terrainMaterial(kind: AnyKind, tint = "#ffffff"): THREE.MeshStan
     color: new THREE.Color(spec.tint).multiply(new THREE.Color(tint)), roughness: 1, metalness: spec.metal });
 }
 
+/** The maps loadTerrainTextures fetches (prefetch.ts). */
+export function terrainTextureUrls(): string[] {
+  const slots: Slot[] = renderBudget.lowDetail ? ["color"] : ["color", "normal", "roughness"];
+  return (Object.keys(TERRAIN) as TerrainKind[]).flatMap((kind) => slots.map((slot) => `assets/textures/terrain/${kind}_${slot}.jpg`));
+}
+
 export function loadTerrainTextures(): Promise<void> {
   return loading ??= Promise.all([...(Object.keys(TERRAIN) as TerrainKind[]).flatMap((kind) =>
     (renderBudget.lowDetail ? ["color"] as Slot[] : ["color", "normal", "roughness"] as Slot[]).map(async (slot) => {
