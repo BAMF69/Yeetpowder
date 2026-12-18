@@ -36,7 +36,7 @@ import { gpuClass, isTvAgent, pickQuality, renderBudget } from "./core/quality";
 import { useCheapShading } from "./core/cheapShading";
 import { Log } from "./core/log";
 import { mountFullscreenButton } from "./game/fullscreen";
-import { cancelWarm, canDropIn, dropIn, startWarm } from "./game/warmStart";
+import { cancelWarm, canDropIn, dropIn, prefetchWarm, startWarm } from "./game/warmStart";
 
 // ?shadercheck=1 (python tools/dev.py smoke --shaders): render every kit shader recipe for the golden-image check
 if (new URLSearchParams(location.search).has("shadercheck")) {
@@ -145,7 +145,7 @@ if (shell.params.has("fps")) game.showPerformance();
 // absolute URL, since a url() in a custom property resolves against the stylesheet, not the page
 document.documentElement.style.setProperty("--bz-metal", `url("${new URL("assets/ui/dark_metal.webp", document.baseURI).href}")`);
 mountFullscreenButton(() => !!shell.top?.gameplay, shell.params.has("touch"));
-shell.warm = { start: (explicit) => startWarm(shell, explicit), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
+shell.warm = { prefetch: () => prefetchWarm(shell), start: (explicit) => startWarm(shell, explicit), canDropIn, dropIn: (waiting, fallback) => dropIn(shell, waiting, fallback), cancel: cancelWarm };
 shell.voice = (cue) => menuVoice.say(cue); // the announcer on the title, Play and loading screens
 shell.updateMenuAudio = () => menuVoice.update();
 game.onFirstFrame = () => void dotworkCheck().finally(() => { shell.start(game); document.body.classList.add("yp-started"); });

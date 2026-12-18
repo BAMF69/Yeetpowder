@@ -30,7 +30,7 @@ import { LOADING_BAR, loadingShown } from "./loadingBar";
 import { introWanted, PLATE_ART, titleIntroRun } from "./titleIntro/onTitle";
 
 // ---- Tunables ----------------------------------------------------------------
-const LOADING_ART = ["load_flames.webp", "title_burst.webp", "load_barrel.webp"]; // public/assets/ui/, shown in turn (ASSET_LOG A-0023)
+const LOADING_ART = ["load_flames.webp", "title_burst.webp"]; // public/assets/ui/, shown in turn (ASSET_LOG A-0023; load_barrel retired 2026-12-15: too close to the Bond gunbarrel)
 let loadingTurn = 0; // the bar is visible at least this long (no flash of a loading screen)
 const CREDITS_SPEED = 24; // pixels per second of auto-scroll (0 with reduce motion)
 const HUD_ACTIONS = ["move_left", "move_right", "jump", "attack", "interact", "pause"];

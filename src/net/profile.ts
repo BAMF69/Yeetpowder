@@ -5,11 +5,11 @@ const BASES = {
   "ninja": { name: "Ninja", color: "#d0dae6" },
   "samurai-titan": { name: "Viking", color: "#d0dae6" },
   "samurai-warrior": { name: "Samurai", color: "#d0dae6" },
-  "shadow-vanguard": { name: "Black Ops", color: "#d0dae6" },
+  "shadow-vanguard": { name: "Night Ops", color: "#d0dae6" },
   "soldier": { name: "Soldier", color: "#d0dae6" },
   "t-pose-robot": { name: "Robot", color: "#d0dae6" },
   "tactical-operator": { name: "Tactical Operator", color: "#d0dae6" },
-  "tactical-shadow-4000": { name: "Black Widow", color: "#d0dae6" },
+  "tactical-shadow-4000": { name: "Nightshade", color: "#d0dae6" },
 } as const;
 export type BaseOperatorId = keyof typeof BASES;
 

@@ -2,7 +2,7 @@
 // fingerCurl.ts
 // Purpose : Closes a flat first-person hand round the gun. The operator rigs have no finger bones, so a model made
 //           with straight fingers held them straight and its support hand read as resting beside the gun (Viking,
-//           Ninja, Alien, Black Widow). This bends the hand's vertices past the knuckles toward the palm, once per
+//           Ninja, Alien, Nightshade). This bends the hand's vertices past the knuckles toward the palm, once per
 //           model, on a copy of the geometry (third person and other viewmodels keep the model's own hand).
 // Usage   : geometry = curlFingers(mesh, geometry, hand, forearm, root)   // in bind pose; operatorArt says who
 // Notes   : Frame as firstPersonSkin.ts's Arm: fingers carry on from the forearm, the back of the hand faces up in the

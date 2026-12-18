@@ -26,6 +26,7 @@ import { loadVinishVfx } from "./yeet/vinishVfx";
 import { localProfile } from "./playerProfile";
 import { prepareParty, watchQuick, type PartySession } from "./net/partySession";
 import { warmWanted, type WarmEnv } from "../core/warmRules";
+import { prefetchFiles, warmFileUrls } from "./prefetch";
 
 interface Warm {
   controller: AbortController;
@@ -40,6 +41,18 @@ let used = false;
 function env(shell: Shell): WarmEnv {
   const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   return { params: shell.params, saveData: c?.saveData, effectiveType: c?.effectiveType, automated: navigator.webdriver };
+}
+
+let prefetched = false;
+
+/**
+ * The title intro has started: download the warm start's files into the HTTP cache now, without decoding them
+ * (prefetch.ts), so startWarm (after the intro) finds them there. Same rules as the warm start itself.
+ */
+export function prefetchWarm(shell: Shell): void {
+  if (prefetched || warm || used || shell.params.has("noart") || !warmWanted(env(shell), false)) return;
+  prefetched = true;
+  void prefetchFiles(warmFileUrls(localProfile().operator));
 }
 
 /** Starts loading and joining as a spectator behind the title (once per page; no-op when not wanted). */

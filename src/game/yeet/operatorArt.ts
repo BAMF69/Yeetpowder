@@ -41,6 +41,9 @@ function fileFor(id: OperatorId, hd: boolean): string {
   return OPERATOR_MODELS[base] ? `assets/models/operators/${OPERATOR_MODELS[base]}` : "assets/models/meshy/operative.glb";
 }
 
+/** The file loadOperatorArt(id) fetches first (prefetch.ts warms it during the title intro). */
+export function operatorArtUrl(id: OperatorId): string { return fileFor(id, false); }
+
 /** One download per chosen model, shared by every clone. Failures resolve null: the caller keeps what it wears. */
 export function loadOperatorArt(id: OperatorId, hd = false): Promise<THREE.Object3D | null> {
   if (!enabled) return Promise.resolve(null);
