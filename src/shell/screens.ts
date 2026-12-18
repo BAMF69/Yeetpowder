@@ -235,7 +235,7 @@ export function loading(shell: Shell, key: GameKey): Screen {
   const s = built("loading", "yp-loading", (root) => {
     // full-bleed art behind the bar, one of two pictures in turn (A-0023)
     root.style.backgroundImage = `url(assets/ui/${LOADING_ART[loadingTurn++ % LOADING_ART.length]})`;
-    shell.voice("loading");
+    if (key !== "tutorial") shell.voice("loading");
     root.dataset.type = menuType(shell.params); // Blast Zone lettering (menuType.ts)
     const p = panel("narrow");
     const bar = el("div", "bar");

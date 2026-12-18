@@ -70,6 +70,8 @@ export interface YeetInput {
   touch?: boolean;
   /** A touch shake with a shield or grenade equipped. */
   guardShake?: boolean;
+  /** Assigned by the authoritative bot brain. Network input sanitization strips this field. */
+  rocketTarget?: number;
 }
 
 export const NO_INPUT: YeetInput = {
@@ -119,7 +121,7 @@ export type YeetEvent =
   | { type: "getUp"; id: number }
   | { type: "shieldBash"; hits: number; charged: boolean; victims: number[]; followup?: true }
   | { type: "pickup"; weapon: WeaponId }
-  | { type: "heal"; amount: number }
+  | { type: "heal"; amount: number; ringOut?: true }
   | { type: "healthPack" }
   | { type: "selfDown"; target: number; cause: "bonk" | "explosion" }
   | { type: "healing" }
@@ -324,6 +326,7 @@ export interface Projectile {
   age: number;
   /** A homing rocket's lock: the index of the airborne player it is chasing. */
   target?: number;
+  copterHuntLife?: number;
 }
 
 export interface PickupState {
@@ -749,8 +752,18 @@ export class YeetSim {
 
   // ---- projectiles: rockets and grenades ----------------------------------------------
   /** Fires a projectile from `from` along `dir` (unit), owned by the current player. */
-  private launch(kind: Projectile["kind"], from: Vec3, dir: Vec3, speed: number, up = 0, cooked?: number): void {
-    this.projectiles.push({ kind, pos: copy(from), vel: vec(dir.x * speed, dir.y * speed + up, dir.z * speed), owner: this.cur, weapon: this.player.weapon, cooked, age: 0 });
+  private launch(kind: Projectile["kind"], from: Vec3, dir: Vec3, speed: number, up = 0, cooked?: number, target?: number): void {
+    const projectile: Projectile = { kind, pos: copy(from), vel: vec(dir.x * speed, dir.y * speed + up, dir.z * speed),
+      owner: this.cur, weapon: this.player.weapon, cooked, age: 0 };
+    if (kind === "rocket" && target !== undefined && target !== this.cur) {
+      const flyer = this.players[target];
+      if (flyer?.weapon === "copter" && flyer.dead === 0 && flyer.sharkT === 0 && !flyer.onGround) {
+        const distance = Math.hypot(flyer.pos.x - from.x, flyer.pos.y - from.y, flyer.pos.z - from.z);
+        projectile.target = target;
+        projectile.copterHuntLife = Math.max(this.t.projectile.rocket.life, distance / speed + 1);
+      }
+    }
+    this.projectiles.push(projectile);
   }
 
   /** Moves rockets (straight) and grenades (falling, bouncing); a hit, a body or the fuse sets them off. */
@@ -773,7 +786,7 @@ export class YeetSim {
         const hit = Math.min(wall, body);
         if (hit <= reach) boom = addScaled(copy(p.pos), dir, Math.max(0, hit - 0.05));
         else addScaled(p.pos, p.vel, dt);
-        if (!boom && p.age >= t.projectile.rocket.life) boom = copy(p.pos);
+        if (!boom && p.age >= (p.copterHuntLife ?? t.projectile.rocket.life)) boom = copy(p.pos);
       } else {
         const g = t.projectile.grenade;
         p.vel.y -= t.gravity * g.gravity * dt;
@@ -816,7 +829,12 @@ export class YeetSim {
       return !!v && j !== p.owner && v.dead === 0 && v.sharkT === 0 && !v.onGround &&
         rayArena(this.arena, vec(v.pos.x, v.pos.y + 0.05, v.pos.z), down, h.minHeight + 1) >= h.minHeight;
     };
-    if (p.target !== undefined && !high(p.target)) p.target = undefined;
+    if (p.target !== undefined) {
+      const target = this.players[p.target];
+      const tracksCopter = p.copterHuntLife !== undefined && target?.weapon === "copter" &&
+        !target.onGround && target.dead === 0 && target.sharkT === 0;
+      if (!tracksCopter && !high(p.target)) p.target = undefined;
+    }
     if (p.target === undefined) {
       let best = Math.cos(h.cone);
       this.players.forEach((v, j) => {
@@ -876,8 +894,10 @@ export class YeetSim {
   /** A wall bonk hurts, more the harder you hit; a bonk knockout goes to whoever launched you lately (TUNING.bonk). */
   private bonkDamage(pl: PlayerState, impact: number, ev: YeetEvent[]): void {
     const b = this.t.bonk;
-    if (this.level.infiniteHp || this.level.invincible || pl.dead > 0 || pl.sharkT > 0) return;
-    pl.hp -= Math.min(b.damageMax, b.damage + b.damagePerSpeed * Math.max(0, impact - b.speed));
+    if (this.level.invincible || pl.dead > 0 || pl.sharkT > 0) return;
+    const damage = Math.min(b.damageMax, b.damage + b.damagePerSpeed * Math.max(0, impact - b.speed));
+    if (this.level.infiniteHp) { this.ringOutScale(pl, damage); return; }
+    pl.hp -= damage;
     if (pl.hp > 0) return;
     const by = this.creditFor(pl, this.t.bonk.credit);
     this.knockOut(pl);
@@ -1517,7 +1537,7 @@ export class YeetSim {
       // the launcher's rocket goes where you look; the axe's from the hip goes into your feet
       const down = pl.weapon === "axe" && !aimed;
       if (down) this.launch("rocket", vec(pl.pos.x, pl.pos.y + 0.7, pl.pos.z), vec(0, -1, 0), t.projectile.rocket.speed);
-      else this.launch("rocket", addScaled(copy(from), aim, 0.6), aim, t.projectile.rocket.speed);
+      else this.launch("rocket", addScaled(copy(from), aim, 0.6), aim, t.projectile.rocket.speed, 0, undefined, input.rocketTarget);
     } else if (w.projectile === "grenade") {
       const g = t.projectile.grenade;
       this.launch("grenade", addScaled(copy(from), aim, 0.5), aim, aimed ? g.aimedSpeed : g.speed, g.up, pl.grenadeCook);
@@ -2114,17 +2134,25 @@ export class YeetSim {
   /** Damage and movement do not cancel treatment; death does. Cooldown starts on completion. */
   private updateHealing(input: YeetInput, dt: number, ev: YeetEvent[]): void {
     const p = this.player, s = this.t.supplies;
+    const ringOut = this.level.infiniteHp;
     p.healCooldown = Math.max(0, p.healCooldown - dt);
     if (p.dead > 0 || p.sharkT > 0) { p.healing = 0; return; }
     if (p.healing > 0) {
       p.healing = Math.max(0, p.healing - dt);
       if (p.healing < 1e-8) {
         p.healing = 0;
-        const amount = this.t.player.hp - p.hp;
-        p.hp = this.t.player.hp; p.healCooldown = s.healCooldown;
-        ev.push({ type: "heal", amount });
+        p.healCooldown = s.healCooldown;
+        if (ringOut) {
+          const amount = Math.min(p.damage, this.t.ringOut.healAmount);
+          p.damage -= amount;
+          ev.push({ type: "heal", amount, ringOut: true });
+        } else {
+          const amount = this.t.player.hp - p.hp;
+          p.hp = this.t.player.hp;
+          ev.push({ type: "heal", amount });
+        }
       }
-    } else if (input.heal && p.healthUses > 0 && p.healCooldown === 0 && p.hp < this.t.player.hp && !this.helpless && !this.level.infiniteHp) {
+    } else if (input.heal && p.healthUses > 0 && p.healCooldown === 0 && (ringOut ? p.damage > 0 : p.hp < this.t.player.hp) && !this.helpless) {
       p.healthUses--; p.healing = s.applyTime; p.reloading = 0;
       this.endHolds(ev); ev.push({ type: "healing" });
     }

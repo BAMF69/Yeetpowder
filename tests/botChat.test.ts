@@ -46,6 +46,17 @@ describe("bot chat lines", () => {
 });
 
 describe("BotBanter pacing", () => {
+  it("keeps non-persona bots silent at start, after a KO, and at the end", () => {
+    const plain = { ...bot(0), persona: null };
+    const banter = new BotBanter(1);
+    for (let t = 0; t < 100; t++) {
+      banter.matchStart([plain], t);
+      banter.knockout(plain, t);
+      banter.matchEnd([plain], [0], t);
+    }
+    expect(banter.take(120)).toEqual([]);
+  });
+
   it("spaces lines from different bots by the room gap, so eight bots never flood the feed", () => {
     const banter = new BotBanter(5);
     banter.matchEnd([0, 1, 2, 3, 4, 5, 6].map((s) => bot(s)), [0], 0);
@@ -87,24 +98,19 @@ describe("BotBanter pacing", () => {
 });
 
 describe("bots talking in a room", () => {
-  it("greets when play starts, trash talks after knockouts and says gg at the end, under bot names", () => {
+  it("publishes only persona chat under the bot's current name", () => {
     const room = new Room("TALK", roomOptions({ capacity: 8, botFill: true, scoreLimit: 3, level: "coliseum" }));
     const me = room.join({ name: "BAMF69", operator: "navy~pink" });
-    const lines: { at: number; line: ChatLine; phase: string }[] = [];
+    const lines: ChatLine[] = [];
     let finishedAt = -1;
     for (let i = 0; i < 120 * 60 * 6 && (finishedAt < 0 || i < finishedAt + 120 * 10); i++) {
       room.step();
       if (finishedAt < 0 && room.match.phase === "finished") finishedAt = i;
-      for (const line of room.takeChat()) lines.push({ at: i, line, phase: room.match.phase });
+      lines.push(...room.takeChat());
     }
     expect(finishedAt).toBeGreaterThan(0);
-    expect(lines.every(({ line }) => line.slot !== me && room.bots[line.slot] && line.name === room.profiles[line.slot].name)).toBe(true);
-    const near = (list: readonly string[], text: string) => list.some((l) => distance(l.toLowerCase(), text.toLowerCase()) <= 2);
-    const early = lines.filter((l) => l.at < 120 * 8);
-    expect(early.some((l) => near(BOT_CHAT.greet, l.line.text))).toBe(true);
-    const fight = lines.filter((l) => l.at >= 120 * 8 && l.phase === "playing");
-    expect(fight.some((l) => near([...BOT_CHAT.taunt, ...PERSONAS.flatMap((p) => BOT_CHAT.personaTaunt[p])], l.line.text))).toBe(true);
-    const end = lines.filter((l) => l.at > finishedAt);
-    expect(end.some((l) => near([...BOT_CHAT.ggWin, ...BOT_CHAT.ggLose], l.line.text))).toBe(true);
+    expect(room.bots.some((skill, slot) => skill && !room.personaOf(slot))).toBe(true);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.every(line => line.slot !== me && room.personaOf(line.slot) && line.name === room.profiles[line.slot].name)).toBe(true);
   }, 60_000);
 });

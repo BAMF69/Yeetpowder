@@ -315,7 +315,7 @@ export class Room {
   takeChat(): ChatLine[] {
     return this.banter.take(this.clock).flatMap(({ slot, text }) => {
       const clean = filterChat(text);
-      if (!this.bots[slot] || !clean.ok) return [];
+      if (!this.personaOf(slot) || !clean.ok) return [];
       return [{ t: "chat" as const, slot, name: this.profiles[slot]?.name ?? `Player ${slot + 1}`, text: clean.text }];
     });
   }

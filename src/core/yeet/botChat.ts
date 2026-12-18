@@ -76,13 +76,13 @@ export class BotBanter {
 
   /** The match began: some bots say hello. */
   matchStart(bots: readonly Talker[], now: number): void {
-    for (const b of bots) if (this.rand() < data.chance.greet) this.add(b, this.pick(data.greet), now + this.between(data.delay.greet));
+    for (const b of bots) if (b.persona && this.rand() < data.chance.greet) this.add(b, this.pick(data.greet), now + this.between(data.delay.greet));
   }
 
   /** A bot knocked someone out: maybe trash talk, in its persona's voice now and then. */
   knockout(bot: Talker, now: number): void {
-    if (now < (this.quietUntil.get(bot.slot) ?? 0) || this.rand() >= data.chance.taunt) return;
-    const own = bot.persona ? data.personaTaunt[bot.persona] : null;
+    if (!bot.persona || now < (this.quietUntil.get(bot.slot) ?? 0) || this.rand() >= data.chance.taunt) return;
+    const own = data.personaTaunt[bot.persona];
     const line = own && this.rand() < data.chance.personaTaunt ? this.pick(own) : this.pick(data.taunt);
     this.add(bot, line, now + this.between(data.delay.taunt));
   }
@@ -90,7 +90,7 @@ export class BotBanter {
   /** The match is over: winners gloat, the rest say gg (or blame the lag). Cooldowns do not stop a gg. */
   matchEnd(bots: readonly Talker[], winners: readonly number[], now: number): void {
     for (const b of bots) {
-      if (this.rand() >= data.chance.gg) continue;
+      if (!b.persona || this.rand() >= data.chance.gg) continue;
       this.add(b, this.pick(winners.includes(b.slot) ? data.ggWin : data.ggLose), now + this.between(data.delay.gg), true);
     }
   }

@@ -44,6 +44,17 @@ describe("agreed shield rules", () => {
   });
 });
 describe("carried health packs", () => {
+  it.each([[145, 45], [40, 0]])("takes 100 points off Ring Out damage without going below zero (%i)", (damage, expected) => {
+    const s = new YeetSim(TUNING, { ...arena(), infiniteHp: true });
+    s.player.healthUses = 2;
+    s.player.damage = damage;
+    s.step({ ...NO_INPUT, heal: true });
+    expect(s.player.healthUses).toBe(1);
+    step(s, Math.ceil(TUNING.supplies.applyTime / TUNING.step));
+    expect(s.player.damage).toBe(expected);
+    expect(s.player.hp).toBe(TUNING.player.hp);
+  });
+
   it("fully heals after three seconds despite damage/stun, holsters weapons, then starts a ten-second cooldown", () => {
     const s = new YeetSim(TUNING, arena()); s.player.healthUses = 3; s.player.hp = 20;
     s.step({ ...NO_INPUT, heal: true, firePressed: true }); expect(s.player.healthUses).toBe(2);

@@ -62,6 +62,7 @@ const FLASH_SIZE: Partial<Record<WeaponId, number>> = { shotgun: 3, sniper: 2.6,
 const ROCKET_RELOAD_PITCH = 0.06;
 
 export interface Operative extends DummyFigure {
+  setDamagePercent(damage: number, visible: boolean): void;
   setOperator(operator: OperatorId): void;
   /**
    * Menu portraits: wear HD whenever the operator has an HD model (whatever the Display setting or distance say), and
@@ -310,6 +311,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   fg.position.z = 0.001;
   bg.renderOrder = fg.renderOrder = 10;
   barRoot.add(bg, fg);
+  let damageLabel: { sprite: THREE.Sprite; texture: THREE.CanvasTexture; context: CanvasRenderingContext2D; value: number } | undefined;
 
   // ---- pose state ----
   let thrown = 0; // blown-back amount on show (operativePose.ts blownHold)
@@ -813,7 +815,45 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     alternateMuzzleWorld(weapon, out) {
       return guns.get(weapon)?.mount.getObjectByName("axe_grenade_muzzle")?.getWorldPosition(out) ?? null;
     },
+    setDamagePercent(damage, visible) {
+      barRoot.visible = false;
+      if (!visible) {
+        if (damageLabel) damageLabel.sprite.visible = false;
+        return;
+      }
+      if (!damageLabel) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 192;
+        canvas.height = 64;
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        const texture = new THREE.CanvasTexture(canvas);
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false, toneMapped: false }));
+        sprite.position.y = barRoot.position.y;
+        sprite.scale.set(1.35, .45, 1);
+        root.add(sprite);
+        damageLabel = { sprite, texture, context, value: -1 };
+      }
+      const value = Math.round(damage);
+      const label = damageLabel;
+      label.sprite.visible = true;
+      if (label.value === value) return;
+      label.value = value;
+      const ctx = label.context;
+      ctx.clearRect(0, 0, 192, 64);
+      ctx.font = "bold 48px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "#171319";
+      ctx.fillStyle = "#fff0d3";
+      ctx.strokeText(`${value}%`, 96, 32, 176);
+      ctx.fillText(`${value}%`, 96, 32, 176);
+      label.texture.needsUpdate = true;
+    },
     setHp(frac) {
+      if (damageLabel) damageLabel.sprite.visible = false;
       const f = Math.max(0, Math.min(1, frac));
       fg.scale.x = Math.max(0.001, f);
       fg.position.x = -0.35 * (1 - f);
@@ -889,6 +929,8 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       worn?.dispose();
       clips?.dispose();
       for (const g of guns.values()) g.animation?.dispose?.();
+      damageLabel?.texture.dispose();
+      damageLabel?.sprite.material.dispose();
       bank.dispose();
       for (const m of extraMats) m.dispose();
     },
