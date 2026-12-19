@@ -7,6 +7,10 @@
 **Branch:** claude/eloquent-planck-buknnq (from main 206a4ce)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-18 · IGDB cover art
+
+- BAMF69 approved the Recoil Launch cover for public GitHub. The 900 × 1200 JPG is in `docs/marketing/assets/yeetpowder-igdb-cover.jpg` (A-0068). Submission to IGDB is separate.
+
 ## 2026-12-16: text chat, branch claude/eloquent-planck-buknnq (ADR 0014)
 - Enter opens chat (T is push-to-talk), Esc cancels; lines fade after 10 s; pause menu has Chat: On/Off. Filter and limits are
   the room's (`Room.say`, `src/net/chatFilter.ts`, `data/chat_filter.json`): obscenities masked `f***`, phone numbers, emails,
