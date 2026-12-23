@@ -15,7 +15,7 @@ import { NO_INPUT, YeetSim } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
 import type { Vec3 } from "../src/core/yeet/vec";
 
-const DESIGNED = ["industrial", "industrial-party", "junkyard", "junkyard-party", "island", "island-party"];
+const DESIGNED = ["industrial", "industrial-party", "junkyard", "junkyard-party", "island", "island-party", "compound"];
 const HW = TUNING.player.halfWidth, H = TUNING.player.height;
 const JUMP_PEAK = TUNING.player.jumpSpeed ** 2 / (2 * TUNING.gravity);
 
@@ -134,6 +134,14 @@ describe("designed climbs need nothing but jumps", () => {
     // the pile's wide ledge faces west (away from the walkway): ledge, pile top, then across onto the cars
     expect(climb("junkyard", { x: -23.5, y: 0, z: -14 }, [{ x: -20.85, y: 0.886, z: -14 }, { x: -18.5, y: 1.85, z: -14 }, { x: -13.4, y: walkway, z: -14 }])).toBeCloseTo(walkway, 1);
   });
+  it("compound: the concrete stair reaches the garage roof", () => {
+    expect(climb("compound", { x: 0, y: 0, z: 22.5 }, [0.83, 1.67, 2.5, 3.33, 4.17, 5].map((y, i) => ({ x: 2.8 + i * 1.6, y, z: 22.5 })))).toBeCloseTo(5, 1);
+  });
+  it("compound: the crate pyramid is a climb, and crate steps reach the red container", () => {
+    const level = levelById("compound"), peak = level.pickups.find((p) => p.weapon === "reaper")!.pos, roof = level.pickups.find((p) => p.weapon === "rocket")!.pos;
+    expect(climb("compound", { x: peak.x - 5, y: 0, z: peak.z }, [{ x: peak.x - 2, y: peak.y / 3, z: peak.z }, { x: peak.x - 1, y: peak.y * 2 / 3, z: peak.z }, peak])).toBeCloseTo(peak.y, 1);
+    expect(climb("compound", { x: 6, y: 0, z: 2 }, [{ x: 8.4, y: 0.99, z: 2 }, { x: 9.4, y: 1.99, z: 2 }, roof])).toBeCloseTo(roof.y, 1);
+  });
   it("island: the boulder stair reaches the hill top", () => {
     expect(climb("island", { x: 10.5, y: 0, z: -1.6 }, [{ x: 7.6, y: 1.04, z: -1.6 }, { x: 6, y: 1.83, z: -0.2 }, { x: 5.2, y: 1.83, z: 1 }, { x: 2, y: 2.5, z: 1 }])).toBeCloseTo(2.5, 1);
   });
@@ -177,6 +185,14 @@ describe("recoil perches are reachable by a Boomstick floor launch", () => {
     const level = levelById("industrial-party"), sniper = level.pickups.find((p) => p.weapon === "sniper" && p.pos.x > 0)!;
     // from the step-container's side (south) or the open west end of the stack
     expect(recoilLanding("industrial-party", sniper.pos, { x: -1, y: 0, z: 0 }, sniper.pos.y) || recoilLanding("industrial-party", sniper.pos, { x: 0, y: 0, z: 1 }, sniper.pos.y)).toBe(true);
+  });
+});
+
+describe("the compound's perches", () => {
+  it("reaches the watchtower deck and the bunker roof by a Boomstick floor launch", () => {
+    const level = levelById("compound"), at = (w: string) => level.pickups.find((p) => p.weapon === w)!.pos;
+    expect(recoilLanding("compound", at("sniper"), { x: -1, y: 0, z: 0 }, 6)).toBe(true);
+    expect(recoilLanding("compound", { x: -10, y: 0, z: -4 }, { x: 1, y: 0, z: 0 }, 6.2)).toBe(true);
   });
 });
 

@@ -18,7 +18,9 @@ import { installedIosApp } from "../modelLoader";
 export type PaintKind =
   | "concrete" | "sandstone" | "floor" | "ceiling" | "crate" | "steel" | "hazard" | "band" | "light"
   | "navy" | "leather" | "gunmetal" | "wood" | "blade" | "wrap" | "bone"
-  | "fabric" | "vest" | "skin" | "hair" | "face";
+  | "fabric" | "vest" | "skin" | "hair" | "face"
+  /** Set dressing (dressing.ts): a floor grate, see-through chain-link, and a soft round falloff for light and stains. */
+  | "grate" | "chainlink" | "glow";
 
 const SIZE = 128;
 const cache = new Map<PaintKind, THREE.Texture>();
@@ -77,6 +79,26 @@ function rivets(g: CanvasRenderingContext2D, xs: number[], ys: number[]): void {
 }
 
 const painters: Record<PaintKind, (g: CanvasRenderingContext2D, r: () => number) => void> = {
+  grate(g) {
+    g.fillStyle = "#15181a"; g.fillRect(0, 0, SIZE, SIZE);
+    g.fillStyle = "#59636a";
+    for (let x = 0; x < SIZE; x += 16) g.fillRect(x, 0, 6, SIZE);
+    g.fillStyle = "#737f86";
+    for (let y = 0; y < SIZE; y += 64) g.fillRect(0, y, SIZE, 7);
+  },
+  chainlink(g) {
+    g.strokeStyle = "rgba(176,184,190,0.95)"; g.lineWidth = 3;
+    for (let k = -SIZE; k <= SIZE * 2; k += 32) {
+      g.beginPath(); g.moveTo(k, 0); g.lineTo(k + SIZE, SIZE); g.moveTo(k, 0); g.lineTo(k - SIZE, SIZE); g.stroke();
+    }
+  },
+  glow(g) {
+    // white on black: added as light, or read as an alpha map for stains
+    g.fillStyle = "#000"; g.fillRect(0, 0, SIZE, SIZE);
+    const c = SIZE / 2, fall = g.createRadialGradient(c, c, 0, c, c, c);
+    for (const [at, v] of [[0, 1], [0.25, 0.72], [0.5, 0.34], [0.75, 0.1], [1, 0]]) fall.addColorStop(at, `rgb(${v * 255},${v * 255},${v * 255})`);
+    g.fillStyle = fall; g.fillRect(0, 0, SIZE, SIZE);
+  },
   concrete(g, r) {
     g.fillStyle = "#7c7d7c";
     g.fillRect(0, 0, SIZE, SIZE);

@@ -69,6 +69,16 @@ LOOKS.coliseum = {
   sky: { top: "#7fb0d4", mid: "#c4d8e2", horizon: "#e4d6b8", glow: "#fff0c8", cloud: "#fff8ec" },
 };
 
+// Dusk Compound (key art "dusk compound"): the sun just above the mountains, a violet sky going orange at the horizon.
+// The violet sky light keeps shadows readable; the lamps (dressing.ts) do the rest.
+LOOKS.compound = {
+  background: "#7a5480",
+  fog: { colour: "#d98f6c", near: 75, far: 420 },
+  hemi: { sky: "#b3a9da", ground: "#86706a", intensity: 2.5 },
+  sun: { colour: "#ff9a5a", intensity: 2.4, position: [62, 24, -34] },
+  sky: { top: "#2b2a58", mid: "#8d5a88", horizon: "#d98f6c", glow: "#ffc583", cloud: "#f3a78e" },
+};
+
 /** The look for a level id; anything unlisted gets the default outdoor look. */
 export function levelLookFor(id: string): LevelLook {
   return { ...DEFAULT_OUTDOOR, ...LOOKS[id] };

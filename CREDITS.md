@@ -162,7 +162,7 @@
 
 - — (license: User-supplied for the Yeetpowder release; source: BAMF69 supplied the low-poly weapon pack and multiplayer equipment exports for the 2026-12-03 playtest. Model names, triangle counts and runtime hashes in docs/licenses/weapon-rig-sources.json.; made with AI assistance (pre-generated); modified)
 
-## Make a room map tiles (4 WebP, 480x300): Coliseum, Shark Island, Industrial Yard, Junkyard
+## Make a room map tiles (5 WebP, 480x300): Coliseum, Shark Island, Industrial Yard, Junkyard, Dusk Compound (added 2026-12-22)
 
 - none (license: Own work; the scenery in them keeps its own licences (CC0, A-0058 to A-0061); source: Screenshots of this game's own `?mapview` overviews (Party layouts, High textures), cropped and resized; made with AI assistance (pre-generated))
 

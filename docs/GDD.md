@@ -83,7 +83,7 @@ Make a Room selects map, 2–8 combatants, public/private visibility and bot fil
 ## Content list (MVP)
 | Item | Count | Status |
 |---|---|---|
-| Levels / areas | 4 release arenas | Industrial Yard, Junkyard, Shark Island and the Yeet Coliseum playable (the first three also in Party size); polish pending. Sandbox, Fight Back and the Duel room are practice rooms |
+| Levels / areas | 4 release arenas, plus the Dusk Compound (2026-12-22, first build) | Industrial Yard, Junkyard, Shark Island, the Yeet Coliseum and the Dusk Compound playable (the first three also in Party size); polish pending. Sandbox, Fight Back and the Duel room are practice rooms |
 | Enemies / obstacles | Multiplayer opponents, fill-in bots, walls for bonks | In and playable |
 | Player abilities | 6 guns or more, run, jump, melee slash | In and playable: Pea Pistol, Boomstick, Spin Doctor, Gatling Copter, rockets, grenades, shield, three gunblades. The design doc's Buzz SMG and Plunger Cannon are not built |
 | Animations | Third-person clips in `data/animation_grid.json` | Mostly posed by code; polish pending |

@@ -1,6 +1,5 @@
 // Shared, validated room settings. Quick Play's eight combatants are a rule, not a UI default.
-import { levelById, type LevelId } from "../core/yeet/levels";
-import { PARTY_LEVELS } from "../core/yeet/levelsParty";
+import { EIGHT_SPAWN_LEVELS, levelById, type LevelId } from "../core/yeet/levels";
 
 export type MatchMode = "kills" | "lives" | "timed" | "ringout";
 export type Dummies = "none" | "still" | "fight";
@@ -29,7 +28,7 @@ export interface RoomOptions {
 }
 export const DEFAULT_ROOM: RoomOptions = { level: "industrial-party", capacity: 8, visibility: "private",
   botFill: true, mode: "kills", scoreLimit: 10, lives: 5, minutes: 5 };
-const LEVELS: LevelId[] = ["duel", "island", "industrial", "junkyard", "coliseum", ...PARTY_LEVELS];
+const LEVELS: LevelId[] = ["duel", "island", "industrial", "junkyard", ...EIGHT_SPAWN_LEVELS];
 const integer = (v: unknown, fallback: number, lo: number, hi: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : fallback;
 
@@ -45,7 +44,7 @@ export function roomOptions(raw: Partial<RoomOptions> = {}): RoomOptions {
   };
   const capacity = integer(p.capacity, DEFAULT_ROOM.capacity, 2, 8);
   let level = LEVELS.includes(p.level as LevelId) ? p.level! : DEFAULT_ROOM.level;
-  if (capacity > 2 && level !== "coliseum" && !PARTY_LEVELS.includes(level as typeof PARTY_LEVELS[number])) {
+  if (capacity > 2 && !EIGHT_SPAWN_LEVELS.includes(level as typeof EIGHT_SPAWN_LEVELS[number])) {
     level = level === "island" ? "island-party" : level === "junkyard" ? "junkyard-party" : "industrial-party";
   }
   const mode: MatchMode = ["kills", "lives", "timed", "ringout"].includes(p.mode ?? "") ? p.mode! : "kills";

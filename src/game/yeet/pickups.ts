@@ -40,11 +40,21 @@ export const RARITY: Record<WeaponId | "health", 0 | 1 | 2 | 3> = {
 };
 /** Per rarity: beam height (m), number of light pulses, sparkles, and how white-hot the beam's core is (0 to 1). */
 export const TIERS = [
-  { beam: 10, pulses: 1, sparkles: 6, hot: 0.05 },
-  { beam: 14, pulses: 1, sparkles: 10, hot: 0.08 },
-  { beam: 18, pulses: 2, sparkles: 14, hot: 0.11 },
-  { beam: 24, pulses: 3, sparkles: 20, hot: 0.15 },
+  { beam: 5, pulses: 1, sparkles: 6, hot: 0.05 },
+  { beam: 6.5, pulses: 1, sparkles: 10, hot: 0.08 },
+  { beam: 8, pulses: 2, sparkles: 14, hot: 0.11 },
+  { beam: 10, pulses: 3, sparkles: 20, hot: 0.15 },
 ] as const;
+/**
+ * How strong a beam looks from `d` metres: thin when you stand in it (it used to wash over the whole view), full at
+ * mid range, and a faint marker from across the map, so eight of them never outshine the arena.
+ */
+export const BEAM_FADE = { near: [1.5, 6, 0.25], far: [16, 42, 0.4] } as const;
+export function beamStrength(d: number): number {
+  const ramp = ([from, to]: readonly [number, number, number]) => Math.min(1, Math.max(0, (d - from) / (to - from)));
+  const { near, far } = BEAM_FADE;
+  return (near[2] + (1 - near[2]) * ramp(near)) * (1 - (1 - far[2]) * ramp(far));
+}
 const PULSE_PERIOD = 1.9; // s for a light pulse to run from the pad outward and fade
 const BURST = 0.55; // s a taking or returning burst lasts
 
@@ -173,7 +183,8 @@ export class PickupViews {
     }
   }
 
-  update(dt: number, pickups: PickupState[]): void {
+  /** `eye`: the camera, for beamStrength; shared screens with several cameras leave it out and get full beams. */
+  update(dt: number, pickups: PickupState[], eye?: { x: number; y: number; z: number }): void {
     this.t += dt;
     pickups.forEach((p, i) => {
       const v = this.views[i];
@@ -191,9 +202,10 @@ export class PickupViews {
       if (!v.root.visible) return;
       const t = this.t;
       if (here) {
+        const strength = eye ? beamStrength(Math.hypot(p.pos.x - eye.x, p.pos.z - eye.z)) : 1;
         v.gun.rotation.y = t * 1.8;
         v.gun.position.y = 0.9 + Math.sin(t * 2.4 + i) * 0.12;
-        for (const m of v.beamMats) m.opacity = 0.85 + 0.15 * Math.sin(t * 3 + i); // a slow shimmer
+        for (const m of v.beamMats) m.opacity = strength * (0.85 + 0.15 * Math.sin(t * 3 + i)); // a slow shimmer
         if (v.glow) { v.glow.scale.setScalar(0.9 + 0.12 * Math.sin(t * 2 + i)); }
         for (const pulse of v.pulses) {
           const k = (t / PULSE_PERIOD + pulse.offset + i * 0.17) % 1;

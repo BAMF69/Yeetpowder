@@ -160,8 +160,10 @@ function ambienceFor(level: string): string | undefined {
   return (ambienceJson.levels as Record<string, string>)[level.replace(/-party$/, "")];
 }
 
+/** Arenas without a soundtrack of their own borrow another's. */
+const BORROWED_TRACK: Record<string, string> = { compound: "industrial" };
 function trackForLevel(level: string): string {
-  const track = level.replace(/-party$/, "");
+  const base = level.replace(/-party$/, ""), track = BORROWED_TRACK[base] ?? base;
   return Object.hasOwn(MUSIC.tracks, track) ? track : TITLE_TRACK;
 }
 

@@ -16,6 +16,7 @@ import { BotBanter, type Talker } from "../core/yeet/botChat";
 import { botName, PERSONAS, personaForSeat, type PersonaId } from "../core/yeet/botPersonas";
 import { roomOptions, roomLevel, type RoomOptions, type MatchStatus } from "./roomOptions";
 import { NO_INPUT, YeetSim, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
+import { EIGHT_SPAWN_LEVELS } from "../core/yeet/levels";
 import { TUNING } from "../core/yeet/tuning";
 import { MAX_QUEUE, type ChatLine, type NetInput, type Snapshot } from "./protocol";
 import { ChatThrottle, filterChat } from "./chatFilter";
@@ -534,7 +535,7 @@ export class Room {
 
   nextRound(slot: number): void {
     if (this.options.visibility !== "public" || !this.present[slot] || this.match.phase !== "finished") return;
-    const maps = ["island-party", "industrial-party", "junkyard-party", "coliseum"] as const;
+    const maps = EIGHT_SPAWN_LEVELS;
     this.options.level = maps[(maps.indexOf(this.options.level as typeof maps[number]) + 1) % maps.length];
     this.options.mode = "kills";
     this.sim = new YeetSim(TUNING, roomLevel(this.options), this.options.capacity);

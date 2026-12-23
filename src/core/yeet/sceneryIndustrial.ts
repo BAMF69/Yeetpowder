@@ -101,6 +101,9 @@ function party(): SceneryPlacement[] {
   out.push(place("scaffold", -62.9, 0, -11, 1, 1), crate(-61.3, -12.3), place("scaffold", -62.9, 0, 11, 1, 3), crate(-61.3, 12.3));
   out.push(place("forklift", -7, 0, -12, SCALE.forklift, 1), place("forklift", -7, 0, 12, SCALE.forklift, 3),
     // single crates as 1 m steps in the hall (pallet stacks cost 7 x 3,240 triangles each: two stay in the loading yard)
+    // containers as cover in the open bays between the lanes, each with a step (2026-12-22: the hall's middle was bare floor)
+    container(-46.5, -11.2), crate(-42.9, -11.2, 2), crate(-41.9, -11.2), container(-46.5, 11.2), crate(-42.9, 11.2, 2), crate(-41.9, 11.2),
+    container(-24.5, 11.2), crate(-20.9, 11.2, 2), crate(-19.9, 11.2),
     crate(-10, -14.6), crate(-10, 14.6), crate(-52, -8.5), crate(-52, 8.5));
   // ---- yard ----
   // container terminal (north-east): a two-high stack with the second Spin Doctor, a single step-container in front

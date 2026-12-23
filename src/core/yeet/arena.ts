@@ -35,7 +35,9 @@ export interface Box {
     /** Coliseum stone: warm cut sandstone blocks (paint.ts), not the grey slab of "concrete". */
     | "sandstone"
     /** Coliseum arena floor: looks like "sand" at Performance, the generated arena sand at High (the island keeps plain "sand"). */
-    | "arenaSand";
+    | "arenaSand"
+    /** Dusk Compound: cool grey bunker concrete, and the watchtower's dark riveted steel. */
+    | "bunker" | "darkSteel";
 }
 
 export type PropKind = "car" | "truck" | "tank" | "drum" | "machine" | "door" | "hidden" | "scenery";

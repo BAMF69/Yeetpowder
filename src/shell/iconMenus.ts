@@ -26,7 +26,7 @@ import { padLink, tvOptions } from "../net/tvCouch";
 import { settingsScreen } from "./settingsScreen";
 import { TABS } from "./settingsScreen";
 import { creditsScreen, title } from "./screens";
-import { DEFAULT_DRAFT, GOAL, MAP_FAMILIES, MODES, familyAllowed, levelFor, publicAllowed, settle, draftOptions, isPractice, PRACTICE_MAPS, BOT_LEVELS, pickSkill, skillOn, type Draft, type MapPick } from "../net/roomSetup";
+import { DEFAULT_DRAFT, GOAL, MAP_FAMILIES, MODES, familyAllowed, hasTwoSizes, levelFor, publicAllowed, settle, draftOptions, isPractice, PRACTICE_MAPS, BOT_LEVELS, pickSkill, skillOn, type Draft, type MapPick } from "../net/roomSetup";
 import { baseOf, OPERATORS, playerProfile, type OperatorId, kitOf, withKit } from "../net/profile";
 import { localProfile, saveProfile } from "../game/playerProfile";
 import { seatDisplay, seatInput } from "../net/roomSeats";
@@ -372,7 +372,7 @@ export function roomSetup(shell: Shell, kind: SetupKind, couchPlayers = 2, onGo?
       toggle(immune, draft.invincible, (on) => { draft.invincible = on; });
       switches.append(immune.el);
     }
-    if (kind === "couch" && couchPlayers === 2 && bots === 0 && draft.family !== "coliseum") {
+    if (kind === "couch" && couchPlayers === 2 && bots === 0 && hasTwoSizes(draft.family)) {
       const size = [chip(m, i, "size-small", "person", "mk.small"), chip(m, i, "size-large", "party", "mk.large")];
       pick(size, large ? 1 : 0, (k) => { large = k === 1; });
       switches.append(size[0].el, size[1].el);

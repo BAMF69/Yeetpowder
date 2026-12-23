@@ -18,7 +18,7 @@ describe("level look", () => {
     }
   });
   it("gives the junkyards, the coliseum and the industrial yard a look of their own, haze colour at the horizon", () => {
-    for (const id of ["junkyard", "junkyard-party", "coliseum", "industrial", "industrial-party"]) {
+    for (const id of ["junkyard", "junkyard-party", "coliseum", "compound", "industrial", "industrial-party"]) {
       const look = levelLookFor(id);
       expect(look).not.toEqual(DEFAULT_OUTDOOR);
       expect(look.sky!.horizon).toBe(look.fog.colour);

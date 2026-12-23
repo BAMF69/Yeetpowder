@@ -3,6 +3,18 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.3.2 (2026-12-22)
+
+### Added
+- A new arena: the Dusk Compound. A walled base at sunset with a low bunker corridor, three double doors you can smash
+  through, a lit watchtower and a garage roof to fight over. Eight spawns, in Quick Play, rooms, bots and couch.
+
+### Changed
+- Industrial Yard: pools of light under the hall's lamps, marked lanes, grates and worn floors, lamps over the doors,
+  and containers to climb in the middle of the big hall.
+- Steel, wrecks and containers catch the light of the sky instead of looking almost black (not on weaker devices).
+- Pickup beams are about half as tall, and fade when you stand in them or see them from across the map.
+
 ## 0.3.1 (2026-12-17)
 
 ### Changed

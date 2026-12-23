@@ -2,8 +2,7 @@
 import { Room } from "./room";
 import { makeCode, secureRandom } from "./protocol";
 import { quickOptions, type RoomOptions } from "./roomOptions";
-import { PARTY_LEVELS } from "../core/yeet/levelsParty";
-const MATCH_LEVELS = [...PARTY_LEVELS, "coliseum"] as const;
+import { EIGHT_SPAWN_LEVELS as MATCH_LEVELS } from "../core/yeet/levels";
 
 export class RoomDirectory {
   readonly rooms = new Map<string, Room>();

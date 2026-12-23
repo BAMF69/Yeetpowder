@@ -61,6 +61,8 @@ const PAINTS: Record<NonNullable<Box["paint"]>, { kind: SurfaceKind; tint: strin
   dirt: { kind: "sand", tint: DIRT_TINT, high: "junkyard_dirt" },
   rustSheet: { kind: "corrugated", tint: "#b4785c", high: "junkyard_fence" },
   sandstone: { kind: "sandstone", tint: "#ffffff", high: "coliseum_sandstone" },
+  bunker: { kind: "concrete", tint: "#b4bfba" },
+  darkSteel: { kind: "steel", tint: "#6f7f7c" },
   arenaSand: { kind: "sand", tint: "#ffffff", high: "coliseum_sand" },
 };
 
