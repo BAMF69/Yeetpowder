@@ -22,6 +22,7 @@ import * as THREE from "three";
 import { Log } from "../../core/log";
 import { buildHealthPack, healthPackGrip } from "./healthPack";
 import { OPERATORS, type OperatorId } from "../../net/profile";
+import { BODY_MOTION, crouch, Flinch, landDrop, landSquash, landStrength, Sway } from "../../core/yeet/bodyMotion";
 import { TUNING, type WeaponId } from "../../core/yeet/tuning";
 import type { DummyFigure } from "./figures";
 import { PIVOT } from "./figures";
@@ -450,7 +451,52 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     o.rotation.z += (to[2] - o.rotation.z) * k;
   };
 
+  // ---- reactions added over the eased pose (core/yeet/bodyMotion.ts): landing squash, flinch, starts and stops ----
+  const flinch = new Flinch(), sway = new Sway();
+  let airborne = false, fall = 0, landAge = Infinity, landing = 0, squash = 0;
+  const added: { joint: THREE.Object3D; x: number; z: number }[] = [];
+  const add = (joint: THREE.Object3D, x: number, z = 0) => { joint.rotation.x += x; joint.rotation.z += z; added.push({ joint, x, z }); };
+  /** Takes last frame's additions back off, so the easing never chases them. */
+  const removeReactions = () => {
+    for (const a of added) { a.joint.rotation.x -= a.x; a.joint.rotation.z -= a.z; }
+    added.length = 0;
+  };
+  /** Watches for landings and hits, and moves the reactions on. */
+  const stepReactions = (dt: number) => {
+    const p = input, B = BODY_MOTION;
+    if (p.dead || p.tumbling || p.getUp || p.kneel > 0.05 || p.vy === undefined) {
+      flinch.clear(); sway.clear();
+      airborne = false; fall = 0; landAge = Infinity; squash = 0;
+      return;
+    }
+    if (!p.onGround) { airborne = true; fall = Math.max(p.vy < 0 ? fall : 0, -p.vy); landAge = Infinity; }
+    else if (airborne) {
+      airborne = false;
+      landing = landStrength(fall) * (1 - B.land.running * Math.min(1, p.speed / POSE.runFull));
+      landAge = 0; fall = 0;
+    } else landAge += dt;
+    squash = landSquash(landAge, landing);
+    flinch.hit(p.hit);
+    flinch.step(dt);
+    const a = p.moveAngle ?? 0;
+    sway.step(p.speed * Math.cos(a), p.speed * Math.sin(a), p.onGround && !p.blown, dt);
+  };
+  const addReactions = () => {
+    const B = BODY_MOTION, jolt = Math.hypot(flinch.f, flinch.l);
+    const drop = squash * landDrop(landing) + Math.min(0.12, jolt * B.flinch.buckle * landDrop(0.4));
+    hips.position.y = HIP_Y - drop;
+    if (drop < 1e-4 && jolt < 1e-4 && Math.abs(sway.f) + Math.abs(sway.l) < 1e-4) return;
+    const lean = squash * landing * B.land.lean;
+    add(torso, lean + flinch.f + sway.f, -(flinch.l + sway.l)); // a turn about +Z tips the head to -X, the right
+    add(head, -lean * B.land.head + flinch.f * B.flinch.head - sway.f * 0.6, -flinch.l * B.flinch.head);
+    if (input.onGround && drop > 1e-4) {
+      const bend = crouch(drop, THIGH, SHIN);
+      for (const l of legs) { add(l.hip, -bend.hip); add(l.knee, bend.knee); add(l.ankle, bend.hip - bend.knee); }
+    }
+  };
+
   const apply = (t: PoseTargets, k: number, dt: number, playCue?: (name: string) => void) => {
+    removeReactions();
     if (input.healing && !wasHealing) {
       treatment?.removeFromParent();
       treatment = buildHealthPack(bank);
@@ -470,6 +516,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       l.knee.rotation.x += (t.legs[i].knee - l.knee.rotation.x) * k;
       easeEuler(l.ankle, poseRotation(l.side === 1 ? "leftFoot" : "rightFoot"), k);
     });
+    addReactions();
     // the gun: show the current one where the pose holds it
     let held: HeldGun | null = null;
     const interrupted = input.dead || input.tumbling || input.healing || equipment;
@@ -892,11 +939,12 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       thrown = frozen || first ? input.blown ?? 0 : blownHold(thrown, input, dt);
       const shown = thrown === (input.blown ?? 0) ? input : { ...input, blown: thrown };
       ragdoll.remove();
+      stepReactions(frozen ? 0 : dt);
       apply(targetPose(shown, frozen ? 0 : time, frozen ? 0 : stride), first || frozen ? 1 : 1 - Math.exp(-EASE * dt), frozen ? 0 : dt, playCue);
       first = false;
-      // a get-up clip owns the whole body, so the flop stands aside for it; a knockout goes back to the stiff spin
-      // (BAMF69, 2026-12-06) so being knocked out reads differently from being launched
-      const flop = input.getUp ? 0 : input.dead ? TUNING.ragdoll.koWeight : input.tumbling ? TUNING.ragdoll.tumbleWeight : input.onGround ? 0 : TUNING.ragdoll.airWeight * (1 - 0.5 * thrown); // at full weight the springs drag the thrown legs back
+      // a get-up clip owns the whole body, so the flop stands aside for it. A knockout was the stiff spin (BAMF69,
+      // 2026-12-06) so it reads differently from a launch; now its cause does that, and it flops by koFlop
+      const flop = input.getUp ? 0 : input.dead ? koFlop(input) : input.tumbling ? TUNING.ragdoll.tumbleWeight : input.onGround ? 0 : TUNING.ragdoll.airWeight * (1 - 0.5 * thrown); // at full weight the springs drag the thrown legs back
       if (!frozen) ragdoll.apply(dt, flop);
       worn?.update();
       // Reset wrist translation before the get-up takes over. Pinning after the blend stretches the
@@ -904,7 +952,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
       const recovering = !!input.getUp || (clips?.bodyWeight ?? 0) > 0.001;
       worn?.positionHand("right", !recovering && rightAdjusted ? armR.wrist.getWorldPosition(tmpA) : null);
       worn?.positionHand("left", !recovering && leftAdjusted ? armL.wrist.getWorldPosition(tmpA) : null);
-      clips?.update(shown, frozen ? 0 : dt);
+      clips?.update(squash > 0 ? { ...shown, squash } : shown, frozen ? 0 : dt);
       // getting up: the clip has the whole body, so the code figure's grip is not where the hand is: no gun
       if (clips && clips.bodyWeight > 0.3) for (const g of guns.values()) g.holder.visible = false;
       if (input.weapon === "pistol" && worn?.rightHand) {
@@ -936,6 +984,13 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
     },
   };
   return api;
+}
+
+/** How loose a knocked out body is: by what did it in the air, a last twitch on the floor. */
+function koFlop(p: PoseInput): number {
+  if (!p.ko) return TUNING.ragdoll.koWeight;
+  const { causes, groundFlop } = BODY_MOTION.ko;
+  return THREE.MathUtils.lerp(causes[p.ko.cause].flop, groundFlop, p.ko.down ?? 0);
 }
 
 // ---- arms ----------------------------------------------------------------------

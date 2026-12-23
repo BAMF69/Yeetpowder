@@ -1,11 +1,11 @@
 // Presentation-only highlight playback; recorded transforms never feed the live simulation.
-import { slashProgress, type PoseInput } from "./operativePose";
+import { blownBack, flingAmount, moveAngle, slashProgress, type PoseInput } from "./operativePose";
 import { blendGrip, THIRD_PERSON_GRIPS } from "./thirdPersonGrips";
 import { FIRST_PERSON_GRIPS } from "./firstPersonGrips";
 import { hasWeaponArt } from "./gunModels";
 import type { ReplayActor } from "../../net/highlight";
 import * as THREE from "three";
-import { HIGHLIGHT, KILLCAM, replayFrame, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
+import { HIGHLIGHT, KILLCAM, replayFrame, replayVelocity, type ReplayClip, type ReplaySound, type ReplayFrame } from "../../net/highlight";
 import { makeOperative, type Operative } from "./operative";
 import { TUNING } from "../../core/yeet/tuning";
 import { yotmCue } from "../../core/announcerCues";
@@ -18,7 +18,8 @@ const REPLAY_CUE_GAP = 4;
  */
 const YOTM_POV_KO = 5;
 const YOTM_QUIP_DELAY = { pov: YOTM_POV_KO + 0.5, noPov: 3.5 };
-import { PIVOT } from "./figures";
+import { BODY_MOTION, pushFrom } from "../../core/yeet/bodyMotion";
+import { FigureMotion } from "./figureMotion";
 import { fovForAspect } from "../../core/yeet/view";
 import { Viewmodel } from "./viewmodel";
 import { SharkView } from "./sharkView";
@@ -73,9 +74,17 @@ export function replayFlip(p: ReplayActor, time: number, reduceMotion = false): 
   return { k, turn: Math.PI * 2 * (k * k * (3 - 2 * k)), pitch, roll: r * (p.flip.side || 1) };
 }
 
-/** A recorded figure as the pose input live play builds (aim, stance, slash, hook, healing, tumbling, flip). */
-export function replayPose(p: ReplayActor, time: number): PoseInput {
-  return { flip: replayFlip(p, time)?.k ?? 0, weapon: p.weapon, speed: p.speed, onGround: p.ground, aim: p.aiming ? 1 : 0, pitch: p.pitch, fling: p.ground ? 0 : 1,
+/**
+ * A recorded figure as the pose input live play builds (aim, stance, slash, hook, healing, tumbling, flip). With its
+ * velocity (and the frame's figures, for who hit it) it also runs, jumps, lands, flinches and gets up as it did live.
+ */
+export function replayPose(p: ReplayActor, time: number, vel?: { x: number; y: number; z: number }, actors: readonly (ReplayActor | null)[] = []): PoseInput {
+  const from = p.hit && actors[p.hit.by];
+  return { flip: replayFlip(p, time)?.k ?? 0, weapon: p.weapon, speed: vel ? Math.hypot(vel.x, vel.z) : p.speed, onGround: p.ground, aim: p.aiming ? 1 : 0, pitch: p.pitch,
+    fling: flingAmount(p.weapon, time - (p.shotAt ?? -99)),
+    ...(vel ? { vy: vel.y, blown: blownBack(vel.x, vel.z, p.yaw), moveAngle: moveAngle(vel.x, vel.z, p.yaw) } : {}),
+    getUp: p.getUp, ko: p.ko,
+    hit: p.hit && from ? pushFrom(p.hit.at, { pos: p, yaw: p.yaw }, from, (p.hit.weapon && BODY_MOTION.flinch.weapon[p.hit.weapon]) ?? BODY_MOTION.flinch.other) : undefined,
     tumbling: !!p.tumbling, dead: p.dead, kneel: 0, stance: p.weapon === "sakura" && !!p.stance,
     slash: p.slashAt === undefined ? 0 : slashProgress(p.weapon, time - p.slashAt),
     hook: p.weapon === "reaper" && !!p.hook, healing: !!p.healing };
@@ -85,6 +94,9 @@ export class MatchReplay {
   readonly root = new THREE.Group();
   private actors: Operative[] = [];
   private clip: ReplayClip | null = null;
+  private readonly motions: FigureMotion[] = [];
+  /** The clip time last drawn: bodies move by the clip's clock, so slow motion slows them too. */
+  private drawnAt = -Infinity;
   private time = 0;
   private introTime = 0;
   private highlightPov = 0;
@@ -182,11 +194,12 @@ export class MatchReplay {
   private prepare(clip: ReplayClip, firstFrame: ReplayFrame, done: () => void): void {
     this.clip = clip; this.done = done; this.time = clip.frames[0]?.time ?? firstFrame.time;
     this.killcamElapsed = null; this.highlightPov = 0; this.povSlot = -1; this.cameraPrimed = false; this.title = null;
+    this.drawnAt = -Infinity;
     this.introTime = 0; this.soundAt = 0; this.soundTime = -Infinity; this.replayCueAt = -Infinity; this.playbackTime = 0;
     while (this.actors.length < firstFrame.actors.length) {
       const op = makeOperative(["#1e88e5", "#fb8c00", "#e53935", "#43a047"][this.actors.length % 4]);
       const skin = operativeArt(); if (skin) op.useSkin(skin);
-      this.root.add(op.root); this.actors.push(op);
+      this.root.add(op.root); this.actors.push(op); this.motions.push(new FigureMotion());
     }
     this.root.visible = true; this.overlay.style.display = "block";
     this.overlay.dataset.padMenu = "replay";
@@ -361,22 +374,32 @@ export class MatchReplay {
   }
 
   private drawActors(frame: ReplayFrame, clip: ReplayClip, intro: boolean, dt: number, hide?: number): void {
+    // a cut (another angle starts earlier, the clip begins) starts the bodies afresh
+    const passed = frame.time - this.drawnAt, cut = !(passed >= 0 && passed < 0.5);
+    this.drawnAt = frame.time;
+    if (cut) for (const m of this.motions) m.reset();
+    const step = intro || cut ? dt : passed;
     this.actors.forEach((op, i) => {
       const p = frame.actors[i];
       const focus = clip.winner?.slot ?? clip.slot;
       op.root.visible = !!p && i !== hide && (intro ? i === focus : !p.hidden);
       if (!p) return;
-      op.root.position.set(p.x, p.y + PIVOT, p.z); op.root.rotation.set(0, p.yaw + Math.PI, 0);
+      const vel = intro ? { x: 0, y: 0, z: 0 } : replayVelocity(clip, frame.time, i);
+      const motion = this.motions[i];
+      motion.place(op.root, p, p.yaw, {
+        dead: p.dead, tumbling: !!p.tumbling, onGround: p.ground, tumbleRoll: p.roll || TUNING.tumble.roll, getUp: !!p.getUp, lie: p.lie, cause: p.ko?.cause, koAge: p.ko?.age,
+        forward: -Math.sin(p.yaw) * vel.x - Math.cos(p.yaw) * vel.z, speed: Math.hypot(vel.x, vel.z), vy: vel.y,
+      }, step);
       // a Reaper's Kick flip turns the whole figure once, as live play turns other players (YeetWorld.otherPose)
       const flip = replayFlip(p, frame.time, shell.settings.access.reduce_motion);
       if (flip?.pitch) op.root.quaternion.multiply(this.flipQ.setFromAxisAngle(X_AXIS, -flip.pitch * flip.turn));
       if (flip?.roll) op.root.quaternion.multiply(this.flipQ.setFromAxisAngle(Z_AXIS, flip.roll * flip.turn));
       // the recorded aim and move state pick the same third-person grip as live play (thirdPersonGrips.ts)
-      const pose = replayPose(p, frame.time);
+      const pose = motion.finish(replayPose(p, frame.time, vel, frame.actors));
       op.setPose(pose);
       // shipped third-person grips JSON with the recorded move state, as live play applies it
       op.setGripAdjustment(p.weapon && hasWeaponArt(p.weapon) ? op.withOffset(blendGrip(THIRD_PERSON_GRIPS, pose, p.grip), p.weapon, pose.aim) : null);
-      op.update(dt, this.camera, intro);
+      op.update(step, this.camera, intro);
     });
   }
   private announce(text: string): void {

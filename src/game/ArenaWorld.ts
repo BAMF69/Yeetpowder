@@ -17,11 +17,9 @@
 // ---------------------------------------------------------------------------
 import * as THREE from "three";
 import { shell } from "../shell/app";
-import { getUpSeconds } from "../core/yeet/operatorMoves";
 import { Shake } from "../core/shake";
 import { effectiveShake } from "../core/settings";
 import { Log } from "../core/log";
-import { koRoll } from "../core/yeet/koRoll";
 import { couchViews, splitFov, type CouchFrame } from "../core/yeet/couch";
 import { YeetSim, downFor, NO_INPUT, type TaggedEvent, type YeetInput } from "../core/yeet/sim";
 import { ShakeRunner } from "../core/yeet/shake";
@@ -56,6 +54,7 @@ import { buildRoom } from "./yeet/room";
 import { buildProps } from "./yeet/props";
 import { makeOperative, type Operative } from "./yeet/operative";
 import { PIVOT } from "./yeet/figures";
+import { bodyFromPlayer, FigureMotion } from "./yeet/figureMotion";
 import { FIRST_PERSON_GRIPS } from "./yeet/firstPersonGrips";
 import { blendGrip } from "./yeet/thirdPersonGrips";
 import { inputFromPlayer, weaponAnimationState } from "./yeet/operativePose";
@@ -167,8 +166,8 @@ export class ArenaWorld implements World {
   private readonly overlay = new ArenaOverlay();
   private readonly cinema: MatchReplay;
   private readonly killcams = new KillcamRecorder();
-  /** Each figure's head-over-heels roll (koRoll.ts). */
-  private readonly rolls: number[] = [];
+  /** Each figure's whole-body motion (figureMotion.ts). */
+  private readonly motions: FigureMotion[] = [];
   private readonly sound: YeetSound;
   private readonly barks: Barks;
   private readonly moves: MovementSounds;
@@ -490,18 +489,15 @@ export class ArenaWorld implements World {
       const p = this.sim.players[i], view = this.session && !this.viewOf(i) ? this.remote.sample(i, performance.now() - INTERP_MS) : null;
       op.setOperator(this.profile(i).operator);
       const pos = view?.pos ?? p.pos;
-      const faceDown = p.grenadeRecovery && p.getUp > getUpSeconds(p.getUpId);
       op.root.visible = this.active[i] && !p.swallowed;
-      const onBack = p.sniperBackFall && p.onGround && p.getUp === 0 && p.tumbleAge > 0;
-      op.root.position.set(pos.x, pos.y + (faceDown || onBack ? .24 : PIVOT), pos.z);
-      // tumbling and knocked out figures spin head over heels, as in YeetWorld (playtest 2026-12-06)
+      // tumbling and knocked out figures move as in YeetWorld (playtest 2026-12-06): one path, figureMotion.ts
       const st = view?.state ?? p;
-      this.rolls[i] = faceDown ? Math.PI / 2 : onBack ? -Math.PI / 2 : koRoll(this.rolls[i] ?? 0, st, dt);
-      op.root.rotation.set(this.rolls[i], (view?.yaw ?? p.yaw) + Math.PI, 0, "YXZ");
+      const motion = this.motions[i] ??= new FigureMotion();
+      motion.place(op.root, pos, view?.yaw ?? p.yaw, bodyFromPlayer(this.sim.players, i, this.sim.time, st), dt);
       const localView = this.viewOf(i);
       const held = this.heldOf(i);
       const aim = localView?.aim ?? Number(held.aiming || !!(view?.state ?? p).shielding);
-      op.setPose(inputFromPlayer(view?.state ?? p, this.sim.time, aim, 0));
+      op.setPose(motion.finish(inputFromPlayer(st, this.sim.time, aim, 0, this.sim.players, i)));
       if ((this.room?.options ?? this.session?.options)?.mode === "ringout") op.setDamagePercent(p.damage, p.dead === 0);
       else op.setHp(this.sim.level.infiniteHp ? 1 : p.hp / TUNING.player.hp);
       op.update(dt, this.camera, false, op.root.visible && !localView ? this.weaponCue : undefined);

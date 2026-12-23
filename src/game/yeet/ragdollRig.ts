@@ -50,8 +50,8 @@ export class RagdollRig {
 
   /** Measures the root's motion, steps the springs and adds the swing to the joints (call after posing). */
   apply(dt: number, weight: number): void {
-    if (dt <= 0) return;
     if (!this.enabled) { this.tracking = false; return; }
+    if (dt <= 0) { this.swing(); return; } // time stands still (a replay's last frame): hold the swing, do not drop it
     this.root.getWorldPosition(tmpP);
     this.root.getWorldQuaternion(tmpQ);
     if (!this.tracking || tmpP.distanceTo(this.lastP) > TELEPORT) {
@@ -76,6 +76,12 @@ export class RagdollRig {
     const body = (v: THREE.Vector3): V3 => { v.applyQuaternion(inv); return [v.x, v.y, v.z]; };
     const input = { weight, kick: body(kickW), spin: body(tmpW.clone()), spinKick: body(spinKickW) };
     this.ragdoll.step(dt, input);
+    this.swing();
+    if (typeof window !== "undefined") (window as unknown as { __ragdoll?: unknown }).__ragdoll = { ...input, blend: this.ragdoll.weight };
+  }
+
+  /** Adds the springs' current swing to the joints. */
+  private swing(): void {
     for (const name of RAGDOLL_JOINTS) {
       const o = this.ragdoll.offset(name);
       if (o.x === 0 && o.z === 0) continue;
@@ -84,7 +90,6 @@ export class RagdollRig {
       j.rotation.z += o.z;
       this.applied.set(name, o);
     }
-    if (typeof window !== "undefined") (window as unknown as { __ragdoll?: unknown }).__ragdoll = { ...input, blend: this.ragdoll.weight };
   }
 }
 

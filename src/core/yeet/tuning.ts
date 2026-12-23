@@ -189,7 +189,7 @@ export const TUNING = {
     maxKick: 25, // m/s: clamps one frame's felt velocity change (respawn teleports)
     blendRate: 7, // 1/s fade-out (it fades in at once)
     tumbleWeight: 1, // tumbling (launched, still alive)
-    koWeight: 0, // knocked out: the stiff spin, so a knockout reads differently from a launch
+    koWeight: 0, // knocked out with no known cause (the lab): the stiff spin. In play: bodyMotion.ts ko.causes flop
     airWeight: 0.45, // ordinary jumps and launches
   },
 
