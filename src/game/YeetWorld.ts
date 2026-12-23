@@ -31,7 +31,6 @@ import * as THREE from "three";
 import { cycleWeapon, weaponInputSlot } from "../core/yeet/tuning";
 import { roomInvite, roomPreferences } from "./net/roomPresentation";
 import { Log } from "../core/log";
-import { getUpSeconds } from "../core/yeet/operatorMoves";
 import { effectiveShake } from "../core/settings";
 import { Shake } from "../core/shake";
 import { rayArena, type Arena } from "../core/yeet/arena";
@@ -62,7 +61,6 @@ import { TouchControls, type TouchFrame } from "./touchControls";
 import { DuelLink, onlineInvite } from "./net/duelLink";
 import { OnlineSplit } from "./net/onlineSplit";
 import { PadJoinWatch } from "../core/yeet/padJoin";
-import { koRoll, settleRoll } from "../core/yeet/koRoll";
 /** Keyboard or mouse-look this recently means player 1 is on keyboard and mouse, so any pad's A joins. */
 const PAD_JOIN_KEYBOARD_MS = 3000;
 import { takeParty } from "./net/partySession";
@@ -70,6 +68,7 @@ import { BotBrain } from "../core/yeet/bot";
 import { botName, isPersona, PERSONA_DATA } from "../core/yeet/botPersonas";
 import { INTERP_MS } from "./net/remote";
 import type { World } from "./threeHost";
+import { bodyFromPlayer, FigureMotion } from "./yeet/figureMotion";
 import { makeDummy, makeStars, PIVOT, type DummyFigure, type Stars } from "./yeet/figures";
 import { makeOperative, type Operative } from "./yeet/operative";
 import { loadLevelArt } from "./yeet/levelArt";
@@ -295,7 +294,7 @@ export class YeetWorld implements World {
   private readonly copterGlow = new THREE.SphereGeometry(.67, 12, 8);
   private readonly copterRingMaterial = new THREE.MeshBasicMaterial({ color: "#ff67bf", transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide });
   private readonly copterGlowMaterial = new THREE.MeshBasicMaterial({ color: "#ff3599", transparent: true, opacity: .19, depthWrite: false, blending: THREE.AdditiveBlending });
-  private readonly otherRoll: number[] = [];
+  private readonly otherMotion: FigureMotion[] = [];
   /** Other players' (and the bot's) flips and slashes, from their events, acted out by their figures. */
   private readonly otherAnim: OtherAnim[] = [];
   /** The bot's right mouse this step (its figure raises the gun). */
@@ -388,7 +387,7 @@ export class YeetWorld implements World {
   private flight = 0;
   private groundY = 0;
   private chaseYaw = 0;
-  private bodyRoll = 0;
+  private readonly bodyMotion = new FigureMotion();
   private kos = 0;
   /** The respawn screen (respawnScreen.ts): up while you are knocked out. */
   private respawn: RespawnScreen | null = null;
@@ -565,7 +564,7 @@ export class YeetWorld implements World {
         fig.root.visible = false;
         this.scene.add(fig.root);
         this.others.push(fig);
-        this.otherRoll.push(0);
+        this.otherMotion.push(new FigureMotion());
         this.otherAnim.push({ flipT: 99, kind: "backflip", side: 1, slashT: 99 });
       });
     }
@@ -2411,7 +2410,7 @@ export class YeetWorld implements World {
     const wantThird = (pl.tumbling > 0 || pl.getUp > 0 || pl.dead > 0 || ((pl.grenadeRecovery || pl.sniperBackFall) && pl.tumbleAge > 0)) && !shell.settings.access.reduce_motion;
     if (wantThird && this.third === 0) {
       this.chaseYaw = pl.yaw;
-      this.bodyRoll = 0;
+      this.bodyMotion.reset();
     }
     const step = dt / CHASE.blend;
     this.third = wantThird ? Math.min(1, this.third + step) : Math.max(0, this.third - step * 2);
@@ -2430,17 +2429,14 @@ export class YeetWorld implements World {
     this.updateAimFov();
     if (out === 0) {
       this.cameraClearance = null;
+      this.bodyMotion.reset(); // not drawn: the next time it is, it starts from what it is doing then
       return;
     }
     const kicking = this.third === 0;
 
-    // your body: facing where you face, flipping head over heels at the sim's tumble rate
-    const faceDown = pl.grenadeRecovery && pl.getUp > getUpSeconds(pl.getUpId);
-    const onBack = pl.sniperBackFall && pl.onGround && pl.getUp === 0;
-    this.bodyRoll = faceDown ? Math.PI / 2 : onBack ? -Math.PI / 2 : kicking ? 0 : pl.getUp > 0 ? settleRoll(this.bodyRoll, dt) : this.bodyRoll + pl.tumbleRoll * dt;
-    const bodyHeight = (faceDown || onBack ? 0.24 : PIVOT) - heroLandingBodyDrop(this.sim.kneelDepth(pl));
-    this.body.root.position.set(pl.pos.x, pl.pos.y + bodyHeight, pl.pos.z);
-    facing(pl.yaw, this.body.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.bodyRoll));
+    // your body: facing where you face, tumbling, knocked out or lying as figureMotion.ts moves every figure
+    const slot = Math.max(0, this.sim.players.indexOf(pl));
+    this.bodyMotion.place(this.body.root, pl.pos, pl.yaw, bodyFromPlayer(this.sim.players, slot, this.sim.time, pl), dt, heroLandingBodyDrop(this.sim.kneelDepth(pl)));
     // a flip seen from outside (the grenade slash pops the camera out for it): the body turns head over heels
     const flipping = this.flipT < TUNING.reaper.flipTime && !shell.settings.access.reduce_motion;
     const flipK = flipping ? this.flipT / TUNING.reaper.flipTime : 0;
@@ -2450,7 +2446,7 @@ export class YeetWorld implements World {
       if (this.flipKind === "cartwheel") this.body.root.quaternion.multiply(this.qA.setFromAxisAngle(Z_AXIS, -turn * this.flipSide));
       else this.body.root.quaternion.multiply(this.qA.setFromAxisAngle(X_AXIS, sign * turn));
     }
-    const livePose = inputFromPlayer(pl, this.sim.time, this.aim, this.sim.kneelDepth(pl) / TUNING.reaper.heroLanding.kneel);
+    const livePose = inputFromPlayer(pl, this.sim.time, this.aim, this.sim.kneelDepth(pl) / TUNING.reaper.heroLanding.kneel, this.sim.players, slot);
     if (this.editorReload) {
       livePose.reload = this.editorReload.primary;
       livePose.alternateReload = this.editorReload.alternate;
@@ -2470,7 +2466,7 @@ export class YeetWorld implements World {
     const previewPose = this.gripEditor
       ? { ...bodyIn, ...this.gripEditor.specialPose(this.time), previewShieldPistol: this.gripEditor.adjustingShieldPistol() }
       : { ...bodyIn, gripState: this.gripState };
-    this.body.setPose(this.posed(flipping ? { ...previewPose, flip: flipK, onGround: false } : previewPose));
+    this.body.setPose(this.bodyMotion.finish(this.posed(flipping ? { ...previewPose, flip: flipK, onGround: false } : previewPose)));
     this.body.update(dt, this.camera, frozen);
     this.tickGripCopy();
 
@@ -2527,7 +2523,7 @@ export class YeetWorld implements World {
       case "tumble": return { ...p, tumbling: true };
       case "run": return { ...p, speed: 6 };
       case "aim": return { ...p, aim: 1 };
-      case "ko": return { ...p, dead: true };
+      case "ko": return { ...p, dead: true, ko: { cause: "blast", age: 0.3, seed: 0, back: true } };
       case "look": return { ...p, pitch: 0.6, aim: 0.35 }; // looking up, gun following
       case "flip": return { ...p, flip: 0.5, onGround: false }; // mid-flip tuck (the spin itself is the world's)
       case "slash": return { ...p, weapon: "reaper", slash: 0.4 }; // the scythe mid-sweep
@@ -2678,9 +2674,7 @@ export class YeetWorld implements World {
     const fig = this.others[1];
     if (!fig || !st) return;
     const kneel = this.sim.kneelDepth(st);
-    fig.root.position.set(st.pos.x, st.pos.y + PIVOT - heroLandingBodyDrop(kneel), st.pos.z);
-    this.otherRoll[1] = koRoll(this.otherRoll[1], st, dt);
-    facing(st.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[1]));
+    this.otherMotion[1].place(fig.root, st.pos, st.yaw, bodyFromPlayer(this.sim.players, 1, this.sim.time, st), dt, heroLandingBodyDrop(kneel));
     fig.setPose(this.otherPose(1, st, this.botAiming, kneel, dt, fig.root.quaternion));
     fig.setHp(st.hp / TUNING.player.hp);
     fig.update(dt, this.camera, false, (name) => this.sound.play(name, falloffDb(fig.root.position.distanceTo(this.camera.position))));
@@ -2829,9 +2823,7 @@ export class YeetWorld implements World {
       fig.root.visible = !!v && link.active[j] && !v.state.swallowed;
       if (!v) return;
       const st = v.state;
-      fig.root.position.set(v.pos.x, v.pos.y + PIVOT - heroLandingBodyDrop(this.sim.kneelDepth(st)), v.pos.z);
-      this.otherRoll[j] = koRoll(this.otherRoll[j], st, dt);
-      facing(v.yaw, fig.root.quaternion).multiply(this.qA.setFromAxisAngle(X_AXIS, this.otherRoll[j]));
+      this.otherMotion[j].place(fig.root, v.pos, v.yaw, bodyFromPlayer(this.sim.players, j, this.sim.time, st), dt, heroLandingBodyDrop(this.sim.kneelDepth(st)));
       const aiming = link.predictor.heldBy(j)?.aiming ?? false;
       fig.setPose(this.otherPose(j, st, aiming, this.sim.kneelDepth(st), dt, fig.root.quaternion));
       if (link.party?.options.mode === "ringout") fig.setDamagePercent(st.damage, st.dead === 0);
@@ -2849,7 +2841,7 @@ export class YeetWorld implements World {
    */
   private otherPose(j: number, st: PlayerState, aiming: boolean, kneel: number, dt: number, q: THREE.Quaternion): PoseInput {
     const a = this.otherAnim[j];
-    const base = inputFromPlayer(st, this.sim.time, 0, kneel / TUNING.reaper.heroLanding.kneel);
+    const base = this.otherMotion[j].finish(inputFromPlayer(st, this.sim.time, 0, kneel / TUNING.reaper.heroLanding.kneel, this.sim.players, j));
     if (!a) return base;
     a.flipT += dt;
     a.slashT += dt;

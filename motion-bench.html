@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Motion Bench</title>
+    <style>
+      :root { color-scheme: dark; }
+      html, body { margin: 0; height: 100%; background: #1b2030; color: #e8eaf0; font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
+      #view, #view canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+      #menu { position: fixed; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+      #menu a { color: #e8eaf0; background: #0008; padding: 4px 9px; border-radius: 6px; text-decoration: none; }
+      #menu a.on { background: #d6377f; }
+    </style>
+  </head>
+  <body>
+    <div id="view"></div>
+    <div id="menu"></div>
+    <script type="module" src="/src/lab/motionBench.ts"></script>
+  </body>
+</html>

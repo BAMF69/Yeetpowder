@@ -236,6 +236,11 @@ export interface PlayerState {
   grenadeRecovery?: boolean;
   shortGetUp?: boolean;
   sniperBackFall?: boolean;
+  /**
+   * Knocked out and landed: the way the body rolls. Backwards (-1), or forwards (1) when it was thrown forwards; it
+   * keeps the yaw it landed with. `stopped` once it met something solid: it spins there. Replaced, never edited.
+   */
+  koRoll?: { dir: 1 | -1; yaw: number; stopped?: boolean };
   getUpLength?: number;
   /** The Kaboomerax's grenade launcher: grenades left, and s until its reload is done (0 = not reloading). */
   axeGrenades: number;
@@ -1078,6 +1083,7 @@ export class YeetSim {
     v.slamAir = v.slamLand = false;
     v.dead = this.t.player.respawnAuto; // counts down; SPAWN works once respawnUnlock has passed
     v.crashing = false;
+    v.koRoll = undefined;
     v.tumbling = this.t.player.respawnDelay;
     v.tumbleAge = 1e-6;
     v.bashDown = 0;
@@ -1157,7 +1163,7 @@ export class YeetSim {
     // a hero landing: no moving, sprinting or jumping until you are back up (shooting and slashing still work)
     const legs = control && pl.heroLand === 0 ? input : NO_INPUT;
     this.updateSprint(legs, dt);
-    if (this.swimming(pl)) this.swim(legs, dt); else this.runAndJump(legs, dt);
+    if (this.rolling(pl)) this.rollAway(pl, dt); else if (this.swimming(pl)) this.swim(legs, dt); else this.runAndJump(legs, dt);
     const combat = control && pl.healing === 0 ? input : NO_INPUT;
     const weaponBeforeFire = pl.weapon;
     this.fireWeapons(combat, speedBefore, dt, ev);
@@ -1176,6 +1182,7 @@ export class YeetSim {
     pl.yaw += pl.spin * dt;
     pl.spin *= Math.exp(-t.player.spinDamping * dt);
     if (Math.abs(pl.spin) < 0.01) pl.spin = 0;
+    if (pl.koRoll) { pl.yaw = pl.koRoll.yaw; pl.spin = 0; } // looking around does not steer a body
 
     pl.vel.y -= t.gravity * dt;
     this.smashDoors(pl.pos, pl.vel, dt, ev, this.cur);
@@ -1214,7 +1221,8 @@ export class YeetSim {
       pl.pos.x = nx * (boundary - t.player.halfWidth);
       pl.pos.z = nz * (boundary - t.player.halfWidth);
       const outward = pl.vel.x * nx + pl.vel.z * nz;
-      if (outward > 0) {
+      if (outward > 0 && pl.koRoll) this.stopRoll(pl, -nx, -nz);
+      else if (outward > 0) {
         pl.vel.x -= outward * (1 + t.bonk.bounce) * nx;
         pl.vel.z -= outward * (1 + t.bonk.bounce) * nz;
         if (outward >= t.bonk.speed) {
@@ -1233,6 +1241,8 @@ export class YeetSim {
       const padded = pl.weapon === "shield" && (pl.bash !== undefined || f.x * n.x + f.z * n.z < t.shield.bonkGuardDot);
       if (!padded) this.bonkDamage(pl, res.wallImpact, ev);
     }
+    // anything solid ends the roll: no sliding along a wall it met at an angle
+    if (pl.koRoll && !pl.koRoll.stopped && res.wallImpact > 0 && res.wallNormal?.y === 0) this.stopRoll(pl, res.wallNormal.x, res.wallNormal.z);
     if (bashFrom) this.sweepShieldBash(bashFrom, dt, res.wallImpact > 0, ev);
 
     if (pl.crashing && pl.onGround) this.crashLand(ev);
@@ -1293,6 +1303,29 @@ export class YeetSim {
       if (pl.sprintRest >= s.regenDelay) pl.stamina = Math.min(s.stamina, pl.stamina + s.regen * dt);
       if (pl.winded && pl.stamina >= s.stamina * s.winded) pl.winded = false;
     }
+  }
+
+  /** A knocked out body on the ground, on levels where you do not get up where you fell (the Tutorial's do). */
+  private rolling(pl: PlayerState): boolean {
+    return pl.dead > 0 && pl.onGround && !this.level.reviveInPlace;
+  }
+
+  /** Rolls a knocked out body away, settling from the speed it landed with to the rolling speed. */
+  private rollAway(pl: PlayerState, dt: number): void {
+    const { speed, accel } = this.t.player.koRoll;
+    pl.koRoll ??= { dir: pl.vel.x * -Math.sin(pl.yaw) + pl.vel.z * -Math.cos(pl.yaw) > 1 ? 1 : -1, yaw: pl.yaw };
+    const along = pl.koRoll.stopped ? 0 : pl.koRoll.dir * speed;
+    const dx = -Math.sin(pl.koRoll.yaw) * along - pl.vel.x, dz = -Math.cos(pl.koRoll.yaw) * along - pl.vel.z, d = Math.hypot(dx, dz);
+    const k = d > 0 ? Math.min(1, (accel * dt) / d) : 0;
+    pl.vel.x += dx * k;
+    pl.vel.z += dz * k;
+  }
+
+  /** Ends the roll with a small bounce along the wall's normal; rollAway brakes it. */
+  private stopRoll(pl: PlayerState, nx: number, nz: number): void {
+    const { accel, rebound } = this.t.player.koRoll, v = Math.sqrt(2 * accel * rebound);
+    if (pl.koRoll) pl.koRoll = { ...pl.koRoll, stopped: true };
+    pl.vel.x = nx * v; pl.vel.z = nz * v;
   }
 
   private runAndJump(input: YeetInput, dt: number): void {
@@ -2214,6 +2247,7 @@ export class YeetSim {
     pl.bashDown = 0;
     pl.bash = undefined;
     pl.dead = 0;
+    pl.koRoll = undefined;
     pl.sharkT = 0; pl.swimT = 0; pl.damage = 0; pl.swallowed = false; pl.sharkBy = -1; pl.shielding = false;
     pl.hp = this.t.player.hp;
     pl.healing = 0; pl.healCooldown = 0;

@@ -22,6 +22,7 @@ import * as THREE from "three";
 import { modelLoader } from "../modelLoader";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { Log } from "../../core/log";
+import { BODY_MOTION } from "../../core/yeet/bodyMotion";
 import { GET_UPS, getUpClipTime, LOCOMOTION, MOVE_SOURCES, sourceOf } from "../../core/yeet/operatorMoves";
 import { LEGS, readRest, Retargeter, type CanonBone, type RigRest } from "./clipRig";
 import type { PoseInput } from "./operativePose";
@@ -196,7 +197,7 @@ export class ClipLayer {
     }
     if (!r || !mixer || this.legs <= 0.001) return;
     mixer.update(0);
-    const legs = this.legs;
+    const legs = this.legs * Math.max(0, 1 - (input.squash ?? 0) * BODY_MOTION.land.fadeRun); // a landing takes the legs
     r.blend((bone: CanonBone) => (LEGS.has(bone) ? legs : 0), { inPlace: true, legYaw: this.legYaw });
   }
 

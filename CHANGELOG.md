@@ -3,6 +3,20 @@
 Patch notes for players, newest first (SOP-06 "After launch"). Versions follow `package.json`; each has a git tag
 `vX.Y.Z`.
 
+## 0.3.3 (2026-12-22)
+
+### Changed
+- Knockouts look like what caused them: a blast sends you flailing, a bullet folds you up, a blade spins you, and a
+  wall leaves you stiff as a board. Then the body rolls away, stiff as a star, until a wall or something solid
+  stops it, and spins there until the respawn, now above the floor instead of through it, so a knockout is never mistaken for a knockdown (which lies still and gets up).
+- Operators bend their knees on landing (deeper after a longer fall), jolt away from a hit, lean into a start and a
+  stop, and kick their legs on a long way down.
+
+### Fixed
+- Kill cams and Yeet of the match show tumbles, knockouts, get-ups and hits the way they happened. Bodies used to stay
+  upright.
+- Opponents lie on the ground before they get up, online and against bots.
+
 ## 0.3.1 (2026-12-17)
 
 ### Changed

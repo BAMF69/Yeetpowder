@@ -127,6 +127,11 @@ export const TUNING = {
     hp: 100,
     /** Seconds the knockout tumble lasts (the third-person camera watches you fly). */
     respawnDelay: 2.2,
+    /**
+     * A knocked out body rolls away over the ground at this speed (m/s) until something solid stops it, then spins on
+     * the spot (BAMF69, 2026-12-23). About what the drawn spin covers (BODY_MOTION.ko.spin), so it does not skid.
+     */
+    koRoll: { speed: 4.6, accel: 14, rebound: 0.6 }, // rebound: m it bounces off, so head and feet clear the wall
     /** Seconds after a knockout before the respawn screen's SPAWN works (BAMF69, 2026-11-26). Bots spawn then. */
     respawnUnlock: 10,
     /** Seconds after a knockout before move left/right switches operator on the respawn screen. */
@@ -189,7 +194,7 @@ export const TUNING = {
     maxKick: 25, // m/s: clamps one frame's felt velocity change (respawn teleports)
     blendRate: 7, // 1/s fade-out (it fades in at once)
     tumbleWeight: 1, // tumbling (launched, still alive)
-    koWeight: 0, // knocked out: the stiff spin, so a knockout reads differently from a launch
+    koWeight: 0, // knocked out with no known cause (the lab): the stiff spin. In play: bodyMotion.ts ko.causes flop
     airWeight: 0.45, // ordinary jumps and launches
   },
 

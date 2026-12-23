@@ -1,6 +1,8 @@
 // Bounded, authoritative transform recording. Units stay 1:1 with physics; only the displayed name changes.
 import type { FlipKind, PlayerState, TaggedEvent } from "../core/yeet/sim";
 import type { Vec3 } from "../core/yeet/vec";
+import { BODY_MOTION, koAge, koCause, koSeed, lying, type KoCause } from "../core/yeet/bodyMotion";
+import { getUpSeconds } from "../core/yeet/operatorMoves";
 import type { OperatorId } from "./profile";
 import type { WeaponId } from "../core/yeet/tuning";
 /**
@@ -12,6 +14,13 @@ export interface ReplayActor { x: number; y: number; z: number; yaw: number; pit
   stance?: boolean; slashAt?: number; hook?: boolean; healing?: boolean; tumbling?: boolean;
   /** The last flip (time, kind, side), so the kill cam turns the figure through it as live play does. */
   flip?: { at: number; kind: FlipKind; side: number };
+  /** What knocked it out and how long ago, lying before a get-up, the get-up, a fresh hit (when, by whom): the body's motion. */
+  ko?: { cause: KoCause; age: number; seed: number; dir?: 1 | -1 };
+  /** Head-over-heels rate while it spins (rad/s): it slows down as the sim's does. */
+  roll?: number;
+  lie?: "front" | "back";
+  getUp?: { id: number; elapsed: number };
+  hit?: { at: number; by: number; weapon?: WeaponId };
   /** The move grip state (Sakura ultra / dash), as live play passes to blendGrip. */
   grip?: string }
 /** What a seat holds down, as far as replays care (YeetInput fits). */
@@ -46,7 +55,33 @@ export function captureReplayFrame(time: number, players: PlayerState[], active:
     speed: Math.hypot(p.vel.x, p.vel.y, p.vel.z), weapon: p.weapon, dead: p.dead > 0, ground: p.onGround, hidden: p.swallowed, shotAt: p.lastShotAt,
     aiming: !!held?.[s]?.aiming || !!p.shielding, stance: p.stance, slashAt: p.lastSlashAt, hook: p.hook >= 0,
     healing: p.healing > 0, tumbling: p.tumbling > 0, grip: replayGripState(p), ...(p.lastFlip ? { flip: { ...p.lastFlip } } : {}),
+    ...bodyMoment(players, s, time),
   } : null) };
+}
+
+/** The body fields of a replay figure, only while they matter: most frames of most figures carry none. */
+function bodyMoment(players: PlayerState[], s: number, time: number): Pick<ReplayActor, "ko" | "roll" | "lie" | "getUp" | "hit"> {
+  const p = players[s], lie = lying(p);
+  const length = p.dead <= 0 && p.getUp > 0 && p.getUpId >= 0 ? p.getUpLength ?? getUpSeconds(p.getUpId) : 0;
+  return {
+    ...(p.dead > 0 ? { ko: { cause: koCause(players, s, time), age: koAge(p), seed: koSeed(p, s), ...(p.koRoll ? { dir: p.koRoll.dir } : {}) } } : {}),
+    ...(p.dead > 0 || p.tumbling > 0 ? { roll: Math.round(p.tumbleRoll * 100) / 100 } : {}),
+    ...(lie ? { lie } : {}),
+    ...(length ? { getUp: { id: p.getUpId, elapsed: Math.max(0, getUpSeconds(p.getUpId) * (1 - p.getUp / length)) } } : {}),
+    ...(p.dead === 0 && p.lastHitBy >= 0 && time - p.lastHitAt <= BODY_MOTION.flinch.window ? { hit: { at: p.lastHitAt, by: p.lastHitBy, weapon: p.lastHitWeapon } } : {}),
+  };
+}
+
+/** A recorded figure's velocity at a time (m/s), from the frames either side; none across a respawn. */
+export function replayVelocity(clip: Pick<ReplayClip, "frames">, time: number, slot: number): Vec3 {
+  const none = { x: 0, y: 0, z: 0 };
+  const next = clip.frames.findIndex((f) => f.time >= time);
+  const i = Math.max(1, next < 0 ? clip.frames.length - 1 : next);
+  const a = clip.frames[i - 1], b = clip.frames[i];
+  const p = a?.actors[slot], q = b?.actors[slot], dt = a && b ? b.time - a.time : 0;
+  if (!p || !q || dt <= 0) return none;
+  const v = { x: (q.x - p.x) / dt, y: (q.y - p.y) / dt, z: (q.z - p.z) / dt };
+  return Math.hypot(v.x, v.y, v.z) > 80 ? none : v;
 }
 
 type ReplayEffect = Extract<TaggedEvent, { type: "fire" | "blast" | "explode" }> & { time: number };
@@ -206,7 +241,10 @@ export function replayFrame(clip: ReplayClip, time: number): ReplayFrame {
     return { ...p, x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, z: p.z + (q.z - p.z) * k,
       yaw: p.yaw + angle * k, pitch: p.pitch + (q.pitch - p.pitch) * k, speed: p.speed + (q.speed - p.speed) * k,
       // a flip that began between the two frames starts on time, not a frame late
-      ...(q.flip && q.flip.at <= time ? { flip: q.flip } : {}) };
+      ...(q.flip && q.flip.at <= time ? { flip: q.flip } : {}),
+      // the knockout and the get-up run on between frames, or slow motion shows them step
+      ...(p.ko ? { ko: { ...p.ko, age: p.ko.age + time - a.time } } : {}),
+      ...(p.getUp ? { getUp: { ...p.getUp, elapsed: p.getUp.elapsed + time - a.time } } : {}) };
   }) };
 }
 

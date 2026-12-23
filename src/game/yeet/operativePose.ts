@@ -14,10 +14,12 @@
 //           the figure's LEFT (it faces +Z). The gun holder is in torso space, metres, facing +Z (right hand at -X).
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { BODY_MOTION, hitPush, koAge, koCause, koSeed, type HitPush, type KoCause } from "../../core/yeet/bodyMotion";
 import type { PlayerState } from "../../core/yeet/sim";
 import { getUpSeconds } from "../../core/yeet/operatorMoves";
 import { firearmId, TUNING, type WeaponId } from "../../core/yeet/tuning";
 import type { WeaponAnimationState } from "./gunModels";
+import { koPose } from "./koPose";
 
 export interface PoseInput extends WeaponAnimationState {
   /** A gameplay move with its own grip preset. */
@@ -56,6 +58,14 @@ export interface PoseInput extends WeaponAnimationState {
   moveAngle?: number;
   /** Getting up after a tumble: which get-up (operatorMoves.ts GET_UPS) and how long into it (s). */
   getUp?: { id: number; elapsed: number };
+  /** Vertical speed (m/s, + up): the airborne pose, and how hard the landing is. Missing = one fixed air pose, no squash. */
+  vy?: number;
+  /** Knocked out by what, how long ago, and (from FigureMotion.finish) how the body lies. Missing = the plain starfish. */
+  ko?: { cause: KoCause; age: number; seed: number; down?: number; back?: boolean };
+  /** 0..1: how squashed by a landing (set by operative.ts for the leg clips). */
+  squash?: number;
+  /** The newest hit taken, as a push in the body's own frame: the flinch. */
+  hit?: HitPush;
 }
 
 export type V3 = [number, number, number];
@@ -113,6 +123,7 @@ const lerp3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], 
 
 /** The joint targets for an input at time t (s; drives the run cycle and the flailing). */
 export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTargets {
+  if (p.dead && p.ko) return koPose({ ...p.ko, down: p.ko.down ?? 0, back: p.ko.back ?? true }, t);
   if (p.dead) {
     // limp starfish: arms out, legs apart, the gun dropped
     return {
@@ -136,6 +147,8 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
   if (!p.onGround) {
     legs = [{ hip: [-0.5, 0, 0.08], knee: 0.7 }, { hip: [-0.1, 0, -0.08], knee: 1.0 }]; // airborne tuck
     lean = 0.05;
+    if (p.vy !== undefined) ({ legs, lean } = airborne(p.vy, t));
+    if (p.hit) lean = 0; // knocked off its feet, not jumping: a jump's forward lean would hide the flinch
   }
 
   // the gun: ready at the hip, raised to the shoulder when aiming; the Gatling low; the Sakura up
@@ -182,6 +195,12 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
   if (p.hook && p.weapon === "reaper") gunRoll -= POSE.hookRoll;
   const oneHanded = p.weapon === "pistol" || p.weapon === "sakura";
   let leftArm: PoseTargets["leftArm"] = oneHanded ? { shoulder: [-0.15 - swing * 0.6, 0, 0.12], elbow: -0.35 } : "fore";
+
+  // off the ground the free hand goes out for balance, and higher the faster you drop
+  if (!p.onGround && p.vy !== undefined && leftArm !== "fore") {
+    const falling = Math.min(1, Math.max(0, -p.vy / BODY_MOTION.air.fall));
+    leftArm = { shoulder: [lerp(-0.45, -0.2, falling), 0, lerp(0.75, 1.9, falling) + Math.sin(t * BODY_MOTION.air.pedal.rate) * 0.3 * falling], elbow: -0.4 };
+  }
 
   // Boomstick launch: the gun and arms thrown up, the legs swing up in front as you fly
   if (p.fling > 0) {
@@ -273,8 +292,33 @@ export function targetPose(p: PoseInput, t: number, stridePhase: number): PoseTa
   return { lean, twist, head, legs, gun: { pos: gunPos, rot: [pitch, gunYaw, gunRoll] }, leftArm, rightArm: "grip", loose };
 }
 
+/**
+ * Legs and lean off the ground by vertical speed: driving off one leg on the way up, tucked at the top, reaching for
+ * the floor on the way down, and running on nothing in a long fall.
+ */
+export function airborne(vy: number, t: number): { legs: PoseTargets["legs"]; lean: number } {
+  const A = BODY_MOTION.air;
+  const up = Math.min(1, Math.max(0, vy / A.rise)), falling = Math.min(1, Math.max(0, -vy / A.fall));
+  const pose = (tuck: number, rise: number, fall: number) => lerp(lerp(tuck, rise, up), fall, falling);
+  const pedal = falling * falling, s = Math.sin(t * A.pedal.rate), c = Math.cos(t * A.pedal.rate);
+  return {
+    lean: pose(0.12, 0.2, 0.02),
+    legs: [
+      { hip: [pose(-0.75, -1.0, -0.45) + s * A.pedal.leg * pedal, 0, pose(0.08, 0.06, 0.16)], knee: Math.max(0, pose(1.0, 1.15, 0.45) + c * A.pedal.knee * pedal) },
+      { hip: [pose(-0.2, 0.4, -0.15) - s * A.pedal.leg * pedal, 0, pose(-0.08, -0.05, -0.16)], knee: Math.max(0, pose(1.05, 0.5, 0.5) - c * A.pedal.knee * pedal) },
+    ],
+  };
+}
+
 /** Seconds a Boomstick fling pose lasts after the shot (rise, hold, fall). */
 const FLING_TIME = { rise: 0.08, hold: 0.3, fall: 0.35 };
+
+/** 0..1: the launch pose `since` s after a shot (the Boomstick, the Rocket Launcher and the Kaboomerax launch you). */
+export function flingAmount(weapon: WeaponId, since: number): number {
+  if ((weapon !== "shotgun" && weapon !== "rocket" && weapon !== "axe") || since < 0) return 0; // lastShotAt starts at -99
+  const { rise, hold, fall } = FLING_TIME;
+  return since < rise ? since / rise : since < rise + hold ? 1 : Math.max(0, 1 - (since - rise - hold) / fall);
+}
 
 export function weaponAnimationState(pl: PlayerState): WeaponAnimationState {
   return {
@@ -290,14 +334,9 @@ export function slashProgress(weapon: WeaponId, since: number): number {
   return duration && since >= 0 && since < duration ? since / duration : 0;
 }
 
-export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, kneel: number): PoseInput {
-  const since = simTime - pl.lastShotAt;
-  let fling = 0;
-  // the Boomstick, the Rocket Launcher and the Kaboomerax launch you: the legs swing up in front
-  if ((pl.weapon === "shotgun" || pl.weapon === "rocket" || pl.weapon === "axe") && since >= 0) { // lastShotAt starts at -99
-    const { rise, hold, fall } = FLING_TIME;
-    fling = since < rise ? since / rise : since < rise + hold ? 1 : Math.max(0, 1 - (since - rise - hold) / fall);
-  }
+/** `players` (with this state in its own slot) adds what only the others know: the flinch's direction, a blade or a bullet. */
+export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, kneel: number, players: readonly PlayerState[] = [pl], slot = Math.max(0, players.indexOf(pl))): PoseInput {
+  const all = players[slot] === pl ? players : players.map((p, i) => (i === slot ? pl : p));
   return {
     weapon: pl.weapon,
     ...weaponAnimationState(pl),
@@ -309,15 +348,19 @@ export function inputFromPlayer(pl: PlayerState, simTime: number, aim: number, k
     healing: pl.healing > 0,
     reload: pl.reloading > 0 ? 1 - pl.reloading / TUNING.weapons[firearmId(pl.weapon)].reload : 0,
     pitch: pl.slamAir || pl.slamLand ? -Math.PI / 2 : pl.pitch,
-    fling,
+    fling: flingAmount(pl.weapon, simTime - pl.lastShotAt),
     blown: blownBack(pl.vel.x, pl.vel.z, pl.yaw),
     tumbling: pl.tumbling > 0,
     dead: pl.dead > 0,
+    ko: pl.dead > 0 ? { cause: koCause(all, slot, simTime), age: koAge(pl), seed: koSeed(pl, slot) } : undefined,
+    hit: hitPush(all, slot, simTime),
+    vy: pl.vel.y,
     kneel,
     hook: pl.weapon === "reaper" && pl.hook >= 0,
     moveAngle: moveAngle(pl.vel.x, pl.vel.z, pl.yaw),
+    // the sim may still count a get-up down for a knocked out player: the body stays down.
     // getUp/getUpId are missing from a state sent by an older build: no get-up then
-    getUp: (pl.getUp ?? 0) > 0 && (pl.getUpId ?? -1) >= 0 ? { id: pl.getUpId, elapsed: Math.max(0, getUpSeconds(pl.getUpId) * (1 - pl.getUp / (pl.getUpLength ?? getUpSeconds(pl.getUpId)))) } : undefined,
+    getUp: pl.dead <= 0 && (pl.getUp ?? 0) > 0 && (pl.getUpId ?? -1) >= 0 ? { id: pl.getUpId, elapsed: Math.max(0, getUpSeconds(pl.getUpId) * (1 - pl.getUp / (pl.getUpLength ?? getUpSeconds(pl.getUpId)))) } : undefined,
   };
 }
 
