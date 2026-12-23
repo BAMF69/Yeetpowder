@@ -7,6 +7,13 @@
 **Branch:** claude/eloquent-planck-buknnq (from main 206a4ce)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-22: third-person animation, branch feature/third-person-animation (0.3.3, not pushed)
+- Knockouts by cause that come to rest, landing squash, air poses, directional flinch, start and stop lean; one path
+  (`figureMotion.ts`) for every world and replays. Numbers: `BODY_MOTION` in `src/core/yeet/bodyMotion.ts`. `koRoll.ts` is gone.
+- This replaces BAMF69's 2026-12-06 call that a knockout is a stiff spin (only a wall bonk is stiff now): BAMF69 to confirm.
+- Review with `/motion-bench.html` (ARCHITECTURE "Debug tooling"). Grips are unchanged. Next: BAMF69 watches a match and its kill cams, then tunes `BODY_MOTION`.
+- Not verified: online play between two machines, phones, real pads, frame time.
+
 ## 2026-12-16: text chat, branch claude/eloquent-planck-buknnq (ADR 0014)
 - Enter opens chat (T is push-to-talk), Esc cancels; lines fade after 10 s; pause menu has Chat: On/Off. Filter and limits are
   the room's (`Room.say`, `src/net/chatFilter.ts`, `data/chat_filter.json`): obscenities masked `f***`, phone numbers, emails,
