@@ -7,10 +7,10 @@
 **Branch:** claude/eloquent-planck-buknnq (from main 206a4ce)
 **Engine version:** see `docs/ENGINE.md`
 
-## 2026-12-22: third-person animation, branch feature/third-person-animation (0.3.3, not pushed)
-- Knockouts by cause that come to rest, landing squash, air poses, directional flinch, start and stop lean; one path
+## 2026-12-22: third-person animation, branch feature/third-person-animation (0.3.3, PR #128)
+- Knockouts by cause, then a stiff spin over the floor until the respawn, landing squash, air poses, directional flinch, start and stop lean; one path
   (`figureMotion.ts`) for every world and replays. Numbers: `BODY_MOTION` in `src/core/yeet/bodyMotion.ts`. `koRoll.ts` is gone.
-- This replaces BAMF69's 2026-12-06 call that a knockout is a stiff spin (only a wall bonk is stiff now): BAMF69 to confirm.
+- BAMF69, 2026-12-23: keep the stiff spin, it is how players tell a knockout from a knockdown. Never let a knocked out body lie still.
 - Review with `/motion-bench.html` (ARCHITECTURE "Debug tooling"). Grips are unchanged. Next: BAMF69 watches a match and its kill cams, then tunes `BODY_MOTION`.
 - Not verified: online play between two machines, phones, real pads, frame time.
 

@@ -1,18 +1,18 @@
 // ---------------------------------------------------------------------------
 // bodyMotion.test.ts
-// Purpose : Rules of third-person body motion: what knocked a body out, how it spins and comes to rest, landings,
+// Purpose : Rules of third-person body motion: what knocked a body out, how it flies and keeps spinning, landings,
 //           flinches, leans, the knockout poses, and that a replay's body follows the live one.
 // Usage   : python tools/dev.py test
 // Authored: Written with Claude (Opus 5.6, claude-opus-5-6), 2026-12-22
 // ---------------------------------------------------------------------------
 import { describe, expect, it } from "vitest";
-import { BODY_MOTION, bodyHeight, crouch, Flinch, hitPush, koCause, koSeed, landDrop, landSquash, landStrength, lying, newBody, pushFrom, restAngle, stepBody, Sway, type BodyInput } from "../src/core/yeet/bodyMotion";
+import { BODY_MOTION, bodyHeight, crouch, Flinch, hitPush, koCause, koSeed, landDrop, landSquash, landStrength, lying, newBody, pushFrom, stepBody, Sway, type BodyInput } from "../src/core/yeet/bodyMotion";
 import { sandboxLevel } from "../src/core/yeet/levels";
 import { getUpSeconds } from "../src/core/yeet/operatorMoves";
 import { YeetSim } from "../src/core/yeet/sim";
 import { TUNING, type WeaponId } from "../src/core/yeet/tuning";
 import { bodyFromPlayer } from "../src/game/yeet/figureMotion";
-import { koPose } from "../src/game/yeet/koPose";
+import { KO_POSE, koPose } from "../src/game/yeet/koPose";
 import { inputFromPlayer } from "../src/game/yeet/operativePose";
 import { captureReplayFrame, replayFrame, replayVelocity } from "../src/net/highlight";
 
@@ -36,30 +36,29 @@ describe("what knocked a body out", () => {
 });
 
 describe("a knocked out body", () => {
-  it("spins in the air by cause, then rests flat on the floor and stays there", () => {
+  it("flies by cause, then spins on the floor until the respawn, clear of it: never still like a knockdown", () => {
     for (const cause of ["blast", "bullet", "bonk", "slash"] as const) {
       const b = newBody();
       run(b, { dead: true, tumbling: false, onGround: false, cause, vy: -9, forward: -6 }, 0.8);
       expect(b.pitch).toBeLessThan(-1); // thrown backwards
       const floor: BodyInput = { dead: true, tumbling: false, onGround: true, cause, speed: 3, forward: -3 };
       run(b, floor, 2.5);
-      const rest = b.pitch;
-      expect(Math.abs(Math.cos(rest))).toBeLessThan(0.02);
-      expect(bodyHeight(b)).toBeCloseTo(BODY_MOTION.lie, 1);
-      run(b, floor, 1);
-      expect(b.pitch).toBeCloseTo(rest, 2);
+      for (let t = 0; t < 20; t += DT) {
+        const before = b.pitch;
+        stepBody(b, floor, DT);
+        expect(before - b.pitch).toBeCloseTo(BODY_MOTION.ko.spin.rate * DT, 2);
+        // half a body is as far below the middle as it is upright
+        expect(bodyHeight(b)).toBeGreaterThanOrEqual(BODY_MOTION.stand * Math.abs(Math.cos(b.pitch)));
+      }
+      expect(Math.abs(b.side)).toBeLessThan(0.01);
     }
   });
-  it("seen late, already lies still", () => {
+  it("seen late, is already spinning, and a knockdown is not", () => {
     const b = stepBody(newBody(), { dead: true, tumbling: false, onGround: true, cause: "blast", koAge: 5 }, DT);
-    expect(Math.abs(b.pitch)).toBeCloseTo(Math.PI / 2);
-    expect(bodyHeight(b)).toBeCloseTo(BODY_MOTION.lie, 5);
-  });
-  it("rests at the next lying angle in its direction, never unwinding", () => {
-    expect(restAngle(0, 1)).toBeCloseTo(Math.PI / 2);
-    expect(restAngle(2, 1)).toBeCloseTo(1.5 * Math.PI);
-    expect(restAngle(-2, -1)).toBeCloseTo(-1.5 * Math.PI);
-    expect(restAngle(0, 1, 1)).toBeCloseTo(1.5 * Math.PI);
+    expect(b.pitch).toBeCloseTo(BODY_MOTION.ko.spin.rate * DT);
+    const down = run(newBody(), { dead: false, tumbling: true, onGround: true, lie: "back" }, 1);
+    expect(down.pitch).toBeCloseTo(-Math.PI / 2);
+    expect(bodyHeight(down)).toBeCloseTo(BODY_MOTION.lie, 5);
   });
   it("a tumble spins at the sim's rate; standing up again is upright", () => {
     const b = stepBody(newBody(), { dead: false, tumbling: true, onGround: false, tumbleRoll: 6 }, 0.1);
@@ -67,10 +66,11 @@ describe("a knocked out body", () => {
     expect(stepBody(b, { dead: false, tumbling: false, onGround: true }, DT).pitch).toBe(0);
     expect(bodyHeight(b)).toBeCloseTo(BODY_MOTION.stand);
   });
-  it("has a different pose for each cause, and goes limp on the floor", () => {
+  it("has a different pose for each cause, and the same stiff star in the spin", () => {
     const at = (cause: "blast" | "bullet" | "bonk" | "slash", down: number, age = 0.2) => JSON.stringify(koPose({ cause, age, down, back: true, seed: 0 }, 0.3), (_k, v) => typeof v === "number" ? Number(v.toFixed(6)) : v);
     expect(new Set([at("blast", 0), at("bullet", 0), at("bonk", 0), at("slash", 0)]).size).toBe(4);
-    expect(at("bullet", 1)).toBe(at("slash", 1));
+    expect(new Set([at("blast", 1, 2), at("bullet", 1, 2), at("bonk", 1, 2), at("slash", 1, 2)]).size).toBe(1);
+    expect(koPose({ cause: "blast", age: 2, down: 1, back: true, seed: 1 }, 0.3).legs[0].hip).toEqual(KO_POSE.star.legL);
   });
 });
 

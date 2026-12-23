@@ -986,7 +986,7 @@ export function makeOperative(suit: string, bank = new MaterialBank()): Operativ
   return api;
 }
 
-/** How loose a knocked out body is: by what did it in the air, a last twitch on the floor. */
+/** How loose a knocked out body is: by what did it in the air, stiff in the spin after it. */
 function koFlop(p: PoseInput): number {
   if (!p.ko) return TUNING.ragdoll.koWeight;
   const { causes, groundFlop } = BODY_MOTION.ko;

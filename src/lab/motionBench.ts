@@ -50,6 +50,8 @@ const SCENES: Record<string, Scene> = {
   "ko-shotgun": shot("shotgun", 3, 5),
   "ko-blast": shot("rocket", 6, 5),
   "ko-slash": { seconds: 3.4, setup: (me, foe) => { arm(foe, "reaper"); face(me, foe, 1.6); me.hp = 5; }, act: (t) => ({ foe: { slash: once(t) } }) },
+  // not a knockout: the fall on the back that players must tell apart from one
+  knockdown: { seconds: 3.4, setup: () => {}, act: (t, me) => { if (once(t)) { me.sniperBackFall = true; me.tumbling = 2.2; me.tumbleAge = 0.01; me.vel = { x: 0, y: 3, z: 5 }; me.onGround = false; } return {}; } },
   "ko-bonk": { seconds: 3.4, setup: (me) => { me.hp = 3; }, act: (t, me) => { if (once(t)) { me.vel = { x: 0, y: 5, z: -27 }; me.onGround = false; } return {}; } },
   "hit-front": shot("pistol", 6, 100),
   "hit-side": shot("pistol", 6, 100, Math.PI / 2),

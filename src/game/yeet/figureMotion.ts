@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // figureMotion.ts
 // Purpose : Puts an operative's root where its body is: upright on its feet, spinning through a tumble or a knockout,
-//           rolling to rest on the floor, lying before a get-up. One path for every world (your own body, the bot,
+//           lying before a get-up. One path for every world (your own body, the bot,
 //           other players, split screen, spectators, replays), so they cannot drift apart again: before this, online
 //           opponents never lay down and replays stood knocked out bodies upright.
 // Usage   : const m = new FigureMotion();

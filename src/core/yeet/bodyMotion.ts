@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // bodyMotion.ts
 // Purpose : How a third-person body moves as a whole, as pure rules every world shares (YeetWorld, ArenaWorld,
-//           replays): the knockout flight by cause, rolling and coming to rest on the ground, the landing squash,
+//           replays): the knockout flight by cause and the stiff spin that follows it, the landing squash,
 //           the flinch from a hit and the lean into speeding up or braking. Presentation only: it reads the sim's
 //           state and never writes it.
 // Usage   : const b = newBody(); each frame: stepBody(b, input, dt); root height = bodyHeight(b);
@@ -37,15 +37,19 @@ export const BODY_MOTION = {
     } satisfies Record<KoCause, { roll: number; side: number; flop: number }>,
     /** Used when the sim gave no tumble roll (rad/s). */
     defaultRoll: 8,
-    /** Ragdoll weight once the body is on the floor. */
-    groundFlop: 0.25,
-    /** Coming to rest: a spring to the next face-up or face-down angle; one more half turn per rollPer m/s of slide. */
-    settle: { rate: 11, damping: 0.6, rollPer: 8, maxExtra: 2 },
-    /** The corkscrew dies on the floor at this rate (1/s). */
-    sideFriction: 4,
+    /** Ragdoll weight in the spin: stiff. */
+    groundFlop: 0.08,
+    /**
+     * From the first touch of the floor until the respawn the body spins stiffly, head over heels, at `rate` (rad/s),
+     * reached at `ease` (1/s). BAMF69, 2026-12-23: the spin is how players tell a knockout from a knockdown, which
+     * lies still. So a knocked out body never comes to rest.
+     */
+    spin: { rate: 8, ease: 6, headroom: 0.12 },
+    /** The corkscrew straightens out in the spin at this rate (1/s). */
+    straighten: 6,
     /** The body hops when it hits the floor: upward speed per m/s of impact above `from`, and what each hop keeps. */
     hop: { from: 4, per: 0.17, max: 2.4, keep: 0.35, stop: 0.5 },
-    /** Seen for the first time this long after the knockout: already at rest. */
+    /** Seen for the first time this long after the knockout: already in the spin. */
     lateBy: 1.2,
   },
   land: {
@@ -149,8 +153,8 @@ export interface BodyState {
   sideV: number;
   /** Which way a knocked out body goes over: 1 forward, -1 backward. */
   dir: 1 | -1;
-  /** Where it will come to rest (rad), once it has touched the floor. */
-  target: number | null;
+  /** Knocked out and has touched the floor: in the stiff spin until the respawn. */
+  landed: boolean;
   /** 0 in the air .. 1 on the ground. */
   down: number;
   hop: number;
@@ -159,16 +163,10 @@ export interface BodyState {
   fall: number;
 }
 
-export const newBody = (): BodyState => ({ mode: "up", pitch: 0, side: 0, pitchV: 0, sideV: 0, dir: 1, target: null, down: 0, hop: 0, hopV: 0, fall: 0 });
+export const newBody = (): BodyState => ({ mode: "up", pitch: 0, side: 0, pitchV: 0, sideV: 0, dir: 1, landed: false, down: 0, hop: 0, hopV: 0, fall: 0 });
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-
-/** The next face-down or face-up angle in the direction of travel, `extra` half turns further on. */
-export function restAngle(pitch: number, dir: 1 | -1, extra = 0): number {
-  const half = Math.PI / 2;
-  return dir * (half + Math.PI * (Math.max(0, Math.ceil((dir * pitch - half) / Math.PI - 1e-6)) + extra));
-}
 
 /** Advances a body by dt seconds. */
 export function stepBody(b: BodyState, p: BodyInput, dt: number): BodyState {
@@ -178,27 +176,23 @@ export function stepBody(b: BodyState, p: BodyInput, dt: number): BodyState {
     const how = K.causes[p.cause ?? "bullet"];
     if (b.mode !== "ko") {
       b.dir = (p.forward ?? 0) < -1 ? -1 : 1;
-      b.target = null; b.hop = 0; b.hopV = 0; b.fall = 0;
+      b.landed = false; b.hop = 0; b.hopV = 0; b.fall = 0;
       b.sideV = how.side;
       if (b.mode !== "tumble") { b.pitch = 0; b.side = 0; b.down = 0; }
       b.mode = "ko";
-      if ((p.koAge ?? 0) > K.lateBy && p.onGround) { b.target = b.pitch = restAngle(0, b.dir); b.pitchV = b.sideV = 0; b.down = 1; }
+      if ((p.koAge ?? 0) > K.lateBy && p.onGround) { b.landed = true; b.pitchV = b.dir * K.spin.rate; b.sideV = 0; b.down = 1; }
     }
-    if (p.onGround) {
-      if (b.target === null) {
-        b.target = restAngle(b.pitch, b.dir, Math.min(K.settle.maxExtra, Math.floor((p.speed ?? 0) / K.settle.rollPer)));
+    if (p.onGround || b.landed) {
+      if (!b.landed) {
+        b.landed = true;
         b.hopV = clamp((b.fall - K.hop.from) * K.hop.per, 0, K.hop.max);
         b.fall = 0;
       }
-      const w = K.settle.rate, steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
-      for (let i = 0; i < steps; i++) {
-        b.pitchV += (w * w * (b.target - b.pitch) - 2 * w * K.settle.damping * b.pitchV) * h;
-        b.pitch += b.pitchV * h;
-      }
-      b.sideV *= Math.exp(-K.sideFriction * dt);
-    } else if (b.target === null || (p.vy ?? 0) < -3 || (p.vy ?? 0) > 3) {
-      // in the air (or thrown up again, or off a ledge): spinning
-      b.target = null;
+      b.pitchV += (b.dir * K.spin.rate - b.pitchV) * (1 - Math.exp(-K.spin.ease * dt));
+      b.pitch += b.pitchV * dt;
+      b.sideV = 0;
+      b.side = Math.atan2(Math.sin(b.side), Math.cos(b.side)) * Math.exp(-K.straighten * dt);
+    } else {
       b.pitchV = b.dir * Math.abs(p.tumbleRoll || K.defaultRoll) * how.roll;
       b.pitch += b.pitchV * dt;
       b.fall = Math.max(b.fall, -(p.vy ?? 0));
@@ -224,7 +218,7 @@ export function stepBody(b: BodyState, p: BodyInput, dt: number): BodyState {
     Object.assign(b, newBody(), { pitch });
     return b;
   }
-  b.down = clamp(b.down + (touching || (b.target !== null && p.dead) ? dt / BODY_MOTION.touchDown : -dt / BODY_MOTION.liftOff), 0, 1);
+  b.down = clamp(b.down + (touching || (b.landed && p.onGround) ? dt / BODY_MOTION.touchDown : -dt / BODY_MOTION.liftOff), 0, 1);
   return b;
 }
 
@@ -232,7 +226,10 @@ export function stepBody(b: BodyState, p: BodyInput, dt: number): BodyState {
 export function bodyHeight(b: BodyState): number {
   const { stand, lie } = BODY_MOTION;
   const upright = Math.abs(Math.cos(b.pitch) * Math.cos(b.side));
-  return lerp(stand, lerp(lie, stand, upright), b.down) + b.hop;
+  // in the knockout spin the body rides over the floor like a wheel with one spoke: higher as it comes upright,
+  // with room for a head or a pair of boots, so nothing goes through the ground
+  const tall = stand + (b.landed ? BODY_MOTION.ko.spin.headroom : 0);
+  return lerp(stand, lerp(lie, tall, upright), b.down) + b.hop;
 }
 
 // ---- landings ------------------------------------------------------------------
