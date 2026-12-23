@@ -387,7 +387,7 @@ export class MatchReplay {
       const vel = intro ? { x: 0, y: 0, z: 0 } : replayVelocity(clip, frame.time, i);
       const motion = this.motions[i];
       motion.place(op.root, p, p.yaw, {
-        dead: p.dead, tumbling: !!p.tumbling, onGround: p.ground, tumbleRoll: p.roll || TUNING.tumble.roll, getUp: !!p.getUp, lie: p.lie, cause: p.ko?.cause, koAge: p.ko?.age,
+        dead: p.dead, tumbling: !!p.tumbling, onGround: p.ground, tumbleRoll: p.roll || TUNING.tumble.roll, getUp: !!p.getUp, lie: p.lie, cause: p.ko?.cause, koAge: p.ko?.age, rollDir: p.ko?.dir,
         forward: -Math.sin(p.yaw) * vel.x - Math.cos(p.yaw) * vel.z, speed: Math.hypot(vel.x, vel.z), vy: vel.y,
       }, step);
       // a Reaper's Kick flip turns the whole figure once, as live play turns other players (YeetWorld.otherPose)

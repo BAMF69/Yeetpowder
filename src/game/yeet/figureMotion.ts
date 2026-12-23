@@ -24,7 +24,7 @@ export function bodyFromPlayer(players: readonly PlayerState[], slot: number, ti
   return {
     dead, lie: lying(st), tumbling: st.tumbling > 0, onGround: st.onGround, tumbleRoll: st.tumbleRoll, getUp: (st.getUp ?? 0) > 0,
     cause: dead ? koCause(st === players[slot] ? players : players.map((p, i) => i === slot ? st : p), slot, time) : undefined,
-    koAge: koAge(st), forward: -Math.sin(st.yaw) * st.vel.x - Math.cos(st.yaw) * st.vel.z,
+    koAge: koAge(st), rollDir: st.koRoll?.dir, forward: -Math.sin(st.yaw) * st.vel.x - Math.cos(st.yaw) * st.vel.z,
     speed: Math.hypot(st.vel.x, st.vel.z), vy: st.vel.y,
   };
 }

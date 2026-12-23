@@ -52,6 +52,8 @@ const SCENES: Record<string, Scene> = {
   "ko-slash": { seconds: 3.4, setup: (me, foe) => { arm(foe, "reaper"); face(me, foe, 1.6); me.hp = 5; }, act: (t) => ({ foe: { slash: once(t) } }) },
   // not a knockout: the fall on the back that players must tell apart from one
   knockdown: { seconds: 3.4, setup: () => {}, act: (t, me) => { if (once(t)) { me.sniperBackFall = true; me.tumbling = 2.2; me.tumbleAge = 0.01; me.vel = { x: 0, y: 3, z: 5 }; me.onGround = false; } return {}; } },
+  // rolls backwards until the wall stops it; the camera stands still so the distance shows
+  "ko-roll": { ...shot("pistol", 6, 5), seconds: 5.5 },
   "ko-bonk": { seconds: 3.4, setup: (me) => { me.hp = 3; }, act: (t, me) => { if (once(t)) { me.vel = { x: 0, y: 5, z: -27 }; me.onGround = false; } return {}; } },
   "hit-front": shot("pistol", 6, 100),
   "hit-side": shot("pistol", 6, 100, Math.PI / 2),
@@ -86,13 +88,18 @@ const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
 
 const level = (): Level => {
   const base = sandboxLevel();
-  const wall = name === "ko-bonk" ? [box(-20, 0, -7, 20, 8, -6, "wall")] : [];
+  const wall = name === "ko-bonk" ? [box(-20, 0, -7, 20, 8, -6, "wall")] : name === "ko-roll" ? [box(-20, 0, 12, 20, 3, 13, "wall")] : [];
   return { ...base, spawn: { x: 0, y: 0, z: 0 }, spawns: [{ x: 0, y: 0, z: 0 }, { x: 15, y: 0, z: 15 }], spawnYaws: [0, 0],
     arena: { boxes: [box(-60, -1, -60, 60, 0, 60, "floor"), ...wall], dummySpawns: [] } };
 };
 if (name === "ko-bonk") {
   const m = new THREE.Mesh(new THREE.BoxGeometry(40, 8, 1), new THREE.MeshStandardMaterial({ color: "#39405a" }));
   m.position.set(0, 4, -6.5); stage.add(m);
+}
+
+if (name === "ko-roll") {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(40, 3, 1), new THREE.MeshStandardMaterial({ color: "#6a4f3a" }));
+  m.position.set(0, 1.5, 12.5); stage.add(m);
 }
 
 const GAP = 2.4;
@@ -149,7 +156,7 @@ function draw(dt: number): void {
     f.op.update(dt, camera);
   }
   const side = Number(params.get("side") ?? 2.2), dist = Number(params.get("dist") ?? 7);
-  const track = rec ?? st.pos;
+  const track = name === "ko-roll" ? { x: 0, y: 0, z: 6 } : rec ?? st.pos;
   camera.position.set(track.x + Math.sin(side) * dist, track.y * 0.7 + 1.9, track.z + Math.cos(side) * dist);
   camera.lookAt(track.x, track.y * 0.7 + 0.9, track.z);
   renderer.render(stage, camera);

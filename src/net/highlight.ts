@@ -15,7 +15,7 @@ export interface ReplayActor { x: number; y: number; z: number; yaw: number; pit
   /** The last flip (time, kind, side), so the kill cam turns the figure through it as live play does. */
   flip?: { at: number; kind: FlipKind; side: number };
   /** What knocked it out and how long ago, lying before a get-up, the get-up, a fresh hit (when, by whom): the body's motion. */
-  ko?: { cause: KoCause; age: number; seed: number };
+  ko?: { cause: KoCause; age: number; seed: number; dir?: 1 | -1 };
   /** Head-over-heels rate while it spins (rad/s): it slows down as the sim's does. */
   roll?: number;
   lie?: "front" | "back";
@@ -64,7 +64,7 @@ function bodyMoment(players: PlayerState[], s: number, time: number): Pick<Repla
   const p = players[s], lie = lying(p);
   const length = p.dead <= 0 && p.getUp > 0 && p.getUpId >= 0 ? p.getUpLength ?? getUpSeconds(p.getUpId) : 0;
   return {
-    ...(p.dead > 0 ? { ko: { cause: koCause(players, s, time), age: koAge(p), seed: koSeed(p, s) } } : {}),
+    ...(p.dead > 0 ? { ko: { cause: koCause(players, s, time), age: koAge(p), seed: koSeed(p, s), ...(p.koRoll ? { dir: p.koRoll.dir } : {}) } } : {}),
     ...(p.dead > 0 || p.tumbling > 0 ? { roll: Math.round(p.tumbleRoll * 100) / 100 } : {}),
     ...(lie ? { lie } : {}),
     ...(length ? { getUp: { id: p.getUpId, elapsed: Math.max(0, getUpSeconds(p.getUpId) * (1 - p.getUp / length)) } } : {}),

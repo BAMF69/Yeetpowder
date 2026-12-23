@@ -11,6 +11,7 @@
 - Knockouts by cause, then a stiff spin over the floor until the respawn, landing squash, air poses, directional flinch, start and stop lean; one path
   (`figureMotion.ts`) for every world and replays. Numbers: `BODY_MOTION` in `src/core/yeet/bodyMotion.ts`. `koRoll.ts` is gone.
 - BAMF69, 2026-12-23: keep the stiff spin, it is how players tell a knockout from a knockdown. Never let a knocked out body lie still.
+  It rolls backwards (forwards if thrown forwards) until something solid stops it: `sim.rollAway`, `TUNING.player.koRoll`; off in the Tutorial (revives in place).
 - Review with `/motion-bench.html` (ARCHITECTURE "Debug tooling"). Grips are unchanged. Next: BAMF69 watches a match and its kill cams, then tunes `BODY_MOTION`.
 - Not verified: online play between two machines, phones, real pads, frame time.
 

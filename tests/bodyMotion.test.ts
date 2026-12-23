@@ -55,7 +55,7 @@ describe("a knocked out body", () => {
   });
   it("seen late, is already spinning, and a knockdown is not", () => {
     const b = stepBody(newBody(), { dead: true, tumbling: false, onGround: true, cause: "blast", koAge: 5 }, DT);
-    expect(b.pitch).toBeCloseTo(BODY_MOTION.ko.spin.rate * DT);
+    expect(b.pitch).toBeCloseTo(-BODY_MOTION.ko.spin.rate * DT); // backwards, unless thrown forwards
     const down = run(newBody(), { dead: false, tumbling: true, onGround: true, lie: "back" }, 1);
     expect(down.pitch).toBeCloseTo(-Math.PI / 2);
     expect(bodyHeight(down)).toBeCloseTo(BODY_MOTION.lie, 5);

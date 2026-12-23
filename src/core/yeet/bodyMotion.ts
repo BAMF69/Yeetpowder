@@ -138,6 +138,8 @@ export interface BodyInput {
   cause?: KoCause;
   /** Seconds since the knockout. */
   koAge?: number;
+  /** Which way the sim rolls it over the ground (1 forward, -1 backward), once it has landed. */
+  rollDir?: 1 | -1;
   /** Speed along the facing (m/s, + forward), over the ground, and up. */
   forward?: number;
   speed?: number;
@@ -175,13 +177,14 @@ export function stepBody(b: BodyState, p: BodyInput, dt: number): BodyState {
   if (p.dead) {
     const how = K.causes[p.cause ?? "bullet"];
     if (b.mode !== "ko") {
-      b.dir = (p.forward ?? 0) < -1 ? -1 : 1;
+      b.dir = p.rollDir ?? ((p.forward ?? 0) > 1 ? 1 : -1); // backwards unless thrown forwards, as sim.rollAway
       b.landed = false; b.hop = 0; b.hopV = 0; b.fall = 0;
       b.sideV = how.side;
       if (b.mode !== "tumble") { b.pitch = 0; b.side = 0; b.down = 0; }
       b.mode = "ko";
       if ((p.koAge ?? 0) > K.lateBy && p.onGround) { b.landed = true; b.pitchV = b.dir * K.spin.rate; b.sideV = 0; b.down = 1; }
     }
+    if (p.rollDir) b.dir = p.rollDir;
     if (p.onGround || b.landed) {
       if (!b.landed) {
         b.landed = true;
