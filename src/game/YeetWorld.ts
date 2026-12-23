@@ -1112,7 +1112,7 @@ export class YeetWorld implements World {
       this.pickups = new PickupViews(this.scene, this.sim.pickups);
       this.pickupCount = this.sim.pickups.length;
     }
-    this.pickups.update(dt, this.sim.pickups);
+    this.pickups.update(dt, this.sim.pickups, this.camera.position);
     this.props.update(dt, this.projectileLaunchPoint);
     this.scenery.update(dt, (name, x, y, z) => {
       const eye = this.camera.position;

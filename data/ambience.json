@@ -4,6 +4,7 @@
  "fade_in_s": 3,
  "levels": {
   "coliseum": "ambience/amb_coliseum.ogg",
+  "compound": "ambience/amb_industrial.ogg",
   "industrial": "ambience/amb_industrial.ogg",
   "island": "ambience/amb_island.ogg",
   "junkyard": "ambience/amb_junkyard.ogg",

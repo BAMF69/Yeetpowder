@@ -32,7 +32,7 @@ describe("solo playtest fixes", () => {
     step(weapons, Math.ceil(TUNING.supplies.weaponRespawn / TUNING.step) + 1); expect(pickup.taken).toBe(false);
   });
   it("adds reachable health, shield and extra weapon supplies to every Party map", () => {
-    for (const id of ["island-party", "industrial-party", "junkyard-party", "coliseum"]) {
+    for (const id of ["island-party", "industrial-party", "junkyard-party", "coliseum", "compound"]) {
       const level = levelById(id);
       expect(level.pickups.some((p) => p.weapon === "shield")).toBe(true);
       expect(level.pickups.filter((p) => p.weapon === "health" && !p.extra)).toHaveLength(1);

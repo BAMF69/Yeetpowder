@@ -30,7 +30,7 @@ const LOCKER_W = SCENERY_ART.locker.size[0] * LANDMARK.locker, LOCKER_D = SCENER
  * row's first locker centre on the other axis. `facing` is the quarter turn that points the doors into the room
  * (the doors face +z at quarter 0: 0 faces +z, 1 faces +x, 2 faces -z, 3 faces -x).
  */
-function lockerRow(n: number, facing: 0 | 1 | 2 | 3, wall: number, along: number): SceneryPlacement[] {
+export function lockerRow(n: number, facing: 0 | 1 | 2 | 3, wall: number, along: number): SceneryPlacement[] {
   const out: SceneryPlacement[] = [];
   for (let i = 0; i < n; i++) {
     const t = along + i * LOCKER_W;

@@ -17,6 +17,7 @@ import { DIRT_TINT, TERRAIN, terrainHighSwap, terrainMaterial, type HighTerrainK
 import { highSurfaces } from "./surfaceTextures";
 import { buildIslandShore } from "./islandShore";
 import { buildGroundDecals } from "./groundDecals";
+import { buildDressing } from "./dressing";
 
 /** Plane size (m; wide enough that the haze, pushed out with height by hazeFor, hides its edge) and how far under the floor top it lies. */
 // sink 0.04 -> 0.15 and a depth offset (playtest 2026-11-29: seen from the copter's height the ground under the
@@ -28,6 +29,7 @@ export const SURROUNDINGS = { size: 4000, sink: 0.15, depthOffset: 4 } as const;
 const LOOK: { prefix: string; kind: TerrainKind; tint: string; high?: HighTerrainKind }[] = [
   { prefix: "industrial", kind: "asphalt", tint: "#d6d6d2" },
   { prefix: "junkyard", kind: "sand", tint: DIRT_TINT, high: "junkyard_dirt" }, // the same dirt as the yard floor (room.ts "dirt")
+  { prefix: "compound", kind: "asphalt", tint: "#a89c9c" },
   { prefix: "coliseum", kind: "sand", tint: "#c9b48f", high: "coliseum_sand" },
 ];
 
@@ -111,7 +113,7 @@ function buildCloudDome(sky: NonNullable<LevelLook["sky"]>): { mesh: THREE.Mesh;
   texture.wrapS = THREE.RepeatWrapping;
   // the band covers 8 to 60 degrees above the horizon: thin streaks at low angles, none straight overhead
   const geometry = new THREE.SphereGeometry(230, 48, 12, 0, Math.PI * 2, Math.PI * 0.28, Math.PI * 0.2);
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false }));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false })); // depth-tested: see-through things draw after solid ones, so without it the clouds smeared over walls
   mesh.name = "surroundings:wispy-clouds";
   mesh.renderOrder = -999;
   mesh.frustumCulled = false;
@@ -137,6 +139,7 @@ function buildHorizon(level: Pick<Level, "id" | "water">): THREE.BufferGeometry 
   };
   const industrial = level.id.startsWith("industrial");
   const junkyard = level.id.startsWith("junkyard");
+  const compound = level.id === "compound";
   const water = level.water?.y ?? 0;
   const hill = (width: number, height: number, depth: number, turn: number) =>
     new THREE.IcosahedronGeometry(1, 1).scale(width, height, depth).rotateY(turn);
@@ -152,6 +155,22 @@ function buildHorizon(level: Pick<Level, "id" | "water">): THREE.BufferGeometry 
       continue;
     }
     const distance = 177 + (i % 3) * 14;
+    if (compound) { // a mountain ridge, taller than the wall, violet against the sunset
+      const peak = (r: number, h: number, turn: number) => {
+        // a cone pushed out of true, so it reads as rock: the same nudge for every copy of a corner keeps it closed
+        const g = new THREE.ConeGeometry(r, h, 9, 4), at = g.getAttribute("position");
+        for (let k = 0; k < at.count; k++) {
+          const a = Math.atan2(at.getZ(k), at.getX(k)), up = at.getY(k) / h + 0.5;
+          const n = Math.sin(a * 3 + r) * 0.16 + Math.sin(a * 5 + up * 9 + h) * 0.14 + Math.sin(up * 14 + a * 2 + i) * 0.1;
+          const out = (1 + n) * (1 + 0.35 * Math.sin(up * Math.PI));
+          at.setXYZ(k, at.getX(k) * out + r * 0.22 * up * Math.sin(h), at.getY(k) - h * 0.1 * up * (1 + Math.sin(r + i)), at.getZ(k) * out);
+        }
+        return g.scale(1, 1, 0.6).rotateY(-angle + Math.PI / 2 + turn);
+      };
+      for (const [off, r, h, far, tint] of [[0, 62, 58 + (i % 4) * 13, 205, "#5b4470"], [0.2, 48, 40 + (i % 3) * 12, 190, "#523c66"], [0.42, 56, 34 + (i % 5) * 6, 172, "#40315a"]] as const)
+        add(peak(r, h, off * 3), tint, Math.cos(angle + off) * far, h / 2 - 5, Math.sin(angle + off) * far);
+      continue;
+    }
     add(hill(41, 14 + (i % 4) * 5, 28, -angle),
       industrial ? "#898d86" : junkyard ? "#8a7663" : "#a99577", x * distance, -2, z * distance);
     if (industrial && i % 2 === 0) {
@@ -202,7 +221,7 @@ export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" 
   const group = new THREE.Group();
   group.name = "surroundings";
   if (!level.outdoor) return { group, dispose: () => {}, textures: () => {}, setIndoors: () => {} };
-  if (/^(?:(?:industrial|junkyard|island)(?:-party)?|coliseum)$/.test(level.id)) {
+  if (/^(?:(?:industrial|junkyard|island)(?:-party)?|coliseum|compound)$/.test(level.id)) {
     const horizon = new THREE.Mesh(buildHorizon(level), new THREE.MeshBasicMaterial({ vertexColors: true }));
     horizon.name = "surroundings:horizon";
     const clouds = new THREE.Mesh(buildClouds(), new THREE.MeshBasicMaterial({
@@ -238,12 +257,15 @@ export function buildSurroundings(level: Pick<Level, "id" | "arena" | "pickups" 
   // tire tracks and pink stains on the level's own ground (junkyard and coliseum): hidden until Textures is High
   const decals = buildGroundDecals(level);
   if (decals) group.add(decals.mesh);
+  const dressing = buildDressing(level.id); // lamps, light pools, floor markings and trim
+  if (dressing) group.add(dressing.group);
   const shore = buildIslandShore(level); // Shark Island's shallows and wet foot (High only)
   if (shore) group.add(shore.group);
   return { group, textures: (views) => { const high = highSurfaces(views); showHigh?.(high); decals?.show(high); shore?.show(high); wisps?.drift(performance.now() / 1000); },
   setIndoors: (inside) => { if (sky) sky.visible = !inside; if (wisps) wisps.mesh.visible = !inside; }, dispose: () => {
     wisps?.dispose();
     decals?.dispose();
+    dressing?.dispose();
     shore?.dispose();
     group.removeFromParent();
     for (const child of group.children) {

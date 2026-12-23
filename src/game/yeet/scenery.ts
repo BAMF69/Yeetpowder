@@ -22,6 +22,7 @@ import type { IndustrialYard } from "../../core/yeet/industrialYard";
 import type { Level } from "../../core/yeet/levels";
 import { CRANE_GUIDE, CRANE_SWIVEL, SCENERY_ART, craneSwivel, sceneryBoxes, type SceneryId, type SceneryPlacement } from "../../core/yeet/scenery";
 import { TankGas } from "./tankGas";
+import { disposeSkyReflection, reflectSky } from "./skyReflection";
 import { Log } from "../../core/log";
 import { renderBudget } from "../../core/quality";
 import { TUNING } from "../../core/yeet/tuning";
@@ -36,6 +37,8 @@ const SCRAP: ReadonlySet<SceneryId> = new Set<SceneryId>(["compressor", "mixer"]
 const LIVE_TINT: Partial<Record<SceneryId, string>> = { fuelDrum: "#ff2b1c" };
 /** Ambient clips that may loop: wildlife and the cement mixer's drum (none of them move a collider). */
 const AMBIENT: Partial<Record<SceneryId, string>> = { crab: "Idle", turtle: "Swim", cementMixer: "Mix" };
+/** Models that only ever stand under a roof: they see little of the sky, so they reflect little of it. */
+const INDOORS: ReadonlySet<SceneryId> = new Set<SceneryId>(["locker"]);
 const FALLBACK_TINT: Partial<Record<SceneryId, string>> = {
   boulder: "#8e8577", seaStack: "#8e8577", crate: "#976843", pallet: "#a77b4f", container: "#8b3a2f",
   wreckedCar: "#7a4b3a", charredCar: "#3b3330", van: "#9c9a90", carPile: "#7a4b3a", stylizedPalm: "#8a6a46",
@@ -78,7 +81,7 @@ export class SceneryViews {
   private gulls: Gull[] = [];
   private gullTime = 0;
 
-  constructor(private readonly level: Pick<Level, "scenery" | "arena">, private readonly explosives: readonly ExplosiveState[] = [],
+  constructor(private readonly level: Pick<Level, "scenery" | "arena"> & Partial<Pick<Level, "id">>, private readonly explosives: readonly ExplosiveState[] = [],
     private readonly procedural: ProceduralProps | null = null, private readonly yard?: IndustrialYard) {
     this.placements = level.scenery ?? [];
     this.group.name = "scenery";
@@ -90,6 +93,11 @@ export class SceneryViews {
   async load(noart: boolean): Promise<void> {
     const sources = noart ? new Map<SceneryId, THREE.Object3D>() : await this.loadSources();
     if (this.disposed) { this.release(); return; }
+    // before anything is cloned, so tinted copies, wrecks and instances all share it
+    const id = this.level.id;
+    if (id) for (const [art, source] of sources) source.traverse((o) => {
+      if (o instanceof THREE.Mesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) reflectSky(m, id, INDOORS.has(art) ? 0.15 : 1);
+    });
     let instances = 0, clones = 0, fallbacks = 0;
     const statics = new Map<SceneryId, THREE.Matrix4[]>();
     for (const [slot, p] of this.placements.entries()) {
@@ -202,6 +210,7 @@ export class SceneryViews {
     this.group.removeFromParent();
     this.cable.geometry.dispose();
     this.cable.material.dispose();
+    disposeSkyReflection();
     this.gas.dispose();
     this.mixers.forEach((m) => m.stopAllAction());
     this.mixers = [];

@@ -150,3 +150,17 @@ remesh. Provenance: `docs/ASSET_LOG.md` A-0019 and A-0026, `docs/licenses/scener
   669 KB); a fishing boat (decor, 7.6 m) moored offshore between
   a platform and a sea stack; five gulls circling slowly 17-24 m up, 40-60 m offshore (`SEAGULL` in game/yeet/scenery.ts).
 - Captures: `captures/progress/scenic-<level>-{ground,high,...}.png` via `node tools/test_scenic_additions_browser.mjs`.
+
+## Dusk Compound (2026-12-22, first build)
+One layout for every room size (id `compound`, eight spawns), 68 x 50 m, from the key art's dusk compound and bunker corridor.
+Data: `levelCompound.ts` (walls, tower, garage), `sceneryCompound.ts` (models), `dressing.ts` (lamps, floor paint; drawn only).
+- **Bunker (west):** an 8.5 m wide corridor under a 5.5 m ceiling, so a Boomstick shot bounces you between floor, walls and
+  ceiling. Two store rooms and a hall behind it make two loops. Three breakable double doors open onto the yard.
+- **Yard:** red container with crate steps, a two-high stack, a crate pyramid you can climb (3 m), a truck, fuel drums.
+- **High ground:** garage roof (5 m, concrete stair), watchtower deck (6 m) and bunker roof (6.2 m), both by recoil (tested).
+- **Supplies:** grenade under the tower, health in the corridor between two doors, shield in front of the garage.
+- Music and ambience are borrowed from Industrial Yard; it has no announcer line of its own yet.
+
+## Industrial Yard dressing (2026-12-22)
+`dressing.ts` adds lamp pools, lane lines, hazard aprons, grates and stains to both sizes. The Party hall gained three
+containers with crate steps in the bays between its lanes.

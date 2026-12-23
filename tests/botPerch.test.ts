@@ -29,7 +29,7 @@ function sniperAlone(id: string) {
 
 describe("sniper perches", () => {
   it("finds raised tops to stand on, on every outdoor map", () => {
-    for (const id of ["industrial", "industrial-party", "junkyard", "junkyard-party", "coliseum", "island-party"]) {
+    for (const id of ["industrial", "industrial-party", "junkyard", "junkyard-party", "coliseum", "compound", "island-party"]) {
       const sim = new YeetSim(TUNING, levelById(id), 1);
       expect(perches(sim).length, id).toBeGreaterThan(0);
       for (const p of perches(sim)) expect(p.pos.y, id).toBeGreaterThanOrEqual(2.5);

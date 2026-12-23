@@ -11,6 +11,7 @@
 //           you see is what you hit. Materials are shared per colour; everything is freed by dispose().
 // Authored: Written with Claude (Opus 5.5, claude-opus-5-5)
 // ---------------------------------------------------------------------------
+import { reflectSky } from "./skyReflection";
 import * as THREE from "three";
 import { TUNING } from "../../core/yeet/tuning";
 import type { Box } from "../../core/yeet/arena";
@@ -54,6 +55,7 @@ export function buildProps(level: Level, explosives: ExplosiveState[], projectil
     let m = mats.get(key);
     if (!m) {
       m = new THREE.MeshStandardMaterial({ color: colour, roughness: rough, metalness: metal, flatShading: true });
+      reflectSky(m, level.id);
       mats.set(key, m);
     }
     return m;

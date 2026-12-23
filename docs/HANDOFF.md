@@ -7,6 +7,12 @@
 **Branch:** claude/eloquent-planck-buknnq (from main 206a4ce)
 **Engine version:** see `docs/ENGINE.md`
 
+## 2026-12-22: Dusk Compound and Industrial dressing, branch feature/dusk-compound (0.3.2, not pushed)
+- New arena `compound` (docs/LEVEL_DESIGN.md), set dressing layer (`dressing.ts`), sky reflections on metal, calmer pickup beams.
+- Not verified: people playing it (corridor bounce feel, crowding with eight), phones, TVs, split screen by eye, weak GPUs.
+- Open: own music, ambience and announcer line (all cost credits: ask first).
+- A separate checkout, repo-animations (feature/third-person-animation), holds unfinished, uncommitted animation work.
+
 ## 2026-12-16: text chat, branch claude/eloquent-planck-buknnq (ADR 0014)
 - Enter opens chat (T is push-to-talk), Esc cancels; lines fade after 10 s; pause menu has Chat: On/Off. Filter and limits are
   the room's (`Room.say`, `src/net/chatFilter.ts`, `data/chat_filter.json`): obscenities masked `f***`, phone numbers, emails,

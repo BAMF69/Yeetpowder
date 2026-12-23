@@ -23,11 +23,18 @@ import { coliseumScenery, roomScenery } from "./sceneryLandmarks";
 import { industrialLevel, islandLevel, junkyardLevel } from "./levelsOutdoor";
 import { industrialPartyLevel, islandPartyLevel, junkyardPartyLevel, PARTY_LEVELS } from "./levelsParty";
 import { coliseumLevel } from "./levelColiseum";
+import { compoundLevel } from "./levelCompound";
+import { compoundScenery } from "./sceneryCompound";
 
-export type LevelId = "sandbox" | "fight" | "duel" | "island" | "industrial" | "junkyard" | "coliseum" | (typeof PARTY_LEVELS)[number];
+export type LevelId = "sandbox" | "fight" | "duel" | "island" | "industrial" | "junkyard" | "coliseum" | "compound" | (typeof PARTY_LEVELS)[number];
+
+/** Arenas with one layout for every room size (the others have a duel map and a "-party" map). */
+export const ONE_LAYOUT_LEVELS = ["coliseum", "compound"] as const satisfies readonly LevelId[];
+/** Every arena with eight spawns, in the order Quick Play rotates through them. */
+export const EIGHT_SPAWN_LEVELS = [...PARTY_LEVELS, ...ONE_LAYOUT_LEVELS] as const;
 
 /** The new levels a bot match can be played on (?bot=easy&level=island): no dummies then, just the two of you. */
-export const BOT_LEVELS: LevelId[] = ["island", "industrial", "junkyard", "coliseum", ...PARTY_LEVELS];
+export const BOT_LEVELS: LevelId[] = ["island", "industrial", "junkyard", ...ONE_LAYOUT_LEVELS, ...PARTY_LEVELS];
 
 export interface Pickup {
   weapon: WeaponId | "health";
@@ -187,6 +194,7 @@ function baseLevelById(id: string | null | undefined): Level {
     case "industrial-party": return industrialPartyLevel();
     case "junkyard-party": return junkyardPartyLevel();
     case "coliseum": return coliseumLevel();
+    case "compound": return compoundLevel();
     default: return fightLevel();
   }
 }
@@ -198,6 +206,7 @@ export function sceneryFor(id: string): SceneryPlacement[] {
   if (id.startsWith("junkyard")) return junkyardScenery(party);
   if (id.startsWith("island")) return islandScenery(party);
   if (id === "coliseum") return coliseumScenery();
+  if (id === "compound") return compoundScenery();
   return roomScenery(id);
 }
 

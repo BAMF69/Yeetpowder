@@ -14,6 +14,7 @@
 // Updated : 2026-11-11 with Claude (Opus 5.5, claude-opus-5-5): the shell runs over the renderer (#175)
 // Updated : 2026-11-11 with Claude (Opus 5.5, claude-opus-5-5): the Dotwork load check before the shell (#56)
 // ---------------------------------------------------------------------------
+import type { LevelId } from "./core/yeet/levels";
 import { menuVoice } from "./game/yeet/menuVoice";
 import { shell } from "./shell/app";
 import * as THREE from "three";
@@ -98,7 +99,7 @@ export const game = new ThreeHost(
     if (peekParty()?.slot === -1 || peekParty()?.split) return new ArenaWorld(a, takeParty()!);
     const party = peekParty();
     if (party && (party.watching || party.sharedOutput)) return new ArenaWorld(a, takeParty()!);
-    if (shell.params.has("couch")) return new ArenaWorld(a, { options: roomOptions({ level: "coliseum" }),
+    if (shell.params.has("couch")) return new ArenaWorld(a, { options: roomOptions({ level: (shell.params.get("level") ?? "coliseum") as LevelId }),
       players: Math.max(2, Math.min(4, Number(shell.params.get("couch")) || 2)), keyboard: true });
     return new YeetWorld(a);
   }, tutorial: (a) => new YeetWorld(a), juice: (a) => new JuiceWorld(a) },

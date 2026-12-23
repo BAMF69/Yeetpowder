@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { levelById, sandboxLevel } from "../src/core/yeet/levels";
 import { NO_INPUT, YeetSim } from "../src/core/yeet/sim";
 import { TUNING } from "../src/core/yeet/tuning";
-const maps=["fight","duel","island","industrial","junkyard","island-party","industrial-party","junkyard-party","coliseum"];
+const maps=["fight","duel","island","industrial","junkyard","island-party","industrial-party","junkyard-party","coliseum","compound"];
 describe("rare arena supplies",()=>{
  it.each(maps)("%s has no shotgun pickups, one grenade and one ground health pack away from spawns",id=>{
   const level=levelById(id);expect(level.pickups.some(p=>p.weapon==="shotgun")).toBe(false);

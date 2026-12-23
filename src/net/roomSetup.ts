@@ -13,7 +13,7 @@
 import type { LevelId } from "../core/yeet/levels";
 import { roomOptions, type Dummies, type MatchMode, type RoomOptions } from "./roomOptions";
 
-export const MAP_FAMILIES = ["coliseum", "island", "industrial", "junkyard"] as const;
+export const MAP_FAMILIES = ["coliseum", "island", "industrial", "junkyard", "compound"] as const;
 export type MapFamily = (typeof MAP_FAMILIES)[number];
 /** Make a room also offers the two practice rooms among its map pictures. */
 export const PRACTICE_MAPS = ["sandbox", "tutorial"] as const;
@@ -72,9 +72,12 @@ export const DEFAULT_DRAFT: Draft = { family: "industrial", mode: "kills", capac
 /** The level a picture stands for: rooms over two seats need an eight-spawn layout. */
 export function levelFor(family: MapPick, capacity: number): LevelId {
   if (isPractice(family)) return "sandbox";
-  if (family === "coliseum") return "coliseum";
+  if (family === "coliseum" || family === "compound") return family;
   return (capacity > 2 ? `${family}-party` : family) as LevelId;
 }
+
+/** Does this map have a small duel layout as well as an eight-spawn one? */
+export const hasTwoSizes = (family: MapPick): boolean => levelFor(family, 2) !== levelFor(family, 8);
 
 export function isPractice(family: MapPick): family is (typeof PRACTICE_MAPS)[number] {
   return family === "sandbox" || family === "tutorial";
